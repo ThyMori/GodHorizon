@@ -1,10 +1,11 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=21 format=3]
 
 [ext_resource type="Script" path="res://scripts/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://scripts/ile.gd" id="2_ile"]
 [ext_resource type="Script" path="res://scripts/joueur.gd" id="3_joueur"]
 [ext_resource type="Script" path="res://scripts/interface.gd" id="4_interface"]
 [ext_resource type="Shader" path="res://shaders/ocean.gdshader" id="5_ocean"]
+[ext_resource type="Shader" path="res://shaders/terrain.gdshader" id="6_terrain"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Ciel_materiau"]
 sky_top_color = Color(0.2, 0.42, 0.75, 1)
@@ -66,6 +67,30 @@ subdivide_depth = 399
 material = SubResource("Ocean_lointain_materiau")
 size = Vector2(40000, 40000)
 
+[sub_resource type="FastNoiseLite" id="Bruit_grain"]
+frequency = 0.02
+fractal_octaves = 5
+
+[sub_resource type="NoiseTexture2D" id="Grain"]
+width = 512
+height = 512
+seamless = true
+noise = SubResource("Bruit_grain")
+
+[sub_resource type="NoiseTexture2D" id="Relief_fin"]
+width = 512
+height = 512
+seamless = true
+as_normal_map = true
+bump_strength = 6.0
+noise = SubResource("Bruit_grain")
+
+[sub_resource type="ShaderMaterial" id="Terrain_materiau"]
+render_priority = 0
+shader = ExtResource("6_terrain")
+shader_parameter/grain = SubResource("Grain")
+shader_parameter/relief_fin = SubResource("Relief_fin")
+
 [sub_resource type="CapsuleShape3D" id="Corps"]
 radius = 0.35
 height = 1.8
@@ -91,6 +116,7 @@ mesh = SubResource("Ocean_lointain_maillage")
 
 [node name="Ile" type="StaticBody3D" parent="."]
 script = ExtResource("2_ile")
+materiau = SubResource("Terrain_materiau")
 
 [node name="Joueur" type="CharacterBody3D" parent="."]
 script = ExtResource("3_joueur")

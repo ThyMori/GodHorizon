@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.2.0] - 2026-12-03
+
+- Île plus belle : côte découpée, falaises, arêtes rocheuses, sol texturé par shader (sable doré, herbe variée, roche), départ sur la plage la plus douce.
+
 ## [0.1.2] - 2026-12-03
 
 - Ciel aux couleurs choisies, houle plus irrégulière (5 vagues, trains de vagues), project.godot au format de Godot pour ne plus bloquer git pull.

@@ -22,15 +22,13 @@ func _ready() -> void:
 	placer_joueur()                                                              # pose le joueur sur la plage
 
 
-## Pose le joueur sur la plage, à l'est de l'île, face à la mer.
+## Pose le joueur sur la plage la plus douce de l'île, face à la mer.
 func placer_joueur() -> void:
-	var x: float = _ile.taille * 0.5                        # part du bord de la zone, côté est
-	while x > 0.0 and _ile.hauteur_a(x, 0.0) < 2.0:         # avance vers le centre tant qu'on est dans l'eau
-		x -= 1.0
-	x -= 4.0                                                # quelques pas plus haut sur la plage
-	_joueur.global_position = Vector3(x, _ile.hauteur_a(x, 0.0) + 1.0, 0.0)  # un mètre au-dessus du sol
+	var depart: Array = _ile.point_de_depart()              # [position, direction vers la mer]
+	var vers_mer: Vector2 = depart[1]
+	_joueur.global_position = depart[0]                     # un mètre au-dessus du sable
 	_joueur.velocity = Vector3.ZERO                         # aucune vitesse résiduelle
-	_joueur.rotation.y = -PI / 2.0                          # regarde vers l'est (la mer)
+	_joueur.rotation.y = atan2(-vers_mer.x, -vers_mer.y)    # tourne le regard vers la mer
 
 
 func _process(_delta: float) -> void:

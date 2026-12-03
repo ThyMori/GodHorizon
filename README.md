@@ -33,10 +33,11 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `project.godot` | réglages du projet et numéro de version |
 | `scenes/monde.tscn` | la scène : ciel, soleil, océan, île, joueur, interface |
 | `scripts/monde.gd` | soleil, position de départ, océan qui suit le joueur, F11 |
-| `scripts/ile.gd` | génération de l'île (relief, couleurs, collision) |
+| `scripts/ile.gd` | génération de l'île (relief, collision, point de départ) |
 | `scripts/joueur.gd` | déplacements et regard du joueur |
 | `scripts/interface.gd` | aide des touches, version et images par seconde |
 | `shaders/ocean.gdshader` | rendu de l'eau (vagues, transparence, écume) |
+| `shaders/terrain.gdshader` | rendu du sol (sable, herbe, roche, grain) |
 | `scripts/bump-version.mjs` | incrémente la version (project.godot + CHANGELOG) |
 
 ## Fonctions
@@ -57,6 +58,11 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - Ciel aux couleurs choisies : bleu en haut, clair à l'horizon.
 - Houle de cinq vagues aux longueurs sans rapport simple, avec des « trains de vagues » : des zones plus fortes et d'autres plus calmes, qui se déplacent.
 - `project.godot` au format de Godot : il ne bloque plus `git pull`.
+
+### 0.2.0 : île plus belle
+- Côte découpée (caps et baies), falaises par endroits, arêtes rocheuses sur les hauteurs.
+- Sol dessiné par un shader (`shaders/terrain.gdshader`) : sable doré, sable mouillé qui brille, herbe avec plaques sèches, roche dans les pentes et aux sommets, grain et petites bosses.
+- Départ sur la plage la plus douce de l'île, face à la mer.
 
 ## Dépannage
 

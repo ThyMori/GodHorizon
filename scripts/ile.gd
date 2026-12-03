@@ -1,55 +1,90 @@
-# Île générée par un bruit (relief aléatoire mais toujours identique pour une même graine).
-# Le script fabrique le maillage (la forme 3D), ses couleurs et sa collision.
+# Île générée par des bruits (relief aléatoire mais toujours identique pour une même graine).
+# Le script fabrique le maillage (la forme 3D) et sa collision.
+# Les couleurs et le grain du sol sont dessinés par shaders/terrain.gdshader.
 extends StaticBody3D
 
 ## Largeur de la zone de terrain, en mètres.
 @export var taille: float = 700.0
 ## Nombre de points par côté (plus il y en a, plus le relief est fin et lourd).
-@export var resolution: int = 220
+@export var resolution: int = 280
 ## Hauteur maximale des collines, en mètres.
 @export var hauteur_max: float = 110.0
 ## Graine du hasard : change-la pour obtenir une autre île.
 @export var graine: int = 2026
+## Matière du sol (le shader du terrain, réglé dans la scène).
+@export var materiau: Material
 
-# Générateur de bruit : donne une valeur douce et continue pour chaque position.
-var _bruit := FastNoiseLite.new()
+var _bruit := FastNoiseLite.new()          # collines principales
+var _bruit_cote := FastNoiseLite.new()     # découpe de la côte (caps et baies)
+var _bruit_falaise := FastNoiseLite.new()  # où la côte est une falaise plutôt qu'une plage
+var _bruit_roches := FastNoiseLite.new()   # arêtes rocheuses sur les hauteurs
 
 
 func _ready() -> void:
-	_bruit.seed = graine                                   # même graine = même île
-	_bruit.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH  # bruit doux, sans motifs carrés
-	_bruit.frequency = 0.0045                              # taille des collines (petit = grandes collines)
-	_bruit.fractal_type = FastNoiseLite.FRACTAL_FBM        # superpose plusieurs échelles de détails
-	_bruit.fractal_octaves = 5                             # nombre d'échelles superposées
-	_construire()                                          # fabrique le terrain
+	_regler(_bruit, 0, 0.0045, 5)            # grandes collines douces
+	_regler(_bruit_cote, 1, 0.006, 3)        # côte : formes de quelques dizaines de mètres
+	_regler(_bruit_falaise, 2, 0.008, 2)     # zones de falaises
+	_regler(_bruit_roches, 3, 0.012, 4)      # arêtes rocheuses
+	_bruit_roches.fractal_type = FastNoiseLite.FRACTAL_RIDGED  # bruit « en crêtes » : arêtes vives
+	_construire()                            # fabrique le terrain
+
+
+# Règle un générateur de bruit : graine décalée, finesse, nombre d'échelles superposées.
+func _regler(b: FastNoiseLite, decalage: int, frequence: float, octaves: int) -> void:
+	b.seed = graine + decalage                       # chaque bruit a sa propre graine
+	b.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH # bruit doux, sans motifs carrés
+	b.frequency = frequence                          # petit = grandes formes
+	b.fractal_type = FastNoiseLite.FRACTAL_FBM       # superpose plusieurs échelles de détails
+	b.fractal_octaves = octaves                      # nombre d'échelles superposées
 
 
 ## Hauteur du sol (en mètres) à une position x, z. Le niveau de la mer est 0.
 func hauteur_a(x: float, z: float) -> float:
-	var distance := Vector2(x, z).length() / (taille * 0.5)  # 0 au centre, 1 au bord de la zone
-	var bord := 1.0 - smoothstep(0.3, 1.0, distance)         # 1 au centre, descend vers 0 au bord
-	var n := _bruit.get_noise_2d(x, z) * 0.5 + 0.5           # bruit ramené entre 0 et 1
-	return -22.0 + bord * (26.0 + n * n * hauteur_max)       # fond marin à -22 m, collines au centre
+	var cote := _bruit_cote.get_noise_2d(x, z)                        # -1 à 1 : creuse des baies, avance des caps
+	var distance := Vector2(x, z).length() / (taille * 0.5) + cote * 0.18  # 0 au centre, 1 vers le bord
+	var falaise := clampf(_bruit_falaise.get_noise_2d(x, z) * 1.6 + 0.5, 0.0, 1.0)  # 0 = plage, 1 = falaise
+	var debut := lerpf(0.30, 0.64, falaise)      # où la terre commence à descendre vers la mer
+	var fin := lerpf(1.0, 0.74, falaise)         # où elle atteint le fond : proche = pente raide
+	var bord := 1.0 - smoothstep(debut, fin, distance)                # 1 dans les terres, 0 en mer
+	var n := _bruit.get_noise_2d(x, z) * 0.5 + 0.5                    # collines, entre 0 et 1
+	var collines := 26.0 + n * n * hauteur_max                        # hauteur des terres
+	var roches := (_bruit_roches.get_noise_2d(x, z) * 0.5 + 0.5) * 10.0  # arêtes jusqu'à 10 m
+	roches *= smoothstep(8.0, 45.0, collines)                         # seulement sur les hauteurs
+	return -22.0 + bord * (collines + roches)                         # fond marin à -22 m
+
+
+## Cherche la plage la plus douce : renvoie [position de départ, direction vers la mer].
+func point_de_depart() -> Array:
+	var meilleure_pente := INF                      # pente la plus faible trouvée
+	var depart := Vector3.ZERO                      # position retenue
+	var vers_mer := Vector2(1.0, 0.0)               # direction retenue
+	for i in 24:                                    # essaie 24 directions autour de l'île
+		var angle := TAU * i / 24.0
+		var d := Vector2(cos(angle), sin(angle))    # direction à tester
+		var r := taille * 0.5                       # part du bord de la zone
+		while r > 0.0 and hauteur_a(d.x * r, d.y * r) < 1.5:
+			r -= 1.0                                # avance vers le centre tant qu'on est dans l'eau
+		var pente := hauteur_a(d.x * (r - 12.0), d.y * (r - 12.0)) - hauteur_a(d.x * r, d.y * r)
+		if pente < meilleure_pente:                 # plage plus douce que les précédentes
+			meilleure_pente = pente
+			var x := d.x * (r - 5.0)                # cinq mètres au-dessus de l'eau
+			var z := d.y * (r - 5.0)
+			depart = Vector3(x, hauteur_a(x, z) + 1.0, z)
+			vers_mer = d
+	return [depart, vers_mer]
 
 
 func _construire() -> void:
 	var pas := taille / float(resolution - 1)  # distance entre deux points voisins
 	var demi := taille * 0.5                   # le terrain est centré sur 0
-	var hauteurs := PackedFloat32Array()       # tableau de toutes les hauteurs, calculées une fois
-	hauteurs.resize(resolution * resolution)   # une case par point
-	for iz in resolution:                      # pour chaque ligne
-		for ix in resolution:                  # pour chaque colonne
-			hauteurs[iz * resolution + ix] = hauteur_a(-demi + ix * pas, -demi + iz * pas)
-
 	var st := SurfaceTool.new()                # outil de Godot pour assembler un maillage
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)         # le maillage sera fait de triangles
-	for iz in resolution:
-		for ix in resolution:
-			var h := hauteurs[iz * resolution + ix]                     # hauteur de ce point
-			var pente := _pente(hauteurs, ix, iz, pas)                  # raideur du terrain ici
-			st.set_color(_couleur(h, pente))                            # couleur selon hauteur et pente
-			st.set_uv(Vector2(ix, iz) / float(resolution - 1))          # coordonnée pour une future texture
-			st.add_vertex(Vector3(-demi + ix * pas, h, -demi + iz * pas))  # ajoute le point
+	for iz in resolution:                      # pour chaque ligne
+		for ix in resolution:                  # pour chaque colonne
+			var x := -demi + ix * pas
+			var z := -demi + iz * pas
+			st.set_uv(Vector2(ix, iz) / float(resolution - 1))  # coordonnée pour une future texture
+			st.add_vertex(Vector3(x, hauteur_a(x, z), z))       # ajoute le point
 	for iz in resolution - 1:                  # relie les points en carrés de deux triangles
 		for ix in resolution - 1:
 			var a := iz * resolution + ix      # coin haut gauche
@@ -65,11 +100,9 @@ func _construire() -> void:
 	st.generate_normals()                      # calcule l'orientation de chaque point pour l'éclairage
 	var maillage := st.commit()                # produit le maillage final
 
-	var materiau := StandardMaterial3D.new()   # matière du sol
-	materiau.vertex_color_use_as_albedo = true # la couleur vient des points (sable, herbe, roche)
-	materiau.vertex_color_is_srgb = true       # les couleurs choisies plus bas sont des couleurs d'écran
-	materiau.roughness = 0.95                  # sol mat, presque pas de reflet
-	maillage.surface_set_material(0, materiau) # applique la matière
+	if materiau == null:                       # sécurité si la scène n'a pas de matière
+		materiau = StandardMaterial3D.new()
+	maillage.surface_set_material(0, materiau) # applique la matière du sol
 
 	var affichage := MeshInstance3D.new()      # nœud qui affiche le maillage
 	affichage.mesh = maillage
@@ -78,27 +111,3 @@ func _construire() -> void:
 	var collision := CollisionShape3D.new()    # nœud qui rend le sol solide
 	collision.shape = maillage.create_trimesh_shape()  # forme de collision identique au relief
 	add_child(collision)
-
-
-# Raideur du terrain (0 = plat, 1 = pente à 45°), à partir des hauteurs voisines.
-func _pente(h: PackedFloat32Array, ix: int, iz: int, pas: float) -> float:
-	var r := resolution
-	var g := h[iz * r + mini(ix + 1, r - 1)] - h[iz * r + maxi(ix - 1, 0)]          # écart gauche-droite
-	var v := h[mini(iz + 1, r - 1) * r + ix] - h[maxi(iz - 1, 0) * r + ix]          # écart avant-arrière
-	return Vector2(g, v).length() / (2.0 * pas)                                     # pente moyenne
-
-
-# Couleur du sol : sable au bord de l'eau, herbe sur le plat, roche en pente ou en altitude.
-func _couleur(h: float, pente: float) -> Color:
-	var sable := Color(0.78, 0.71, 0.52)       # sable clair
-	var sable_mouille := Color(0.46, 0.42, 0.32)  # sable sous l'eau
-	var herbe := Color(0.30, 0.45, 0.18)       # herbe
-	var herbe_sombre := Color(0.20, 0.30, 0.13)  # herbe en pente
-	var roche := Color(0.43, 0.41, 0.38)       # roche
-	if h < 0.0:                                # sous la mer
-		return sable_mouille.lerp(sable, clampf((h + 4.0) / 4.0, 0.0, 1.0))
-	var c := herbe.lerp(herbe_sombre, clampf(pente, 0.0, 1.0))      # herbe plus sombre dans les pentes
-	c = sable.lerp(c, smoothstep(1.0, 3.0, h))                     # plage entre 1 et 3 m d'altitude
-	c = c.lerp(roche, smoothstep(0.7, 1.1, pente))                 # roche dans les fortes pentes
-	c = c.lerp(roche, smoothstep(70.0, 95.0, h))                   # roche au sommet
-	return c
