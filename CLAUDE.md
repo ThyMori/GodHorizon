@@ -24,4 +24,6 @@ Essai de Godot 4 pour comparer avec ThyHorizon (Three.js) : mer, ciel, île, mar
 - Île : `ile.gd` ne fait que la forme (4 bruits : collines, côte, falaises, arêtes) ; les couleurs viennent de `terrain.gdshader` (altitude + pente + textures de bruit déclarées dans la scène).
 - Arbres : un MultiMesh par espèce (tronc = surface 0, feuillage = surface 1), placés une fois au démarrage avec `ile.hauteur_grille` (rapide). Pas de collision.
 - Herbe : grille de touffes (MultiMesh) recentrée sur le joueur par pas de `espacement`. Le shader (`world_vertex_coords`) calcule la position réelle à partir du numéro de case dans le monde (pas de l'instance), lit le sol dans `ile.carte_hauteur` (image FORMAT_RF, `texelFetch`) et cache les touffes hors des zones vertes. Les règles sable/roche doivent rester alignées avec `terrain.gdshader`.
+- Budget de performance accepté par Thierry : moyenne 50-55 i/s, creux à 35-40 i/s sur son portable.
+- Cible visuelle : Road to Vostok (réaliste, désaturé, brumeux). Effets actifs : AgX, SSAO, brume volumétrique, ombres douces (`light_angular_distance`).
 - Le dossier `.godot/` est un cache : jamais dans le dépôt.

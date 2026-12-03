@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.4.0] - 2026-12-03
+
+- Ambiance vers Road to Vostok : soleil bas et chaud, ombres douces, occlusion ambiante, brume volumétrique, étalonnage désaturé (AgX).
+
 ## [0.3.0] - 2026-12-03
 
 - Arbres en bosquets (feuillus et sapins, au vent) et herbe autour du joueur, sur les zones vertes, au vent.

@@ -73,11 +73,18 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - Herbe autour du joueur (environ 28 m), seulement sur les zones vertes, avec des plaques sèches et une ondulation au vent. Au-delà, le sol vert prend le relais.
 - On traverse encore les arbres (pas de collision pour l'instant).
 
+### 0.4.0 : ambiance (vers Road to Vostok)
+- Lumière : soleil plus bas et plus chaud, ombres douces, occlusion ambiante (les creux et les pieds des arbres s'assombrissent).
+- Atmosphère : brume volumétrique (le soleil éclaire l'air), brume lointaine plus présente, ciel moins saturé.
+- Étalonnage : moins de saturation, un peu plus de contraste, rendu des tons « AgX » plus naturel.
+- Objectif d'i/s accepté : moyenne 50-55, creux à 35-40.
+
 ## Dépannage
 
 - **`git pull` refuse car des fichiers sont modifiés** : Godot réécrit parfois des fichiers à l'ouverture (`.tscn`, fichiers `.uid`). Si tu n'as rien modifié toi-même : `git stash` puis `git pull`.
 - **Écran noir ou erreur « Vulkan »** : dans Godot, menu **Projet > Paramètres du projet > Rendu > Moteur de rendu**, choisis **gl_compatibility**, redémarre l'éditeur, et dis-le-moi (l'eau devra alors être adaptée).
 - **Le jeu rame depuis la 0.3.0** : dans l'éditeur, clique sur le nœud **Herbe**, puis dans l'inspecteur à droite baisse **Nombre Cote** de 120 à 80. Dis-moi si ça suffit.
+- **Le jeu rame depuis la 0.4.0** : la brume volumétrique est l'effet le plus coûteux. Dans l'éditeur : nœud **Ambiance**, puis dans l'inspecteur **Environment > Volumetric Fog**, décoche **Enabled**, et dis-moi combien d'i/s tu gagnes.
 - **Le jeu rame** : note les images par seconde affichées en bas à gauche et envoie-les-moi.
 
 ## Feuille de route (si l'essai convainc)

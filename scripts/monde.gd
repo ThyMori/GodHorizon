@@ -3,7 +3,7 @@
 extends Node3D
 
 ## Hauteur du soleil au-dessus de l'horizon, en degrés.
-@export var hauteur_soleil: float = 22.0
+@export var hauteur_soleil: float = 16.0
 ## Direction du soleil (0 = nord), en degrés.
 @export var direction_soleil: float = 120.0
 
