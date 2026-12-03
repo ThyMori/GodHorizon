@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.1.2] - 2026-12-03
+
+- Ciel aux couleurs choisies, houle plus irrégulière (5 vagues, trains de vagues), project.godot au format de Godot pour ne plus bloquer git pull.
+
 ## [0.1.1] - 2026-12-03
 
 - Retouches visuelles : ciel plus bleu, brume légère, mer jusqu'à l'horizon (20 km) avec houle qui s'aplatit au loin, rides naturelles (bruit animé) au lieu de rides régulières, crêtes plus claires.

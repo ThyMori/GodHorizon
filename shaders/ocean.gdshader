@@ -17,9 +17,14 @@ uniform float profondeur_transparence = 7.0;
 // Épaisseur d'eau (en mètres) sur laquelle l'écume apparaît au rivage.
 uniform float largeur_ecume = 0.9;
 // Chaque vague : direction x, direction z, raideur (0 à 1), longueur d'onde en mètres.
-uniform vec4 vague_a = vec4(1.0, 0.3, 0.18, 70.0);
-uniform vec4 vague_b = vec4(0.5, 1.0, 0.15, 38.0);
-uniform vec4 vague_c = vec4(-0.6, 0.7, 0.12, 21.0);
+// Longueurs choisies sans rapport simple entre elles, pour que le motif ne se répète pas.
+uniform vec4 vague_a = vec4(1.0, 0.3, 0.13, 63.0);
+uniform vec4 vague_b = vec4(0.55, 1.0, 0.11, 37.3);
+uniform vec4 vague_c = vec4(-0.6, 0.75, 0.09, 23.7);
+uniform vec4 vague_d = vec4(-0.95, 0.15, 0.06, 29.1);
+uniform vec4 vague_e = vec4(0.9, -0.45, 0.07, 17.9);
+// Taille des « trains de vagues » : zones où la houle est plus forte, d'autres plus calmes.
+uniform float taille_trains = 180.0;
 // Force des petites rides de surface (0 = eau lisse).
 uniform float force_rides = 0.35;
 // Taille des rides : 0,08 = le motif se répète tous les 12,5 m.
@@ -40,6 +45,17 @@ varying vec3 position_monde;
 varying vec3 normale_monde;
 // Hauteur de la vague à cet endroit (pour éclaircir les crêtes).
 varying float hauteur_vague;
+
+// Variation lente de la force d'une vague selon l'endroit et le temps (entre 0,5 et 1,3).
+float train(vec2 p, vec2 dir, float decalage) {
+	float f = dot(p, normalize(dir)) / taille_trains + TIME * 0.04 + decalage; // phase lente du train
+	return 0.9 + 0.4 * sin(f) * sin(f * 0.61 + decalage * 2.3);                // deux ondes lentes mêlées
+}
+
+// Recopie une vague en multipliant sa raideur (pour l'affaiblir ou la renforcer).
+vec4 raideur_x(vec4 vague, float m) {
+	return vec4(vague.xy, vague.z * m, vague.w);
+}
 
 // Calcule le déplacement d'un point par une vague de Gerstner,
 // et cumule les deux directions de la pente pour en déduire la normale.
@@ -65,9 +81,12 @@ void vertex() {
 	float d = distance(p.xz, CAMERA_POSITION_WORLD.xz); // distance horizontale à la caméra
 	// 1 près de la caméra, 0 au loin : la houle s'aplatit avec la distance (bord invisible).
 	float att = 1.0 - smoothstep(distance_fondu_vagues * 0.4, distance_fondu_vagues, d);
-	vec3 dep = gerstner(vec4(vague_a.xy, vague_a.z * att, vague_a.w), p.xz, t, b); // grande houle
-	dep += gerstner(vec4(vague_b.xy, vague_b.z * att, vague_b.w), p.xz, t, b);     // houle croisée
-	dep += gerstner(vec4(vague_c.xy, vague_c.z * att, vague_c.w), p.xz, t, b);     // petites vagues
+	// Chaque vague est affaiblie au loin (att) et varie d'un endroit à l'autre (train).
+	vec3 dep = gerstner(raideur_x(vague_a, att * train(p.xz, vec2(0.3, -1.0), 0.0)), p.xz, t, b); // grande houle
+	dep += gerstner(raideur_x(vague_b, att * train(p.xz, vec2(1.0, 0.2), 1.7)), p.xz, t, b);      // houle croisée
+	dep += gerstner(raideur_x(vague_c, att * train(p.xz, vec2(-0.7, 0.7), 3.1)), p.xz, t, b);     // vagues moyennes
+	dep += gerstner(raideur_x(vague_d, att * train(p.xz, vec2(0.6, 0.8), 4.4)), p.xz, t, b);      // vagues de travers
+	dep += gerstner(raideur_x(vague_e, att * train(p.xz, vec2(-0.2, 1.0), 5.9)), p.xz, t, b);     // clapot
 	VERTEX += dep;                                   // déplace le sommet (l'océan n'est jamais tourné)
 	normale_monde = normalize(cross(b, t));          // normale = perpendiculaire aux deux pentes
 	NORMAL = normale_monde;                          // normale utilisée par l'éclairage

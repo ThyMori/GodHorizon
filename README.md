@@ -53,6 +53,11 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - Rides tirées d'un bruit animé (deux couches qui dérivent) : plus de motif répétitif.
 - Crêtes des vagues plus claires au large.
 
+### 0.1.2 : ciel et houle
+- Ciel aux couleurs choisies : bleu en haut, clair à l'horizon.
+- Houle de cinq vagues aux longueurs sans rapport simple, avec des « trains de vagues » : des zones plus fortes et d'autres plus calmes, qui se déplacent.
+- `project.godot` au format de Godot : il ne bloque plus `git pull`.
+
 ## Dépannage
 
 - **`git pull` refuse car des fichiers sont modifiés** : Godot réécrit parfois des fichiers à l'ouverture (`.tscn`, fichiers `.uid`). Si tu n'as rien modifié toi-même : `git stash` puis `git pull`.

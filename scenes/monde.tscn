@@ -6,9 +6,14 @@
 [ext_resource type="Script" path="res://scripts/interface.gd" id="4_interface"]
 [ext_resource type="Shader" path="res://shaders/ocean.gdshader" id="5_ocean"]
 
-[sub_resource type="PhysicalSkyMaterial" id="Ciel_materiau"]
-turbidity = 3.5
-ground_color = Color(0.05, 0.12, 0.18, 1)
+[sub_resource type="ProceduralSkyMaterial" id="Ciel_materiau"]
+sky_top_color = Color(0.2, 0.42, 0.75, 1)
+sky_horizon_color = Color(0.72, 0.78, 0.84, 1)
+sky_curve = 0.12
+ground_bottom_color = Color(0.04, 0.1, 0.16, 1)
+ground_horizon_color = Color(0.62, 0.7, 0.78, 1)
+sun_angle_max = 25.0
+sun_curve = 0.12
 
 [sub_resource type="Sky" id="Ciel"]
 sky_material = SubResource("Ciel_materiau")
@@ -23,7 +28,7 @@ tonemap_exposure = 1.15
 glow_enabled = true
 glow_bloom = 0.05
 fog_enabled = true
-fog_light_color = Color(0.72, 0.8, 0.9, 1)
+fog_light_color = Color(0.72, 0.78, 0.84, 1)
 fog_density = 0.00015
 fog_aerial_perspective = 0.6
 fog_sky_affect = 0.0
