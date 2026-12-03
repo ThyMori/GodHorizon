@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.5.1] - 2026-12-03
+
+- Retouches : ciel couvert sans étoiles ni soleil, aube grise, nuit moins noire, lever du soleil plus juste, herbe plus claire et fournie sans brins noirs.
+
 ## [0.5.0] - 2026-12-03
 
 - Météo et soleil réels : soleil à sa vraie place à Lannion (touche H pour tester l'heure), nuit étoilée, nuages, pluie, neige, brouillard, vent et houle réels via Open-Meteo, ligne météo à l'écran.

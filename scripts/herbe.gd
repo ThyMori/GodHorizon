@@ -3,12 +3,12 @@
 # par shaders/herbe.gdshader : le script ne fait que fabriquer la grille.
 extends MultiMeshInstance3D
 
-## Nombre de touffes par côté de la grille (120 × 120 = 14 400 touffes).
+## Nombre de touffes par côté de la grille (120 × 120 = 14 400 touffes, sur environ 50 m).
 @export var nombre_cote: int = 120
 ## Écart entre deux touffes, en mètres (doit être le même que dans le shader).
-@export var espacement: float = 0.5
+@export var espacement: float = 0.42
 ## Nombre de brins par touffe.
-@export var brins: int = 4
+@export var brins: int = 7
 
 
 ## Prépare la grille et donne au shader la carte des hauteurs de l'île.
@@ -46,9 +46,9 @@ func _touffe() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in brins:
-		var pied := Vector3(hasard.randf_range(-0.15, 0.15), 0.0, hasard.randf_range(-0.15, 0.15))
+		var pied := Vector3(hasard.randf_range(-0.2, 0.2), 0.0, hasard.randf_range(-0.2, 0.2))
 		var angle := hasard.randf() * TAU          # orientation du brin
-		var cote := Vector3(cos(angle), 0.0, sin(angle)) * 0.035  # demi-largeur du brin
+		var cote := Vector3(cos(angle), 0.0, sin(angle)) * 0.05  # demi-largeur du brin
 		var penche := Vector3(sin(angle), 0.0, -cos(angle)) * hasard.randf_range(0.05, 0.2)  # inclinaison
 		var h := hasard.randf_range(0.35, 0.6)     # hauteur du brin
 		var milieu := pied + Vector3(0.0, h * 0.5, 0.0) + penche * 0.4

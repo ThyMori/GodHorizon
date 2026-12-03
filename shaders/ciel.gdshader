@@ -28,7 +28,8 @@ void sky() {
 		cote_soleil = max(dot(d, LIGHT0_DIRECTION), 0.0);
 		float disque = smoothstep(0.99994, 0.99997, cote_soleil);              // disque d'environ 0,5°
 		float halo = pow(cote_soleil, 300.0) * 0.8 + pow(cote_soleil, 10.0) * 0.12;  // lueur autour
-		ciel += LIGHT0_COLOR * LIGHT0_ENERGY * (disque * 15.0 + halo) * (1.0 - couverture * 0.85);
+		float voile = pow(1.0 - couverture, 2.0);      // ciel couvert : soleil invisible
+		ciel += LIGHT0_COLOR * LIGHT0_ENERGY * (disque * 15.0 + halo) * voile;
 	}
 
 	float densite = 0.0;                                 // épaisseur du nuage dans cette direction
@@ -37,7 +38,7 @@ void sky() {
 		float n = texture(bruit_nuages, uv).r * 0.65 + texture(bruit_nuages, uv * 2.7 + 0.31).r * 0.35;
 		float seuil = 1.0 - couverture;                  // plus la couverture est forte, plus il y a de nuages
 		densite = smoothstep(seuil - 0.2, seuil + 0.2, n) * smoothstep(0.0, 0.12, h);
-		densite = max(densite, couverture * couverture * 0.9 * smoothstep(0.0, 0.12, h)); // ciel couvert : voile uni
+		densite = max(densite, smoothstep(0.6, 0.95, couverture) * smoothstep(0.0, 0.12, h)); // ciel couvert : voile uni
 		vec3 nuage = couleur_nuages * mix(0.85, 1.2, cote_soleil) * mix(1.0, 0.6, couverture); // plus sombre si couvert
 		ciel = mix(ciel, nuage, densite);
 	}
@@ -46,7 +47,7 @@ void sky() {
 		vec3 case_ciel = floor(d * 700.0);               // le ciel découpé en petites cases
 		float r = hasard(case_ciel);                     // une étoile dans une case sur 700 environ
 		float etoile = step(0.9986, r) * (0.4 + 0.6 * hasard(case_ciel + 1.0));
-		ciel += vec3(etoile) * etoiles * (1.0 - densite) * smoothstep(0.0, 0.2, h);
+		ciel += vec3(etoile) * etoiles * pow(1.0 - densite, 3.0) * smoothstep(0.0, 0.2, h); // cachées par les nuages
 	}
 	COLOR = ciel;
 }

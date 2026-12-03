@@ -51,29 +51,31 @@ func _process(delta: float) -> void:
 	# 3. Couleurs : celles du beau temps, grisées par les nuages.
 	var c: Dictionary = ASTRO.couleurs_ciel(hauteur)
 	var jour := smoothstep(-12.0, 6.0, hauteur)                        # 0 = nuit noire, 1 = jour
-	var gris := Color(0.58, 0.6, 0.63) * lerpf(0.05, 1.0, jour)        # gris d'un ciel couvert à cette heure
-	var zenith: Color = (c["zenith"] as Color).lerp(gris * 0.9, _nuages * 0.85)
-	var horizon: Color = (c["horizon"] as Color).lerp(gris, _nuages * 0.75)
+	# Gris d'un ciel couvert à cette heure (la nuit, un gris-bleu sombre mais pas noir).
+	var gris := Color(0.58, 0.6, 0.63).lerp(Color(0.09, 0.1, 0.14), 1.0 - jour) * lerpf(0.35, 1.0, jour)
+	var zenith: Color = (c["zenith"] as Color).lerp(gris * 0.9, _nuages * 0.9)
+	var horizon: Color = (c["horizon"] as Color).lerp(gris, _nuages * 0.9)  # couvert : l'aube reste grise, à peine teintée
 	_ciel.set_shader_parameter("couleur_zenith", zenith)
 	_ciel.set_shader_parameter("couleur_horizon", horizon)
 	_ciel.set_shader_parameter("couverture", _nuages)
-	var teinte_nuages := Color(1, 1, 1).lerp(c["soleil"], 0.5 * (1.0 - smoothstep(0.0, 15.0, hauteur)))  # nuages dorés au couchant
-	_ciel.set_shader_parameter("couleur_nuages", teinte_nuages * lerpf(0.04, 1.0, jour))
+	var dore := 0.5 * (1.0 - smoothstep(0.0, 15.0, hauteur)) * (1.0 - _nuages * 0.8)  # nuages dorés au couchant, si le ciel est ouvert
+	var teinte_nuages := Color(1, 1, 1).lerp(c["soleil"], dore)
+	_ciel.set_shader_parameter("couleur_nuages", teinte_nuages * lerpf(0.12, 1.0, jour))
 	_ciel.set_shader_parameter("etoiles", (1.0 - smoothstep(-14.0, -4.0, hauteur)) * (1.0 - _nuages))
 	_decalage_nuages += _vent * delta * 0.00004                        # les nuages dérivent avec le vent
 	_ciel.set_shader_parameter("decalage_nuages", _decalage_nuages)
 
 	# 4. Lumières : soleil voilé par les nuages, faible clair de lune la nuit.
-	_soleil.light_color = c["soleil"]
+	_soleil.light_color = (c["soleil"] as Color).lerp(Color(0.85, 0.87, 0.9), _nuages * 0.8)  # couvert : lumière grise
 	_soleil.light_energy = c["intensite"] / 3.5 * 1.5 * (1.0 - 0.75 * _nuages)
 	_soleil.shadow_enabled = hauteur > -2.0                            # pas d'ombres du soleil la nuit
-	_lune.light_energy = 0.1 * (1.0 - jour) * (1.0 - 0.6 * _nuages)
+	_lune.light_energy = 0.22 * (1.0 - jour) * (1.0 - 0.5 * _nuages)   # assez pour deviner le paysage
 
 	# 5. Brume : plus dense par temps couvert, pluie ou brouillard ; couleur de l'horizon.
 	_env.fog_light_color = horizon
 	_env.fog_density = 0.0004 + _nuages * 0.0006 + _pluie * 0.002 + _brouillard * 0.012
 	_env.volumetric_fog_density = 0.006 + _pluie * 0.01 + _brouillard * 0.04
-	_env.tonemap_exposure = lerpf(2.2, 1.25, jour)                     # l'œil s'habitue un peu à la nuit
+	_env.tonemap_exposure = lerpf(2.6, 1.25, jour)                     # l'œil s'habitue un peu à la nuit
 
 	# 6. Vent : herbe, arbres, rides de l'eau, mer du vent.
 	var force := _vent.length()                                        # vitesse en m/s

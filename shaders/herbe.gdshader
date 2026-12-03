@@ -12,8 +12,8 @@ uniform float espacement = 0.5;            // écart entre deux touffes
 uniform float rayon = 28.0;                // distance au-delà de laquelle l'herbe disparaît
 uniform float hauteur_plage = 2.5;         // comme le shader du sol : pas d'herbe sur le sable
 uniform float altitude_max = 75.0;         // pas d'herbe sur les sommets rocheux
-uniform vec3 couleur_base : source_color = vec3(0.10, 0.19, 0.05);   // pied des brins, à l'ombre
-uniform vec3 couleur_pointe : source_color = vec3(0.40, 0.53, 0.17); // pointe des brins
+uniform vec3 couleur_base : source_color = vec3(0.17, 0.27, 0.08);   // pied des brins, proche du sol
+uniform vec3 couleur_pointe : source_color = vec3(0.42, 0.55, 0.18); // pointe des brins
 uniform vec3 couleur_seche : source_color = vec3(0.56, 0.53, 0.26);  // pointes sèches, par plaques
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;       // même bruit que le sol
 uniform float force_vent = 1.0;                  // 1 = vent moyen (6 m/s), envoyé par ambiance.gd
@@ -81,7 +81,7 @@ void vertex() {
 	local.xz += normalize(direction_vent) * (0.6 + 0.4 * vent) * 0.12 * force_vent * souplesse;
 
 	VERTEX = vec3(base.x, sol, base.y) + local;                   // position finale du sommet
-	NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.7));    // éclairée comme un tapis, plus douce
+	NORMAL = vec3(0.0, 1.0, 0.0);                                 // éclairée comme le sol : pas de brins noirs à contre-jour
 	hauteur_brin = UV.y;
 	seche = smoothstep(0.35, 0.7, g_large);
 }
@@ -89,6 +89,9 @@ void vertex() {
 void fragment() {
 	vec3 pointe = mix(couleur_pointe, couleur_seche, seche);      // pointes vertes ou sèches
 	ALBEDO = mix(couleur_base, pointe, hauteur_brin);             // foncé au pied, clair en haut
+	// Normale vers le ciel des deux côtés du brin : sinon Godot retourne la normale
+	// de la face arrière, qui devient noire (cause des brins sombres de la 0.5.0).
+	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	ROUGHNESS = 0.9;
 	BACKLIGHT = vec3(0.25, 0.3, 0.1);                             // le soleil traverse les brins
 }

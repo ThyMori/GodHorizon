@@ -15,9 +15,16 @@ static func heure_et_jour(unix: float, longitude: float) -> Dictionary:
 	var jour := int(floor((unix - debut_annee) / 86400.0)) + 1             # jour de l'année, 1 = 1er janvier
 	var heure_utc := fmod(unix, 86400.0) / 3600.0                          # heure UTC avec décimales
 	var solaire := heure_utc + longitude / 15.0                            # 15° de longitude = 1 heure
+	solaire += equation_du_temps(jour) / 60.0                              # avance ou retard du soleil selon la saison
 	jour += int(floor(solaire / 24.0))                                     # peut basculer sur la veille ou le lendemain
 	jour = ((jour - 1) % 365 + 365) % 365 + 1                              # ramené entre 1 et 365
 	return {"heures": fposmod(solaire, 24.0), "jour": jour}
+
+
+## Équation du temps (minutes) : le soleil avance ou retarde jusqu'à 16 minutes sur l'horloge selon la saison.
+static func equation_du_temps(jour: int) -> float:
+	var b := TAU * (jour - 81) / 364.0
+	return 9.87 * sin(2.0 * b) - 7.53 * cos(b) - 1.5 * sin(b)
 
 
 ## Déclinaison du soleil (degrés) : sa hauteur par rapport à l'équateur céleste selon la saison.

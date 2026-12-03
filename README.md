@@ -93,6 +93,12 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - Sans réseau, une météo simulée par défaut s'applique (signalée à l'écran).
 - Ligne météo en bas à gauche : heure, température, vent, nuages, pluie, houle.
 
+### 0.5.1 : retouches météo et herbe
+- Ciel couvert : plus d'étoiles ni de soleil visibles à travers, aube grise à peine teintée au lieu de brune.
+- Nuit moins noire : clair de lune et ciel nocturne un peu plus lumineux.
+- Lever et coucher du soleil plus justes (équation du temps : environ 10 minutes d'écart en décembre).
+- Herbe plus claire et plus fournie (7 brins par touffe), sans brins noirs vus de dos.
+
 ## Dépannage
 
 - **`git pull` refuse car des fichiers sont modifiés** : Godot réécrit parfois des fichiers à l'ouverture (`.tscn`, fichiers `.uid`). Si tu n'as rien modifié toi-même : `git stash` puis `git pull`.
