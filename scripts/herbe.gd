@@ -11,8 +11,9 @@ extends MultiMeshInstance3D
 @export var brins: int = 7
 
 
-## Prépare la grille et donne au shader la carte des hauteurs de l'île.
-func preparer(ile) -> void:
+## Prépare la grille de touffes (appelé une fois au démarrage). L'herbe reste cachée
+## tant que le terrain n'a pas fourni sa carte des hauteurs (regler_carte).
+func preparer() -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D   # positions en 3D
 	mm.mesh = _touffe()                            # forme d'une touffe
@@ -23,15 +24,24 @@ func preparer(ile) -> void:
 			var pos := Vector3((ix - milieu) * espacement, 0.0, (iz - milieu) * espacement)
 			mm.set_instance_transform(iz * nombre_cote + ix, Transform3D(Basis(), pos))
 	multimesh = mm
-	# Boîte englobante large : sinon Godot croit l'herbe au niveau 0 et la cache en regardant en l'air.
-	custom_aabb = AABB(Vector3(-40.0, -30.0, -40.0), Vector3(80.0, 180.0, 80.0))
+	# Boîte englobante large : sinon Godot croit l'herbe au niveau 0 et la cache en regardant ailleurs.
+	custom_aabb = AABB(Vector3(-40.0, -100.0, -40.0), Vector3(80.0, 1200.0, 80.0))
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # pas d'ombre : trop coûteux
 	var m := material_override as ShaderMaterial   # matière réglée dans la scène
-	m.set_shader_parameter("carte_hauteur", ile.carte_hauteur)
-	m.set_shader_parameter("taille_terrain", ile.taille)
-	m.set_shader_parameter("resolution_terrain", ile.resolution)
 	m.set_shader_parameter("espacement", espacement)
 	m.set_shader_parameter("rayon", nombre_cote * espacement * 0.5 - 2.0)  # juste avant le bord de la grille
+	m.set_shader_parameter("carte_prete", false)
+
+
+## Reçoit du terrain la carte des hauteurs autour du joueur : image, coin nord-ouest (x, z),
+## mètres entre deux points, points par côté.
+func regler_carte(carte: Texture2D, origine: Vector2, pas: float, cote: int) -> void:
+	var m := material_override as ShaderMaterial
+	m.set_shader_parameter("carte_hauteur", carte)
+	m.set_shader_parameter("origine_carte", origine)
+	m.set_shader_parameter("pas_carte", pas)
+	m.set_shader_parameter("cote_carte", cote)
+	m.set_shader_parameter("carte_prete", true)
 
 
 ## Recentre la grille sur le joueur, par sauts d'une case pour que l'herbe ne glisse pas.

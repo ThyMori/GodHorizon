@@ -1,7 +1,8 @@
-[gd_scene load_steps=32 format=3]
+[gd_scene load_steps=34 format=3]
 
 [ext_resource type="Script" path="res://scripts/monde.gd" id="1_monde"]
-[ext_resource type="Script" path="res://scripts/ile.gd" id="2_ile"]
+[ext_resource type="Script" path="res://scripts/terrain.gd" id="2_terrain"]
+[ext_resource type="Script" path="res://scripts/tuiles.gd" id="15_tuiles"]
 [ext_resource type="Script" path="res://scripts/joueur.gd" id="3_joueur"]
 [ext_resource type="Script" path="res://scripts/interface.gd" id="4_interface"]
 [ext_resource type="Shader" path="res://shaders/ocean.gdshader" id="5_ocean"]
@@ -117,6 +118,15 @@ render_priority = 0
 shader = ExtResource("6_terrain")
 shader_parameter/grain = SubResource("Grain")
 shader_parameter/relief_fin = SubResource("Relief_fin")
+shader_parameter/altitude_roche = 600.0
+
+[sub_resource type="ShaderMaterial" id="Terrain_lointain_materiau"]
+render_priority = 0
+shader = ExtResource("6_terrain")
+shader_parameter/grain = SubResource("Grain")
+shader_parameter/relief_fin = SubResource("Relief_fin")
+shader_parameter/altitude_roche = 600.0
+shader_parameter/rayon_trou = 2000.0
 
 [sub_resource type="ShaderMaterial" id="Herbe_materiau"]
 render_priority = 0
@@ -164,9 +174,13 @@ mesh = SubResource("Ocean_maillage")
 cast_shadow = 0
 mesh = SubResource("Ocean_lointain_maillage")
 
-[node name="Ile" type="StaticBody3D" parent="."]
-script = ExtResource("2_ile")
+[node name="Tuiles" type="Node" parent="."]
+script = ExtResource("15_tuiles")
+
+[node name="Terrain" type="Node3D" parent="."]
+script = ExtResource("2_terrain")
 materiau = SubResource("Terrain_materiau")
+materiau_lointain = SubResource("Terrain_lointain_materiau")
 
 [node name="Arbres" type="Node3D" parent="."]
 script = ExtResource("7_arbres")

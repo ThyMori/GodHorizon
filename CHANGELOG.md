@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.6.0] - 2026-12-03
+
+- Monde réel autour de Lannion : relief réel téléchargé (Terrain Tiles AWS, environ 12 m près du joueur), terrain par morceaux, horizon lointain, relief de secours hors ligne, position affichée.
+
 ## [0.5.1] - 2026-12-03
 
 - Retouches : ciel couvert sans étoiles ni soleil, aube grise, nuit moins noire, lever du soleil plus juste, herbe plus claire et fournie sans brins noirs.

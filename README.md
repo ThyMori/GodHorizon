@@ -34,7 +34,6 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `project.godot` | réglages du projet et numéro de version |
 | `scenes/monde.tscn` | la scène : ciel, soleil, océan, île, joueur, interface |
 | `scripts/monde.gd` | soleil, position de départ, océan qui suit le joueur, F11 |
-| `scripts/ile.gd` | génération de l'île (relief, collision, point de départ) |
 | `scripts/joueur.gd` | déplacements et regard du joueur |
 | `scripts/interface.gd` | aide des touches, version et images par seconde |
 | `shaders/ocean.gdshader` | rendu de l'eau (vagues, transparence, écume) |
@@ -49,6 +48,11 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `scripts/ambiance.gd` | applique soleil et météo à toute la scène |
 | `scripts/precipitations.gd` | pluie et neige autour du joueur |
 | `shaders/ciel.gdshader` | ciel : dégradé, soleil, nuages, étoiles |
+| `scripts/tuiles.gd` | téléchargement et cache des tuiles d'altitude réelles |
+| `scripts/terrain_reel.gd` | altitude en un point (tuiles réelles, sinon relief de secours) |
+| `scripts/relief.gd` | lecture du relief mondial de secours |
+| `scripts/terrain.gd` | terrain par morceaux autour du joueur, horizon, arbres |
+| `outils/convertir_relief.py` | conversion du relief de ThyHorizon pour Godot |
 | `scripts/bump-version.mjs` | incrémente la version (project.godot + CHANGELOG) |
 
 ## Fonctions
@@ -99,6 +103,19 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - Lever et coucher du soleil plus justes (équation du temps : environ 10 minutes d'écart en décembre).
 - Herbe plus claire et plus fournie (7 brins par touffe), sans brins noirs vus de dos.
 
+### 0.6.0 : monde réel autour de Lannion
+- Le terrain n'est plus une île inventée : c'est le vrai relief autour de Lannion, téléchargé pendant le jeu depuis les « Terrain Tiles » d'AWS (gratuites, sans compte). Environ 12 m entre deux points près du joueur, 100 m pour l'horizon. Seules de petites bosses de 1,5 m sont inventées.
+- Les tuiles sont gardées sur le disque (`%APPDATA%\Godot\app_userdata\GodHorizon\tuiles`) : une zone déjà visitée remarche hors ligne.
+- Sans réseau et sans tuile en cache : relief de secours (grille mondiale de 18 km, reprise de ThyHorizon) avec un détail inventé.
+- Terrain chargé par morceaux de 256 m jusqu'à environ 2 km, plus fin près du joueur ; nappe lointaine de 24 km pour l'horizon.
+- Départ au centre de Lannion, regard vers le nord. Position (latitude, longitude) affichée en bas à gauche.
+- Arbres plantés morceau par morceau jusqu'à environ 900 m ; herbe posée sur le relief réel.
+
+## Données
+- `donnees/relief.bin` : relief mondial de secours (ETOPO, NOAA, domaine public), voir `donnees/RELIEF-LICENCE.txt`.
+- Tuiles d'altitude : Terrain Tiles sur AWS (SRTM, GMTED, ETOPO1, EU-DEM…), téléchargées pendant le jeu.
+- Météo : Open-Meteo (CC BY 4.0).
+
 ## Dépannage
 
 - **`git pull` refuse car des fichiers sont modifiés** : Godot réécrit parfois des fichiers à l'ouverture (`.tscn`, fichiers `.uid`). Si tu n'as rien modifié toi-même : `git stash` puis `git pull`.
@@ -106,6 +123,8 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - **Le jeu rame depuis la 0.3.0** : dans l'éditeur, clique sur le nœud **Herbe**, puis dans l'inspecteur à droite baisse **Nombre Cote** de 120 à 80. Dis-moi si ça suffit.
 - **Le jeu rame depuis la 0.4.0** : la brume volumétrique est l'effet le plus coûteux. Dans l'éditeur : nœud **Ambiance**, puis dans l'inspecteur **Environment > Volumetric Fog**, décoche **Enabled**, et dis-moi combien d'i/s tu gagnes.
 - **La ligne météo dit « météo simulée » en permanence** : le jeu n'arrive pas à joindre Open-Meteo (pare-feu, pas d'Internet). Lance le jeu avec `Godot_v4.7.2-stable_win64_console.exe` et envoie-moi les messages de la fenêtre noire.
+- **Le chargement reste bloqué sur « Chargement du relief réel »** : les tuiles n'arrivent pas (pas d'Internet ?). Le relief de secours doit prendre le relais après 20 secondes ; sinon, lance le jeu avec la version `_console.exe` de Godot et envoie-moi les messages.
+- **Petits à-coups en marchant** : c'est la construction des morceaux de terrain (environ 50 ms chacun) et de l'horizon tous les 2 km. Connu, à améliorer.
 - **Le jeu rame** : note les images par seconde affichées en bas à gauche et envoie-les-moi.
 
 ## Feuille de route (si l'essai convainc)

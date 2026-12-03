@@ -5,13 +5,15 @@ shader_type spatial;
 // Positions en coordonnées du monde, brins visibles des deux côtés, pas de reflet brillant.
 render_mode world_vertex_coords, cull_disabled, diffuse_burley, specular_disabled;
 
-uniform sampler2D carte_hauteur : filter_nearest, repeat_disable; // hauteurs de l'île (une valeur par point)
-uniform float taille_terrain = 700.0;      // largeur de l'île en mètres (comme ile.gd)
-uniform int resolution_terrain = 280;      // points par côté (comme ile.gd)
+uniform sampler2D carte_hauteur : filter_nearest, repeat_disable; // hauteurs du sol autour du joueur (terrain.gd)
+uniform vec2 origine_carte = vec2(0.0);    // coin nord-ouest de la carte, en mètres (x, z)
+uniform float pas_carte = 4.0;             // mètres entre deux points de la carte
+uniform int cote_carte = 193;              // points par côté de la carte
+uniform bool carte_prete = false;          // faux tant que le terrain n'a pas fourni sa carte
 uniform float espacement = 0.5;            // écart entre deux touffes
 uniform float rayon = 28.0;                // distance au-delà de laquelle l'herbe disparaît
 uniform float hauteur_plage = 2.5;         // comme le shader du sol : pas d'herbe sur le sable
-uniform float altitude_max = 75.0;         // pas d'herbe sur les sommets rocheux
+uniform float altitude_max = 900.0;        // pas d'herbe en haute montagne
 uniform vec3 couleur_base : source_color = vec3(0.17, 0.27, 0.08);   // pied des brins, proche du sol
 uniform vec3 couleur_pointe : source_color = vec3(0.42, 0.55, 0.18); // pointe des brins
 uniform vec3 couleur_seche : source_color = vec3(0.56, 0.53, 0.26);  // pointes sèches, par plaques
@@ -24,14 +26,13 @@ varying float seche;          // 0 = herbe verte, 1 = herbe sèche
 
 // Lit la hauteur d'un point de la grille de l'île.
 float lire(ivec2 c) {
-	c = clamp(c, ivec2(0), ivec2(resolution_terrain - 1)); // reste dans l'image
+	c = clamp(c, ivec2(0), ivec2(cote_carte - 1)); // reste dans l'image
 	return texelFetch(carte_hauteur, c, 0).r;
 }
 
 // Hauteur du sol à une position du monde, moyennée entre les 4 points voisins.
 float hauteur_sol(vec2 p) {
-	float pas = taille_terrain / float(resolution_terrain - 1);   // écart entre deux points
-	vec2 g = (p + taille_terrain * 0.5) / pas;                    // position dans la grille
+	vec2 g = (p - origine_carte) / pas_carte;                     // position dans la carte
 	vec2 i = floor(g);                                            // point en haut à gauche
 	vec2 f = g - i;                                               // position entre les points (0 à 1)
 	ivec2 c = ivec2(i);
@@ -72,6 +73,7 @@ void vertex() {
 	masque *= 1.0 - smoothstep(0.6, 0.8, pente);                         // pas sur la roche en pente
 	masque *= 1.0 - smoothstep(altitude_max - 10.0, altitude_max, sol);  // pas sur les sommets
 	masque *= 1.0 - smoothstep(rayon * 0.7, rayon, distance(base, CAMERA_POSITION_WORLD.xz)); // s'efface au loin
+	masque *= carte_prete ? 1.0 : 0.0;                                   // cachée tant que le sol n'est pas connu
 
 	float taille_touffe = masque * (0.6 + 0.8 * h4);              // hauteur variable, 0 = touffe cachée
 	local *= taille_touffe;

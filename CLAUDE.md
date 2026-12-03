@@ -1,7 +1,7 @@
 # CLAUDE.md : règles propres à GodHorizon
 
 ## But
-Essai de Godot 4 pour comparer avec ThyHorizon (Three.js) : mer, ciel, île, marcheur à la première personne. Jeu perso, sur ordinateur Windows (portable Intel Iris Xe : rester raisonnable sur le coût du rendu).
+Essai de Godot 4 pour comparer avec ThyHorizon (Three.js) : monde réel autour de Lannion (relief, météo, soleil), mer, marcheur à la première personne. Thierry le trouve plus convaincant que ThyHorizon. Jeu perso, sur ordinateur Windows (portable Intel Iris Xe : rester raisonnable sur le coût du rendu).
 
 ## Conventions
 - Godot 4 (standard), GDScript, moteur de rendu Forward+.
@@ -24,9 +24,10 @@ Essai de Godot 4 pour comparer avec ThyHorizon (Three.js) : mer, ciel, île, mar
 - Temps réel permanent (choix de Thierry), à Lannion (48,73 N ; 3,46 O). Touche H / Maj+H = décalage de test d'une heure, à garder tant qu'il le veut.
 - Météo : Open-Meteo (forecast + marine au large de Trébeurden), toutes les 15 min, sans clé ; jamais de plantage réseau, valeurs simulées par défaut. Formules soleil et couleurs reprises de ThyHorizon (`src/core/geo.ts`, `src/core/sun.ts`).
 - Repère : +x = est, +z = sud (nord vers -z), comme ThyHorizon.
-- Île : `ile.gd` ne fait que la forme (4 bruits : collines, côte, falaises, arêtes) ; les couleurs viennent de `terrain.gdshader` (altitude + pente + textures de bruit déclarées dans la scène).
-- Arbres : un MultiMesh par espèce (tronc = surface 0, feuillage = surface 1), placés une fois au démarrage avec `ile.hauteur_grille` (rapide). Pas de collision.
-- Herbe : grille de touffes (MultiMesh) recentrée sur le joueur par pas de `espacement`. Le shader (`world_vertex_coords`) calcule la position réelle à partir du numéro de case dans le monde (pas de l'instance), lit le sol dans `ile.carte_hauteur` (image FORMAT_RF, `texelFetch`) et cache les touffes hors des zones vertes. Les règles sable/roche doivent rester alignées avec `terrain.gdshader`.
+- Terrain réel (depuis 0.6.0, l'île inventée a disparu) : `tuiles.gd` télécharge les Terrain Tiles AWS (Terrarium, zoom 13 près, 10 au loin) et les garde dans user://tuiles ; `terrain_reel.gd` donne l'altitude (tuiles, sinon secours `relief.gd` ETOPO 18 km + détail inventé façon ThyHorizon) ; `terrain.gd` gère les morceaux de 256 m (65/33/17 points selon la distance, jupe de 20 m, collision seulement à 65) et la nappe lointaine (97 × 97, 250 m, trou de 2 km dans `terrain.gdshader`). Origine du monde = Lannion (x = 0, z = 0). Pas encore de décalage d'origine : rester à moins de ~10 km.
+- Les couleurs du sol viennent de `terrain.gdshader` (altitude + pente + textures de bruit déclarées dans la scène).
+- Arbres : un MultiMesh par espèce et par morceau (tronc = surface 0, feuillage = surface 1), plantés par `terrain.gd` jusqu'à 3 morceaux via `arbres.planter_morceau`. Pas de collision.
+- Herbe : grille de touffes (MultiMesh) recentrée sur le joueur par pas de `espacement`. Le shader (`world_vertex_coords`) calcule la position réelle à partir du numéro de case dans le monde (pas de l'instance), lit le sol dans une carte des hauteurs de 3 × 3 morceaux fournie par `terrain.gd` (`regler_carte`, image FORMAT_RF, `texelFetch`) et cache les touffes hors des zones vertes. Les règles sable/roche doivent rester alignées avec `terrain.gdshader`.
 - Budget de performance accepté par Thierry : moyenne 50-55 i/s, creux à 35-40 i/s sur son portable.
 - Cible visuelle : Road to Vostok (réaliste, désaturé, brumeux). Effets actifs : AgX, SSAO, brume volumétrique, ombres douces (`light_angular_distance`).
 - Le dossier `.godot/` est un cache : jamais dans le dépôt.

@@ -1,0 +1,274 @@
+# Terrain du monde réel, chargé par morceaux de 256 m autour du joueur.
+# Plus fin près du joueur (4 m entre deux points), plus grossier au loin (8 m puis 16 m),
+# et une grande nappe de 24 km à 250 m entre deux points pour l'horizon.
+# Chaque morceau attend que ses tuiles d'altitude réelles soient arrivées (ou aient échoué).
+# Le travail est réparti sur plusieurs images (6 ms par image au plus) pour ne pas figer le jeu.
+extends Node3D
+
+const RELIEF := preload("res://scripts/relief.gd")
+const TERRAIN_REEL := preload("res://scripts/terrain_reel.gd")
+const TAILLE := 256.0           # côté d'un morceau, en mètres
+const RAYON := 8                # morceaux chargés jusqu'à 8 morceaux du joueur (environ 2 km)
+const RAYON_ARBRES := 3         # arbres plantés jusqu'à 3 morceaux (environ 900 m)
+const ZOOM_PROCHE := 13         # tuiles d'environ 12 m par point
+const ZOOM_LOIN := 10           # tuiles d'environ 100 m par point (horizon)
+const POINTS_LOIN := 97         # points par côté de la nappe lointaine
+const PAS_LOIN := 250.0         # mètres entre deux points de la nappe lointaine
+const RAYON_TROU := 2000.0      # la nappe lointaine ne se dessine pas sous les morceaux proches
+
+## Matière du sol des morceaux proches (shaders/terrain.gdshader).
+@export var materiau: Material
+## Même matière avec un trou au centre, pour la nappe lointaine.
+@export var materiau_lointain: Material
+## Graine des petites bosses inventées.
+@export var graine: int = 2026
+
+var terrain                     # calcul des altitudes (terrain_reel.gd)
+var pret := false               # vrai quand les 9 morceaux autour du joueur sont construits
+var _morceaux := {}             # Vector2i → {"noeud", "res", "hauteurs"}
+var _voulu := {}                # Vector2i → points par côté voulus
+var _file: Array[Vector2i] = [] # morceaux à (re)construire, du plus proche au plus lointain
+var _arbres := {}               # Vector2i → nœud des arbres de ce morceau
+var _file_arbres: Array[Vector2i] = []
+var _centre := Vector2i(1 << 30, 0)   # morceau où se trouve le joueur
+var _carte_a_jour := false      # la carte des hauteurs de l'herbe correspond-elle au centre actuel ?
+var _lointain := MeshInstance3D.new()
+var _centre_lointain := Vector2(INF, INF)
+
+@onready var _tuiles = get_parent().get_node("Tuiles")
+@onready var _vegetation = get_parent().get_node("Arbres")
+@onready var _herbe = get_parent().get_node("Herbe")
+
+
+func _ready() -> void:
+	var relief = RELIEF.new()
+	if not relief.charger("res://donnees/relief.bin"):     # relief de secours
+		push_warning("Relief de secours illisible : donnees/relief.bin")
+	terrain = TERRAIN_REEL.new(relief, graine, _tuiles)
+	_lointain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_lointain)
+
+
+## Altitude du sol (mètres) en un point, avec les tuiles fines.
+func hauteur(x: float, z: float) -> float:
+	return terrain.hauteur(x, z, ZOOM_PROCHE)
+
+
+## Latitude et longitude (degrés) d'un point du monde.
+func lat_lon(x: float, z: float) -> Vector2:
+	return TERRAIN_REEL.lat_lon(x, z)
+
+
+## À appeler à chaque image avec la position du joueur.
+func suivre(p: Vector3) -> void:
+	var c := Vector2i(floori(p.x / TAILLE), floori(p.z / TAILLE))
+	if c != _centre:                                      # le joueur a changé de morceau
+		_centre = c
+		_replanifier()
+	var debut := Time.get_ticks_usec()
+	while Time.get_ticks_usec() - debut < 6000:           # au plus 6 ms de construction par image
+		if not _construire_un():
+			break
+	while not _file_arbres.is_empty() and Time.get_ticks_usec() - debut < 8000:
+		var k: Vector2i = _file_arbres[0]
+		if not _morceaux.has(k):                          # le sol n'est pas encore là : on attend
+			break
+		_file_arbres.pop_front()
+		if _dist(k) <= RAYON_ARBRES and not _arbres.has(k):
+			var noeud: Node3D = _vegetation.planter_morceau(k, TAILLE, hauteur)
+			add_child(noeud)
+			_arbres[k] = noeud
+	if not _carte_a_jour:
+		_essayer_carte()
+	_suivre_lointain(p)
+	pret = _centre_construit()
+
+
+# Distance (en morceaux) entre un morceau et celui du joueur.
+func _dist(k: Vector2i) -> int:
+	return maxi(absi(k.x - _centre.x), absi(k.y - _centre.y))
+
+
+# Le joueur a changé de morceau : liste ce qu'il faut construire, affiner, ou retirer.
+func _replanifier() -> void:
+	_voulu.clear()
+	for dz in range(-RAYON, RAYON + 1):
+		for dx in range(-RAYON, RAYON + 1):
+			var k := _centre + Vector2i(dx, dz)
+			var d := maxi(absi(dx), absi(dz))
+			_voulu[k] = 65 if d <= 1 else (33 if d <= 3 else 17)   # finesse selon la distance
+	for k in _morceaux.keys():                             # trop loin : on retire
+		if not _voulu.has(k):
+			_morceaux[k]["noeud"].queue_free()
+			_morceaux.erase(k)
+	_file.clear()
+	for k in _voulu:
+		if not _morceaux.has(k) or _morceaux[k]["res"] != _voulu[k]:
+			_file.append(k)
+	_file.sort_custom(func(a, b): return _dist(a) < _dist(b))
+	for k in _arbres.keys():                               # arbres trop loin : on retire
+		if _dist(k) > RAYON_ARBRES + 1:
+			_arbres[k].queue_free()
+			_arbres.erase(k)
+	_file_arbres.clear()
+	for k in _voulu:
+		if _dist(k) <= RAYON_ARBRES and not _arbres.has(k):
+			_file_arbres.append(k)
+	_file_arbres.sort_custom(func(a, b): return _dist(a) < _dist(b))
+	_carte_a_jour = false
+
+
+# Les tuiles qui couvrent ce rectangle (élargi de quelques points) sont-elles arrivées ?
+func _zone_prete(x0: float, z0: float, x1: float, z1: float, zoom: int) -> bool:
+	var tout := true
+	for coin in [Vector2(x0, z0), Vector2(x1, z0), Vector2(x0, z1), Vector2(x1, z1)]:
+		var ll := TERRAIN_REEL.lat_lon(coin.x, coin.y)
+		if _tuiles.etat_point(zoom, ll.x, ll.y) == 0:   # 0 = demandée, pas encore arrivée (ABSENTE dans tuiles.gd)
+			tout = false
+	return tout
+
+
+# Construit le premier morceau de la file dont les tuiles sont prêtes. Renvoie false s'il n'y en a aucun.
+func _construire_un() -> bool:
+	for i in mini(_file.size(), 24):                       # on regarde les 24 plus proches
+		var k: Vector2i = _file[i]
+		var marge := 40.0
+		if _zone_prete(k.x * TAILLE - marge, k.y * TAILLE - marge, (k.x + 1) * TAILLE + marge, (k.y + 1) * TAILLE + marge, ZOOM_PROCHE):
+			_file.remove_at(i)
+			_construire(k, _voulu[k])
+			return true
+	return false
+
+
+# Fabrique le maillage d'un morceau : n × n points, plus une « jupe » qui descend de 20 m sur
+# les bords pour cacher les fentes entre morceaux de finesses différentes.
+func _construire(k: Vector2i, n: int) -> void:
+	var m := n + 2                                         # points par côté avec la jupe
+	var pas := TAILLE / (n - 1)                            # mètres entre deux points
+	var x0 := k.x * TAILLE
+	var z0 := k.y * TAILLE
+	var h := PackedFloat32Array()                          # altitudes, une rangée de plus de chaque côté
+	h.resize(m * m)
+	for j in m:
+		for i in m:
+			h[j * m + i] = terrain.hauteur(x0 + (i - 1) * pas, z0 + (j - 1) * pas, ZOOM_PROCHE)
+	var sommets := PackedVector3Array()
+	sommets.resize(m * m)
+	var normales := PackedVector3Array()
+	normales.resize(m * m)
+	for j in m:
+		for i in m:
+			var u := clampi(i - 1, 0, n - 1)               # point du morceau (la jupe reprend le bord)
+			var v := clampi(j - 1, 0, n - 1)
+			var bord := i == 0 or j == 0 or i == m - 1 or j == m - 1
+			var hh := h[(v + 1) * m + u + 1]
+			sommets[j * m + i] = Vector3(x0 + u * pas, hh - (20.0 if bord else 0.0), z0 + v * pas)
+			var dx := h[(v + 1) * m + u + 2] - h[(v + 1) * m + u]      # pente est-ouest
+			var dz := h[(v + 2) * m + u + 1] - h[v * m + u + 1]        # pente nord-sud
+			normales[j * m + i] = Vector3(-dx, 2.0 * pas, -dz).normalized()
+	var maillage := _maillage(sommets, normales, m, materiau)
+	var noeud := MeshInstance3D.new()
+	noeud.mesh = maillage
+	if n == 65:                                            # morceaux proches : le sol est solide
+		var corps := StaticBody3D.new()
+		var forme := CollisionShape3D.new()
+		forme.shape = maillage.create_trimesh_shape()
+		corps.add_child(forme)
+		noeud.add_child(corps)
+	add_child(noeud)
+	if _morceaux.has(k):                                   # remplace l'ancienne version
+		_morceaux[k]["noeud"].queue_free()
+	var interieur := PackedFloat32Array()                  # altitudes sans la jupe (pour l'herbe)
+	if n == 65:
+		interieur.resize(n * n)
+		for v in n:
+			for u in n:
+				interieur[v * n + u] = h[(v + 1) * m + u + 1]
+		_carte_a_jour = false
+	_morceaux[k] = {"noeud": noeud, "res": n, "hauteurs": interieur}
+
+
+# Assemble un maillage de grille m × m (deux triangles par case).
+func _maillage(sommets: PackedVector3Array, normales: PackedVector3Array, m: int, matiere: Material) -> ArrayMesh:
+	var indices := PackedInt32Array()
+	indices.resize((m - 1) * (m - 1) * 6)
+	var w := 0
+	for j in m - 1:
+		for i in m - 1:
+			var a := j * m + i
+			var c := a + m
+			indices[w] = a
+			indices[w + 1] = a + 1
+			indices[w + 2] = c
+			indices[w + 3] = a + 1
+			indices[w + 4] = c + 1
+			indices[w + 5] = c
+			w += 6
+	var tableaux := []
+	tableaux.resize(Mesh.ARRAY_MAX)
+	tableaux[Mesh.ARRAY_VERTEX] = sommets
+	tableaux[Mesh.ARRAY_NORMAL] = normales
+	tableaux[Mesh.ARRAY_INDEX] = indices
+	var maillage := ArrayMesh.new()
+	maillage.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tableaux)
+	maillage.surface_set_material(0, matiere)
+	return maillage
+
+
+# Les 9 morceaux autour du joueur sont-ils construits en finesse maximale ?
+func _centre_construit() -> bool:
+	for dz in range(-1, 2):
+		for dx in range(-1, 2):
+			var k := _centre + Vector2i(dx, dz)
+			if not _morceaux.has(k) or _morceaux[k]["res"] != 65:
+				return false
+	return true
+
+
+# Carte des hauteurs pour l'herbe : les 9 morceaux du centre assemblés en une image (4 m par point).
+func _essayer_carte() -> void:
+	if not _centre_construit():
+		return
+	var cote := 3 * 64 + 1
+	var valeurs := PackedFloat32Array()
+	valeurs.resize(cote * cote)
+	for dz in 3:
+		for dx in 3:
+			var hs: PackedFloat32Array = _morceaux[_centre + Vector2i(dx - 1, dz - 1)]["hauteurs"]
+			for v in 65:
+				for u in 65:
+					valeurs[(dz * 64 + v) * cote + dx * 64 + u] = hs[v * 65 + u]
+	var image := Image.create_from_data(cote, cote, false, Image.FORMAT_RF, valeurs.to_byte_array())
+	var origine := Vector2((_centre.x - 1) * TAILLE, (_centre.y - 1) * TAILLE)
+	_herbe.regler_carte(ImageTexture.create_from_image(image), origine, TAILLE / 64.0, cote)
+	_carte_a_jour = true
+
+
+# Nappe lointaine (horizon) : reconstruite quand le joueur s'est éloigné de 2 km.
+func _suivre_lointain(p: Vector3) -> void:
+	var c := Vector2(snappedf(p.x, 2000.0), snappedf(p.z, 2000.0))
+	if c == _centre_lointain:
+		return
+	var demi := (POINTS_LOIN - 1) * PAS_LOIN * 0.5 + 300.0
+	if not _zone_prete(c.x - demi, c.y - demi, c.x + demi, c.y + demi, ZOOM_LOIN):
+		return                                             # tuiles lointaines pas encore arrivées
+	_centre_lointain = c
+	var n := POINTS_LOIN
+	var h := PackedFloat32Array()
+	h.resize(n * n)
+	var x0 := c.x - (n - 1) * PAS_LOIN * 0.5
+	var z0 := c.y - (n - 1) * PAS_LOIN * 0.5
+	for j in n:
+		for i in n:
+			h[j * n + i] = terrain.hauteur(x0 + i * PAS_LOIN, z0 + j * PAS_LOIN, ZOOM_LOIN)
+	var sommets := PackedVector3Array()
+	sommets.resize(n * n)
+	var normales := PackedVector3Array()
+	normales.resize(n * n)
+	for j in n:
+		for i in n:
+			sommets[j * n + i] = Vector3(x0 + i * PAS_LOIN, h[j * n + i], z0 + j * PAS_LOIN)
+			var dx := h[j * n + mini(i + 1, n - 1)] - h[j * n + maxi(i - 1, 0)]
+			var dz := h[mini(j + 1, n - 1) * n + i] - h[maxi(j - 1, 0) * n + i]
+			normales[j * n + i] = Vector3(-dx, 2.0 * PAS_LOIN, -dz).normalized()
+	_lointain.mesh = _maillage(sommets, normales, n, materiau_lointain)

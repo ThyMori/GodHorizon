@@ -14,6 +14,7 @@ uniform float hauteur_plage = 2.5;    // altitude (m) où le sable laisse place 
 uniform float pente_roche = 0.30;     // raideur (0 = plat, 1 = vertical) où la roche apparaît
 uniform float altitude_roche = 85.0;  // altitude (m) des sommets rocheux
 uniform float force_relief = 0.45;    // force du petit relief (0 = sol lisse)
+uniform float rayon_trou = 0.0;       // nappe lointaine : rien n'est dessiné à moins de cette distance du joueur
 // Bruit gris (taches), fabriqué par Godot dans la scène.
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 // Même bruit converti en relief, pour les petites bosses.
@@ -39,6 +40,9 @@ float triplan(sampler2D tex, vec3 p, vec3 n, float echelle) {
 
 void fragment() {
 	vec3 p = position_monde;
+	if (rayon_trou > 0.0 && distance(p.xz, CAMERA_POSITION_WORLD.xz) < rayon_trou) {
+		discard;                                      // les morceaux proches s'en chargent
+	}
 	vec3 n = normalize(normale_monde);
 	float g_large = texture(grain, p.xz * 0.004).r;   // grandes taches (environ 250 m)
 	float g_moyen = triplan(grain, p, n, 0.05);       // taches moyennes (environ 20 m)

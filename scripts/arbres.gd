@@ -1,16 +1,19 @@
-# Arbres de l'île : sapins en altitude, feuillus en bas, regroupés en bosquets.
+# Arbres : feuillus en plaine, sapins en altitude, regroupés en bosquets, plantés morceau par morceau.
 # Chaque espèce est un seul « MultiMesh » : Godot dessine des milliers de copies d'un
 # même arbre en une fois, ce qui coûte bien moins cher que des milliers de nœuds.
 extends Node3D
 
-## Nombre d'emplacements essayés (seuls ceux qui conviennent reçoivent un arbre).
-@export var essais: int = 14000
+## Nombre d'emplacements essayés par morceau de 256 m (seuls ceux qui conviennent reçoivent un arbre).
+@export var essais: int = 220
 ## Graine du hasard pour la position des arbres.
 @export var graine: int = 7
 
 const FEUILLAGE := preload("res://shaders/feuillage.gdshader")  # shader des feuilles (couleur et vent)
 
 var _matieres_feuilles: Array[ShaderMaterial] = []   # matières du feuillage, pour régler le vent
+var _bosquets := FastNoiseLite.new()                  # bruit qui dessine les zones boisées
+var _forme_sapin: ArrayMesh                           # forme d'un sapin, partagée par tous
+var _forme_feuillu: ArrayMesh                         # forme d'un feuillu
 
 
 ## Règle le vent dans les feuillages : force (1 = vent moyen) et direction où il va.
@@ -20,41 +23,52 @@ func regler_vent(force: float, direction: Vector2) -> void:
 		m.set_shader_parameter("direction_vent", direction)
 
 
-## Plante les arbres sur l'île donnée (appelé par monde.gd au démarrage).
-func planter(ile) -> void:
+## Prépare les formes d'arbres et le bruit des bosquets (appelé une fois au démarrage).
+func preparer() -> void:
+	_bosquets.seed = graine
+	_bosquets.frequency = 0.012                    # bosquets d'environ 80 m
+	_forme_sapin = _sapin()
+	_forme_feuillu = _feuillu()
+
+
+## Plante les arbres d'un morceau de terrain (k = numéro du morceau, taille en mètres).
+## « hauteur » est la fonction qui donne l'altitude du sol en (x, z). Renvoie le nœud qui les porte.
+func planter_morceau(k: Vector2i, taille: float, hauteur: Callable) -> Node3D:
 	var hasard := RandomNumberGenerator.new()      # générateur de nombres aléatoires
-	hasard.seed = graine                           # mêmes arbres à chaque lancement
-	var bosquets := FastNoiseLite.new()            # bruit qui dessine les zones boisées
-	bosquets.seed = graine
-	bosquets.frequency = 0.012                     # bosquets d'environ 80 m
+	hasard.seed = hash(k) ^ graine                 # mêmes arbres à chaque passage dans ce morceau
 	var sapins: Array[Transform3D] = []            # positions retenues pour les sapins
 	var feuillus: Array[Transform3D] = []          # positions retenues pour les feuillus
-	var demi: float = ile.taille * 0.5
 	for i in essais:
-		var x := hasard.randf_range(-demi, demi)   # point au hasard sur la zone
-		var z := hasard.randf_range(-demi, demi)
-		var h: float = ile.hauteur_grille(x, z)    # altitude du sol
-		if h < 5.0 or h > 80.0:                    # pas sur la plage ni sur les sommets
-			continue
-		if ile.pente_grille(x, z) > 0.6:           # pas dans les pentes raides
-			continue
-		var densite := bosquets.get_noise_2d(x, z) # -1 à 1 : forêt là où c'est haut
+		var x := (k.x + hasard.randf()) * taille   # point au hasard dans le morceau
+		var z := (k.y + hasard.randf()) * taille
+		var densite := _bosquets.get_noise_2d(x, z)  # -1 à 1 : forêt là où c'est haut
 		if densite < 0.1 and hasard.randf() > 0.04:  # hors bosquet : quelques arbres isolés seulement
+			continue
+		var h: float = hauteur.call(x, z)          # altitude du sol
+		if h < 4.0 or h > 700.0:                   # pas sur la plage ni en haute montagne
+			continue
+		var pente := Vector2(hauteur.call(x + 2.0, z) - hauteur.call(x - 2.0, z),
+			hauteur.call(x, z + 2.0) - hauteur.call(x, z - 2.0)).length() / 4.0
+		if pente > 0.6:                            # pas dans les pentes raides
 			continue
 		var echelle := hasard.randf_range(0.7, 1.4)                   # arbres de tailles variées
 		var base := Basis(Vector3.UP, hasard.randf() * TAU).scaled(Vector3.ONE * echelle)  # orientation au hasard
 		var t := Transform3D(base, Vector3(x, h - 0.2, z))            # pied légèrement enfoncé
-		# Sapins au-dessus de 35 m, feuillus en dessous, mélangés entre 20 et 50 m.
-		if hasard.randf() < smoothstep(20.0, 50.0, h):
+		# Feuillus en plaine, sapins en altitude, mélangés entre 80 et 250 m.
+		if hasard.randf() < smoothstep(80.0, 250.0, h):
 			sapins.append(t)
 		else:
 			feuillus.append(t)
-	_creer_foret(_sapin(), sapins, hasard)
-	_creer_foret(_feuillu(), feuillus, hasard)
+	var noeud := Node3D.new()
+	_creer_foret(noeud, _forme_sapin, sapins, hasard)
+	_creer_foret(noeud, _forme_feuillu, feuillus, hasard)
+	return noeud
 
 
-# Crée le MultiMesh d'une espèce et le remplit avec ses positions.
-func _creer_foret(maillage: Mesh, positions: Array[Transform3D], hasard: RandomNumberGenerator) -> void:
+# Crée le MultiMesh d'une espèce sous « parent » et le remplit avec ses positions.
+func _creer_foret(parent: Node3D, maillage: Mesh, positions: Array[Transform3D], hasard: RandomNumberGenerator) -> void:
+	if positions.is_empty():
+		return
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D   # positions en 3D
 	mm.use_colors = true                           # une teinte par arbre
@@ -66,7 +80,7 @@ func _creer_foret(maillage: Mesh, positions: Array[Transform3D], hasard: RandomN
 		mm.set_instance_color(i, Color(v, v * hasard.randf_range(0.95, 1.05), v))
 	var affichage := MultiMeshInstance3D.new()
 	affichage.multimesh = mm
-	add_child(affichage)
+	parent.add_child(affichage)
 
 
 # Matière unie (tronc).

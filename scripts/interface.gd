@@ -38,7 +38,11 @@ func _process(delta: float) -> void:
 	_version.position = Vector2(16, bas - 30)            # toujours en bas
 	_meteo_texte.position = Vector2(16, bas - 54)        # juste au-dessus
 	_meteo_texte.text = _texte_meteo()
-	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:    # souris libérée : jeu « en pause »
+	if get_parent().en_chargement:                       # le sol réel n'est pas encore arrivé
+		_aide.text = "Chargement du relief réel autour de Lannion…"
+		_aide.modulate.a = 1.0
+		_temps = 0.0                                     # l'aide des touches s'affichera ensuite
+	elif Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:  # souris libérée : jeu « en pause »
 		_aide.text = AIDE_PAUSE
 		_aide.modulate.a = 1.0                           # bien visible
 	else:
@@ -52,7 +56,7 @@ func _texte_meteo() -> String:
 	var monde := get_parent()
 	var temps = monde.get_node("Temps")
 	var m = monde.get_node("Meteo")
-	var t: String = "Lannion · " + temps.heure_locale_texte()
+	var t: String = _position(monde) + " · " + temps.heure_locale_texte()
 	if temps.decalage_heures != 0:                                   # heure de test
 		t += " (test %+d h)" % temps.decalage_heures
 	t += " · %d °C" % roundi(m.temperature)
@@ -68,3 +72,11 @@ func _texte_meteo() -> String:
 	if not m.temps_reel:
 		t += " · météo simulée (réseau absent ou en attente)"
 	return t
+
+
+# Position du joueur en latitude / longitude : « 48,7312° N 3,4598° O ».
+func _position(monde: Node) -> String:
+	var p: Vector3 = monde.get_node("Joueur").global_position
+	var ll: Vector2 = monde.get_node("Terrain").lat_lon(p.x, p.z)
+	var texte := "%.4f° %s %.4f° %s" % [absf(ll.x), "N" if ll.x >= 0.0 else "S", absf(ll.y), "E" if ll.y >= 0.0 else "O"]
+	return texte.replace(".", ",")
