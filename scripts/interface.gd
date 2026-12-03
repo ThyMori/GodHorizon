@@ -2,7 +2,7 @@
 # météo du moment, version et images par seconde (en bas à gauche).
 extends CanvasLayer
 
-const AIDE := "Z Q S D : marcher · Maj : courir · Espace : sauter\nSouris ou flèches : regarder · F11 : plein écran · Échap : libérer la souris\nH : avancer d'une heure (test) · Maj + H : reculer d'une heure · M : carte (téléportation)"
+const AIDE := "Z Q S D : marcher · Maj : courir · Espace : sauter\nSouris ou flèches : regarder · F11 : plein écran · Échap : libérer la souris\nH : avancer d'une heure (test) · Maj + H : reculer d'une heure · M : carte (téléportation) · F3 : mesures"
 const ASTRO := preload("res://scripts/astro.gd")   # noms des directions
 const BOUSSOLE := preload("res://scripts/boussole.gd")  # bandeau de boussole
 const CARTE := preload("res://scripts/carte.gd")   # carte et téléportation
@@ -13,6 +13,7 @@ var _version: Label     # texte de version
 var _meteo_texte: Label # ligne météo, au-dessus de la version
 var _boussole: Control  # boussole en haut au centre
 var _carte: Control     # carte (touche M)
+var _mesures: Label     # mesures de performance (touche F3)
 var _temps := 0.0       # secondes écoulées depuis le lancement
 
 
@@ -25,6 +26,8 @@ func _ready() -> void:
 	_boussole = BOUSSOLE.new()         # boussole en haut au centre
 	_boussole.mouse_filter = Control.MOUSE_FILTER_IGNORE  # ne gêne pas la souris
 	add_child(_boussole)
+	_mesures = _creer_etiquette(14)    # mesures, cachées au départ
+	_mesures.visible = false
 	_carte = CARTE.new()               # carte, cachée au départ
 	add_child(_carte)
 
@@ -52,6 +55,9 @@ func _process(delta: float) -> void:
 	_version.position = Vector2(16, bas - 30)            # toujours en bas
 	_meteo_texte.position = Vector2(16, bas - 54)        # juste au-dessus
 	_meteo_texte.text = _texte_meteo()
+	if _mesures.visible:
+		_mesures.position = Vector2(16, bas - 170)       # au-dessus de la ligne météo
+		_mesures.text = _texte_mesures()
 	_boussole.cap = _cap()                               # direction du regard
 	_boussole.visible = not _carte.visible               # la carte a sa propre aide en haut
 	_aide.visible = not _carte.visible
@@ -113,3 +119,23 @@ func _cap() -> float:
 func _source_relief(monde: Node) -> String:
 	var p: Vector3 = monde.get_node("Joueur").global_position
 	return "relief réel" if monde.get_node("Terrain").est_reel(p.x, p.z) else "relief de secours (tuiles absentes)"
+
+
+# F3 affiche ou cache les mesures de performance.
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F3:
+		_mesures.visible = not _mesures.visible
+
+
+# Mesures utiles pour trouver ce qui ralentit : temps de calcul, dessin, quantité de géométrie.
+func _texte_mesures() -> String:
+	var P := Performance                                  # compteurs de Godot
+	var t := "Image : %.1f ms (calcul %.1f ms, physique %.1f ms)\n" % [
+		1000.0 / maxf(1.0, Engine.get_frames_per_second()),
+		P.get_monitor(P.TIME_PROCESS) * 1000.0, P.get_monitor(P.TIME_PHYSICS_PROCESS) * 1000.0]
+	t += "Appels de dessin : %d · objets : %d · triangles : %d k\n" % [
+		P.get_monitor(P.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), P.get_monitor(P.RENDER_TOTAL_OBJECTS_IN_FRAME),
+		P.get_monitor(P.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000]
+	t += "Mémoire vidéo : %d Mo · nœuds : %d\n" % [P.get_monitor(P.RENDER_VIDEO_MEM_USED) / 1048576, P.get_monitor(P.OBJECT_NODE_COUNT)]
+	t += get_parent().get_node("Terrain").etat_texte()  # morceaux de terrain construits / en attente
+	return t

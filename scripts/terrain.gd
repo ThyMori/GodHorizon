@@ -72,6 +72,11 @@ func vider() -> void:
 	pret = false
 
 
+## Résumé pour les mesures (F3) : morceaux construits, en attente, arbres.
+func etat_texte() -> String:
+	return "Terrain : %d morceaux, %d en attente · arbres sur %d morceaux" % [_morceaux.size(), _file.size(), _arbres.size()]
+
+
 ## Vrai si l'altitude en ce point vient des tuiles réelles (et non du relief de secours).
 func est_reel(x: float, z: float) -> bool:
 	var ll := lat_lon(x, z)                                # position en degrés

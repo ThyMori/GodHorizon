@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.8.2] - 2026-12-03
+
+- Touche F3 : mesures de performance (temps par image, appels de dessin, triangles, morceaux de terrain).
+
 ## [0.8.1] - 2026-12-03
 
 - Carte : elle couvre maintenant toute la fenêtre (elle restait coincée en haut à gauche).
