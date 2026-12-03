@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.5.0] - 2026-12-03
+
+- Météo et soleil réels : soleil à sa vraie place à Lannion (touche H pour tester l'heure), nuit étoilée, nuages, pluie, neige, brouillard, vent et houle réels via Open-Meteo, ligne météo à l'écran.
+
 ## [0.4.0] - 2026-12-03
 
 - Ambiance vers Road to Vostok : soleil bas et chaud, ombres douces, occlusion ambiante, brume volumétrique, étalonnage désaturé (AgX).

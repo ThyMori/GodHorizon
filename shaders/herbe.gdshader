@@ -16,6 +16,8 @@ uniform vec3 couleur_base : source_color = vec3(0.10, 0.19, 0.05);   // pied des
 uniform vec3 couleur_pointe : source_color = vec3(0.40, 0.53, 0.17); // pointe des brins
 uniform vec3 couleur_seche : source_color = vec3(0.56, 0.53, 0.26);  // pointes sèches, par plaques
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;       // même bruit que le sol
+uniform float force_vent = 1.0;                  // 1 = vent moyen (6 m/s), envoyé par ambiance.gd
+uniform vec2 direction_vent = vec2(1.0, 0.0);    // vers où souffle le vent (x, z)
 
 varying float hauteur_brin;   // 0 au pied du brin, 1 à la pointe
 varying float seche;          // 0 = herbe verte, 1 = herbe sèche
@@ -75,8 +77,8 @@ void vertex() {
 	local *= taille_touffe;
 	float vent = sin(TIME * 1.8 + base.x * 0.35 + base.y * 0.25) + 0.5 * sin(TIME * 3.1 + base.x * 0.9);
 	float souplesse = UV.y * UV.y * taille_touffe;                // la pointe bouge, pas le pied
-	local.x += vent * 0.10 * souplesse;                           // ondulation au vent
-	local.z += vent * 0.06 * souplesse;
+	// Couchée dans le sens du vent, avec des rafales qui ondulent.
+	local.xz += normalize(direction_vent) * (0.6 + 0.4 * vent) * 0.12 * force_vent * souplesse;
 
 	VERTEX = vec3(base.x, sol, base.y) + local;                   // position finale du sommet
 	NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.7));    // éclairée comme un tapis, plus douce

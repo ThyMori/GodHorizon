@@ -1,16 +1,20 @@
 // Feuillage des arbres : couleur de l'espèce, teinte propre à chaque arbre, balancement au vent.
 shader_type spatial;
-render_mode diffuse_burley;
+// Positions en coordonnées du monde : le vent souffle dans le même sens pour tous les arbres, quelle que soit leur rotation.
+render_mode diffuse_burley, world_vertex_coords;
 
 uniform vec3 couleur : source_color = vec3(0.16, 0.30, 0.10); // couleur de base des feuilles
 uniform float force_vent = 0.004;                              // amplitude du balancement
+uniform vec2 direction_vent = vec2(1.0, 0.6);                  // vers où souffle le vent (x, z)
 
 void vertex() {
 	vec3 origine = MODEL_MATRIX[3].xyz;                                     // pied de cet arbre dans le monde
 	float v = sin(TIME * 1.3 + origine.x * 0.21 + origine.z * 0.17);        // chaque arbre a son propre rythme
-	float souplesse = VERTEX.y * VERTEX.y;                                  // le haut bouge plus que le bas
-	VERTEX.x += v * force_vent * souplesse;                                 // balancement est-ouest
-	VERTEX.z += v * force_vent * 0.6 * souplesse;                           // et un peu nord-sud
+	float hauteur = VERTEX.y - origine.y;                                   // hauteur du point au-dessus du pied
+	float souplesse = hauteur * hauteur;                                    // le haut bouge plus que le bas
+	vec2 sens = normalize(direction_vent) * (0.5 + 0.5 * v);                // penche avec le vent, avec des à-coups
+	VERTEX.x += sens.x * force_vent * souplesse;
+	VERTEX.z += sens.y * force_vent * souplesse;
 }
 
 void fragment() {

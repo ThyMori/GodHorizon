@@ -1,12 +1,14 @@
 # Interface par-dessus le jeu : aide des touches (en haut à gauche)
-# et version + images par seconde (en bas à gauche).
+# météo du moment, version et images par seconde (en bas à gauche).
 extends CanvasLayer
 
-const AIDE := "Z Q S D : marcher · Maj : courir · Espace : sauter\nSouris ou flèches : regarder · F11 : plein écran · Échap : libérer la souris"
+const AIDE := "Z Q S D : marcher · Maj : courir · Espace : sauter\nSouris ou flèches : regarder · F11 : plein écran · Échap : libérer la souris\nH : avancer d'une heure (test) · Maj + H : reculer d'une heure"
+const ASTRO := preload("res://scripts/astro.gd")   # noms des directions
 const AIDE_PAUSE := "Clique dans la fenêtre pour reprendre"
 
 var _aide: Label        # texte d'aide
 var _version: Label     # texte de version
+var _meteo_texte: Label # ligne météo, au-dessus de la version
 var _temps := 0.0       # secondes écoulées depuis le lancement
 
 
@@ -15,6 +17,7 @@ func _ready() -> void:
 	_aide.position = Vector2(16, 12)   # en haut à gauche
 	_aide.text = AIDE
 	_version = _creer_etiquette(14)    # version en petit
+	_meteo_texte = _creer_etiquette(15)  # météo, juste au-dessus
 
 
 # Crée un texte lisible sur tous les fonds (contour sombre).
@@ -31,7 +34,10 @@ func _process(delta: float) -> void:
 	_temps += delta
 	var version: String = ProjectSettings.get_setting("application/config/version")  # lue dans project.godot
 	_version.text = "v%s · %d i/s" % [version, Engine.get_frames_per_second()]
-	_version.position = Vector2(16, get_viewport().get_visible_rect().size.y - 30)    # toujours en bas
+	var bas := get_viewport().get_visible_rect().size.y
+	_version.position = Vector2(16, bas - 30)            # toujours en bas
+	_meteo_texte.position = Vector2(16, bas - 54)        # juste au-dessus
+	_meteo_texte.text = _texte_meteo()
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:    # souris libérée : jeu « en pause »
 		_aide.text = AIDE_PAUSE
 		_aide.modulate.a = 1.0                           # bien visible
@@ -39,3 +45,26 @@ func _process(delta: float) -> void:
 		_aide.text = AIDE
 		# Visible 8 secondes, puis s'efface en 2 secondes.
 		_aide.modulate.a = clampf(1.0 - (_temps - 8.0) / 2.0, 0.0, 1.0)
+
+
+# Ligne météo : « Lannion · 23 h 59 (test +2 h) · 9 °C · vent d'ouest 6 m/s · nuages 80 % · pluie · houle 1,2 m ».
+func _texte_meteo() -> String:
+	var monde := get_parent()
+	var temps = monde.get_node("Temps")
+	var m = monde.get_node("Meteo")
+	var t: String = "Lannion · " + temps.heure_locale_texte()
+	if temps.decalage_heures != 0:                                   # heure de test
+		t += " (test %+d h)" % temps.decalage_heures
+	t += " · %d °C" % roundi(m.temperature)
+	var dir: String = ASTRO.nom_direction(m.vent_provenance)
+	var de := "d'" if dir.begins_with("e") or dir.begins_with("o") else "de "   # « d'ouest », « de nord-est »
+	t += " · vent " + de + dir + " %d m/s" % roundi(m.vent_vitesse)
+	t += " · nuages %d %%" % roundi(m.nuages * 100.0)
+	if m.pluie > 0.02:
+		t += " · neige" if m.neige else " · pluie"
+	if m.brouillard > 0.3:
+		t += " · brouillard"
+	t += (" · houle %.1f m" % m.houle_hauteur).replace(".", ",")
+	if not m.temps_reel:
+		t += " · météo simulée (réseau absent ou en attente)"
+	return t

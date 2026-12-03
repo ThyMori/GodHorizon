@@ -23,6 +23,13 @@ uniform vec4 vague_b = vec4(0.55, 1.0, 0.11, 37.3);
 uniform vec4 vague_c = vec4(-0.6, 0.75, 0.09, 23.7);
 uniform vec4 vague_d = vec4(-0.95, 0.15, 0.06, 29.1);
 uniform vec4 vague_e = vec4(0.9, -0.45, 0.07, 17.9);
+// Houle réelle (envoyée par ambiance.gd) : direction où elle va (radians), facteurs de longueur et de raideur.
+uniform float angle_houle = 0.2915;
+uniform float longueur_houle = 1.0;
+uniform float raideur_houle = 1.0;
+// Mer du vent (vagues C, D, E) : direction où va le vent (radians) et facteur de raideur.
+uniform float angle_vent = 2.245;
+uniform float raideur_vent = 1.0;
 // Taille des « trains de vagues » : zones où la houle est plus forte, d'autres plus calmes.
 uniform float taille_trains = 180.0;
 // Force des petites rides de surface (0 = eau lisse).
@@ -52,9 +59,21 @@ float train(vec2 p, vec2 dir, float decalage) {
 	return 0.9 + 0.4 * sin(f) * sin(f * 0.61 + decalage * 2.3);                // deux ondes lentes mêlées
 }
 
-// Recopie une vague en multipliant sa raideur (pour l'affaiblir ou la renforcer).
-vec4 raideur_x(vec4 vague, float m) {
-	return vec4(vague.xy, vague.z * m, vague.w);
+// Tourne une direction (x, z) d'un angle donné (radians).
+vec2 tourner(vec2 v, float a) {
+	return mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * normalize(v);
+}
+
+// Grande houle (vagues A et B) : orientée, allongée et dimensionnée comme la houle réelle.
+vec4 houle(vec4 vague, float m) {
+	float a = angle_houle - atan(vague_a.y, vague_a.x);   // rotation qui aligne la vague A sur la houle réelle
+	return vec4(tourner(vague.xy, a), vague.z * m * raideur_houle, vague.w * longueur_houle);
+}
+
+// Mer du vent (vagues C, D et E) : orientée et creusée selon le vent réel.
+vec4 mer_vent(vec4 vague, float m) {
+	float a = angle_vent - atan(vague_c.y, vague_c.x);    // rotation qui aligne la vague C sur le vent
+	return vec4(tourner(vague.xy, a), vague.z * m * raideur_vent, vague.w);
 }
 
 // Calcule le déplacement d'un point par une vague de Gerstner,
@@ -82,11 +101,11 @@ void vertex() {
 	// 1 près de la caméra, 0 au loin : la houle s'aplatit avec la distance (bord invisible).
 	float att = 1.0 - smoothstep(distance_fondu_vagues * 0.4, distance_fondu_vagues, d);
 	// Chaque vague est affaiblie au loin (att) et varie d'un endroit à l'autre (train).
-	vec3 dep = gerstner(raideur_x(vague_a, att * train(p.xz, vec2(0.3, -1.0), 0.0)), p.xz, t, b); // grande houle
-	dep += gerstner(raideur_x(vague_b, att * train(p.xz, vec2(1.0, 0.2), 1.7)), p.xz, t, b);      // houle croisée
-	dep += gerstner(raideur_x(vague_c, att * train(p.xz, vec2(-0.7, 0.7), 3.1)), p.xz, t, b);     // vagues moyennes
-	dep += gerstner(raideur_x(vague_d, att * train(p.xz, vec2(0.6, 0.8), 4.4)), p.xz, t, b);      // vagues de travers
-	dep += gerstner(raideur_x(vague_e, att * train(p.xz, vec2(-0.2, 1.0), 5.9)), p.xz, t, b);     // clapot
+	vec3 dep = gerstner(houle(vague_a, att * train(p.xz, vec2(0.3, -1.0), 0.0)), p.xz, t, b);    // grande houle
+	dep += gerstner(houle(vague_b, att * train(p.xz, vec2(1.0, 0.2), 1.7)), p.xz, t, b);         // houle croisée
+	dep += gerstner(mer_vent(vague_c, att * train(p.xz, vec2(-0.7, 0.7), 3.1)), p.xz, t, b);     // vagues du vent
+	dep += gerstner(mer_vent(vague_d, att * train(p.xz, vec2(0.6, 0.8), 4.4)), p.xz, t, b);      // vagues de travers
+	dep += gerstner(mer_vent(vague_e, att * train(p.xz, vec2(-0.2, 1.0), 5.9)), p.xz, t, b);     // clapot
 	VERTEX += dep;                                   // déplace le sommet (l'océan n'est jamais tourné)
 	normale_monde = normalize(cross(b, t));          // normale = perpendiculaire aux deux pentes
 	NORMAL = normale_monde;                          // normale utilisée par l'éclairage

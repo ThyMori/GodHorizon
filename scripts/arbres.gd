@@ -10,6 +10,15 @@ extends Node3D
 
 const FEUILLAGE := preload("res://shaders/feuillage.gdshader")  # shader des feuilles (couleur et vent)
 
+var _matieres_feuilles: Array[ShaderMaterial] = []   # matières du feuillage, pour régler le vent
+
+
+## Règle le vent dans les feuillages : force (1 = vent moyen) et direction où il va.
+func regler_vent(force: float, direction: Vector2) -> void:
+	for m in _matieres_feuilles:
+		m.set_shader_parameter("force_vent", 0.004 * force)
+		m.set_shader_parameter("direction_vent", direction)
+
 
 ## Plante les arbres sur l'île donnée (appelé par monde.gd au démarrage).
 func planter(ile) -> void:
@@ -73,6 +82,7 @@ func _matiere_feuilles(couleur: Color) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = FEUILLAGE
 	m.set_shader_parameter("couleur", couleur)
+	_matieres_feuilles.append(m)                   # gardée pour régler le vent
 	return m
 
 

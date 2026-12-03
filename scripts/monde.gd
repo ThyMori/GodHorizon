@@ -1,13 +1,7 @@
-# Chef d'orchestre de la scène : soleil, position de départ, océan qui suit le joueur,
+# Chef d'orchestre de la scène : position de départ, océan et herbe qui suivent le joueur,
 # plein écran (F11).
 extends Node3D
 
-## Hauteur du soleil au-dessus de l'horizon, en degrés.
-@export var hauteur_soleil: float = 16.0
-## Direction du soleil (0 = nord), en degrés.
-@export var direction_soleil: float = 120.0
-
-@onready var _soleil: DirectionalLight3D = $Soleil   # lumière du soleil
 @onready var _ocean: MeshInstance3D = $Ocean          # surface de la mer, autour du joueur
 @onready var _ocean_lointain: MeshInstance3D = $OceanLointain  # mer plate jusqu'à l'horizon (20 km)
 @onready var _ile = $Ile                               # terrain (script ile.gd)
@@ -20,7 +14,6 @@ const PAS_OCEAN := 4.0
 
 
 func _ready() -> void:
-	_soleil.rotation_degrees = Vector3(-hauteur_soleil, direction_soleil, 0.0)  # oriente le soleil
 	_arbres.planter(_ile)                                                        # plante les arbres sur l'île
 	_herbe.preparer(_ile)                                                        # prépare l'herbe
 	placer_joueur()                                                              # pose le joueur sur la plage

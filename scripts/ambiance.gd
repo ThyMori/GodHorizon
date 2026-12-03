@@ -1,0 +1,104 @@
+# Chef d'orchestre de l'ambiance : place le soleil selon l'heure réelle à Lannion,
+# colore le ciel, et applique la météo (nuages, brume, pluie, vent, houle) à toute la scène.
+# Les changements de météo sont adoucis sur une vingtaine de secondes.
+extends Node
+
+const ASTRO := preload("res://scripts/astro.gd")   # formules du soleil et couleurs du ciel
+
+@onready var _monde: Node3D = get_parent()
+@onready var _temps = _monde.get_node("Temps")                     # horloge (heure réelle + test)
+@onready var _meteo = _monde.get_node("Meteo")                     # météo réelle ou simulée
+@onready var _soleil: DirectionalLight3D = _monde.get_node("Soleil")
+@onready var _lune: DirectionalLight3D = _monde.get_node("Lune")
+@onready var _env: Environment = (_monde.get_node("Ambiance") as WorldEnvironment).environment
+@onready var _ciel: ShaderMaterial = _env.sky.sky_material
+@onready var _ocean: ShaderMaterial = (_monde.get_node("Ocean") as MeshInstance3D).mesh.material
+@onready var _ocean_loin: ShaderMaterial = (_monde.get_node("OceanLointain") as MeshInstance3D).mesh.material
+@onready var _herbe: ShaderMaterial = (_monde.get_node("Herbe") as GeometryInstance3D).material_override
+@onready var _arbres = _monde.get_node("Arbres")
+@onready var _precipitations = _monde.get_node("Precipitations")
+@onready var _camera: Camera3D = _monde.get_node("Joueur/Tete/Camera")
+
+# Valeurs appliquées, qui rejoignent doucement celles de la météo.
+var _nuages := -1.0          # -1 = pas encore initialisé
+var _pluie := 0.0
+var _brouillard := 0.0
+var _vent := Vector2(6, 0)   # vers où va le vent, multiplié par sa vitesse (m/s)
+var _decalage_nuages := Vector2.ZERO
+var _angle_houle := 0.0      # direction où va la houle (radians)
+var _longueur_houle := 1.0   # facteur de longueur des grandes vagues
+var _raideur_houle := 0.3    # facteur de raideur des grandes vagues
+
+
+func _process(delta: float) -> void:
+	# 1. Le soleil à sa vraie place.
+	var hj: Dictionary = ASTRO.heure_et_jour(_temps.maintenant(), ASTRO.LONGITUDE)
+	var vers_soleil: Vector3 = ASTRO.direction_soleil(ASTRO.LATITUDE, hj["jour"], hj["heures"])
+	var hauteur := rad_to_deg(asin(vers_soleil.y))                     # hauteur en degrés
+	_soleil.basis = Basis.looking_at(-vers_soleil, Vector3.UP)         # la lumière va du soleil vers le sol
+
+	# 2. La météo, adoucie (environ 20 secondes pour passer d'un état à l'autre).
+	var douceur := clampf(delta * 0.05, 0.0, 1.0)
+	if _nuages < 0.0:                                                  # premier passage : valeurs directes
+		_nuages = _meteo.nuages
+		douceur = 1.0
+	_nuages = lerpf(_nuages, _meteo.nuages, douceur)
+	_pluie = lerpf(_pluie, _meteo.pluie, douceur)
+	_brouillard = lerpf(_brouillard, _meteo.brouillard, douceur)
+	var vent_cible: Vector2 = ASTRO.vers_ou_ca_va(_meteo.vent_provenance) * _meteo.vent_vitesse
+	_vent = _vent.lerp(vent_cible, douceur)
+
+	# 3. Couleurs : celles du beau temps, grisées par les nuages.
+	var c: Dictionary = ASTRO.couleurs_ciel(hauteur)
+	var jour := smoothstep(-12.0, 6.0, hauteur)                        # 0 = nuit noire, 1 = jour
+	var gris := Color(0.58, 0.6, 0.63) * lerpf(0.05, 1.0, jour)        # gris d'un ciel couvert à cette heure
+	var zenith: Color = (c["zenith"] as Color).lerp(gris * 0.9, _nuages * 0.85)
+	var horizon: Color = (c["horizon"] as Color).lerp(gris, _nuages * 0.75)
+	_ciel.set_shader_parameter("couleur_zenith", zenith)
+	_ciel.set_shader_parameter("couleur_horizon", horizon)
+	_ciel.set_shader_parameter("couverture", _nuages)
+	var teinte_nuages := Color(1, 1, 1).lerp(c["soleil"], 0.5 * (1.0 - smoothstep(0.0, 15.0, hauteur)))  # nuages dorés au couchant
+	_ciel.set_shader_parameter("couleur_nuages", teinte_nuages * lerpf(0.04, 1.0, jour))
+	_ciel.set_shader_parameter("etoiles", (1.0 - smoothstep(-14.0, -4.0, hauteur)) * (1.0 - _nuages))
+	_decalage_nuages += _vent * delta * 0.00004                        # les nuages dérivent avec le vent
+	_ciel.set_shader_parameter("decalage_nuages", _decalage_nuages)
+
+	# 4. Lumières : soleil voilé par les nuages, faible clair de lune la nuit.
+	_soleil.light_color = c["soleil"]
+	_soleil.light_energy = c["intensite"] / 3.5 * 1.5 * (1.0 - 0.75 * _nuages)
+	_soleil.shadow_enabled = hauteur > -2.0                            # pas d'ombres du soleil la nuit
+	_lune.light_energy = 0.1 * (1.0 - jour) * (1.0 - 0.6 * _nuages)
+
+	# 5. Brume : plus dense par temps couvert, pluie ou brouillard ; couleur de l'horizon.
+	_env.fog_light_color = horizon
+	_env.fog_density = 0.0004 + _nuages * 0.0006 + _pluie * 0.002 + _brouillard * 0.012
+	_env.volumetric_fog_density = 0.006 + _pluie * 0.01 + _brouillard * 0.04
+	_env.tonemap_exposure = lerpf(2.2, 1.25, jour)                     # l'œil s'habitue un peu à la nuit
+
+	# 6. Vent : herbe, arbres, rides de l'eau, mer du vent.
+	var force := _vent.length()                                        # vitesse en m/s
+	var direction := _vent.normalized() if force > 0.1 else Vector2(1, 0)
+	_herbe.set_shader_parameter("force_vent", clampf(force / 6.0, 0.15, 2.5))
+	_herbe.set_shader_parameter("direction_vent", direction)
+	_arbres.regler_vent(clampf(force / 6.0, 0.15, 2.5), direction)
+	for m in [_ocean, _ocean_loin]:
+		m.set_shader_parameter("force_rides", 0.12 + clampf(force / 10.0, 0.0, 1.0) * 0.4)
+		m.set_shader_parameter("angle_vent", atan2(direction.y, direction.x))
+		m.set_shader_parameter("raideur_vent", clampf(force / 8.0, 0.1, 1.4))
+
+	# 7. Houle réelle : direction, hauteur et longueur des grandes vagues.
+	var vers_houle: Vector2 = ASTRO.vers_ou_ca_va(_meteo.houle_provenance)
+	var longueur := clampf(pow(_meteo.houle_periode / 6.35, 2.0), 0.7, 2.5)  # longueur liée à la période (physique)
+	var raideur := clampf(_meteo.houle_hauteur / (2.9 * longueur), 0.05, 1.5)  # hauteur des vagues ≈ houle réelle
+	if douceur >= 1.0:                                                 # premier passage : valeurs directes
+		_angle_houle = atan2(vers_houle.y, vers_houle.x)
+	_angle_houle = lerp_angle(_angle_houle, atan2(vers_houle.y, vers_houle.x), douceur)
+	_longueur_houle = lerpf(_longueur_houle, longueur, douceur)
+	_raideur_houle = lerpf(_raideur_houle, raideur, douceur)
+	for m in [_ocean, _ocean_loin]:
+		m.set_shader_parameter("angle_houle", _angle_houle)
+		m.set_shader_parameter("longueur_houle", _longueur_houle)
+		m.set_shader_parameter("raideur_houle", _raideur_houle)
+
+	# 8. Pluie ou neige autour de la caméra.
+	_precipitations.regler(_pluie, _meteo.neige, _vent, _camera.global_position)

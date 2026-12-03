@@ -25,6 +25,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | Souris ou flèches | regarder |
 | F11 | plein écran ou fenêtre |
 | Échap | libérer la souris (un clic la reprend) |
+| H / Maj + H | avancer / reculer d'une heure (outil de test) |
 
 ## Organisation
 
@@ -42,6 +43,12 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `shaders/feuillage.gdshader` | couleur et balancement du feuillage |
 | `scripts/herbe.gd` | grille de touffes d'herbe qui suit le joueur |
 | `shaders/herbe.gdshader` | pose de l'herbe sur le sol, au hasard, au vent |
+| `scripts/astro.gd` | position du soleil, couleurs du ciel (logique pure) |
+| `scripts/temps.gd` | heure réelle et décalage de test |
+| `scripts/meteo.gd` | météo réelle (Open-Meteo) ou simulée |
+| `scripts/ambiance.gd` | applique soleil et météo à toute la scène |
+| `scripts/precipitations.gd` | pluie et neige autour du joueur |
+| `shaders/ciel.gdshader` | ciel : dégradé, soleil, nuages, étoiles |
 | `scripts/bump-version.mjs` | incrémente la version (project.godot + CHANGELOG) |
 
 ## Fonctions
@@ -79,12 +86,20 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - Étalonnage : moins de saturation, un peu plus de contraste, rendu des tons « AgX » plus naturel.
 - Objectif d'i/s accepté : moyenne 50-55, creux à 35-40.
 
+### 0.5.0 : météo et soleil réels
+- Le jeu vit à l'heure réelle, comme s'il était à Lannion : le soleil est à sa vraie place selon la date et l'heure (mêmes formules que ThyHorizon). La nuit, ciel étoilé et faible clair de lune.
+- Touche **H** (test) : avance d'une heure ; **Maj + H** recule. Le décalage s'affiche en bas à gauche.
+- Météo réelle d'Open-Meteo (gratuit, sans compte), relue toutes les 15 minutes : nuages dessinés dans le ciel selon la couverture, pluie ou neige autour du joueur, brouillard, vent dans l'herbe, les arbres et l'eau, houle réelle (hauteur, période, direction) mesurée au large de Trébeurden.
+- Sans réseau, une météo simulée par défaut s'applique (signalée à l'écran).
+- Ligne météo en bas à gauche : heure, température, vent, nuages, pluie, houle.
+
 ## Dépannage
 
 - **`git pull` refuse car des fichiers sont modifiés** : Godot réécrit parfois des fichiers à l'ouverture (`.tscn`, fichiers `.uid`). Si tu n'as rien modifié toi-même : `git stash` puis `git pull`.
 - **Écran noir ou erreur « Vulkan »** : dans Godot, menu **Projet > Paramètres du projet > Rendu > Moteur de rendu**, choisis **gl_compatibility**, redémarre l'éditeur, et dis-le-moi (l'eau devra alors être adaptée).
 - **Le jeu rame depuis la 0.3.0** : dans l'éditeur, clique sur le nœud **Herbe**, puis dans l'inspecteur à droite baisse **Nombre Cote** de 120 à 80. Dis-moi si ça suffit.
 - **Le jeu rame depuis la 0.4.0** : la brume volumétrique est l'effet le plus coûteux. Dans l'éditeur : nœud **Ambiance**, puis dans l'inspecteur **Environment > Volumetric Fog**, décoche **Enabled**, et dis-moi combien d'i/s tu gagnes.
+- **La ligne météo dit « météo simulée » en permanence** : le jeu n'arrive pas à joindre Open-Meteo (pare-feu, pas d'Internet). Lance le jeu avec `Godot_v4.7.2-stable_win64_console.exe` et envoie-moi les messages de la fenêtre noire.
 - **Le jeu rame** : note les images par seconde affichées en bas à gauche et envoie-les-moi.
 
 ## Feuille de route (si l'essai convainc)
