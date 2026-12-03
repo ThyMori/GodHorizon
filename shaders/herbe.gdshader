@@ -1,0 +1,92 @@
+// Herbe : des milliers de touffes sur une grille qui suit le joueur.
+// Le shader pose chaque touffe sur le sol (carte des hauteurs), la décale au hasard,
+// la cache là où le sol n'est pas de l'herbe, et la fait onduler au vent.
+shader_type spatial;
+// Positions en coordonnées du monde, brins visibles des deux côtés, pas de reflet brillant.
+render_mode world_vertex_coords, cull_disabled, diffuse_burley, specular_disabled;
+
+uniform sampler2D carte_hauteur : filter_nearest, repeat_disable; // hauteurs de l'île (une valeur par point)
+uniform float taille_terrain = 700.0;      // largeur de l'île en mètres (comme ile.gd)
+uniform int resolution_terrain = 280;      // points par côté (comme ile.gd)
+uniform float espacement = 0.5;            // écart entre deux touffes
+uniform float rayon = 28.0;                // distance au-delà de laquelle l'herbe disparaît
+uniform float hauteur_plage = 2.5;         // comme le shader du sol : pas d'herbe sur le sable
+uniform float altitude_max = 75.0;         // pas d'herbe sur les sommets rocheux
+uniform vec3 couleur_base : source_color = vec3(0.10, 0.19, 0.05);   // pied des brins, à l'ombre
+uniform vec3 couleur_pointe : source_color = vec3(0.40, 0.53, 0.17); // pointe des brins
+uniform vec3 couleur_seche : source_color = vec3(0.56, 0.53, 0.26);  // pointes sèches, par plaques
+uniform sampler2D grain : filter_linear_mipmap, repeat_enable;       // même bruit que le sol
+
+varying float hauteur_brin;   // 0 au pied du brin, 1 à la pointe
+varying float seche;          // 0 = herbe verte, 1 = herbe sèche
+
+// Lit la hauteur d'un point de la grille de l'île.
+float lire(ivec2 c) {
+	c = clamp(c, ivec2(0), ivec2(resolution_terrain - 1)); // reste dans l'image
+	return texelFetch(carte_hauteur, c, 0).r;
+}
+
+// Hauteur du sol à une position du monde, moyennée entre les 4 points voisins.
+float hauteur_sol(vec2 p) {
+	float pas = taille_terrain / float(resolution_terrain - 1);   // écart entre deux points
+	vec2 g = (p + taille_terrain * 0.5) / pas;                    // position dans la grille
+	vec2 i = floor(g);                                            // point en haut à gauche
+	vec2 f = g - i;                                               // position entre les points (0 à 1)
+	ivec2 c = ivec2(i);
+	float a = lire(c);
+	float b = lire(c + ivec2(1, 0));
+	float d = lire(c + ivec2(0, 1));
+	float e = lire(c + ivec2(1, 1));
+	return mix(mix(a, b, f.x), mix(d, e, f.x), f.y);
+}
+
+// Nombre pseudo-aléatoire entre 0 et 1, toujours le même pour une même case.
+float hasard(vec2 c) {
+	return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+void vertex() {
+	vec3 origine = MODEL_MATRIX[3].xyz;                          // case de la grille de cette touffe
+	vec2 cellule = round(origine.xz / espacement);               // numéro de la case dans le monde
+	float h1 = hasard(cellule);                                  // quatre tirages propres à la case
+	float h2 = hasard(cellule + 17.3);
+	float h3 = hasard(cellule + 41.7);
+	float h4 = hasard(cellule + 73.1);
+	vec2 base = (cellule + vec2(h1, h2) - 0.5) * espacement;     // pied de la touffe, décalé au hasard
+	vec3 local = VERTEX - origine;                               // forme de la touffe autour de son pied
+	float angle = h3 * 6.2831;                                   // rotation au hasard
+	local.xz = mat2(vec2(cos(angle), sin(angle)), vec2(-sin(angle), cos(angle))) * local.xz;
+
+	float sol = hauteur_sol(base);                               // altitude du sol sous la touffe
+	float e = 0.5;                                               // pas pour mesurer la pente
+	vec2 ecart = vec2(hauteur_sol(base + vec2(e, 0.0)) - hauteur_sol(base - vec2(e, 0.0)),
+		hauteur_sol(base + vec2(0.0, e)) - hauteur_sol(base - vec2(0.0, e)));
+	float pente = length(ecart) / (2.0 * e);                     // 1 = pente à 45°
+	float g_moyen = textureLod(grain, base * 0.05, 0.0).r;       // même tache que le sol
+	float g_large = textureLod(grain, base * 0.004, 0.0).r;      // grandes plaques
+	float limite = hauteur_plage + (g_moyen - 0.5) * 3.0;        // limite sable/herbe, comme le sol
+
+	float masque = smoothstep(limite, limite + 1.0, sol);                // pas sur le sable
+	masque *= 1.0 - smoothstep(0.6, 0.8, pente);                         // pas sur la roche en pente
+	masque *= 1.0 - smoothstep(altitude_max - 10.0, altitude_max, sol);  // pas sur les sommets
+	masque *= 1.0 - smoothstep(rayon * 0.7, rayon, distance(base, CAMERA_POSITION_WORLD.xz)); // s'efface au loin
+
+	float taille_touffe = masque * (0.6 + 0.8 * h4);              // hauteur variable, 0 = touffe cachée
+	local *= taille_touffe;
+	float vent = sin(TIME * 1.8 + base.x * 0.35 + base.y * 0.25) + 0.5 * sin(TIME * 3.1 + base.x * 0.9);
+	float souplesse = UV.y * UV.y * taille_touffe;                // la pointe bouge, pas le pied
+	local.x += vent * 0.10 * souplesse;                           // ondulation au vent
+	local.z += vent * 0.06 * souplesse;
+
+	VERTEX = vec3(base.x, sol, base.y) + local;                   // position finale du sommet
+	NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.7));    // éclairée comme un tapis, plus douce
+	hauteur_brin = UV.y;
+	seche = smoothstep(0.35, 0.7, g_large);
+}
+
+void fragment() {
+	vec3 pointe = mix(couleur_pointe, couleur_seche, seche);      // pointes vertes ou sèches
+	ALBEDO = mix(couleur_base, pointe, hauteur_brin);             // foncé au pied, clair en haut
+	ROUGHNESS = 0.9;
+	BACKLIGHT = vec3(0.25, 0.3, 0.1);                             // le soleil traverse les brins
+}

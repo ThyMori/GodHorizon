@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.3.0] - 2026-12-03
+
+- Arbres en bosquets (feuillus et sapins, au vent) et herbe autour du joueur, sur les zones vertes, au vent.
+
 ## [0.2.0] - 2026-12-03
 
 - Île plus belle : côte découpée, falaises, arêtes rocheuses, sol texturé par shader (sable doré, herbe variée, roche), départ sur la plage la plus douce.

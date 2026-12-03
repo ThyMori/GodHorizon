@@ -22,4 +22,6 @@ Essai de Godot 4 pour comparer avec ThyHorizon (Three.js) : mer, ciel, île, mar
 - `project.godot` doit rester au format exact que Godot réécrit (en-tête anglais d'origine, clés dans l'ordre de Godot, pas de valeur par défaut comme `vsync_mode=1` ou `rendering_method="forward_plus"`). Sinon Godot le modifie à l'ouverture et `git pull` est bloqué chez Thierry.
 - Ciel : `ProceduralSkyMaterial` aux couleurs choisies (le ciel physique restait gris chez Thierry, cause non trouvée).
 - Île : `ile.gd` ne fait que la forme (4 bruits : collines, côte, falaises, arêtes) ; les couleurs viennent de `terrain.gdshader` (altitude + pente + textures de bruit déclarées dans la scène).
+- Arbres : un MultiMesh par espèce (tronc = surface 0, feuillage = surface 1), placés une fois au démarrage avec `ile.hauteur_grille` (rapide). Pas de collision.
+- Herbe : grille de touffes (MultiMesh) recentrée sur le joueur par pas de `espacement`. Le shader (`world_vertex_coords`) calcule la position réelle à partir du numéro de case dans le monde (pas de l'instance), lit le sol dans `ile.carte_hauteur` (image FORMAT_RF, `texelFetch`) et cache les touffes hors des zones vertes. Les règles sable/roche doivent rester alignées avec `terrain.gdshader`.
 - Le dossier `.godot/` est un cache : jamais dans le dépôt.

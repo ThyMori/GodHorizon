@@ -14,6 +14,11 @@ extends StaticBody3D
 ## Matière du sol (le shader du terrain, réglé dans la scène).
 @export var materiau: Material
 
+## Hauteurs de toute la grille (une case par point), remplies à la construction.
+var hauteurs := PackedFloat32Array()
+## Les mêmes hauteurs sous forme d'image, lue par le shader de l'herbe.
+var carte_hauteur: ImageTexture
+
 var _bruit := FastNoiseLite.new()          # collines principales
 var _bruit_cote := FastNoiseLite.new()     # découpe de la côte (caps et baies)
 var _bruit_falaise := FastNoiseLite.new()  # où la côte est une falaise plutôt qu'une plage
@@ -53,6 +58,29 @@ func hauteur_a(x: float, z: float) -> float:
 	return -22.0 + bord * (collines + roches)                         # fond marin à -22 m
 
 
+## Hauteur lue dans la grille déjà calculée (rapide), par interpolation entre les 4 points voisins.
+func hauteur_grille(x: float, z: float) -> float:
+	var pas := taille / float(resolution - 1)                  # écart entre deux points
+	var gx := clampf((x + taille * 0.5) / pas, 0.0, resolution - 1.001)  # colonne (avec décimales)
+	var gz := clampf((z + taille * 0.5) / pas, 0.0, resolution - 1.001)  # ligne (avec décimales)
+	var ix := int(gx)                                           # colonne entière
+	var iz := int(gz)                                           # ligne entière
+	var fx := gx - ix                                           # position entre deux colonnes (0 à 1)
+	var fz := gz - iz                                           # position entre deux lignes
+	var a := hauteurs[iz * resolution + ix]                     # les quatre voisins
+	var b := hauteurs[iz * resolution + ix + 1]
+	var c := hauteurs[(iz + 1) * resolution + ix]
+	var d := hauteurs[(iz + 1) * resolution + ix + 1]
+	return lerpf(lerpf(a, b, fx), lerpf(c, d, fx), fz)          # moyenne pondérée
+
+
+## Raideur du sol (0 = plat, 1 = pente à 45°) d'après la grille.
+func pente_grille(x: float, z: float) -> float:
+	var dx := hauteur_grille(x + 1.0, z) - hauteur_grille(x - 1.0, z)  # écart est-ouest sur 2 m
+	var dz := hauteur_grille(x, z + 1.0) - hauteur_grille(x, z - 1.0)  # écart nord-sud sur 2 m
+	return Vector2(dx, dz).length() * 0.5
+
+
 ## Cherche la plage la plus douce : renvoie [position de départ, direction vers la mer].
 func point_de_depart() -> Array:
 	var meilleure_pente := INF                      # pente la plus faible trouvée
@@ -77,6 +105,14 @@ func point_de_depart() -> Array:
 func _construire() -> void:
 	var pas := taille / float(resolution - 1)  # distance entre deux points voisins
 	var demi := taille * 0.5                   # le terrain est centré sur 0
+	hauteurs.resize(resolution * resolution)   # une case par point
+	for iz in resolution:                      # calcule toutes les hauteurs une fois
+		for ix in resolution:
+			hauteurs[iz * resolution + ix] = hauteur_a(-demi + ix * pas, -demi + iz * pas)
+	# Image d'une valeur décimale par pixel : la hauteur en mètres.
+	var image := Image.create_from_data(resolution, resolution, false, Image.FORMAT_RF, hauteurs.to_byte_array())
+	carte_hauteur = ImageTexture.create_from_image(image)
+
 	var st := SurfaceTool.new()                # outil de Godot pour assembler un maillage
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)         # le maillage sera fait de triangles
 	for iz in resolution:                      # pour chaque ligne
@@ -84,7 +120,7 @@ func _construire() -> void:
 			var x := -demi + ix * pas
 			var z := -demi + iz * pas
 			st.set_uv(Vector2(ix, iz) / float(resolution - 1))  # coordonnée pour une future texture
-			st.add_vertex(Vector3(x, hauteur_a(x, z), z))       # ajoute le point
+			st.add_vertex(Vector3(x, hauteurs[iz * resolution + ix], z))  # ajoute le point
 	for iz in resolution - 1:                  # relie les points en carrés de deux triangles
 		for ix in resolution - 1:
 			var a := iz * resolution + ix      # coin haut gauche

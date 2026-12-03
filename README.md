@@ -38,6 +38,10 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `scripts/interface.gd` | aide des touches, version et images par seconde |
 | `shaders/ocean.gdshader` | rendu de l'eau (vagues, transparence, écume) |
 | `shaders/terrain.gdshader` | rendu du sol (sable, herbe, roche, grain) |
+| `scripts/arbres.gd` | fabrication et placement des arbres |
+| `shaders/feuillage.gdshader` | couleur et balancement du feuillage |
+| `scripts/herbe.gd` | grille de touffes d'herbe qui suit le joueur |
+| `shaders/herbe.gdshader` | pose de l'herbe sur le sol, au hasard, au vent |
 | `scripts/bump-version.mjs` | incrémente la version (project.godot + CHANGELOG) |
 
 ## Fonctions
@@ -64,10 +68,16 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - Sol dessiné par un shader (`shaders/terrain.gdshader`) : sable doré, sable mouillé qui brille, herbe avec plaques sèches, roche dans les pentes et aux sommets, grain et petites bosses.
 - Départ sur la plage la plus douce de l'île, face à la mer.
 
+### 0.3.0 : arbres et herbe
+- Arbres en bosquets, avec quelques arbres isolés : feuillus en bas, sapins en altitude, mélangés entre 20 et 50 m. Tailles, orientations et teintes variées. Le feuillage se balance au vent.
+- Herbe autour du joueur (environ 28 m), seulement sur les zones vertes, avec des plaques sèches et une ondulation au vent. Au-delà, le sol vert prend le relais.
+- On traverse encore les arbres (pas de collision pour l'instant).
+
 ## Dépannage
 
 - **`git pull` refuse car des fichiers sont modifiés** : Godot réécrit parfois des fichiers à l'ouverture (`.tscn`, fichiers `.uid`). Si tu n'as rien modifié toi-même : `git stash` puis `git pull`.
 - **Écran noir ou erreur « Vulkan »** : dans Godot, menu **Projet > Paramètres du projet > Rendu > Moteur de rendu**, choisis **gl_compatibility**, redémarre l'éditeur, et dis-le-moi (l'eau devra alors être adaptée).
+- **Le jeu rame depuis la 0.3.0** : dans l'éditeur, clique sur le nœud **Herbe**, puis dans l'inspecteur à droite baisse **Nombre Cote** de 120 à 80. Dis-moi si ça suffit.
 - **Le jeu rame** : note les images par seconde affichées en bas à gauche et envoie-les-moi.
 
 ## Feuille de route (si l'essai convainc)
