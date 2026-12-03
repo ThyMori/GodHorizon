@@ -18,4 +18,5 @@ Essai de Godot 4 pour comparer avec ThyHorizon (Three.js) : mer, ciel, île, mar
 ## Particularités
 - Pas de Godot dans l'environnement de Claude : rien n'est exécuté avant livraison, Thierry teste en appuyant sur F5.
 - L'océan suit le joueur par pas de 4 m (taille d'une case de sa grille) pour que les vagues ne glissent pas.
+- Deux mers avec le même shader : `Ocean` (1,6 km, vagues) et `OceanLointain` (40 km, plate, avec un trou de 790 m sous la mer proche via `rayon_trou`). La houle s'aplatit avant le bord de la mer proche (`distance_fondu_vagues`).
 - Le dossier `.godot/` est un cache : jamais dans le dépôt.

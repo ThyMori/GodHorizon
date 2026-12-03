@@ -47,6 +47,12 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - Île de 700 m générée par un bruit : plage, herbe, roche selon la pente et l'altitude, collision exacte.
 - Joueur à la première personne, plus lent dans l'eau.
 
+### 0.1.1 : retouches visuelles
+- Ciel plus clair et plus bleu, brume légère qui laisse voir l'horizon.
+- Mer prolongée jusqu'à l'horizon (20 km), la houle s'aplatit au-delà de 400 m pour éviter un bord visible.
+- Rides tirées d'un bruit animé (deux couches qui dérivent) : plus de motif répétitif.
+- Crêtes des vagues plus claires au large.
+
 ## Dépannage
 
 - **`git pull` refuse car des fichiers sont modifiés** : Godot réécrit parfois des fichiers à l'ouverture (`.tscn`, fichiers `.uid`). Si tu n'as rien modifié toi-même : `git stash` puis `git pull`.

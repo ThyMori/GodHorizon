@@ -8,7 +8,8 @@ extends Node3D
 @export var direction_soleil: float = 120.0
 
 @onready var _soleil: DirectionalLight3D = $Soleil   # lumière du soleil
-@onready var _ocean: MeshInstance3D = $Ocean          # surface de la mer
+@onready var _ocean: MeshInstance3D = $Ocean          # surface de la mer, autour du joueur
+@onready var _ocean_lointain: MeshInstance3D = $OceanLointain  # mer plate jusqu'à l'horizon (20 km)
 @onready var _ile = $Ile                               # terrain (script ile.gd)
 @onready var _joueur: CharacterBody3D = $Joueur       # personnage
 
@@ -36,6 +37,7 @@ func _process(_delta: float) -> void:
 	var p := _joueur.global_position
 	# L'océan suit le joueur, par sauts d'une case pour que les vagues ne « glissent » pas.
 	_ocean.global_position = Vector3(snappedf(p.x, PAS_OCEAN), 0.0, snappedf(p.z, PAS_OCEAN))
+	_ocean_lointain.global_position = _ocean.global_position  # la mer lointaine suit aussi
 	if p.y < -40.0:                                          # tombé hors du monde
 		placer_joueur()                                      # retour sur la plage
 

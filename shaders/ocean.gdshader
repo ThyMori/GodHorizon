@@ -5,9 +5,11 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_always, cull_back, diffuse_burley, specular_schlick_ggx;
 
 // Couleur de l'eau profonde (loin du fond).
-uniform vec3 couleur_profonde : source_color = vec3(0.01, 0.07, 0.13);
+uniform vec3 couleur_profonde : source_color = vec3(0.02, 0.10, 0.18);
 // Couleur de l'eau peu profonde (près de la plage).
 uniform vec3 couleur_claire : source_color = vec3(0.06, 0.38, 0.40);
+// Couleur des crêtes, plus claire (la lumière traverse le haut des vagues).
+uniform vec3 couleur_crete : source_color = vec3(0.10, 0.32, 0.38);
 // Couleur de l'écume au bord du rivage.
 uniform vec3 couleur_ecume : source_color = vec3(0.92, 0.96, 0.96);
 // Épaisseur d'eau (en mètres) au-delà de laquelle on ne voit plus le fond.
@@ -19,7 +21,16 @@ uniform vec4 vague_a = vec4(1.0, 0.3, 0.18, 70.0);
 uniform vec4 vague_b = vec4(0.5, 1.0, 0.15, 38.0);
 uniform vec4 vague_c = vec4(-0.6, 0.7, 0.12, 21.0);
 // Force des petites rides de surface (0 = eau lisse).
-uniform float force_rides = 1.0;
+uniform float force_rides = 0.35;
+// Taille des rides : 0,08 = le motif se répète tous les 12,5 m.
+uniform float echelle_rides = 0.08;
+// Image de rides (bruit converti en relief), fabriquée par Godot dans la scène.
+uniform sampler2D carte_rides : filter_linear_mipmap, repeat_enable;
+// Distance (en mètres) à laquelle la houle s'est complètement aplatie.
+uniform float distance_fondu_vagues = 650.0;
+// Rayon (en mètres) du trou au centre : sert à la mer lointaine, qui ne
+// doit pas se dessiner sous la mer proche. 0 = pas de trou.
+uniform float rayon_trou = 0.0;
 // Image de profondeur de la scène : sert à savoir quelle épaisseur d'eau on traverse.
 uniform sampler2D texture_profondeur : hint_depth_texture, filter_linear_mipmap;
 
@@ -27,6 +38,8 @@ uniform sampler2D texture_profondeur : hint_depth_texture, filter_linear_mipmap;
 varying vec3 position_monde;
 // Orientation de la surface (normale) dans le monde, transmise de même.
 varying vec3 normale_monde;
+// Hauteur de la vague à cet endroit (pour éclaircir les crêtes).
+varying float hauteur_vague;
 
 // Calcule le déplacement d'un point par une vague de Gerstner,
 // et cumule les deux directions de la pente pour en déduire la normale.
@@ -45,37 +58,38 @@ vec3 gerstner(vec4 vague, vec2 p, inout vec3 tangente, inout vec3 binormale) {
 	return vec3(d.x * a * cos(f), a * sin(f), d.y * a * cos(f));
 }
 
-// Pente d'une petite ride sinusoïdale : ne déplace pas l'eau, change seulement les reflets.
-vec2 ride(vec2 p, vec2 dir, float longueur, float amplitude) {
-	float k = 2.0 * PI / longueur;                   // nombre d'onde de la ride
-	vec2 d = normalize(dir);                         // direction de la ride
-	float f = k * dot(d, p) - sqrt(9.8 * k) * TIME;  // phase, avec la vitesse réelle d'une ride
-	return d * (amplitude * k * cos(f));             // pente de la ride dans sa direction
-}
-
 void vertex() {
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; // position du sommet dans le monde
 	vec3 t = vec3(1.0, 0.0, 0.0);                    // pente le long de x, au départ à plat
 	vec3 b = vec3(0.0, 0.0, 1.0);                    // pente le long de z, au départ à plat
-	vec3 dep = gerstner(vague_a, p.xz, t, b);        // grande houle
-	dep += gerstner(vague_b, p.xz, t, b);            // houle moyenne croisée
-	dep += gerstner(vague_c, p.xz, t, b);            // petites vagues
+	float d = distance(p.xz, CAMERA_POSITION_WORLD.xz); // distance horizontale à la caméra
+	// 1 près de la caméra, 0 au loin : la houle s'aplatit avec la distance (bord invisible).
+	float att = 1.0 - smoothstep(distance_fondu_vagues * 0.4, distance_fondu_vagues, d);
+	vec3 dep = gerstner(vec4(vague_a.xy, vague_a.z * att, vague_a.w), p.xz, t, b); // grande houle
+	dep += gerstner(vec4(vague_b.xy, vague_b.z * att, vague_b.w), p.xz, t, b);     // houle croisée
+	dep += gerstner(vec4(vague_c.xy, vague_c.z * att, vague_c.w), p.xz, t, b);     // petites vagues
 	VERTEX += dep;                                   // déplace le sommet (l'océan n'est jamais tourné)
 	normale_monde = normalize(cross(b, t));          // normale = perpendiculaire aux deux pentes
 	NORMAL = normale_monde;                          // normale utilisée par l'éclairage
 	position_monde = p + dep;                        // position finale, pour le calcul des pixels
+	hauteur_vague = dep.y;                           // hauteur au-dessus du niveau moyen
 }
 
 void fragment() {
 	vec2 p = position_monde.xz;                         // position horizontale du pixel dans le monde
-	vec2 g = ride(p, vec2(0.9, 0.4), 4.3, 0.06);        // ride 1
-	g += ride(p, vec2(-0.3, 1.0), 2.7, 0.04);           // ride 2
-	g += ride(p, vec2(0.6, -0.8), 1.6, 0.025);          // ride 3
-	g += ride(p, vec2(-0.9, -0.2), 0.9, 0.012);         // ride 4, la plus fine
+	// Mer lointaine : on n'y dessine rien là où la mer proche est déjà présente.
+	if (rayon_trou > 0.0 && distance(p, CAMERA_POSITION_WORLD.xz) < rayon_trou) {
+		discard;                                        // abandonne ce pixel
+	}
+	// Deux couches de rides qui dérivent dans des sens différents : jamais le même motif.
+	vec2 uv1 = p * echelle_rides + TIME * vec2(0.012, 0.007);
+	vec2 uv2 = p * echelle_rides * 1.7 + TIME * vec2(-0.009, 0.011);
+	vec2 r1 = texture(carte_rides, uv1).rg * 2.0 - 1.0; // pente des rides, couche 1 (de -1 à 1)
+	vec2 r2 = texture(carte_rides, uv2).rg * 2.0 - 1.0; // pente des rides, couche 2
 	float distance_vue = -VERTEX.z;                     // distance entre la caméra et ce pixel
 	// Les rides s'effacent au loin pour éviter le scintillement.
-	g *= force_rides * (1.0 - smoothstep(40.0, 250.0, distance_vue));
-	vec3 n = normalize(normale_monde + vec3(-g.x, 0.0, -g.y)); // normale avec rides, dans le monde
+	vec2 g = (r1 + r2) * force_rides * (1.0 - smoothstep(60.0, 400.0, distance_vue));
+	vec3 n = normalize(normale_monde + vec3(g.x, 0.0, g.y));   // normale avec rides, dans le monde
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);      // convertie dans le repère de la caméra
 
 	float prof = texture(texture_profondeur, SCREEN_UV).r;     // profondeur de ce qu'il y a derrière l'eau
@@ -85,6 +99,7 @@ void fragment() {
 	float epaisseur = max(-fond.z - distance_vue, 0.0);        // épaisseur d'eau traversée par le regard
 	float t = clamp(epaisseur / profondeur_transparence, 0.0, 1.0); // 0 = très peu d'eau, 1 = eau profonde
 	vec3 couleur = mix(couleur_claire, couleur_profonde, t);   // turquoise près du bord, bleu sombre au large
+	couleur = mix(couleur, couleur_crete, smoothstep(0.3, 2.0, hauteur_vague) * t); // crêtes plus claires au large
 	float ecume = 1.0 - smoothstep(0.0, largeur_ecume, epaisseur);       // écume là où l'eau est mince
 	ecume *= 0.6 + 0.4 * sin(TIME * 1.5 + p.x * 0.7 + p.y * 0.5);        // l'écume respire doucement
 	ecume = clamp(ecume, 0.0, 1.0);                            // reste entre 0 et 1
