@@ -1,0 +1,21 @@
+# CLAUDE.md : règles propres à GodHorizon
+
+## But
+Essai de Godot 4 pour comparer avec ThyHorizon (Three.js) : mer, ciel, île, marcheur à la première personne. Jeu perso, sur ordinateur Windows (portable Intel Iris Xe : rester raisonnable sur le coût du rendu).
+
+## Conventions
+- Godot 4 (standard), GDScript, moteur de rendu Forward+.
+- Tout en texte, sans modèle importé pour l'instant : scènes `.tscn` écrites à la main, géométrie générée par script.
+- Noms de nœuds, variables et fonctions en français ; chaque ligne commentée en français.
+- Une fonction par script (`ile.gd`, `joueur.gd`, `interface.gd`…), pas de fichier géant.
+- Touches définies par position physique (`physical_keycode`) pour marcher en ZQSD sur AZERTY.
+- Niveau de la mer = y 0. Un mètre = une unité.
+
+## Version
+- La version est `config/version` dans `project.godot`, affichée en bas à gauche.
+- Incrément avec `node scripts/bump-version.mjs patch|minor|major "message"`, vérification avec `--check`. Jamais à la main.
+
+## Particularités
+- Pas de Godot dans l'environnement de Claude : rien n'est exécuté avant livraison, Thierry teste en appuyant sur F5.
+- L'océan suit le joueur par pas de 4 m (taille d'une case de sa grille) pour que les vagues ne glissent pas.
+- Le dossier `.godot/` est un cache : jamais dans le dépôt.

@@ -1,0 +1,59 @@
+# GodHorizon
+
+Essai du moteur **Godot 4** pour comparer avec ThyHorizon (Three.js) : un ciel, la mer, une île et un personnage qui marche à la première personne. Tout est fabriqué par le code (aucun modèle 3D importé).
+
+Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](CHANGELOG.md). Elle s'affiche en bas à gauche du jeu.
+
+## Mise en route (Windows)
+
+1. **Installer Godot** : sur <https://godotengine.org/download/windows/>, télécharge la version **standard** la plus récente (pas « .NET » : on code en GDScript). C'est un fichier zip, sans installation : décompresse-le par exemple dans `C:\Godot\`.
+2. **Récupérer le projet** : dans PowerShell, va dans ton dossier de projets puis :
+   ```powershell
+   git clone https://github.com/ThyMori/GodHorizon.git
+   ```
+3. **Ouvrir le projet** : lance `Godot_v4.x-stable_win64.exe`, clique sur **Importer**, choisis le fichier `project.godot` du dossier `GodHorizon`, puis **Importer et éditer**. La première ouverture prend un moment (Godot prépare son cache dans `.godot/`).
+4. **Jouer** : appuie sur **F5** (ou le bouton ▶ en haut à droite).
+5. **Mettre à jour après une livraison** : dans le dossier `GodHorizon`, `git pull`, puis reviens dans Godot (il recharge tout seul).
+
+## Commandes
+
+| Touche | Action |
+|---|---|
+| Z Q S D | marcher (par position : W A S D sur un clavier anglais) |
+| Maj | courir |
+| Espace | sauter |
+| Souris ou flèches | regarder |
+| F11 | plein écran ou fenêtre |
+| Échap | libérer la souris (un clic la reprend) |
+
+## Organisation
+
+| Fichier | Rôle |
+|---|---|
+| `project.godot` | réglages du projet et numéro de version |
+| `scenes/monde.tscn` | la scène : ciel, soleil, océan, île, joueur, interface |
+| `scripts/monde.gd` | soleil, position de départ, océan qui suit le joueur, F11 |
+| `scripts/ile.gd` | génération de l'île (relief, couleurs, collision) |
+| `scripts/joueur.gd` | déplacements et regard du joueur |
+| `scripts/interface.gd` | aide des touches, version et images par seconde |
+| `shaders/ocean.gdshader` | rendu de l'eau (vagues, transparence, écume) |
+| `scripts/bump-version.mjs` | incrémente la version (project.godot + CHANGELOG) |
+
+## Fonctions
+
+### 0.1.0 : premier essai
+- Ciel physique (couleurs calculées selon la hauteur du soleil) et brume qui cache le bord de la mer.
+- Océan : trois houles de Gerstner (crêtes pointues), petites rides pour les reflets, eau turquoise et transparente près du bord, écume au rivage. L'océan suit le joueur.
+- Île de 700 m générée par un bruit : plage, herbe, roche selon la pente et l'altitude, collision exacte.
+- Joueur à la première personne, plus lent dans l'eau.
+
+## Dépannage
+
+- **`git pull` refuse car des fichiers sont modifiés** : Godot réécrit parfois des fichiers à l'ouverture (`.tscn`, fichiers `.uid`). Si tu n'as rien modifié toi-même : `git stash` puis `git pull`.
+- **Écran noir ou erreur « Vulkan »** : dans Godot, menu **Projet > Paramètres du projet > Rendu > Moteur de rendu**, choisis **gl_compatibility**, redémarre l'éditeur, et dis-le-moi (l'eau devra alors être adaptée).
+- **Le jeu rame** : note les images par seconde affichées en bas à gauche et envoie-les-moi.
+
+## Feuille de route (si l'essai convainc)
+- Arbres et herbe, détails du sol.
+- Cycle jour-nuit.
+- Comparaison chiffrée avec ThyHorizon (images par seconde, rendu).

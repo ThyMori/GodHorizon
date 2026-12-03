@@ -1,0 +1,8 @@
+# Dossier de cache de Godot : recréé automatiquement à l'ouverture du projet
+.godot/
+# Fichiers temporaires de l'éditeur
+*.tmp
+# Réglages d'export (chemins propres à chaque ordinateur)
+export_presets.cfg
+# Exports du jeu (exécutables)
+/build/
