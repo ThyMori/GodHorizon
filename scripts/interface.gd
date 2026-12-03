@@ -129,13 +129,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # Mesures utiles pour trouver ce qui ralentit : temps de calcul, dessin, quantité de géométrie.
 func _texte_mesures() -> String:
-	var P := Performance                                  # compteurs de Godot
 	var t := "Image : %.1f ms (calcul %.1f ms, physique %.1f ms)\n" % [
 		1000.0 / maxf(1.0, Engine.get_frames_per_second()),
-		P.get_monitor(P.TIME_PROCESS) * 1000.0, P.get_monitor(P.TIME_PHYSICS_PROCESS) * 1000.0]
+		Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0]
 	t += "Appels de dessin : %d · objets : %d · triangles : %d k\n" % [
-		P.get_monitor(P.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), P.get_monitor(P.RENDER_TOTAL_OBJECTS_IN_FRAME),
-		P.get_monitor(P.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000]
-	t += "Mémoire vidéo : %d Mo · nœuds : %d\n" % [P.get_monitor(P.RENDER_VIDEO_MEM_USED) / 1048576, P.get_monitor(P.OBJECT_NODE_COUNT)]
+		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
+		Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000]
+	t += "Mémoire vidéo : %d Mo · nœuds : %d\n" % [Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576, Performance.get_monitor(Performance.OBJECT_NODE_COUNT)]
 	t += get_parent().get_node("Terrain").etat_texte()  # morceaux de terrain construits / en attente
 	return t
