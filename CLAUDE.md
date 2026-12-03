@@ -7,7 +7,7 @@ Essai de Godot 4 pour comparer avec ThyHorizon (Three.js) : monde réel autour d
 - Godot 4 (standard), GDScript, moteur de rendu Forward+.
 - Tout en texte, sans modèle importé pour l'instant : scènes `.tscn` écrites à la main, géométrie générée par script.
 - Noms de nœuds, variables et fonctions en français ; chaque ligne commentée en français.
-- Une fonction par script (`ile.gd`, `joueur.gd`, `interface.gd`…), pas de fichier géant.
+- Une fonction par script (`terrain.gd`, `joueur.gd`, `interface.gd`…), pas de fichier géant.
 - Touches définies par position physique (`physical_keycode`) pour marcher en ZQSD sur AZERTY.
 - Niveau de la mer = y 0. Un mètre = une unité.
 
