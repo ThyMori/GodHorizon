@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.7.0] - 2026-12-03
+
+- Boussole en bandeau en haut de l'écran ; la ligne du bas indique si le relief est réel ou de secours.
+
 ## [0.6.0] - 2026-12-03
 
 - Monde réel autour de Lannion : relief réel téléchargé (Terrain Tiles AWS, environ 12 m près du joueur), terrain par morceaux, horizon lointain, relief de secours hors ligne, position affichée.

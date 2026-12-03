@@ -4,11 +4,13 @@ extends CanvasLayer
 
 const AIDE := "Z Q S D : marcher · Maj : courir · Espace : sauter\nSouris ou flèches : regarder · F11 : plein écran · Échap : libérer la souris\nH : avancer d'une heure (test) · Maj + H : reculer d'une heure"
 const ASTRO := preload("res://scripts/astro.gd")   # noms des directions
+const BOUSSOLE := preload("res://scripts/boussole.gd")  # bandeau de boussole
 const AIDE_PAUSE := "Clique dans la fenêtre pour reprendre"
 
 var _aide: Label        # texte d'aide
 var _version: Label     # texte de version
 var _meteo_texte: Label # ligne météo, au-dessus de la version
+var _boussole: Control  # boussole en haut au centre
 var _temps := 0.0       # secondes écoulées depuis le lancement
 
 
@@ -18,6 +20,9 @@ func _ready() -> void:
 	_aide.text = AIDE
 	_version = _creer_etiquette(14)    # version en petit
 	_meteo_texte = _creer_etiquette(15)  # météo, juste au-dessus
+	_boussole = BOUSSOLE.new()         # boussole en haut au centre
+	_boussole.mouse_filter = Control.MOUSE_FILTER_IGNORE  # ne gêne pas la souris
+	add_child(_boussole)
 
 
 # Crée un texte lisible sur tous les fonds (contour sombre).
@@ -38,6 +43,7 @@ func _process(delta: float) -> void:
 	_version.position = Vector2(16, bas - 30)            # toujours en bas
 	_meteo_texte.position = Vector2(16, bas - 54)        # juste au-dessus
 	_meteo_texte.text = _texte_meteo()
+	_boussole.cap = _cap()                               # direction du regard
 	if get_parent().en_chargement:                       # le sol réel n'est pas encore arrivé
 		_aide.text = "Chargement du relief réel autour de Lannion…"
 		_aide.modulate.a = 1.0
@@ -69,6 +75,7 @@ func _texte_meteo() -> String:
 	if m.brouillard > 0.3:
 		t += " · brouillard"
 	t += (" · houle %.1f m" % m.houle_hauteur).replace(".", ",")
+	t += " · " + _source_relief(monde)
 	if not m.temps_reel:
 		t += " · météo simulée (réseau absent ou en attente)"
 	return t
@@ -80,3 +87,18 @@ func _position(monde: Node) -> String:
 	var ll: Vector2 = monde.get_node("Terrain").lat_lon(p.x, p.z)
 	var texte := "%.4f° %s %.4f° %s" % [absf(ll.x), "N" if ll.x >= 0.0 else "S", absf(ll.y), "E" if ll.y >= 0.0 else "O"]
 	return texte.replace(".", ",")
+
+
+# Direction du regard en degrés : 0 = nord (vers -z), 90 = est (+x), 180 = sud, 270 = ouest.
+func _cap() -> float:
+	var camera := get_viewport().get_camera_3d()          # caméra du joueur
+	if camera == null:
+		return 0.0
+	var devant := -camera.global_transform.basis.z         # vers où regarde la caméra
+	return fposmod(rad_to_deg(atan2(devant.x, -devant.z)), 360.0)   # angle depuis le nord, sens des aiguilles
+
+
+# Dit si le sol sous le joueur vient des tuiles réelles ou du relief de secours.
+func _source_relief(monde: Node) -> String:
+	var p: Vector3 = monde.get_node("Joueur").global_position
+	return "relief réel" if monde.get_node("Terrain").est_reel(p.x, p.z) else "relief de secours (tuiles absentes)"

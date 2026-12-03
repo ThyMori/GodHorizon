@@ -54,6 +54,12 @@ func hauteur(x: float, z: float) -> float:
 	return terrain.hauteur(x, z, ZOOM_PROCHE)
 
 
+## Vrai si l'altitude en ce point vient des tuiles réelles (et non du relief de secours).
+func est_reel(x: float, z: float) -> bool:
+	var ll := lat_lon(x, z)                                # position en degrés
+	return not is_nan(_tuiles.altitude(ZOOM_PROCHE, ll.x, ll.y))   # NAN = tuile absente
+
+
 ## Latitude et longitude (degrés) d'un point du monde.
 func lat_lon(x: float, z: float) -> Vector2:
 	return TERRAIN_REEL.lat_lon(x, z)

@@ -53,6 +53,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `scripts/relief.gd` | lecture du relief mondial de secours |
 | `scripts/terrain.gd` | terrain par morceaux autour du joueur, horizon, arbres |
 | `outils/convertir_relief.py` | conversion du relief de ThyHorizon pour Godot |
+| `scripts/boussole.gd` | bandeau de boussole en haut de l'écran |
 | `scripts/bump-version.mjs` | incrémente la version (project.godot + CHANGELOG) |
 
 ## Fonctions
@@ -110,6 +111,10 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - Terrain chargé par morceaux de 256 m jusqu'à environ 2 km, plus fin près du joueur ; nappe lointaine de 24 km pour l'horizon.
 - Départ au centre de Lannion, regard vers le nord. Position (latitude, longitude) affichée en bas à gauche.
 - Arbres plantés morceau par morceau jusqu'à environ 900 m ; herbe posée sur le relief réel.
+
+### 0.7.0 : boussole
+- Bandeau de boussole en haut au centre : les directions (N en rouge, NE, E…) défilent quand tu tournes, le trait jaune montre où tu regardes, avec l'angle en degrés dessous (0° = nord, 90° = est).
+- La ligne du bas dit si le sol vient du « relief réel » (tuiles téléchargées) ou du « relief de secours ».
 
 ## Données
 - `donnees/relief.bin` : relief mondial de secours (ETOPO, NOAA, domaine public), voir `donnees/RELIEF-LICENCE.txt`.
