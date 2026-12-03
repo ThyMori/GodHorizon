@@ -3,8 +3,9 @@
 # simulée par défaut. Le jeu ne plante jamais à cause du réseau.
 extends Node
 
-const ASTRO := preload("res://scripts/astro.gd")   # lieu de référence (Lannion)
-## Point en mer pour la houle (au large de Trébeurden) : la grille marine n'a pas de valeur sur la terre.
+const ASTRO := preload("res://scripts/astro.gd")   # lieu de départ (Lannion)
+const TERRAIN_REEL := preload("res://scripts/terrain_reel.gd")  # lieu où se trouve le monde (origine)
+## Point en mer pour la houle près de Lannion (au large de Trébeurden) : la grille marine n'a pas de valeur sur la terre.
 const LATITUDE_MER := 48.86
 const LONGITUDE_MER := -3.6
 ## Intervalle entre deux mises à jour, en secondes.
@@ -43,15 +44,23 @@ func _process(delta: float) -> void:
 		_demander()
 
 
+## Le monde a changé de lieu (téléportation) : redemande tout de suite la météo.
+func changer_lieu() -> void:
+	_demander()
+
+
 # Envoie les deux demandes (sans cookie ni identifiant, seulement des coordonnées arrondies).
 func _demander() -> void:
 	_attente = 0.0
-	var lieu := "latitude=%.2f&longitude=%.2f" % [ASTRO.LATITUDE, ASTRO.LONGITUDE]
+	var o := TERRAIN_REEL.origine                         # lieu du monde (change avec la téléportation)
+	var lieu := "latitude=%.2f&longitude=%.2f" % [o.x, o.y]
 	_requete_temps.cancel_request()       # annule une demande encore en cours
 	_requete_temps.request("https://api.open-meteo.com/v1/forecast?" + lieu
 		+ "&current=temperature_2m,cloud_cover,precipitation,snowfall,weather_code,wind_speed_10m,wind_direction_10m,visibility"
 		+ "&wind_speed_unit=ms&timezone=GMT")
-	var mer := "latitude=%.2f&longitude=%.2f" % [LATITUDE_MER, LONGITUDE_MER]
+	var mer := lieu                                       # ailleurs : la mer la plus proche du lieu
+	if o.distance_to(Vector2(ASTRO.LATITUDE, ASTRO.LONGITUDE)) < 0.3:   # autour de Lannion
+		mer = "latitude=%.2f&longitude=%.2f" % [LATITUDE_MER, LONGITUDE_MER]
 	_requete_mer.cancel_request()
 	_requete_mer.request("https://marine-api.open-meteo.com/v1/marine?" + mer
 		+ "&current=wave_height,wave_direction,wave_period&timezone=GMT")

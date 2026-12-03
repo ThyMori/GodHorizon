@@ -44,6 +44,11 @@ func regler_carte(carte: Texture2D, origine: Vector2, pas: float, cote: int) -> 
 	m.set_shader_parameter("carte_prete", true)
 
 
+## Cache l'herbe en attendant une nouvelle carte des hauteurs (après une téléportation).
+func oublier_carte() -> void:
+	(material_override as ShaderMaterial).set_shader_parameter("carte_prete", false)
+
+
 ## Recentre la grille sur le joueur, par sauts d'une case pour que l'herbe ne glisse pas.
 func suivre(p: Vector3) -> void:
 	global_position = Vector3(snappedf(p.x, espacement), 0.0, snappedf(p.z, espacement))

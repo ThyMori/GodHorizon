@@ -1,0 +1,260 @@
+# Carte (touche M) : relief réel en couleurs, villes, position du joueur.
+# Molette = zoom, glisser = déplacer, clic = se téléporter à cet endroit (ou à la ville cliquée).
+# La carte utilise les mêmes tuiles d'altitude que le terrain (tuiles.gd), à des zooms plus larges.
+extends Control
+
+const VILLES := preload("res://scripts/villes.gd")             # liste des lieux
+const TERRAIN_REEL := preload("res://scripts/terrain_reel.gd") # passage mètres ↔ latitude / longitude
+const SHADER_CARTE := preload("res://shaders/carte.gdshader")  # couleurs du relief
+const ZOOM_MIN := 3.0             # vue la plus large (l'Europe)
+const ZOOM_MAX := 13.0            # vue la plus proche (environ 15 m par point)
+const AIDE := "Carte · molette : zoom · glisser : déplacer · clic : y aller · M ou Échap : fermer"
+
+var _centre := Vector2(0.5, 0.5)  # centre de la vue, en coordonnées de carte (0 à 1 sur tout le monde)
+var _zoom := 8.0                  # niveau de zoom (chaque +1 grossit deux fois)
+var _fond := Control.new()        # couche des tuiles en relief
+var _calque := Control.new()      # couche des noms, du joueur et des textes
+var _appuye := false              # bouton gauche enfoncé ?
+var _deplacement := 0.0           # pixels parcourus depuis l'appui (pour distinguer clic et glissement)
+var _souris := Vector2.ZERO       # position de la souris sur l'écran
+var _message := ""                # message d'erreur (ex. « c'est la mer »)
+
+@onready var _monde = get_parent().get_parent()    # interface → monde
+@onready var _tuiles = _monde.get_node("Tuiles")    # tuiles d'altitude
+
+
+func _ready() -> void:
+	visible = false                                 # fermée au départ
+	set_anchors_preset(PRESET_FULL_RECT)            # tout l'écran
+	mouse_filter = MOUSE_FILTER_STOP                # la carte reçoit les clics (pas le joueur)
+	for couche in [_fond, _calque]:
+		couche.set_anchors_preset(PRESET_FULL_RECT)
+		couche.mouse_filter = MOUSE_FILTER_IGNORE   # les clics vont à la carte elle-même
+		add_child(couche)
+	var m := ShaderMaterial.new()
+	m.shader = SHADER_CARTE                         # le relief est colorié par la carte graphique
+	_fond.material = m
+	_fond.draw.connect(_dessiner_fond)              # le fond se dessine avec _dessiner_fond
+	_calque.draw.connect(_dessiner_calque)          # le calque avec _dessiner_calque
+
+
+## Coordonnées de carte (0 à 1, projection de Mercator) d'une latitude / longitude.
+static func vers_carte(lat: float, lon: float) -> Vector2:
+	var r := deg_to_rad(clampf(lat, -85.0, 85.0))
+	return Vector2((lon + 180.0) / 360.0, (1.0 - log(tan(r) + 1.0 / cos(r)) / PI) * 0.5)
+
+
+## Latitude (x) et longitude (y) d'un point de la carte.
+static func depuis_carte(p: Vector2) -> Vector2:
+	return Vector2(rad_to_deg(atan(sinh(PI * (1.0 - 2.0 * p.y)))), p.x * 360.0 - 180.0)
+
+
+# Largeur du monde entier à l'écran, en pixels, au zoom actuel.
+func _largeur_monde() -> float:
+	return 256.0 * pow(2.0, _zoom)
+
+
+# Point de la carte → position à l'écran.
+func _ecran(p: Vector2) -> Vector2:
+	return (p - _centre) * _largeur_monde() + size * 0.5
+
+
+# Position à l'écran → point de la carte.
+func _point(e: Vector2) -> Vector2:
+	return _centre + (e - size * 0.5) / _largeur_monde()
+
+
+# Zoom des tuiles à afficher (chaque tuile fait alors entre 256 et 512 pixels à l'écran).
+func _zoom_tuiles() -> int:
+	return clampi(floori(_zoom), 0, 14)
+
+
+# Latitude / longitude du joueur.
+func _position_joueur() -> Vector2:
+	var p: Vector3 = _monde.get_node("Joueur").global_position
+	return TERRAIN_REEL.lat_lon(p.x, p.z)
+
+
+## Ouvre la carte, centrée sur le joueur.
+func ouvrir() -> void:
+	var ll := _position_joueur()
+	_centre = vers_carte(ll.x, ll.y)                # centrée sur le joueur
+	_zoom = 8.0                                     # environ la Bretagne
+	_message = ""
+	visible = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE     # souris libre pour cliquer
+	_monde.mettre_en_pause(true)                    # le joueur ne bouge plus
+
+
+## Ferme la carte et rend la main au joueur.
+func fermer() -> void:
+	visible = false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED    # la souris sert de nouveau à regarder
+	_monde.mettre_en_pause(false)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	if event.physical_keycode == KEY_M:             # M ouvre ou ferme
+		if visible:
+			fermer()
+		else:
+			ouvrir()
+		get_viewport().set_input_as_handled()
+	elif visible and event.physical_keycode == KEY_ESCAPE:   # Échap ferme la carte
+		fermer()
+		get_viewport().set_input_as_handled()       # le joueur ne reçoit pas cet Échap
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
+			_zoomer(0.25, event.position)           # molette vers l'avant : on se rapproche
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
+			_zoomer(-0.25, event.position)          # molette vers soi : on s'éloigne
+		elif event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				_appuye = true
+				_deplacement = 0.0
+			else:
+				_appuye = false
+				if _deplacement < 6.0:              # presque pas bougé : c'est un clic
+					_cliquer(event.position)
+	elif event is InputEventMouseMotion:
+		_souris = event.position
+		if _appuye:                                 # glisser déplace la carte
+			_centre -= event.relative / _largeur_monde()
+			_centre.x = fposmod(_centre.x, 1.0)     # le monde fait le tour
+			_centre.y = clampf(_centre.y, 0.0, 1.0)
+			_deplacement += event.relative.length()
+	accept_event()                                  # l'événement s'arrête à la carte
+
+
+# Change le zoom en gardant fixe le point sous la souris.
+func _zoomer(pas: float, e: Vector2) -> void:
+	var avant := _point(e)                          # point sous la souris avant
+	_zoom = clampf(_zoom + pas, ZOOM_MIN, ZOOM_MAX)
+	_centre += avant - _point(e)                    # on recale pour qu'il reste sous la souris
+
+
+# La ville est-elle affichée à ce zoom ?
+func _ville_visible(rang: int) -> bool:
+	return rang == 1 or (rang == 2 and _zoom >= 7.0) or (rang == 3 and _zoom >= 9.0)
+
+
+# Clic : téléportation vers la ville cliquée, sinon vers le point cliqué (s'il est à terre).
+func _cliquer(e: Vector2) -> void:
+	var cible := _point(e)
+	var nom := ""
+	for v in VILLES.LISTE:                          # une ville sous la souris ?
+		if _ville_visible(v[3]) and _ecran(vers_carte(v[1], v[2])).distance_to(e) < 14.0:
+			cible = vers_carte(v[1], v[2])
+			nom = v[0]
+			break
+	var ll := depuis_carte(cible)                   # latitude / longitude visées
+	var h: float = _tuiles.altitude(_zoom_tuiles(), ll.x, ll.y)   # altitude d'après la carte (NAN si inconnue)
+	if nom == "":
+		if not is_nan(h) and h <= 0.0:              # pas de téléportation en pleine mer
+			_message = "C'est la mer : choisis un point à terre."
+			return
+		nom = _texte_lat_lon(ll)                    # pas de nom : on affiche les coordonnées
+	fermer()
+	_monde.teleporter(ll.x, ll.y, nom)
+
+
+# « 48,7312° N 3,4598° O »
+func _texte_lat_lon(ll: Vector2) -> String:
+	var t := "%.4f° %s %.4f° %s" % [absf(ll.x), "N" if ll.x >= 0.0 else "S", absf(ll.y), "E" if ll.y >= 0.0 else "O"]
+	return t.replace(".", ",")
+
+
+func _process(_delta: float) -> void:
+	if visible:
+		queue_redraw()                              # fond uni
+		_fond.queue_redraw()                        # tuiles (elles arrivent peu à peu)
+		_calque.queue_redraw()                      # noms et joueur
+
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.12, 0.14, 0.17))   # fond gris foncé en attendant les tuiles
+
+
+# Dessine les tuiles visibles ; une tuile pas encore arrivée est remplacée par une tuile plus large déjà là.
+func _dessiner_fond() -> void:
+	var zt := _zoom_tuiles()
+	var n := 1 << zt                                # tuiles par côté du monde à ce zoom
+	var taille := 256.0 * pow(2.0, _zoom - zt)      # taille d'une tuile à l'écran
+	var coin := _point(Vector2.ZERO) * n            # tuile (avec fraction) en haut à gauche
+	var fin := _point(size) * n                     # tuile en bas à droite
+	var lat := depuis_carte(_centre).x
+	(_fond.material as ShaderMaterial).set_shader_parameter("metres_par_point",
+		40075016.0 * cos(deg_to_rad(lat)) / (256.0 * n))   # mètres réels entre deux points de tuile
+	var chargees := 0                               # tuiles lues sur le disque pendant cette image
+	for ty in range(floori(coin.y), floori(fin.y) + 1):
+		if ty < 0 or ty >= n:                       # au-delà des pôles
+			continue
+		for tx in range(floori(coin.x), floori(fin.x) + 1):
+			var vx := posmod(tx, n)                 # le monde fait le tour en longitude
+			var rect := Rect2(_ecran(Vector2(tx, ty) / float(n)), Vector2(taille, taille))
+			if not _tuiles.connue(zt, vx, ty) and chargees < 3:   # au plus 3 par image, pour ne pas figer
+				_tuiles.etat(zt, vx, ty)            # lue sur le disque, sinon téléchargée
+				chargees += 1
+			var tex: Texture2D = _tuiles.texture(zt, vx, ty)
+			if tex != null:
+				_fond.draw_texture_rect(tex, rect, false)
+				continue
+			for monte in range(1, 5):               # en attendant : un morceau d'une tuile plus large
+				if zt - monte < 0:
+					break
+				var large: Texture2D = _tuiles.texture(zt - monte, vx >> monte, ty >> monte)
+				if large != null:
+					var cote := 256.0 / float(1 << monte)          # part de la grande tuile qui nous couvre
+					var masque := (1 << monte) - 1
+					var source := Rect2((vx & masque) * cote, (ty & masque) * cote, cote, cote)
+					_fond.draw_texture_rect_region(large, rect, source)
+					break
+
+
+# Écrit un texte lisible sur tous les fonds (contour sombre).
+func _ecrire(texte: String, pos: Vector2, taille: int, couleur: Color) -> void:
+	var police := get_theme_default_font()
+	_calque.draw_string_outline(police, pos, texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, 5, Color(0, 0, 0, 0.75))
+	_calque.draw_string(police, pos, texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, couleur)
+
+
+# Villes, joueur, aide et coordonnées sous la souris.
+func _dessiner_calque() -> void:
+	for v in VILLES.LISTE:
+		if not _ville_visible(v[3]):
+			continue
+		var e := _ecran(vers_carte(v[1], v[2]))
+		if e.x < -100.0 or e.y < -20.0 or e.x > size.x + 20.0 or e.y > size.y + 20.0:   # hors de l'écran
+			continue
+		var rayon := 5.0 if v[3] == 1 else 3.5      # grandes villes en plus gros
+		var survol := e.distance_to(_souris) < 14.0 # la souris est dessus
+		_calque.draw_circle(e, rayon + 1.5, Color(0, 0, 0, 0.8))
+		_calque.draw_circle(e, rayon, Color(1.0, 0.85, 0.4) if survol else Color.WHITE)
+		_ecrire(v[0], e + Vector2(8, 5), 17 if v[3] == 1 else 14, Color(1.0, 0.85, 0.4) if survol else Color.WHITE)
+	# Le joueur : une flèche rouge qui montre où il regarde.
+	var ll := _position_joueur()
+	var j := _ecran(vers_carte(ll.x, ll.y))
+	var camera := get_viewport().get_camera_3d()
+	var devant := Vector2(0, -1)                    # vers le haut de la carte (nord) par défaut
+	if camera != null:
+		var d := -camera.global_transform.basis.z   # direction du regard (+x = est, +z = sud)
+		devant = Vector2(d.x, d.z).normalized() if Vector2(d.x, d.z).length() > 0.01 else devant
+	var cote := Vector2(-devant.y, devant.x)        # perpendiculaire, pour la largeur de la flèche
+	var fleche := PackedVector2Array([j + devant * 12.0, j - devant * 7.0 + cote * 7.0, j - devant * 3.0, j - devant * 7.0 - cote * 7.0])
+	_calque.draw_colored_polygon(fleche, Color(0.9, 0.2, 0.15))
+	_calque.draw_polyline(fleche + PackedVector2Array([fleche[0]]), Color.BLACK, 1.5)
+	# Textes : aide en haut, coordonnées sous la souris, message éventuel.
+	_ecrire(AIDE, Vector2(16, 30), 18, Color.WHITE)
+	var sous_souris := depuis_carte(_point(_souris))
+	var texte := _texte_lat_lon(sous_souris)
+	var h: float = _tuiles.altitude(_zoom_tuiles(), sous_souris.x, sous_souris.y)
+	if not is_nan(h):
+		texte += " · %d m" % roundi(h) if h > 0.0 else " · mer"
+	_ecrire(texte, Vector2(16, 56), 15, Color(0.9, 0.9, 0.9))
+	if _message != "":
+		_ecrire(_message, Vector2(16, 82), 17, Color(1.0, 0.6, 0.3))

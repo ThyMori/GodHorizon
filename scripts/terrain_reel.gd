@@ -2,12 +2,16 @@
 # par point près du joueur), avec seulement de petites bosses inventées sous cette finesse.
 # Secours (hors ligne, tuile introuvable) : la vraie Terre en grandes lignes (relief.gd, 18 km par case)
 # et un détail inventé par-dessus, selon les règles de ThyHorizon (src/core/terrain.ts).
-# Repère : mètres depuis Lannion, +x = est, +z = sud. Logique pure, sans nœud.
+# Repère : mètres depuis l'origine (Lannion au départ), +x = est, +z = sud. Logique pure, sans nœud.
 extends RefCounted
 
 const ASTRO := preload("res://scripts/astro.gd")   # latitude et longitude de Lannion
 const METRES_PAR_DEGRE := 111320.0                  # longueur d'un degré de latitude
 const PORTEE_RIVAGE := 60.0                         # sous 60 m d'altitude ou de fond, la pente est redressée
+
+## Latitude et longitude (degrés) du point x = 0, z = 0 du monde. Lannion au départ ;
+## changée par la téléportation (monde.gd), ce qui évite de s'éloigner à des centaines de km du 0.
+static var origine := Vector2(ASTRO.LATITUDE, ASTRO.LONGITUDE)
 
 var relief                                          # le relief réel de secours (relief.gd)
 var tuiles                                          # les tuiles d'altitude réelles (tuiles.gd), ou null
@@ -47,9 +51,9 @@ func _bruit(graine: int, taille: float, couches: int) -> FastNoiseLite:
 
 ## Latitude (x) et longitude (y), en degrés, d'un point du monde.
 static func lat_lon(x: float, z: float) -> Vector2:
-	var lat := ASTRO.LATITUDE - z / METRES_PAR_DEGRE                          # vers le sud, la latitude baisse
+	var lat := origine.x - z / METRES_PAR_DEGRE                          # vers le sud, la latitude baisse
 	var cos_lat := maxf(0.002, cos(deg_to_rad(clampf(lat, -89.9, 89.9))))      # un degré de longitude rétrécit vers les pôles
-	return Vector2(lat, ASTRO.LONGITUDE + x / (METRES_PAR_DEGRE * cos_lat))
+	return Vector2(lat, origine.y + x / (METRES_PAR_DEGRE * cos_lat))
 
 
 # Près de la mer, la grille floue donne des pentes trop douces : on les redresse (plages et falaises).

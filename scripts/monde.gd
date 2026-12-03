@@ -1,6 +1,8 @@
 # Chef d'orchestre de la scène : départ à Lannion, terrain, océan et herbe qui suivent le joueur,
-# plein écran (F11).
+# téléportation (depuis la carte), plein écran (F11).
 extends Node3D
+
+const TERRAIN_REEL := preload("res://scripts/terrain_reel.gd")   # origine du monde (latitude, longitude)
 
 @onready var _ocean: MeshInstance3D = $Ocean          # surface de la mer, autour du joueur
 @onready var _ocean_lointain: MeshInstance3D = $OceanLointain  # mer plate jusqu'à l'horizon (20 km)
@@ -14,6 +16,8 @@ const PAS_OCEAN := 4.0
 
 ## Vrai tant que le sol autour du point de départ n'est pas encore construit.
 var en_chargement := true
+## Nom du lieu où l'on est arrivé (affiché pendant le chargement).
+var nom_lieu := "Lannion"
 
 
 func _ready() -> void:
@@ -23,11 +27,46 @@ func _ready() -> void:
 	_joueur.set_physics_process(false)                   # immobile tant que le sol n'existe pas
 
 
-## Pose le joueur au centre de Lannion (x = 0, z = 0), regard vers le nord (la mer).
+## Pose le joueur à l'origine (x = 0, z = 0), ou sur la terre la plus proche si c'est la mer.
+## Regard vers le nord.
 func placer_joueur() -> void:
-	_joueur.global_position = Vector3(0.0, _terrain.hauteur(0.0, 0.0) + 1.0, 0.0)
+	var p := _point_a_terre()                            # point de départ (x, z)
+	_joueur.global_position = Vector3(p.x, _terrain.hauteur(p.x, p.y) + 1.0, p.y)
 	_joueur.velocity = Vector3.ZERO                      # aucune vitesse résiduelle
 	_joueur.rotation.y = 0.0                             # regarde vers le nord (-z)
+
+
+# Cherche, en cercles de plus en plus grands autour de l'origine, un point au-dessus de la mer.
+# On reste à moins de 250 m : seul le sol proche est solide.
+func _point_a_terre() -> Vector2:
+	if _terrain.hauteur(0.0, 0.0) > 0.5:                 # l'origine est déjà à terre
+		return Vector2.ZERO
+	for r in range(8, 250, 8):                           # rayons de 8 m en 8 m
+		for i in 24:                                     # 24 directions par cercle
+			var a := TAU * i / 24.0
+			var p := Vector2(cos(a), sin(a)) * r
+			if _terrain.hauteur(p.x, p.y) > 0.5:
+				return p
+	return Vector2.ZERO                                  # que de la mer : on reste à l'origine
+
+
+## Emmène le monde à une autre latitude / longitude (carte, touche M).
+## Le nouveau lieu devient l'origine x = 0, z = 0 : tout est reconstruit autour de lui.
+func teleporter(lat: float, lon: float, nom: String) -> void:
+	nom_lieu = nom
+	TERRAIN_REEL.origine = Vector2(lat, lon)             # nouveau point zéro du monde
+	_terrain.vider()                                     # l'ancien sol disparaît
+	_herbe.oublier_carte()                               # herbe cachée jusqu'au nouveau sol
+	en_chargement = true                                 # on attend le sol avant de poser le joueur
+	_joueur.set_physics_process(false)                   # immobile en attendant
+	_joueur.velocity = Vector3.ZERO
+	_joueur.global_position = Vector3(0.0, 400.0, 0.0)
+	$Meteo.changer_lieu()                                # météo du nouveau lieu
+
+
+## Fige le joueur pendant que la carte est ouverte (et le libère à sa fermeture).
+func mettre_en_pause(pause: bool) -> void:
+	_joueur.set_physics_process(not pause and not en_chargement)
 
 
 func _process(_delta: float) -> void:
@@ -38,7 +77,7 @@ func _process(_delta: float) -> void:
 	if en_chargement and _terrain.pret:                  # le sol est là : on pose le joueur
 		en_chargement = false
 		placer_joueur()
-		_joueur.set_physics_process(true)
+		_joueur.set_physics_process(not get_node("Interface").carte_ouverte())
 	# L'océan suit le joueur, par sauts d'une case pour que les vagues ne « glissent » pas.
 	_ocean.global_position = Vector3(snappedf(p.x, PAS_OCEAN), 0.0, snappedf(p.z, PAS_OCEAN))
 	_ocean_lointain.global_position = _ocean.global_position  # la mer lointaine suit aussi

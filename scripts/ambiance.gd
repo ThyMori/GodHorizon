@@ -4,6 +4,7 @@
 extends Node
 
 const ASTRO := preload("res://scripts/astro.gd")   # formules du soleil et couleurs du ciel
+const TERRAIN_REEL := preload("res://scripts/terrain_reel.gd")  # lieu où se trouve le monde (origine)
 
 @onready var _monde: Node3D = get_parent()
 @onready var _temps = _monde.get_node("Temps")                     # horloge (heure réelle + test)
@@ -32,8 +33,8 @@ var _raideur_houle := 0.3    # facteur de raideur des grandes vagues
 
 func _process(delta: float) -> void:
 	# 1. Le soleil à sa vraie place.
-	var hj: Dictionary = ASTRO.heure_et_jour(_temps.maintenant(), ASTRO.LONGITUDE)
-	var vers_soleil: Vector3 = ASTRO.direction_soleil(ASTRO.LATITUDE, hj["jour"], hj["heures"])
+	var hj: Dictionary = ASTRO.heure_et_jour(_temps.maintenant(), TERRAIN_REEL.origine.y)
+	var vers_soleil: Vector3 = ASTRO.direction_soleil(TERRAIN_REEL.origine.x, hj["jour"], hj["heures"])
 	var hauteur := rad_to_deg(asin(vers_soleil.y))                     # hauteur en degrés
 	_soleil.basis = Basis.looking_at(-vers_soleil, Vector3.UP)         # la lumière va du soleil vers le sol
 

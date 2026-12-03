@@ -54,6 +54,24 @@ func hauteur(x: float, z: float) -> float:
 	return terrain.hauteur(x, z, ZOOM_PROCHE)
 
 
+## Oublie tout le terrain (après une téléportation) : il sera reconstruit autour de la nouvelle origine.
+func vider() -> void:
+	for k in _morceaux:
+		_morceaux[k]["noeud"].queue_free()             # retire chaque morceau de sol
+	_morceaux.clear()
+	for k in _arbres:
+		_arbres[k].queue_free()                        # retire les arbres
+	_arbres.clear()
+	_file.clear()                                      # plus rien à construire
+	_file_arbres.clear()
+	_voulu.clear()
+	_centre = Vector2i(1 << 30, 0)                     # force une nouvelle planification
+	_centre_lointain = Vector2(INF, INF)               # force une nouvelle nappe lointaine
+	_lointain.mesh = null                              # l'ancien horizon disparaît
+	_carte_a_jour = false                              # l'herbe attendra sa nouvelle carte
+	pret = false
+
+
 ## Vrai si l'altitude en ce point vient des tuiles réelles (et non du relief de secours).
 func est_reel(x: float, z: float) -> bool:
 	var ll := lat_lon(x, z)                                # position en degrés

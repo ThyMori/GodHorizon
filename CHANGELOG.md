@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.8.0] - 2026-12-03
+
+- Carte (touche M) avec le relief réel et les villes ; clic pour se téléporter (le relief, le soleil et la météo suivent le lieu).
+
 ## [0.7.0] - 2026-12-03
 
 - Boussole en bandeau en haut de l'écran ; la ligne du bas indique si le relief est réel ou de secours.

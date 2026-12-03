@@ -2,15 +2,17 @@
 # météo du moment, version et images par seconde (en bas à gauche).
 extends CanvasLayer
 
-const AIDE := "Z Q S D : marcher · Maj : courir · Espace : sauter\nSouris ou flèches : regarder · F11 : plein écran · Échap : libérer la souris\nH : avancer d'une heure (test) · Maj + H : reculer d'une heure"
+const AIDE := "Z Q S D : marcher · Maj : courir · Espace : sauter\nSouris ou flèches : regarder · F11 : plein écran · Échap : libérer la souris\nH : avancer d'une heure (test) · Maj + H : reculer d'une heure · M : carte (téléportation)"
 const ASTRO := preload("res://scripts/astro.gd")   # noms des directions
 const BOUSSOLE := preload("res://scripts/boussole.gd")  # bandeau de boussole
+const CARTE := preload("res://scripts/carte.gd")   # carte et téléportation
 const AIDE_PAUSE := "Clique dans la fenêtre pour reprendre"
 
 var _aide: Label        # texte d'aide
 var _version: Label     # texte de version
 var _meteo_texte: Label # ligne météo, au-dessus de la version
 var _boussole: Control  # boussole en haut au centre
+var _carte: Control     # carte (touche M)
 var _temps := 0.0       # secondes écoulées depuis le lancement
 
 
@@ -23,6 +25,13 @@ func _ready() -> void:
 	_boussole = BOUSSOLE.new()         # boussole en haut au centre
 	_boussole.mouse_filter = Control.MOUSE_FILTER_IGNORE  # ne gêne pas la souris
 	add_child(_boussole)
+	_carte = CARTE.new()               # carte, cachée au départ
+	add_child(_carte)
+
+
+## Vrai quand la carte est affichée.
+func carte_ouverte() -> bool:
+	return _carte != null and _carte.visible
 
 
 # Crée un texte lisible sur tous les fonds (contour sombre).
@@ -44,8 +53,10 @@ func _process(delta: float) -> void:
 	_meteo_texte.position = Vector2(16, bas - 54)        # juste au-dessus
 	_meteo_texte.text = _texte_meteo()
 	_boussole.cap = _cap()                               # direction du regard
+	_boussole.visible = not _carte.visible               # la carte a sa propre aide en haut
+	_aide.visible = not _carte.visible
 	if get_parent().en_chargement:                       # le sol réel n'est pas encore arrivé
-		_aide.text = "Chargement du relief réel autour de Lannion…"
+		_aide.text = "Chargement du relief réel : " + get_parent().nom_lieu + "…"
 		_aide.modulate.a = 1.0
 		_temps = 0.0                                     # l'aide des touches s'affichera ensuite
 	elif Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:  # souris libérée : jeu « en pause »

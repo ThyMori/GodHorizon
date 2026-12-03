@@ -54,6 +54,9 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `scripts/terrain.gd` | terrain par morceaux autour du joueur, horizon, arbres |
 | `outils/convertir_relief.py` | conversion du relief de ThyHorizon pour Godot |
 | `scripts/boussole.gd` | bandeau de boussole en haut de l'écran |
+| `scripts/carte.gd` | carte (touche M) et téléportation |
+| `scripts/villes.gd` | liste des villes et lieux de la carte |
+| `shaders/carte.gdshader` | couleurs et ombrage du relief de la carte |
 | `scripts/bump-version.mjs` | incrémente la version (project.godot + CHANGELOG) |
 
 ## Fonctions
@@ -115,6 +118,12 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 ### 0.7.0 : boussole
 - Bandeau de boussole en haut au centre : les directions (N en rouge, NE, E…) défilent quand tu tournes, le trait jaune montre où tu regardes, avec l'angle en degrés dessous (0° = nord, 90° = est).
 - La ligne du bas dit si le sol vient du « relief réel » (tuiles téléchargées) ou du « relief de secours ».
+
+### 0.8.0 : carte et téléportation (outil de test)
+- Touche **M** : carte du relief réel (mer en bleu, terre du vert au blanc des sommets, ombrage), avec les grandes villes. Les villes moyennes apparaissent en zoomant, puis le Trégor et quelques lieux de test (Mont Blanc, Dune du Pilat, Étretat…).
+- Molette : zoom (de l'Europe à environ 15 m par point). Glisser : déplacer. Une flèche rouge montre où tu es et où tu regardes.
+- Clic sur une ville ou n'importe où à terre : téléportation. Le lieu devient le nouveau centre du monde : le relief, le soleil et la météo sont ceux du lieu. Un clic en pleine mer est refusé ; si la ville est au bord de l'eau, tu es posé sur la terre la plus proche.
+- La carte utilise les mêmes tuiles que le terrain : la première ouverture d'une zone demande Internet, ensuite elle est gardée sur le disque.
 
 ## Données
 - `donnees/relief.bin` : relief mondial de secours (ETOPO, NOAA, domaine public), voir `donnees/RELIEF-LICENCE.txt`.

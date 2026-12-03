@@ -15,6 +15,7 @@ var _tuiles := {}               # clé entière → PackedFloat32Array (altitude
 var _a_telecharger: Array[int] = []   # clés en attente de téléchargement
 var _en_cours := {}             # HTTPRequest → clé
 var _libres: Array[HTTPRequest] = []  # requêtes disponibles
+var _textures := {}             # clé → image des altitudes prête pour l'écran (carte)
 
 
 func _ready() -> void:
@@ -60,6 +61,26 @@ func etat(z: int, tx: int, ty: int) -> int:
 	if not _a_telecharger.has(k) and not _en_cours.values().has(k):
 		_a_telecharger.append(k)
 	return ABSENTE
+
+
+## Vrai si la tuile est déjà en mémoire, demandée, ou en cours de téléchargement (rien à faire).
+func connue(z: int, tx: int, ty: int) -> bool:
+	var k := _cle(z, tx, ty)
+	return _tuiles.has(k) or _a_telecharger.has(k) or _en_cours.values().has(k)
+
+
+## Image des altitudes d'une tuile (un nombre par point, en mètres) pour la carte ; null si pas prête.
+func texture(z: int, tx: int, ty: int) -> Texture2D:
+	var k := _cle(z, tx, ty)
+	if _textures.has(k):                                    # déjà fabriquée
+		return _textures[k]
+	var t = _tuiles.get(k)
+	if not (t is PackedFloat32Array):                       # pas encore arrivée (ou échouée)
+		return null
+	var image := Image.create_from_data(256, 256, false, Image.FORMAT_RF, t.to_byte_array())
+	var tex := ImageTexture.create_from_image(image)        # envoyée à la carte graphique
+	_textures[k] = tex
+	return tex
 
 
 func _process(_delta: float) -> void:
