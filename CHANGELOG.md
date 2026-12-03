@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.8.1] - 2026-12-03
+
+- Carte : elle couvre maintenant toute la fenêtre (elle restait coincée en haut à gauche).
+
 ## [0.8.0] - 2026-12-03
 
 - Carte (touche M) avec le relief réel et les villes ; clic pour se téléporter (le relief, le soleil et la météo suivent le lieu).

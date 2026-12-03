@@ -82,6 +82,8 @@ func ouvrir() -> void:
 	_zoom = 8.0                                     # environ la Bretagne
 	_message = ""
 	visible = true
+	_process(0.0)                                   # met tout de suite la carte à la taille de la fenêtre
+	_centre = vers_carte(ll.x, ll.y)                # (recentrée une fois la taille connue)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE     # souris libre pour cliquer
 	_monde.mettre_en_pause(true)                    # le joueur ne bouge plus
 
@@ -171,6 +173,12 @@ func _texte_lat_lon(ll: Vector2) -> String:
 
 func _process(_delta: float) -> void:
 	if visible:
+		var ecran := get_viewport().get_visible_rect().size   # taille de la fenêtre
+		position = Vector2.ZERO                     # la carte couvre toute la fenêtre
+		size = ecran
+		for couche in [_fond, _calque]:
+			couche.position = Vector2.ZERO
+			couche.size = ecran
 		queue_redraw()                              # fond uni
 		_fond.queue_redraw()                        # tuiles (elles arrivent peu à peu)
 		_calque.queue_redraw()                      # noms et joueur
