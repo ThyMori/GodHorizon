@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.39.1] - 2026-12-04
+
+- Correctif : types des variables dans faune.gd et mobilier.gd (erreurs au chargement)
+
 ## [0.39.0] - 2026-12-04
 
 - Vie animale : oiseaux en vol et troupeaux dans les prés

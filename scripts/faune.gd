@@ -58,7 +58,7 @@ func _modele() -> ArrayMesh:
 	for i in 4:
 		var a: Vector3 = anneau[i]
 		var b: Vector3 = anneau[(i + 1) % 4]
-		for tri in [[bec, a, b], [queue, b, a]]:            # avant et arrière du corps
+		for tri: Array in [[bec, a, b], [queue, b, a]]:            # avant et arrière du corps
 			var n: Vector3 = (tri[1] - tri[0]).cross(tri[2] - tri[0]).normalized()
 			for q in tri:
 				st.set_color(corps)
@@ -66,13 +66,13 @@ func _modele() -> ArrayMesh:
 				st.add_vertex(q)
 	# Ailes (deux parties : intérieur, puis bout) et queue en éventail, à plat.
 	var morceaux := []
-	for c in [-1.0, 1.0]:
+	for c: float in [-1.0, 1.0]:
 		morceaux.append([Vector3(0.03 * c, 0, -0.08), Vector3(0.33 * c, 0, -0.05), Vector3(0.33 * c, 0, 0.09), Vector3(0.03 * c, 0, 0.08), aile, aile])
 		morceaux.append([Vector3(0.33 * c, 0, -0.05), Vector3(0.5 * c, 0, 0.0), Vector3(0.5 * c, 0, 0.07), Vector3(0.33 * c, 0, 0.09), aile, bout])
 	morceaux.append([Vector3(0.02, 0, 0.12), Vector3(0.07, 0, 0.3), Vector3(-0.07, 0, 0.3), Vector3(-0.02, 0, 0.12), corps, corps])
 	for m in morceaux:
 		var couleurs := [m[4], m[5], m[5], m[4]]             # dégradé vers le bout de l'aile
-		for i in [0, 1, 2, 0, 2, 3]:
+		for i: int in [0, 1, 2, 0, 2, 3]:
 			st.set_color(couleurs[i])
 			st.set_normal(Vector3.UP)
 			st.add_vertex(m[i])
@@ -231,7 +231,7 @@ func _ajouter(espece: int, lieu: Vector3, nombre: int, duree: float, vitesse := 
 
 # Un point de mer (altitude < 0,3 m) à moins de 500 m, ou null.
 func _mer_proche(p: Vector3):
-	for d in [0.0, 150.0, 300.0, 500.0]:
+	for d: float in [0.0, 150.0, 300.0, 500.0]:
 		for i in 8:
 			var a := i * TAU / 8.0
 			var q := p + Vector3(cos(a), 0, sin(a)) * d

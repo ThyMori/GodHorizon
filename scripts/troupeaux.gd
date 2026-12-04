@@ -70,7 +70,7 @@ func construire(k: Vector2i, x0: float, z0: float, taille: float, hauteur_sol: C
 
 # Vrai si le centre et quatre points à 15 m sont dans un pré (pas une bordure de route ou de maison).
 func _pre(c: Vector2, classe: Callable) -> bool:
-	for e in [Vector2.ZERO, Vector2(15, 0), Vector2(-15, 0), Vector2(0, 15), Vector2(0, -15)]:
+	for e: Vector2 in [Vector2.ZERO, Vector2(15, 0), Vector2(-15, 0), Vector2(0, 15), Vector2(0, -15)]:
 		if classe.call(c.x + e.x, c.y + e.y) != OCC.PRAIRIE:
 			return false
 	return true
@@ -87,8 +87,8 @@ func _piece(c: Vector3, d: Vector3, couleur: Color, bascule := 0.0) -> void:
 func _vache(race: int, broute: bool, hasard: RandomNumberGenerator) -> void:
 	var fond: Color = [NOIR, BLANC, BLANC][race]
 	var tache: Color = [BLANC, NOIR, BRUN][race]
-	for x in [-0.24, 0.24]:
-		for z in [-0.6, 0.6]:
+	for x: float in [-0.24, 0.24]:
+		for z: float in [-0.6, 0.6]:
 			_piece(Vector3(x, 0.38, z), Vector3(0.07, 0.38, 0.07), fond)      # pattes
 	_piece(Vector3(0, 1.1, 0), Vector3(0.36, 0.34, 0.85), fond)               # corps
 	_piece(Vector3(0, 0.84, 0.05), Vector3(0.365, 0.1, 0.6), tache if race == 0 else fond)   # ventre
@@ -110,8 +110,8 @@ func _vache(race: int, broute: bool, hasard: RandomNumberGenerator) -> void:
 func _mouton(broute: bool, hasard: RandomNumberGenerator) -> void:
 	var laine := LAINE * hasard.randf_range(0.85, 1.05)
 	var tete := Color(0.12, 0.11, 0.10) if hasard.randf() < 0.6 else Color(0.75, 0.72, 0.65)
-	for x in [-0.14, 0.14]:
-		for z in [-0.3, 0.3]:
+	for x: float in [-0.14, 0.14]:
+		for z: float in [-0.3, 0.3]:
 			_piece(Vector3(x, 0.22, z), Vector3(0.04, 0.22, 0.04), Color(0.1, 0.1, 0.1))
 	_piece(Vector3(0, 0.68, 0), Vector3(0.27, 0.27, 0.45), laine)
 	if broute:
@@ -123,8 +123,8 @@ func _mouton(broute: bool, hasard: RandomNumberGenerator) -> void:
 # Cheval : longues pattes, cou relevé (ou tendu vers l'herbe), crinière et queue sombres.
 func _cheval(robe: Color, broute: bool) -> void:
 	var crins := robe * 0.4
-	for x in [-0.19, 0.19]:
-		for z in [-0.55, 0.55]:
+	for x: float in [-0.19, 0.19]:
+		for z: float in [-0.55, 0.55]:
 			_piece(Vector3(x, 0.5, z), Vector3(0.06, 0.5, 0.06), robe)
 	_piece(Vector3(0, 1.32, 0), Vector3(0.3, 0.32, 0.75), robe)
 	_piece(Vector3(0, 1.15, -0.8), Vector3(0.05, 0.38, 0.05), crins, -0.3)   # queue

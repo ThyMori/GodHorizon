@@ -49,7 +49,7 @@ func cylindre(a: Vector3, b: Vector3, r0: float, r1: float, cotes: int, couleur:
 ## Pavé centré en c, de demi-côtés d. « sans_dessous » : pas de face du bas (posé au sol, jamais vue).
 func pave(c: Vector3, d: Vector3, couleur: Color, sans_dessous := false) -> void:
 	for axe in 3:
-		for signe in [-1.0, 1.0]:
+		for signe: float in [-1.0, 1.0]:
 			if sans_dessous and axe == 1 and signe < 0.0:
 				continue
 			var n := Vector3.ZERO
@@ -79,7 +79,7 @@ func triangle(a: Vector3, b: Vector3, c: Vector3, n: Vector3, couleur: Color) ->
 		var e := pb                                         # Godot dessine les faces dans le sens des aiguilles d'une montre
 		pb = pc
 		pc = e
-	for p in [pa, pb, pc]:
+	for p: Vector3 in [pa, pb, pc]:
 		_st.set_color(couleur)
 		_st.set_normal(nm)
 		_st.add_vertex(p)

@@ -35,7 +35,7 @@ var _classe: Callable
 
 
 func _init() -> void:
-	for m in [matiere_mate, matiere_brillante]:
+	for m: StandardMaterial3D in [matiere_mate, matiere_brillante]:
 		m.vertex_color_use_as_albedo = true            # la couleur vient des sommets
 		m.vertex_color_is_srgb = true
 	matiere_mate.roughness = 0.85
@@ -113,7 +113,7 @@ func _rue(trace: PackedVector2Array, largeur: float, reperes: Array, dedans: Rec
 		var axe: Vector2 = j[0]
 		var sens: Vector2 = j[1]
 		var gauche := Vector2(sens.y, -sens.x)             # perpendiculaire à la rue
-		for cote in [-1.0, 1.0]:
+		for cote: float in [-1.0, 1.0]:
 			var tirage := hasard.randf()                   # tirés même si rien n'est posé : suite stable
 			var tirage2 := hasard.randf()
 			var bord_route := axe + gauche * cote * (largeur * 0.5 - 0.95)   # voiture contre le trottoir
@@ -169,19 +169,19 @@ func _voiture(p: Vector2, sens: Vector2, abandon: bool, hasard: RandomNumberGene
 	var vitre := VITRE if not abandon or hasard.randf() < 0.5 else Color(0.02, 0.02, 0.02)
 	f.pave(Vector3(0, 0.88 + toit * 0.95, -0.15 * longueur), Vector3(largeur - 0.05, toit * 0.72, longueur * 0.5 + 0.02), vitre)   # vitres
 	if not abandon:                                        # phares et feux arrière
-		for x in [-largeur + 0.18, largeur - 0.18]:
+		for x: float in [-largeur + 0.18, largeur - 0.18]:
 			_brillant.pave(Vector3(x, 0.66, longueur + 0.005), Vector3(0.13, 0.05, 0.01), Color(0.85, 0.85, 0.8))
 			_brillant.pave(Vector3(x, 0.68, -longueur - 0.005), Vector3(0.13, 0.05, 0.01), Color(0.45, 0.04, 0.03))
 	if sur_roues:
-		for x in [-largeur + 0.02, largeur - 0.02]:
-			for z in [-longueur + 0.55, longueur - 0.55]:
+		for x: float in [-largeur + 0.02, largeur - 0.02]:
+			for z: float in [-longueur + 0.55, longueur - 0.55]:
 				_mat.cylindre(Vector3(x - 0.11 * signf(x), 0.31, z), Vector3(x + 0.03 * signf(x), 0.31, z), 0.31, 0.31, 10, PNEU)
 
 
 # Charrette de bois à deux grandes roues, brancards vers l'avant.
 func _charrette() -> void:
 	_mat.pave(Vector3(0, 0.85, 0), Vector3(0.7, 0.05, 1.1), BOIS)                     # plateau
-	for x in [-0.68, 0.68]:
+	for x: float in [-0.68, 0.68]:
 		_mat.pave(Vector3(x, 1.05, 0), Vector3(0.03, 0.17, 1.1), BOIS * 0.9)        # ridelles
 		_mat.cylindre(Vector3(x * 1.15 - 0.03, 0.65, 0.1), Vector3(x * 1.15 + 0.03, 0.65, 0.1), 0.65, 0.65, 12, BOIS * 0.7)   # roue
 		_mat.pave(Vector3(x * 0.6, 0.75, 1.9), Vector3(0.035, 0.035, 0.9), BOIS)    # brancard
@@ -197,7 +197,7 @@ func _poubelle(couleur: Color) -> void:
 # Banc public : assise et dossier en lattes de bois, pieds en fonte. Cassé : dossier tombé, bois gris.
 func _banc(casse: bool) -> void:
 	var bois := BOIS_GRIS if casse else BOIS
-	for x in [-0.7, 0.7]:
+	for x: float in [-0.7, 0.7]:
 		_mat.pave(Vector3(x, 0.22, 0), Vector3(0.03, 0.22, 0.2), FER)                # pieds
 	_mat.pave(Vector3(0, 0.45, 0), Vector3(0.85, 0.025, 0.2), bois)                   # assise
 	if casse:
@@ -211,7 +211,7 @@ func _tonneaux(hasard: RandomNumberGenerator) -> void:
 	for i in hasard.randi_range(2, 3):
 		var c := Vector3(hasard.randf_range(-0.3, 0.3), 0, i * 0.7 - 0.7)
 		_mat.cylindre(c, c + Vector3(0, 0.9, 0), 0.3, 0.3, 10, BOIS)
-		for h in [0.15, 0.72]:
+		for h: float in [0.15, 0.72]:
 			_mat.cylindre(c + Vector3(0, h, 0), c + Vector3(0, h + 0.04, 0), 0.31, 0.31, 10, FER)
 
 
@@ -242,7 +242,7 @@ func _poteaux(trace: PackedVector2Array, largeur: float, dedans: Rect2, hasard: 
 
 # Deux fils qui pendent entre deux poteaux (flèche de 60 cm), en 4 segments.
 func _fils(a: Vector3, b: Vector3, travers: Vector3) -> void:
-	for d in [-0.55, 0.55]:
+	for d: float in [-0.55, 0.55]:
 		var pa := a + travers * d
 		var pb := b + travers * d
 		var avant := pa
@@ -261,7 +261,7 @@ func _fils(a: Vector3, b: Vector3, travers: Vector3) -> void:
 func _panneaux(trace: PackedVector2Array, largeur: float, dedans: Rect2, hasard: RandomNumberGenerator) -> void:
 	if trace.size() < 2:
 		return
-	for bout in [0, 1]:
+	for bout: int in [0, 1]:
 		if hasard.randf() < 0.5:
 			continue
 		var a: Vector2 = trace[0] if bout == 0 else trace[trace.size() - 1]
