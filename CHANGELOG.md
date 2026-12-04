@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.26.1] - 2026-12-04
+
+- Correctif : erreur de lecture du script d'ambiance (type de la fonte de la neige)
+
 ## [0.26.0] - 2026-12-04
 
 - La neige tient au sol : sol, herbe et toits blanchissent quand il neige, fonte au-dessus de 1 °C

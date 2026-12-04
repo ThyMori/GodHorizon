@@ -192,7 +192,7 @@ func _process(delta: float) -> void:
 	if _meteo.neige and _pluie > 0.02:
 		neige_tombee = minf(neige_tombee + delta * _pluie / 300.0, 1.0)
 	elif _meteo.temperature > 1.0:
-		var fonte := (_meteo.temperature - 0.5) / 3600.0 * (3.0 if _pluie > 0.02 else 1.0)   # par seconde
+		var fonte: float = (_meteo.temperature - 0.5) / 3600.0 * (3.0 if _pluie > 0.02 else 1.0)   # par seconde
 		neige_tombee = maxf(neige_tombee - delta * fonte, 0.0)
 	# Neige mesurée par Open-Meteo : 10 cm couvrent tout (on ne la fait pas fondre plus vite que la vraie).
 	var couverture := maxf(neige_tombee, clampf(_meteo.epaisseur_neige / 0.1, 0.0, 1.0))
