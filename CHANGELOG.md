@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.22.0] - 2026-12-04
+
+- Vraie Lune (position, phase) et vraies étoiles (catalogue de Yale)
+
 ## [0.21.0] - 2026-12-04
 
 - eVTOL monoplace, saisons, meilleurs arbres, ciel moins voilé, pas discrets, trottoirs, murets et clôtures

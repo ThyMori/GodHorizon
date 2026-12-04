@@ -104,6 +104,8 @@ func _texte_meteo() -> String:
 		t += " · rafales %d m/s" % roundi(m.rafales)
 	if m.brouillard > 0.3:
 		t += " · brouillard"
+	var amb = monde.get_node("Ambiance_meteo")
+	t += " · " + _texte_lune(amb.part_lune, amb.lune_croissante)       # phase de la vraie Lune
 	t += (" · houle %.1f m" % m.houle_hauteur).replace(".", ",")
 	t += " · " + _source_relief(monde)
 	var j: Vector3 = monde.get_node("Joueur").global_position
@@ -121,6 +123,15 @@ func _texte_meteo() -> String:
 	if not m.temps_reel:
 		t += " · météo simulée (réseau absent ou en attente)"
 	return t
+
+
+# Nom de la phase de la Lune : « pleine lune », « lune croissante 40 % »…
+func _texte_lune(part: float, croissante: bool) -> String:
+	if part < 0.03:
+		return "nouvelle lune"
+	if part > 0.97:
+		return "pleine lune"
+	return "lune %s %d %%" % ["croissante" if croissante else "décroissante", roundi(part * 100.0)]
 
 
 # Position du joueur en latitude / longitude : « 48,7312° N 3,4598° O ».

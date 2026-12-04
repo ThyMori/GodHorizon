@@ -215,10 +215,15 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - **Trottoirs et bordures** le long des rues de quartier (`highway=residential|living_street`), dessinés au sol : aucun coût de géométrie.
 - **Murets et clôtures** d'OpenStreetMap (`barrier=wall|retaining_wall|fence`), en 3D jusqu'à ~900 m, dans le même maillage que les bâtiments ; on s'y cogne près du joueur. Cache OSM `v5` (tout est retéléchargé une fois).
 
+### 0.22.0 : vraie Lune, vraies étoiles
+- **Étoiles** : les 9 096 étoiles du catalogue de Yale (toutes celles visibles à l'œil nu), à leur vraie place selon l'heure, la date et le lieu, avec leur éclat et leur couleur (Bételgeuse orangée, Rigel bleutée). L'étoile polaire est au nord, à la hauteur de la latitude. Elles scintillent un peu, pâlissent à l'horizon et se cachent derrière les nuages. Carte dessinée au lancement (`etoiles.gd`, `donnees/etoiles.bin`), tournée par le shader du ciel.
+- **Lune** : vraie position (formules de Meeus, ~0,2°, parallaxe comprise), disque éclairé par le Soleil : la phase et le sens du croissant sont justes. Visible pâle en plein jour. Clair de lune selon la phase et la hauteur. Phase affichée en bas (« lune décroissante 30 % »).
+
 ## Données
 - `donnees/relief.bin` : relief mondial de secours (ETOPO, NOAA, domaine public), voir `donnees/RELIEF-LICENCE.txt`.
 - Tuiles d'altitude : Terrain Tiles sur AWS (SRTM, GMTED, ETOPO1, EU-DEM…), téléchargées pendant le jeu.
 - Météo : Open-Meteo (CC BY 4.0).
+- Étoiles : Yale Bright Star Catalog, 5e édition (Hoffleit et Warren, NASA ADC, domaine public), via le dépôt GitHub brettonw/YaleBrightStarCatalog ; converti par `outils/preparer_etoiles.py`.
 - Communes : `donnees/communes.txt` (nom, centre, population), préparé par `outils/preparer_communes.py` à partir des contours IGN Admin Express (dépôt gregoiredavid/france-geojson) et des populations INSEE (@etalab/decoupage-administratif), Licence ouverte.
 - Position réelle approximative : ipwho.is (adresse IP).
 - Occupation du sol : © contributeurs OpenStreetMap, licence ODbL (https://www.openstreetmap.org/copyright), lue par le service Overpass.

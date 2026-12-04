@@ -6,6 +6,7 @@ extends Node
 const ASTRO := preload("res://scripts/astro.gd")   # formules du soleil et couleurs du ciel
 const TERRAIN_REEL := preload("res://scripts/terrain_reel.gd")  # lieu où se trouve le monde (origine)
 const SAISONS := preload("res://scripts/saisons.gd")   # feuilles et herbe selon la date
+const ETOILES := preload("res://scripts/etoiles.gd")   # carte des vraies étoiles
 
 @onready var _monde: Node3D = get_parent()
 @onready var _temps = _monde.get_node("Temps")                     # horloge (heure réelle + test)
@@ -41,6 +42,12 @@ signal eclair_tombe
 var hauteur_soleil := 0.0
 ## Force du vent avec les rafales, en m/s, lue par le son.
 var force_vent := 0.0
+## Part éclairée de la Lune (0 = nouvelle lune, 1 = pleine lune), affichée par l'interface.
+var part_lune := 0.0
+## Hauteur de la Lune en degrés (négative quand elle est couchée).
+var hauteur_lune := 0.0
+## Vrai entre la nouvelle lune et la pleine lune (la Lune grossit chaque soir).
+var lune_croissante := true
 
 var _eclair := 0.0           # éclat de l'éclair en cours (1 = au plus fort, 0 = rien)
 var _attente_eclair := 5.0   # secondes avant le prochain éclair (pendant un orage)
@@ -50,6 +57,23 @@ var _ecran_meteo             # gouttes et flocons sur l'écran (créés par l'in
 var _attente_saison := 0.0   # secondes avant de recalculer la saison
 var _herbe_base := {}        # couleurs d'herbe d'origine (été), avant la teinte de la saison
 
+func _ready() -> void:
+	WorkerThreadPool.add_task(_dessiner_etoiles)                      # carte des étoiles dessinée à part (≈ 1 s)
+
+
+# Dessine la carte des vraies étoiles (dans un fil à part), puis la confie au ciel.
+func _dessiner_etoiles() -> void:
+	var image := ETOILES.fabriquer("res://donnees/etoiles.bin")
+	if image != null:
+		call_deferred("_etoiles_pretes", ImageTexture.create_from_image(image))
+
+
+# Reçoit la carte des étoiles dans le fil principal.
+func _etoiles_pretes(texture: ImageTexture) -> void:
+	_ciel.set_shader_parameter("carte_etoiles", texture)
+	_ciel.set_shader_parameter("etoiles_pretes", true)
+
+
 func _process(delta: float) -> void:
 	# 1. Le soleil à sa vraie place.
 	var hj: Dictionary = ASTRO.heure_et_jour(_temps.maintenant(), TERRAIN_REEL.origine.y)
@@ -57,6 +81,20 @@ func _process(delta: float) -> void:
 	var hauteur := rad_to_deg(asin(vers_soleil.y))                     # hauteur en degrés
 	hauteur_soleil = hauteur                                           # gardée pour le son
 	_soleil.basis = Basis.looking_at(-vers_soleil, Vector3.UP)         # la lumière va du soleil vers le sol
+	# 1 bis. La Lune et les étoiles à leur vraie place (heure, latitude, longitude).
+	var lat: float = TERRAIN_REEL.origine.x
+	var lon: float = TERRAIN_REEL.origine.y
+	var axes: Dictionary = ASTRO.axes_ciel(lat)
+	_ciel.set_shader_parameter("axe_pole", axes["p"])
+	_ciel.set_shader_parameter("axe_sud", axes["m"])
+	_ciel.set_shader_parameter("axe_ouest", axes["w"])
+	_ciel.set_shader_parameter("temps_sideral", ASTRO.temps_sideral(_temps.maintenant(), lon))
+	var vers_lune: Vector3 = ASTRO.direction_lune(_temps.maintenant(), lat, lon)
+	_ciel.set_shader_parameter("vers_lune", vers_lune)
+	_ciel.set_shader_parameter("vers_soleil", vers_soleil)
+	part_lune = ASTRO.part_eclairee(vers_lune, vers_soleil)            # phase : 0 nouvelle lune, 1 pleine lune
+	hauteur_lune = rad_to_deg(asin(clampf(vers_lune.y, -1.0, 1.0)))
+	lune_croissante = vers_soleil.cross(vers_lune).dot(axes["p"]) > 0.0   # Lune à l'est du Soleil : elle grossit
 
 	# 2. La météo, adoucie (environ 20 secondes pour passer d'un état à l'autre).
 	var douceur := clampf(delta * (0.6 if _meteo.transition_rapide > 0.0 else 0.05), 0.0, 1.0)  # rapide après la touche T
@@ -94,7 +132,14 @@ func _process(delta: float) -> void:
 	_soleil.light_color = (c["soleil"] as Color).lerp(Color(0.85, 0.87, 0.9), _nuages * 0.8)  # couvert : lumière grise
 	_soleil.light_energy = c["intensite"] / 3.5 * 1.5 * (1.0 - 0.75 * _nuages)
 	_soleil.shadow_enabled = hauteur > -2.0 and ombres_autorisees                           # pas d'ombres du soleil la nuit
-	_lune.light_energy = 0.22 * (1.0 - jour) * (1.0 - 0.5 * _nuages)   # assez pour deviner le paysage
+	# Clair de lune selon la phase et la hauteur de la Lune (un fond très faible reste : ciel nocturne).
+	var lune_levee := smoothstep(-1.0, 6.0, hauteur_lune)
+	_lune.light_energy = (0.035 + 0.3 * pow(part_lune, 1.5) * lune_levee) * (1.0 - jour) * (1.0 - 0.6 * _nuages)
+	if vers_lune.y > 0.05:
+		_lune.basis = Basis.looking_at(-vers_lune, Vector3.UP)          # la lumière vient de la Lune
+	else:
+		_lune.basis = Basis.looking_at(-Vector3(0.3, 1.0, 0.2).normalized(), Vector3.UP)   # Lune couchée : lueur d'en haut
+	_ciel.set_shader_parameter("eclat_lune", lerpf(1.0, 0.3, jour))   # le jour, la Lune est pâle
 	_lune.light_energy += 2.5 * eclat                                  # l'éclair éclaire le paysage d'en haut
 
 	# 5. Brume : plus dense par temps couvert, pluie ou brouillard ; couleur de l'horizon.
