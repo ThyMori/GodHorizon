@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.29.0] - 2026-12-04
+
+- Personnage réaliste : corps humain texturé habillé
+
 ## [0.28.0] - 2026-12-04
 
 - Rivières et lacs sur la carte, téléportation à confirmer, arrivée plus rapide

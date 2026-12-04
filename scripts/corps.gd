@@ -1,4 +1,4 @@
-# Corps du joueur : mannequin articulé (Quaternius, CC0, modeles/personnage/) habillé par ce script,
+# Corps du joueur : humain texturé (Quaternius, CC0, modeles/personnage/) habillé par ce script,
 # animé selon ce que fait le joueur (immobile, marche, course, saut, nage, assis dans l'eVTOL).
 # Vue à la 1re personne : on voit son corps, ses bras et ses jambes en baissant les yeux (tête cachée).
 # Touche F : vue à la 3e personne, caméra derrière l'épaule, qui ne traverse pas les murs.
@@ -6,8 +6,9 @@ extends Node3D
 
 const MODELE := "res://modeles/personnage/personnage.gltf"
 const CACHER_TETE := preload("res://scripts/cacher_tete.gd")
-# Couleurs (sRGB) des parties du corps, choisies d'après les os qui les portent.
-const PEAU := Color(0.80, 0.62, 0.52)
+const HABITS := preload("res://shaders/personnage.gdshader")
+# Couleurs (sRGB) des habits et des cheveux (la peau vient des textures du modèle).
+const CHEVEUX := Color(0.23, 0.13, 0.11)
 const VESTE := Color(0.24, 0.27, 0.22)         # veste de toile vert olive
 const PANTALON := Color(0.17, 0.18, 0.21)      # pantalon sombre
 const CHAUSSURES := Color(0.13, 0.11, 0.10)    # chaussures de marche brunes
@@ -46,7 +47,7 @@ func _ready() -> void:
 		_tete_cachee = CACHER_TETE.new()
 		squelettes[0].add_child(_tete_cachee)          # passe après l'animation, à chaque image
 	for mi in modele.find_children("*", "MeshInstance3D", true, false):
-		_habiller(mi as MeshInstance3D)
+		_habiller(mi as MeshInstance3D)                    # peau texturée, habits peints
 	var touche := InputEventKey.new()
 	touche.physical_keycode = KEY_F                    # F (même place sur AZERTY et QWERTY)
 	if not InputMap.has_action("vue"):
@@ -125,56 +126,29 @@ func _placer_camera_derriere() -> void:
 	_camera.position = voulue * minf(part, 1.0)
 
 
-# Colorie le mannequin : chaque point prend la couleur de la partie du corps de son os principal
-# (mains et tête : peau ; bras et buste : veste ; jambes : pantalon ; pieds : chaussures).
+# Habille le corps : la peau garde les textures du modèle, les habits sont peints par-dessus
+# par shaders/personnage.gdshader (veste, pantalon, chaussures). Yeux et cheveux gardent
+# leur matière, sans la couleur des points (le glTF les mettrait en blanc).
 func _habiller(mi: MeshInstance3D) -> void:
-	var maillage := mi.mesh as ArrayMesh
-	if maillage == null or mi.skin == null:
+	if mi.mesh == null:
 		return
-	var nouveau := ArrayMesh.new()
-	for s in maillage.get_surface_count():
-		var tableaux := maillage.surface_get_arrays(s)
-		var format := maillage.surface_get_format(s)
-		var os_ : PackedInt32Array = tableaux[Mesh.ARRAY_BONES]
-		var poids: PackedFloat32Array = tableaux[Mesh.ARRAY_WEIGHTS]
-		var nb: int = (tableaux[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
-		var par_point := 8 if format & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS else 4   # os par point
-		var couleurs := PackedColorArray()
-		couleurs.resize(nb)
-		for i in nb:
-			var meilleur := 0                          # os qui pèse le plus sur ce point
-			for k in par_point:
-				if poids[i * par_point + k] > poids[i * par_point + meilleur]:
-					meilleur = k
-			var nom := _nom_os(mi, os_[i * par_point + meilleur])
-			couleurs[i] = _couleur_partie(nom)
-		tableaux[Mesh.ARRAY_COLOR] = couleurs
-		nouveau.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tableaux, [], {}, format & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
-		var matiere := StandardMaterial3D.new()
-		matiere.vertex_color_use_as_albedo = true      # la couleur vient des points
-		matiere.vertex_color_is_srgb = true
-		matiere.roughness = 0.85                       # tissu et peau mats
-		matiere.diffuse_mode = BaseMaterial3D.DIFFUSE_BURLEY
-		nouveau.surface_set_material(s, matiere)
-	mi.mesh = nouveau
-
-
-# Nom de l'os numéro « lien » de la peau du maillage.
-func _nom_os(mi: MeshInstance3D, lien: int) -> String:
-	var nom := mi.skin.get_bind_name(lien)
-	if nom == "":
-		var squelette := mi.get_node_or_null(mi.skeleton) as Skeleton3D
-		if squelette != null:
-			nom = squelette.get_bone_name(mi.skin.get_bind_bone(lien))
-	return nom
-
-
-# Couleur d'une partie du corps d'après le nom de son os.
-func _couleur_partie(nom: String) -> Color:
-	if nom.contains("hand") or nom.contains("f_") or nom.contains("thumb") or nom.contains("head") or nom.contains("neck"):
-		return PEAU
-	if nom.contains("foot") or nom.contains("toe"):
-		return CHAUSSURES
-	if nom.contains("thigh") or nom.contains("shin") or nom.contains("hips"):
-		return PANTALON
-	return VESTE                                       # buste, épaules, bras
+	for s in mi.mesh.get_surface_count():
+		var importee := mi.mesh.surface_get_material(s) as StandardMaterial3D
+		if importee == null:
+			continue
+		if importee.resource_name.contains("Superhero"):
+			var matiere := ShaderMaterial.new()
+			matiere.shader = HABITS
+			matiere.set_shader_parameter("peau", importee.albedo_texture)          # couleur de la peau
+			matiere.set_shader_parameter("relief_peau", importee.normal_texture)   # muscles, pores
+			matiere.set_shader_parameter("rugosite", importee.roughness_texture)   # rugosité
+			matiere.set_shader_parameter("couleur_veste", VESTE)
+			matiere.set_shader_parameter("couleur_pantalon", PANTALON)
+			matiere.set_shader_parameter("couleur_chaussures", CHAUSSURES)
+			mi.set_surface_override_material(s, matiere)
+		else:
+			var copie := importee.duplicate() as StandardMaterial3D
+			copie.vertex_color_use_as_albedo = false              # la couleur des points ne compte pas
+			if importee.resource_name.contains("Hair"):
+				copie.albedo_color = CHEVEUX                      # barbe et sourcils châtain foncé
+			mi.set_surface_override_material(s, copie)

@@ -256,7 +256,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - Animations choisies d'après ce que fait le joueur : immobile, marche, petite foulée (marche du jeu à 16 km/h), sprint, saut, nage, aux commandes de l'eVTOL (mains devant soi). Leur vitesse suit la vitesse réelle.
 - 1re personne : on voit son corps en baissant les yeux (tête cachée par `scripts/cacher_tete.gd`). **F** : 3e personne, caméra derrière l'épaule qui s'avance devant les murs.
 
-- Personnage : Quaternius, Universal Animation Library (CC0), voir `modeles/personnage/PROVENANCE.md`.
+- Personnage : Quaternius, Universal Base Characters et Universal Animation Library (CC0), voir `modeles/personnage/PROVENANCE.md`.
 - Rivières et lacs de la carte : Natural Earth (domaine public), préparés par `outils/preparer_hydro.py`.
 - Climats : carte de Köppen-Geiger (Rubel et al. 2016) via le paquet kgcpy (BSD), voir `donnees/CLIMAT-LICENCE.txt` ; recodée par `outils/preparer_climat.py`.
 - `donnees/relief.bin` : relief mondial de secours (ETOPO, NOAA, domaine public), voir `donnees/RELIEF-LICENCE.txt`.

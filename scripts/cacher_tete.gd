@@ -13,6 +13,6 @@ func _process_modification() -> void:
 	if squelette == null:
 		return
 	if _os < 0:
-		_os = squelette.find_bone("DEF-head")              # trouvé une fois pour toutes
+		_os = squelette.find_bone("Head")              # trouvé une fois pour toutes
 	if _os >= 0 and cachee:
 		squelette.set_bone_pose_scale(_os, Vector3(0.001, 0.001, 0.001))   # tête réduite à un point
