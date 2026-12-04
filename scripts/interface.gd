@@ -108,6 +108,8 @@ func _texte_meteo() -> String:
 	t += " · " + _source_relief(monde)
 	var j: Vector3 = monde.get_node("Joueur").global_position
 	t += " · " + monde.get_node("Occupation").etat_texte(j.x, j.z)   # forêts et champs réels ou non
+	if monde.get_node("Joueur").nage:
+		t += " · à la nage"                                          # le joueur nage
 	if m.mode_test != 0:
 		t += " · MÉTÉO DE TEST : " + m.NOMS_TEST[m.mode_test] + " (T)"
 	if not m.temps_reel:

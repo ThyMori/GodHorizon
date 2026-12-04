@@ -21,7 +21,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 |---|---|
 | Z Q S D | marcher (par position : W A S D sur un clavier anglais) |
 | Maj | courir |
-| Espace | sauter |
+| Espace | sauter (dans l'eau : se hisser) |
 | Souris ou flèches | regarder |
 | F11 | plein écran ou fenêtre |
 | Échap | libérer la souris (un clic la reprend) |
@@ -162,6 +162,11 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - Carte : ta position réelle approximative (point bleu), d'après ta connexion Internet (service ipwho.is) ; touche **P** pour centrer la carte dessus, clic pour y aller. Précision : la ville de ton fournisseur d'accès, parfois à quelques dizaines de kilomètres.
 - Eau : plus de plaques inclinées ni d'eau douce au bord de la mer ; le rivage est dessiné par le relief. Les rivières coulent vers l'aval (sens de tracé d'OpenStreetMap), avec des traînées claires ; les lacs restent calmes.
 - Routes : la chaussée est aplanie ; les allées privées, trottoirs, escaliers et bouts de chemin de moins de 80 m sont ignorés. Les données d'OpenStreetMap sont retéléchargées une fois (nouveau format).
+
+### 0.13.0 : nage, eau douce sans marches
+- On nage dès que l'eau (mer, rivière, lac) dépasse les pieds de 1,3 m : on flotte les yeux hors de l'eau, ZQSD pour nager (Maj : plus vite), Espace pour se hisser sur la rive. « à la nage » s'affiche en bas.
+- Le niveau des rivières et lacs ne dépend que de l'endroit : plus de marches entre morceaux de terrain ni de plaques qui flottent.
+- Au-dessus des rivières et des lacs, la mer devient plate et calme sous l'eau douce : plus de « deuxième eau » dans la Garonne ou le Léguer.
 
 ## Données
 - `donnees/relief.bin` : relief mondial de secours (ETOPO, NOAA, domaine public), voir `donnees/RELIEF-LICENCE.txt`.

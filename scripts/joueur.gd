@@ -13,12 +13,23 @@ extends CharacterBody3D
 @export var sensibilite_souris: float = 0.0025
 ## Vitesse de rotation avec les flèches, en radians par seconde.
 @export var vitesse_fleches: float = 1.8
+## Vitesse de nage, en mètres par seconde (Maj : nage rapide, deux fois plus).
+@export var vitesse_nage: float = 1.4
+## Profondeur d'eau au-dessus des pieds à partir de laquelle on nage (mètres).
+@export var profondeur_nage: float = 1.3
+## Hauteur des yeux au-dessus de l'eau quand on nage (mètres).
+@export var yeux_hors_eau: float = 0.3
+
+## Vrai quand le joueur nage (lu par l'interface).
+var nage := false
 
 # Pesanteur lue dans les réglages du projet (9,8 m/s² par défaut).
 var _gravite: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 
 # Nœud « Tête » : il porte la caméra et ne bascule que de haut en bas.
 @onready var _tete: Node3D = $Tete
+# Terrain : donne le niveau de l'eau (mer ou rivière) sous le joueur.
+@onready var _terrain = get_parent().get_node("Terrain")
 
 
 func _ready() -> void:
@@ -66,9 +77,18 @@ func _regarder(lacet: float, tangage: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if not is_on_floor():                       # en l'air
+	# Eau sous le joueur : la mer (niveau 0) ou une rivière ou un lac plus haut.
+	var niveau: float = _terrain.niveau_eau(global_position.x, global_position.z)
+	nage = niveau - global_position.y > profondeur_nage     # assez d'eau au-dessus des pieds pour nager
+
+	if nage:                                                # dans l'eau : on flotte, les yeux hors de l'eau
+		var cible := niveau + yeux_hors_eau - _tete.position.y   # hauteur des pieds qui met les yeux à 30 cm
+		if Input.is_action_pressed("sauter"):
+			cible += 0.25                                   # Espace : on se hisse un peu (pour sortir sur la rive)
+		velocity.y = clampf((cible - global_position.y) * 3.0, -2.0, 2.0)  # remonte ou descend en douceur
+	elif not is_on_floor():                     # en l'air
 		velocity.y -= _gravite * delta          # la pesanteur fait tomber
-	if Input.is_action_just_pressed("sauter") and is_on_floor():
+	if Input.is_action_just_pressed("sauter") and is_on_floor() and not nage:
 		velocity.y = force_saut                 # saut, seulement les pieds au sol
 
 	# Rotation au clavier avec les flèches.
@@ -80,8 +100,8 @@ func _physics_process(delta: float) -> void:
 	var entree := Input.get_vector("gauche", "droite", "avancer", "reculer")
 	var direction := (transform.basis * Vector3(entree.x, 0.0, entree.y)).normalized()  # dans le sens du regard
 	var vitesse := vitesse_course if Input.is_action_pressed("courir") else vitesse_marche
-	if global_position.y < -1.0:                # les pieds dans l'eau profonde
-		vitesse *= 0.4                          # on avance beaucoup moins vite
+	if nage:                                    # à la nage : bien plus lent qu'à pied
+		vitesse = vitesse_nage * (2.0 if Input.is_action_pressed("courir") else 1.0)
 	if direction != Vector3.ZERO:               # une touche de déplacement est appuyée
 		velocity.x = direction.x * vitesse
 		velocity.z = direction.z * vitesse

@@ -49,14 +49,29 @@ uniform sampler2D texture_profondeur : hint_depth_texture, filter_linear_mipmap;
 // Position du point dans le monde, transmise du calcul des sommets au calcul des pixels.
 // Carte d'occupation du sol (rivières et lacs), fournie par scripts/occupation.gd.
 #include "res://shaders/occupation.gdshaderinc"
-// Distance jusqu'où la mer s'efface au-dessus de l'eau douce (le sol n'y est creusé qu'à moins d'1 km).
-uniform float distance_eau_douce = 900.0;
 
 varying vec3 position_monde;
 // Orientation de la surface (normale) dans le monde, transmise de même.
 varying vec3 normale_monde;
 // Hauteur de la vague à cet endroit (pour éclaircir les crêtes).
 varying float hauteur_vague;
+// 1 au-dessus d'une rivière ou d'un lac (et de leurs berges), 0 en pleine mer.
+varying float calme;
+
+// Part d'eau douce autour d'un point (de 0 à 1) : le point et 8 voisins jusqu'à 12 m.
+// Au-dessus des rivières et des lacs, la mer devient plate au niveau 0, juste sous l'eau douce
+// dessinée par terrain.gd : plus de houle dans le Léguer ni de marche avec la mer au loin.
+float part_eau_douce(vec2 p) {
+	float n = 0.0;                                       // nombre de points d'eau douce trouvés
+	for (int j = -1; j <= 1; j++) {
+		for (int i = -1; i <= 1; i++) {
+			if (classe_sol(p + vec2(float(i), float(j)) * 12.0) == SOL_EAU) {
+				n += 1.0;                                // un point de plus dans l'eau douce
+			}
+		}
+	}
+	return smoothstep(0.0, 3.0, n);                      // calme complet dès 3 points sur 9
+}
 
 // Variation lente de la force d'une vague selon l'endroit et le temps (entre 0,5 et 1,3).
 float train(vec2 p, vec2 dir, float decalage) {
@@ -105,6 +120,8 @@ void vertex() {
 	float d = distance(p.xz, CAMERA_POSITION_WORLD.xz); // distance horizontale à la caméra
 	// 1 près de la caméra, 0 au loin : la houle s'aplatit avec la distance (bord invisible).
 	float att = 1.0 - smoothstep(distance_fondu_vagues * 0.4, distance_fondu_vagues, d);
+	calme = part_eau_douce(p.xz);                    // rivière ou lac ici : pas de vagues
+	att *= 1.0 - calme;                              // la houle disparaît au-dessus de l'eau douce
 	// Chaque vague est affaiblie au loin (att) et varie d'un endroit à l'autre (train).
 	vec3 dep = gerstner(houle(vague_a, att * train(p.xz, vec2(0.3, -1.0), 0.0)), p.xz, t, b);    // grande houle
 	dep += gerstner(houle(vague_b, att * train(p.xz, vec2(1.0, 0.2), 1.7)), p.xz, t, b);         // houle croisée
@@ -124,16 +141,6 @@ void fragment() {
 	if (rayon_trou > 0.0 && distance(p, CAMERA_POSITION_WORLD.xz) < rayon_trou) {
 		discard;                                        // abandonne ce pixel
 	}
-	// Rivières et lacs proches (et leurs berges) : la mer ne remonte pas dans leur lit, l'eau douce y est
-	// dessinée par terrain.gd. Sans cela, le Léguer à Lannion (près du niveau 0) devenait de la mer.
-	if (distance(p, CAMERA_POSITION_WORLD.xz) < distance_eau_douce) {
-		for (int k = 0; k < 5; k++) {                     // le point, puis 4 voisins à 8 m
-			vec2 o = k == 0 ? vec2(0.0) : vec2(k == 1 ? 8.0 : (k == 2 ? -8.0 : 0.0), k == 3 ? 8.0 : (k == 4 ? -8.0 : 0.0));
-			if (classe_sol(p + o) == SOL_EAU) {
-				discard;                                // eau douce ici ou tout près : pas de mer
-			}
-		}
-	}
 	// Deux couches de rides qui dérivent dans des sens différents : jamais le même motif.
 	vec2 uv1 = p * echelle_rides + TIME * vec2(0.012, 0.007);
 	vec2 uv2 = p * echelle_rides * 1.7 + TIME * vec2(-0.009, 0.011);
@@ -141,7 +148,7 @@ void fragment() {
 	vec2 r2 = texture(carte_rides, uv2).rg * 2.0 - 1.0; // pente des rides, couche 2
 	float distance_vue = -VERTEX.z;                     // distance entre la caméra et ce pixel
 	// Les rides s'effacent au loin pour éviter le scintillement.
-	vec2 g = (r1 + r2) * force_rides * (1.0 - smoothstep(60.0, 400.0, distance_vue));
+	vec2 g = (r1 + r2) * force_rides * (1.0 - smoothstep(60.0, 400.0, distance_vue)) * (1.0 - 0.7 * calme);  // rides plus douces sur l'eau douce
 	vec3 n = normalize(normale_monde + vec3(g.x, 0.0, g.y));   // normale avec rides, dans le monde
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);      // convertie dans le repère de la caméra
 
@@ -153,7 +160,7 @@ void fragment() {
 	float t = clamp(epaisseur / profondeur_transparence, 0.0, 1.0); // 0 = très peu d'eau, 1 = eau profonde
 	vec3 couleur = mix(couleur_claire, couleur_profonde, t);   // turquoise près du bord, bleu sombre au large
 	couleur = mix(couleur, couleur_crete, smoothstep(0.3, 2.0, hauteur_vague) * t); // crêtes plus claires au large
-	float ecume = 1.0 - smoothstep(0.0, largeur_ecume, epaisseur);       // écume là où l'eau est mince
+	float ecume = (1.0 - smoothstep(0.0, largeur_ecume, epaisseur)) * (1.0 - calme);  // écume là où l'eau est mince, pas sur l'eau douce
 	ecume *= 0.6 + 0.4 * sin(TIME * 1.5 + p.x * 0.7 + p.y * 0.5);        // l'écume respire doucement
 	ecume = clamp(ecume, 0.0, 1.0);                            // reste entre 0 et 1
 	ALBEDO = mix(couleur, couleur_ecume, ecume);               // couleur finale de l'eau

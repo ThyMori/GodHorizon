@@ -67,6 +67,23 @@ func hauteur(x: float, z: float) -> float:
 	return terrain.hauteur(x, z, ZOOM_PROCHE)
 
 
+## Niveau de l'eau (mètres) en un point : la mer (0), ou une rivière ou un lac plus haut.
+func niveau_eau(x: float, z: float) -> float:
+	if _occupation.classe(x, z) != OCC.EAU:
+		return 0.0                                     # hors des rivières et lacs : la mer
+	return niveau_eau_douce(x, z)
+
+
+## Niveau d'une rivière ou d'un lac en un point : le plus bas du relief au point et à 6 m autour,
+## 30 cm dessous, jamais sous 5 cm (la mer, plate à 0 au-dessus de l'eau douce, reste cachée dessous).
+## Ne dépend que de la position : les morceaux fins et grossiers trouvent le même niveau au même endroit.
+func niveau_eau_douce(x: float, z: float) -> float:
+	var mini := hauteur(x, z)
+	for e in [Vector2(6, 0), Vector2(-6, 0), Vector2(0, 6), Vector2(0, -6)]:
+		mini = minf(mini, hauteur(x + e.x, z + e.y))   # le plus bas des quatre voisins
+	return maxf(mini - 0.3, 0.05)
+
+
 ## Oublie tout le terrain (après une téléportation) : il sera reconstruit autour de la nouvelle origine.
 func vider() -> void:
 	for k in _morceaux:
@@ -311,14 +328,14 @@ func _lire_sols(x0: float, z0: float, pas: float, m: int) -> Array:
 	return [etat, chaussee, flux]
 
 
-# Surface d'eau d'un morceau. Chaque point dans l'eau prend le niveau le plus bas du relief d'origine
-# dans le carré de 3 × 3 points autour (30 cm dessous) : l'eau suit la vallée en douceur, et deux morceaux
-# voisins trouvent le même niveau sur leur bord (la jupe leur donne les mêmes voisins).
+# Surface d'eau d'un morceau. Chaque point dans l'eau prend le niveau de niveau_eau_douce (le plus bas
+# du relief à 6 m autour, 30 cm dessous) : il ne dépend que de la position, donc deux morceaux voisins,
+# fins ou grossiers, trouvent le même niveau au même endroit (plus de marche sur leurs bords).
 # Les cases qui touchent l'eau sont toutes couvertes. Leurs coins secs restent toujours 30 cm SOUS le sol
 # déjà creusé : le sol recouvre l'eau et dessine seul le rivage, et l'eau ne flotte jamais au-dessus du sol.
-# Près de la mer, l'eau ne descend pas sous -0,2 m (la mer, elle, s'efface au-dessus des rivières).
+# L'eau ne descend jamais sous 5 cm : la mer, plate à 0 au-dessus des rivières, reste cachée dessous.
 # null s'il n'y a pas d'eau.
-func _surface_eau(x0: float, z0: float, pas: float, n: int, m: int, brut: PackedFloat32Array,
+func _surface_eau(x0: float, z0: float, pas: float, n: int, m: int, _brut: PackedFloat32Array,
 		sol: PackedFloat32Array, etat: PackedByteArray, flux: PackedVector2Array) -> ArrayMesh:
 	if not etat.has(2):
 		return null                                        # aucun point dans l'eau : rien à faire
@@ -330,14 +347,7 @@ func _surface_eau(x0: float, z0: float, pas: float, n: int, m: int, brut: Packed
 			var idx := j * m + i
 			if etat[idx] != 2:
 				continue
-			var mini := brut[idx]
-			for dj in range(-1, 2):                        # le plus bas des points d'eau voisins (3 × 3)
-				for di in range(-1, 2):
-					var jj := clampi(j + dj, 0, m - 1)
-					var ii := clampi(i + di, 0, m - 1)
-					if etat[jj * m + ii] == 2:
-						mini = minf(mini, brut[jj * m + ii])
-			niveaux[idx] = maxf(mini - 0.3, -0.2)          # 30 cm sous le relief, jamais bien sous la mer
+			niveaux[idx] = niveau_eau_douce(x0 + (i - 1) * pas, z0 + (j - 1) * pas)   # même calcul partout
 	# Sens du courant étendu à toute la largeur de l'eau : OpenStreetMap ne le donne que le long
 	# du tracé central de la rivière. Chaque passe gagne un point de grille vers les rives (8 au plus).
 	var courant := flux.duplicate()
@@ -370,7 +380,7 @@ func _surface_eau(x0: float, z0: float, pas: float, n: int, m: int, brut: Packed
 						niveaux_tous[idx] = niveaux[voisin]    # niveau de l'eau voisine la plus basse
 						sens[idx] = courant[voisin]
 			if niveaux_tous[idx] != INF:                   # coin sec : toujours 30 cm sous le sol creusé
-				niveaux_tous[idx] = maxf(minf(niveaux_tous[idx], sol[idx] - 0.3), -0.2)
+				niveaux_tous[idx] = maxf(minf(niveaux_tous[idx], sol[idx] - 0.3), 0.05)
 	var sommets := PackedVector3Array()
 	var couleurs := PackedColorArray()                     # sens du courant, rangé dans la couleur des sommets
 	for v in n - 1:                                        # 3. cases qui touchent l'eau

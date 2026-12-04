@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.13.0] - 2026-12-04
+
+- Nage, niveau des rivières sans marches, mer calme sous l'eau douce
+
 ## [0.12.1] - 2026-12-04
 
 - Petits cours d'eau sans plaques flottantes, courant visible sur les grandes rivières, la mer ne remonte plus dans les rivières
