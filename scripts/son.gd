@@ -3,6 +3,7 @@
 # - ressac quand la mer est proche, au rythme de la vraie houle ;
 # - rivière quand une eau qui coule est proche ;
 # - oiseaux le jour (plus nombreux près des arbres), chouette la nuit, placés autour du joueur ;
+# - cris des mouettes, corbeaux, vaches, moutons et chevaux proches (faune.gd), s'il y a des enregistrements ;
 # - pas selon le sol (herbe, route, sable, eau) et brasse à la nage.
 # Vrais enregistrements : tout fichier rangé dans le dossier sons/ (voir sons/LISEZMOI.md) remplace
 # le son fabriqué par calcul (synthese_sons.gd), qui reste là pour tout ce qui manque.
@@ -39,6 +40,7 @@ var _distance_riviere := INF       # distance de l'eau qui coule la plus proche
 var _arbres_autour := 0.0          # part de forêts, haies et parcs autour (0 à 1)
 var _attente_mesure := 0.0         # secondes avant la prochaine mesure des alentours
 var _attente_oiseau := 3.0         # secondes avant le prochain chant
+var _attente_bete := 5.0           # secondes avant le prochain cri d'animal
 var _phase_vague := 0.0            # avancement dans la vague en cours (0 à 1)
 var _dernier_pas := Vector3.INF    # position du dernier pas
 var _tonnerres_en_attente: Array[float] = []   # secondes restantes avant chaque tonnerre annoncé
@@ -105,7 +107,8 @@ func _charger_enregistrements() -> void:
 			_sons[nom] = son
 			_reels[nom] = true
 	var courts := {"tonnerre": "tonnerre", "oiseaux": "oiseau", "chouette": "chouette", "pas_herbe": "pas_herbe",
-		"pas_dur": "pas_dur", "pas_sable": "pas_sable", "pas_gravier": "pas_gravier", "pas_eau": "pas_eau", "nage": "nage"}
+		"pas_dur": "pas_dur", "pas_sable": "pas_sable", "pas_gravier": "pas_gravier", "pas_eau": "pas_eau", "nage": "nage",
+		"mouette": "mouette", "corbeau": "corbeau", "vache": "vache", "mouton": "mouton", "cheval": "cheval"}   # bêtes : seulement si les fichiers existent
 	for nom in courts:
 		var liste := []
 		for i in range(1, 9):                              # variantes 1 à 8
@@ -146,6 +149,7 @@ func _process(delta: float) -> void:
 		_mesurer_alentours(p)
 	_regler_fonds(delta)
 	_oiseaux(delta, p)
+	_betes(delta, p)
 	_tonnerre(delta)
 	_pas(p)
 
@@ -249,6 +253,30 @@ func _oiseaux(delta: float, p: Vector3) -> void:
 	lecteur.volume_db = linear_to_db(0.5 * volume_general)
 	lecteur.play()
 	_attente_oiseau = maxf(_attente_oiseau, lecteur.stream.get_length() * 0.7)   # long chant : pas de cacophonie
+
+
+# Cri d'un animal proche (mouettes, corbeaux, troupeaux), joué à sa place, s'il y a un enregistrement.
+func _betes(delta: float, p: Vector3) -> void:
+	_attente_bete -= delta
+	if _attente_bete > 0.0:
+		return
+	_attente_bete = randf_range(4.0, 12.0)
+	var bete: Array = _monde.get_node("Faune").animal_proche(p, 150.0)
+	if bete.is_empty() or not _sons.has(bete[1]):
+		return                                             # personne autour, ou pas de fichier pour ce cri
+	var lecteur: AudioStreamPlayer3D = null
+	for l in _ponctuels:
+		if not l.playing:
+			lecteur = l
+			break
+	if lecteur == null:
+		return
+	var liste: Array = _sons[bete[1]]
+	lecteur.stream = liste[randi() % liste.size()]
+	lecteur.global_position = bete[0] + Vector3(randf_range(-10, 10), 1.0, randf_range(-10, 10))
+	lecteur.pitch_scale = randf_range(0.9, 1.1)
+	lecteur.volume_db = linear_to_db(0.7 * volume_general)
+	lecteur.play()
 
 
 # Un éclair vient de tomber : le tonnerre suivra (le son parcourt 340 m par seconde).

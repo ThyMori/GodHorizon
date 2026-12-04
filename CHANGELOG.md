@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.39.0] - 2026-12-04
+
+- Vie animale : oiseaux en vol et troupeaux dans les prés
+
 ## [0.38.0] - 2026-12-04
 
 - Mobilier urbain : voitures garées, bancs, poubelles, poteaux, panneaux

@@ -300,6 +300,11 @@ Les maisons ne font plus neuves. Chacune est un peu usée (coulures, mousse au p
 - Panneaux routiers au bout des routes en ville.
 - On ne traverse plus les voitures ni les bancs. Touche 0 (essai) : sans mobilier ni lampadaires.
 
+### 0.39.0 : vie animale
+- Oiseaux en vol selon le lieu, l'heure, la saison et la météo : mouettes au-dessus de la côte, corbeaux qui traversent la campagne, nuées d'étourneaux au crépuscule l'hiver, chauves-souris les nuits douces. Personne ne vole pendant une tempête.
+- Troupeaux dans les prés : vaches (Pie Noir, Prim'Holstein, Normande), moutons (plutôt sur les pentes et en hauteur), chevaux.
+- Cris d'animaux : ajoute `mouette_1.ogg`, `corbeau_1.ogg`, `vache_1.ogg`, `mouton_1.ogg`, `cheval_1.ogg`… dans `sons/` (voir `sons/LISEZMOI.md`) ; sans fichier, ils restent muets.
+
 ## Sources des données et des modèles
 - Personnage : Quaternius, Universal Base Characters et Universal Animation Library (CC0), voir `modeles/personnage/PROVENANCE.md`.
 - Rivières et lacs de la carte : Natural Earth (domaine public), préparés par `outils/preparer_hydro.py`.

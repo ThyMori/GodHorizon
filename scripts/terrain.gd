@@ -23,6 +23,7 @@ const EAU_DOUCE := preload("res://shaders/eau_douce.gdshader")
 const BATIMENTS := preload("res://scripts/batiments.gd")   # murs et toits d'après OpenStreetMap
 const LAMPADAIRES := preload("res://scripts/lampadaires.gd")   # lampadaires le long des rues
 const MOBILIER := preload("res://scripts/mobilier.gd")   # voitures garées, bancs, poteaux, panneaux…
+const TROUPEAUX := preload("res://scripts/troupeaux.gd")   # vaches, moutons, chevaux dans les prés
 const PROFONDEUR_LIT := 2.0     # le lit d'une rivière ou d'un lac est creusé de 2 m
 const PROFONDEUR_BERGE := 0.8   # les berges (à moins de quelques mètres de l'eau) de 0,8 m
 
@@ -51,6 +52,7 @@ var _compteur := 0              # images écoulées (pour vérifier l'eau de tem
 var _batisseur = BATIMENTS.new()   # fabrique les bâtiments d'un morceau
 var _poseur_lampes = LAMPADAIRES.new()   # fabrique les lampadaires d'un morceau
 var _poseur_mobilier = MOBILIER.new()    # fabrique le mobilier urbain d'un morceau
+var _eleveur = TROUPEAUX.new()           # fabrique les troupeaux d'un morceau
 var mobilier_visible := true    # faux pendant un essai de vitesse sans mobilier (touche 0)
 const TRANCHE := 5000           # temps de construction (µs) au plus par image, terrain et arbres ensemble
 var _debut_tranche := 0         # début du temps de construction de l'image en cours (µs)
@@ -64,6 +66,7 @@ var _generation := 0            # augmente à chaque téléportation : ce qui é
 @onready var _herbe = get_parent().get_node("Herbe")
 @onready var _occupation = get_parent().get_node("Occupation")   # sol réel (forêts, champs…)
 @onready var _eclairage = get_parent().get_node("Eclairage")     # lumières de la nuit (lampadaires)
+@onready var _faune = get_parent().get_node("Faune")             # oiseaux, et troupeaux pour le son
 
 
 func _ready() -> void:
@@ -105,6 +108,7 @@ func vider() -> void:
 		_morceaux[k]["noeud"].queue_free()             # retire chaque morceau de sol
 	_morceaux.clear()
 	_eclairage.vider()                                 # plus de lampadaires à éclairer
+	_faune.vider()                                     # ni de troupeaux ni d'oiseaux de l'ancien lieu
 	for k in _arbres:
 		_arbres[k].queue_free()                        # retire les arbres
 	_arbres.clear()
@@ -166,11 +170,11 @@ func montrer_batiments(oui: bool) -> void:
 			maisons.visible = oui
 
 
-## Montre ou cache tout le mobilier urbain et les lampadaires (essai de vitesse, touche 0).
+## Montre ou cache le mobilier urbain, les lampadaires et les troupeaux (essai de vitesse, touche 0).
 func montrer_mobilier(oui: bool) -> void:
 	mobilier_visible = oui
 	for k in _morceaux:
-		for nom in ["Mobilier", "Lampadaires"]:
+		for nom in ["Mobilier", "Lampadaires", "Animaux"]:
 			var objets: Node = _morceaux[k]["noeud"].get_node_or_null(nom)
 			if objets != null:
 				objets.visible = oui
@@ -252,6 +256,7 @@ func _replanifier() -> void:
 			_morceaux[k]["noeud"].queue_free()
 			_morceaux.erase(k)
 			_eclairage.retirer(k)                          # ses lampadaires ne s'éclairent plus
+			_faune.retirer_troupeaux(k)
 	_file.clear()
 	for k in _voulu:
 		if not _morceaux.has(k) or _morceaux[k]["res"] != _voulu[k]:
@@ -338,6 +343,7 @@ func _construire(k: Vector2i, n: int) -> void:
 	# Rivières et lacs : on creuse le lit et les berges si l'occupation du sol est connue ici.
 	var eau_connue: bool = _occupation.zone_prete(x0 - 16.0, z0 - 16.0, x0 + TAILLE + 16.0, z0 + TAILLE + 16.0)
 	var lumieres := []                                     # lampes des lampadaires du morceau (eclairage.gd)
+	var troupeaux := []                                    # troupeaux du morceau (faune.gd, pour le son)
 	var brut := h.duplicate()                              # altitudes avant creusement
 	var etat_eau := PackedByteArray()                      # 0 = sec, 1 = berge, 2 = eau
 	var flux := PackedVector2Array()                       # sens du courant d'après OpenStreetMap
@@ -461,12 +467,30 @@ func _construire(k: Vector2i, n: int) -> void:
 					corps_objets.add_child(forme_objets)
 					mobilier.add_child(corps_objets)
 				noeud.add_child(mobilier)
+		# Troupeaux dans les prés (vaches, moutons, chevaux).
+		var betes: ArrayMesh = _eleveur.construire(k, x0, z0, TAILLE, hauteur, _occupation.classe)
+		troupeaux = _eleveur.troupeaux.duplicate()
+		if betes != null:
+			var animaux := MeshInstance3D.new()
+			animaux.name = "Animaux"
+			animaux.visible = mobilier_visible             # suit l'essai de vitesse en cours (touche 0)
+			animaux.mesh = betes
+			animaux.visibility_range_end = 450.0
+			animaux.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if n == 65 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if n == 65:                                    # on ne passe pas à travers une vache
+				var corps_betes := StaticBody3D.new()
+				var forme_betes := CollisionShape3D.new()
+				forme_betes.shape = betes.create_trimesh_shape()
+				corps_betes.add_child(forme_betes)
+				animaux.add_child(corps_betes)
+			noeud.add_child(animaux)
 	if _perime(k, n, gen):
 		noeud.free()
 		return
 	_en_cours = false                                      # place à la construction suivante
 	add_child(noeud)
 	_eclairage.ajouter(k, lumieres)                        # lampes de ce morceau (remplace l'ancienne version)
+	_faune.ajouter_troupeaux(k, troupeaux)                 # pour les entendre de près
 	if _morceaux.has(k):                                   # remplace l'ancienne version
 		_morceaux[k]["noeud"].queue_free()
 	var interieur := PackedFloat32Array()                  # altitudes sans la jupe (pour l'herbe)
