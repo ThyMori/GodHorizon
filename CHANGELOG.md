@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.39.3] - 2026-12-04
+
+- Rivages : plus de plaques de sable mouillé en escalier
+
 ## [0.39.2] - 2026-12-04
 
 - Voyant de connexion : météo réelle ou simulée

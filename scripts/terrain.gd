@@ -26,6 +26,7 @@ const MOBILIER := preload("res://scripts/mobilier.gd")   # voitures garées, ban
 const TROUPEAUX := preload("res://scripts/troupeaux.gd")   # vaches, moutons, chevaux dans les prés
 const PROFONDEUR_LIT := 2.0     # le lit d'une rivière ou d'un lac est creusé de 2 m
 const PROFONDEUR_BERGE := 0.8   # les berges (à moins de quelques mètres de l'eau) de 0,8 m
+const HAUT_RIVAGE := 0.3        # la terre ferme (d'après OpenStreetMap) ne descend jamais sous 30 cm
 
 ## Matière du sol des morceaux proches (shaders/terrain.gdshader).
 @export var materiau: Material
@@ -366,6 +367,12 @@ func _construire(k: Vector2i, n: int) -> void:
 			await souffler()
 		if _perime(k, n, gen):
 			return
+		# Terre ferme sous le niveau de la mer (relief des tuiles trop lissé près des côtes) : remontée à 30 cm.
+		# Sinon la mer, effacée côté terre du trait de côte, laissait des plaques de sable mouillé en escalier.
+		var terre: PackedByteArray = lu[3]
+		for idx in m * m:
+			if terre[idx] == 1 and etat_eau[idx] == 0 and h[idx] < HAUT_RIVAGE:
+				h[idx] = HAUT_RIVAGE
 		for idx in m * m:
 			if etat_eau[idx] == 2:
 				h[idx] -= PROFONDEUR_LIT
@@ -514,6 +521,8 @@ func _lire_sols(x0: float, z0: float, pas: float, m: int) -> Array:
 	chaussee.resize(m * m)
 	var flux := PackedVector2Array()
 	flux.resize(m * m)
+	var terre := PackedByteArray()                         # 1 = terre ferme d'après OpenStreetMap (ni mer, ni eau, ni inconnu)
+	terre.resize(m * m)
 	var d := maxf(pas * 0.5, 3.0)                          # distance où l'on cherche l'eau autour du point
 	for j in m:
 		for i in m:
@@ -523,6 +532,8 @@ func _lire_sols(x0: float, z0: float, pas: float, m: int) -> Array:
 			var cl: int = _occupation.classe(x, z)
 			if cl == OCC.ROUTE or cl == OCC.CHEMIN:
 				chaussee[idx] = 1
+			if cl != OCC.MER and cl != OCC.EAU and cl != OCC.INCONNU:
+				terre[idx] = 1
 			if cl == OCC.EAU:
 				etat[idx] = 2
 			elif _occupation.classe(x + d, z) == OCC.EAU or _occupation.classe(x - d, z) == OCC.EAU \
@@ -534,7 +545,7 @@ func _lire_sols(x0: float, z0: float, pas: float, m: int) -> Array:
 					f += _occupation.flux(x + e.x, z + e.y)
 				flux[idx] = f.normalized() if f.length() > 0.2 else Vector2.ZERO
 		await souffler()                                   # une rangée, puis la main si l'image est pleine
-	return [etat, chaussee, flux]
+	return [etat, chaussee, flux, terre]
 
 
 # Surface d'eau d'un morceau. Chaque point dans l'eau prend le niveau de niveau_eau_douce (le plus bas

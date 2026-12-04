@@ -308,6 +308,9 @@ Les maisons ne font plus neuves. Chacune est un peu usée (coulures, mousse au p
 ### 0.39.2 : voyant de connexion
 Un rond en bas à gauche dit d'où vient la météo : vert = météo et mer réelles ; orange = mer simulée, connexion perdue (avec l'âge de la dernière météo reçue) ou météo de test ; rouge = météo simulée, avec la cause ; gris = en attente de la première réponse.
 
+### 0.39.3 : rivages sans plaques en escalier
+Près des côtes, le relief des tuiles passe parfois sous le niveau de la mer côté terre : la mer y était effacée et laissait des plaques brunes en escalier. La terre ferme ne descend plus sous 30 cm.
+
 ## Sources des données et des modèles
 - Personnage : Quaternius, Universal Base Characters et Universal Animation Library (CC0), voir `modeles/personnage/PROVENANCE.md`.
 - Rivières et lacs de la carte : Natural Earth (domaine public), préparés par `outils/preparer_hydro.py`.
