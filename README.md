@@ -256,6 +256,30 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - Animations choisies d'après ce que fait le joueur : immobile, marche, petite foulée (marche du jeu à 16 km/h), sprint, saut, nage, aux commandes de l'eVTOL (mains devant soi). Leur vitesse suit la vitesse réelle.
 - 1re personne : on voit son corps en baissant les yeux (tête cachée par `scripts/cacher_tete.gd`). **F** : 3e personne, caméra derrière l'épaule qui s'avance devant les murs.
 
+### 0.28.0 : rivières sur la carte, téléportation confirmée
+- La carte (M) montre fleuves, rivières et lacs (Natural Earth), de plus en plus nombreux en zoomant.
+- Un clic choisit le point (cible jaune) ; un 2e clic dessus ou Entrée téléporte ; Échap annule.
+- Arrivée plus rapide : le terrain se construit plus vite tant que l'écran d'attente est affiché.
+
+### 0.29.0 : personnage réaliste
+- Corps humain texturé (peau, visage, mains à cinq doigts, barbe) habillé par un shader : veste olive, pantalon sombre, chaussures brunes. Mêmes animations, reciblées sur ce corps.
+
+### 0.30.0 : mains en 1re personne, regard libre
+- Bras et mains visibles en bas de l'écran, qui suivent le regard haut-bas et se balancent en marchant.
+- **Alt** maintenu : la tête tourne seule (100° de chaque côté) sans changer la direction de marche.
+
+### 0.31.0 : plus de morceaux de tête en courant
+- En 1re personne, le corps suit la caméra quand il se penche en courant.
+
+### 0.32.0 : marche réaliste, sprint d'Usain Bolt
+- Par défaut on marche comme un vrai piéton (5 km/h) ; **Maj** = sprint à 44,7 km/h.
+
+### 0.33.0 / 0.34.0 / 0.34.1 : fluidité en ville
+- Avec F3, touche 8 = cacher les maisons, touche 9 = 3D à 75 % ou pleine résolution.
+- 0.34.0 : 3D à 75 % par défaut, agrandie avec netteté (AMD FSR 1) : 33 → 43 i/s en ville.
+- 0.34.1 : herbe à 5 brins au lieu de 7, ombres de contact (SSAO) en qualité basse (environ 5 i/s chacun d'après les mesures).
+
+## Sources des données et des modèles
 - Personnage : Quaternius, Universal Base Characters et Universal Animation Library (CC0), voir `modeles/personnage/PROVENANCE.md`.
 - Rivières et lacs de la carte : Natural Earth (domaine public), préparés par `outils/preparer_hydro.py`.
 - Climats : carte de Köppen-Geiger (Rubel et al. 2016) via le paquet kgcpy (BSD), voir `donnees/CLIMAT-LICENCE.txt` ; recodée par `outils/preparer_climat.py`.
