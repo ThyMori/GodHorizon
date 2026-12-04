@@ -3,11 +3,15 @@
 extends Node
 
 # Nom affiché de chaque essai, dans l'ordre des touches 1 à 9.
-const NOMS := ["SSAO", "brume volumétrique", "ombres", "mer", "herbe", "arbres", "lueur", "maisons", "pleine résolution"]
+const NOMS := ["SSAO", "brume volumétrique", "ombres", "mer", "herbe", "arbres", "lueur", "maisons", "3D à 75 %"]
 
 var actifs := [true, true, true, true, true, true, true, true, true]   # état de chaque effet (vrai = allumé)
 
 @onready var _monde = get_parent().get_parent()             # interface → monde
+
+
+func _ready() -> void:
+	_appliquer(8, true)                                      # 3D à 75 % dès le départ (mesure de Thierry : 33 → 43 i/s en ville)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -35,11 +39,12 @@ func _appliquer(i: int, oui: bool) -> void:
 		6: env.glow_enabled = oui                            # halo lumineux (lueur)
 		7: _monde.get_node("Terrain").montrer_batiments(oui)   # maisons, murets, clôtures
 		8:
-			# Coupé : la 3D est calculée à 75 % de la taille de l'écran puis agrandie avec netteté
-			# (AMD FSR 1, marche sur toutes les cartes graphiques). Moins de pixels = plus d'images.
+			# Allumé (par défaut) : la 3D est calculée à 75 % de la taille de l'écran puis agrandie avec
+			# netteté (AMD FSR 1, marche sur toutes les cartes graphiques). Moins de pixels = plus d'images.
+			# Coupé : pleine résolution. Les textes de l'interface restent toujours nets.
 			var vue := get_viewport()
-			vue.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR if oui else Viewport.SCALING_3D_MODE_FSR
-			vue.scaling_3d_scale = 1.0 if oui else 0.75
+			vue.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if oui else Viewport.SCALING_3D_MODE_BILINEAR
+			vue.scaling_3d_scale = 0.75 if oui else 1.0
 
 
 ## Ligne pour l'écran F3 : « 1 SSAO oui · 2 brume volumétrique non · … ».

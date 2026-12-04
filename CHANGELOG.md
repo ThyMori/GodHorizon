@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.34.0] - 2026-12-04
+
+- 3D à 75 % avec FSR par défaut (+10 i/s en ville)
+
 ## [0.33.0] - 2026-12-04
 
 - Essais de vitesse : maisons (8) et résolution réduite (9)
