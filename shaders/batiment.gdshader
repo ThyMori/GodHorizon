@@ -19,6 +19,8 @@ uniform float part_volets = 1.0;     // part des maisons à volets battants (peu
 // Photos de détail (scripts/textures.gd) : 0 crépi, 1 tuiles canal, 2 tuiles plates, 3 ardoise.
 uniform sampler2DArray textures_bati : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool textures_pretes = false;
+uniform float nuit = 0.0;                // 0 le jour, 1 la nuit (eclairage.gd) : fenêtres allumées
+uniform float fenetres_allumees = 0.0;   // part des fenêtres allumées selon l'heure locale
 
 varying vec2 mur;      // position sur le mur (m), ou (-1, -1) sur un toit
 varying vec2 dims;     // hauteur et longueur du mur (m)
@@ -61,6 +63,7 @@ float bruit(vec2 p) {
 
 void fragment() {
 	vec3 c = teinte.rgb;                                   // couleur du mur ou du toit (sRGB, convertie à la fin)
+	vec3 lueur = vec3(0.0);                                // lumière qui sort des fenêtres la nuit (linéaire)
 	float rugosite = 0.9;                                  // crépi, pierre, tuiles : mats
 	float brillance = 0.3;
 	vec3 n = normale_monde;
@@ -139,6 +142,7 @@ void fragment() {
 			vec3 couleur_verre = t < 0.25 ? vec3(0.35, 0.08, 0.08) : (t < 0.5 ? vec3(0.08, 0.12, 0.35) : (t < 0.65 ? vec3(0.30, 0.25, 0.06) : vec3(0.10, 0.11, 0.12)));
 			float plomb = max(bande(fract(dx / 0.18), 0.0, 0.08), bande(fract(mur.y / 0.18), 0.0, 0.08));
 			c = mix(c, mix(couleur_verre, vec3(0.05), plomb), vitre);
+			lueur += couleur_verre * (1.0 - plomb) * vitre * nuit * step(0.2, fenetres_allumees) * 1.2;   // office du soir : vitraux éclairés
 			rugosite = mix(rugosite, 0.3, vitre);
 		}
 		if (mur.x >= 0.0 && dims.x > 2.2) {                // un mur assez haut pour des fenêtres
@@ -183,6 +187,8 @@ void fragment() {
 				}
 				verre = mix(verre, vieux.r > 0.5 ? vec3(0.12, 0.11, 0.10) : vec3(0.92, 0.92, 0.90), petit_bois);
 				vec3 remplissage = verre;
+				float sort_vitre = 1.0;                      // 0 : vitre cassée ou condamnée (pas de lumière derrière)
+				float visible_vitre = 1.0;                   // part de la vitre non cachée par un volet roulant
 				float lisse = 0.22;                          // vitre : reflet du soleil étalé (un point minuscule et éblouissant coûtait cher)
 				if (porte) {
 					remplissage = vec3(0.22, 0.15, 0.10);   // porte en bois
@@ -199,6 +205,7 @@ void fragment() {
 					float lames = 0.88 + 0.12 * step(0.5, fract(y / 0.055));
 					vec3 couleur_roulant = mix(vec3(0.88, 0.87, 0.84), vec3(0.62, 0.60, 0.56), step(0.7, fract(teinte.a * 9.1)));
 					remplissage = mix(verre, couleur_roulant * lames, tablier);
+					visible_vitre = 1.0 - tablier;
 					lisse = mix(0.22, 0.6, tablier);
 					float coffre = bande(dx, -demi - 0.05, demi + 0.05) * bande(y, haut + 0.08, haut + 0.3) * ici;
 					c = mix(c, couleur_roulant, coffre);
@@ -212,12 +219,14 @@ void fragment() {
 						float eclat = step(0.55, hasard(floor(vec2(dx, y) / 0.12) + col));
 						remplissage = mix(vec3(0.015), verre, eclat * smoothstep(bas + 0.5, bas, y));   // éclats restés en bas
 						lisse = 0.9;
+						sort_vitre = 0.0;
 					} else if (sort < 0.8 * abime + 0.2) {
 						float planche = bande(fract(y / 0.22), 0.03, 0.97);
 						float teinte_planche = 0.75 + 0.35 * hasard(vec2(floor(y / 0.22), col));
 						remplissage = mix(vec3(0.03), vec3(0.36, 0.30, 0.24) * teinte_planche, planche);
 						ouverture = max(ouverture, cadre * planche);   // les planches débordent sur l'encadrement
 						lisse = 0.9;
+						sort_vitre = 0.0;
 					}
 					float suie = bande(dx, -demi, demi) * smoothstep(haut + 1.2, haut, y) * step(haut, y) * step(0.5, sort) * ici;
 					c *= 1.0 - 0.6 * suie;
@@ -225,6 +234,15 @@ void fragment() {
 					c = mix(c, vec3(0.42, 0.22, 0.10), 0.6 * rouille * bruit(vec2(dx * 10.0, y * 3.0)));
 				}
 				c = mix(c, remplissage, ouverture);
+				// La nuit, une part des fenêtres est allumée (lampe chaude, parfois la lueur bleue d'un écran).
+				// Pas les portes, ni les vitres cassées ou condamnées, ni derrière un volet roulant baissé.
+				if (!porte && !garage && sort_vitre > 0.5) {
+					float tire = hasard(vec2(col * 5.3 + etage * 1.7, teinte.a * 31.0 + dims.y));
+					float allumee = step(tire, fenetres_allumees) * nuit;
+					vec3 lampe = vieux.r > 0.5 ? vec3(1.0, 0.45, 0.15) : (fract(tire * 13.7) < 0.12 ? vec3(0.45, 0.6, 1.0) : vec3(1.0, 0.62, 0.32));
+					float voile = mix(1.0, 1.6, rideau);         // un rideau tiré diffuse la lumière
+					lueur += lampe * allumee * ouverture * (1.0 - petit_bois) * visible_vitre * voile * 0.9;
+				}
 				rugosite = mix(rugosite, lisse, ouverture);   // la vitre brille (reflète le ciel)
 				brillance = mix(brillance, 0.6, ouverture);
 			}
@@ -279,4 +297,5 @@ void fragment() {
 	ALBEDO = pow(clamp(c, 0.0, 1.0), vec3(2.2));            // couleurs choisies « à l'œil » (sRGB) → linéaires
 	ROUGHNESS = rugosite;
 	SPECULAR = brillance;
+	EMISSION = lueur;
 }

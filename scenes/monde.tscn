@@ -1,4 +1,4 @@
-[gd_scene load_steps=38 format=3]
+[gd_scene load_steps=39 format=3]
 
 [ext_resource type="Script" path="res://scripts/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://scripts/terrain.gd" id="2_terrain"]
@@ -19,6 +19,7 @@
 [ext_resource type="Script" path="res://scripts/ambiance.gd" id="13_ambiance"]
 [ext_resource type="Script" path="res://scripts/precipitations.gd" id="14_precipitations"]
 [ext_resource type="Script" path="res://scripts/corps.gd" id="19_personnage"]
+[ext_resource type="Script" path="res://scripts/eclairage.gd" id="20_eclairage"]
 
 [sub_resource type="FastNoiseLite" id="Bruit_nuages"]
 frequency = 0.008
@@ -221,6 +222,9 @@ script = ExtResource("18_evtol")
 
 [node name="Ambiance_meteo" type="Node" parent="."]
 script = ExtResource("13_ambiance")
+
+[node name="Eclairage" type="Node" parent="."]
+script = ExtResource("20_eclairage")
 
 [node name="Interface" type="CanvasLayer" parent="."]
 script = ExtResource("4_interface")

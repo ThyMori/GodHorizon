@@ -21,6 +21,7 @@ const RAYON_TROU := 2000.0      # la nappe lointaine ne se dessine pas sous les 
 const OCC := preload("res://scripts/occupation.gd")   # numéros des sols (EAU)
 const EAU_DOUCE := preload("res://shaders/eau_douce.gdshader")
 const BATIMENTS := preload("res://scripts/batiments.gd")   # murs et toits d'après OpenStreetMap
+const LAMPADAIRES := preload("res://scripts/lampadaires.gd")   # lampadaires le long des rues
 const PROFONDEUR_LIT := 2.0     # le lit d'une rivière ou d'un lac est creusé de 2 m
 const PROFONDEUR_BERGE := 0.8   # les berges (à moins de quelques mètres de l'eau) de 0,8 m
 
@@ -47,6 +48,7 @@ var _centre_lointain := Vector2(INF, INF)
 var _matiere_eau := ShaderMaterial.new()   # surface des rivières et lacs
 var _compteur := 0              # images écoulées (pour vérifier l'eau de temps en temps)
 var _batisseur = BATIMENTS.new()   # fabrique les bâtiments d'un morceau
+var _poseur_lampes = LAMPADAIRES.new()   # fabrique les lampadaires d'un morceau
 const TRANCHE := 5000           # temps de construction (µs) au plus par image, terrain et arbres ensemble
 var _debut_tranche := 0         # début du temps de construction de l'image en cours (µs)
 var _en_cours := false          # un morceau est en construction (étalée sur plusieurs images)
@@ -58,6 +60,7 @@ var _generation := 0            # augmente à chaque téléportation : ce qui é
 @onready var _vegetation = get_parent().get_node("Arbres")
 @onready var _herbe = get_parent().get_node("Herbe")
 @onready var _occupation = get_parent().get_node("Occupation")   # sol réel (forêts, champs…)
+@onready var _eclairage = get_parent().get_node("Eclairage")     # lumières de la nuit (lampadaires)
 
 
 func _ready() -> void:
@@ -98,6 +101,7 @@ func vider() -> void:
 	for k in _morceaux:
 		_morceaux[k]["noeud"].queue_free()             # retire chaque morceau de sol
 	_morceaux.clear()
+	_eclairage.vider()                                 # plus de lampadaires à éclairer
 	for k in _arbres:
 		_arbres[k].queue_free()                        # retire les arbres
 	_arbres.clear()
@@ -110,6 +114,11 @@ func vider() -> void:
 	_carte_a_jour = false                              # l'herbe attendra sa nouvelle carte
 	_generation += 1                                   # les constructions en cours seront jetées
 	pret = false
+
+
+## Fenêtres allumées : nuit (0 le jour, 1 la nuit) et part des fenêtres allumées, transmises au bâtisseur.
+func regler_fenetres_bati(nuit: float, part: float) -> void:
+	_batisseur.regler_fenetres(nuit, part)
 
 
 ## Neige tombée sur les toits (0 à 1), transmise au bâtisseur.
@@ -229,6 +238,7 @@ func _replanifier() -> void:
 		if not _voulu.has(k):
 			_morceaux[k]["noeud"].queue_free()
 			_morceaux.erase(k)
+			_eclairage.retirer(k)                          # ses lampadaires ne s'éclairent plus
 	_file.clear()
 	for k in _voulu:
 		if not _morceaux.has(k) or _morceaux[k]["res"] != _voulu[k]:
@@ -314,6 +324,7 @@ func _construire(k: Vector2i, n: int) -> void:
 			return
 	# Rivières et lacs : on creuse le lit et les berges si l'occupation du sol est connue ici.
 	var eau_connue: bool = _occupation.zone_prete(x0 - 16.0, z0 - 16.0, x0 + TAILLE + 16.0, z0 + TAILLE + 16.0)
+	var lumieres := []                                     # lampes des lampadaires du morceau (eclairage.gd)
 	var brut := h.duplicate()                              # altitudes avant creusement
 	var etat_eau := PackedByteArray()                      # 0 = sec, 1 = berge, 2 = eau
 	var flux := PackedVector2Array()                       # sens du courant d'après OpenStreetMap
@@ -401,11 +412,28 @@ func _construire(k: Vector2i, n: int) -> void:
 			for p in panneaux:
 				maisons.add_child(_enseigne(p[0], p[1], p[2]))
 			noeud.add_child(maisons)
+		# Lampadaires le long des rues en ville (lanternes dans les vieux centres, abandonnés près des zones commerciales).
+		var rues: Array = _occupation.rues_dans(x0, z0, x0 + TAILLE, z0 + TAILLE)
+		if not rues.is_empty():
+			var autour: Array = _occupation.reperes_dans(x0 - 300.0, z0 - 300.0, x0 + TAILLE + 300.0, z0 + TAILLE + 300.0)
+			var poteaux: ArrayMesh = await _poseur_lampes.construire(rues, autour, x0, z0, TAILLE, hauteur, _occupation.classe,
+				_eclairage.matiere_metal, _eclairage.matiere_lampe, self)
+			lumieres = _poseur_lampes.lumieres.duplicate()
+			if _perime(k, n, gen):
+				noeud.free()
+				return
+			if poteaux != null:
+				var lampes := MeshInstance3D.new()
+				lampes.name = "Lampadaires"
+				lampes.mesh = poteaux
+				lampes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if n == 65 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				noeud.add_child(lampes)
 	if _perime(k, n, gen):
 		noeud.free()
 		return
 	_en_cours = false                                      # place à la construction suivante
 	add_child(noeud)
+	_eclairage.ajouter(k, lumieres)                        # lampes de ce morceau (remplace l'ancienne version)
 	if _morceaux.has(k):                                   # remplace l'ancienne version
 		_morceaux[k]["noeud"].queue_free()
 	var interieur := PackedFloat32Array()                  # altitudes sans la jupe (pour l'herbe)

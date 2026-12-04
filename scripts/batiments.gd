@@ -49,6 +49,8 @@ var _reperes := []                    # repères de quartier du morceau : [posit
 var _matieres := {}                   # une matière par région (part de volets roulants différente)
 var _photos: Texture2DArray = null    # photos de détail : crépi, tuiles canal, tuiles plates, ardoise
 var _neige := 0.0                     # neige tombée sur les toits (0 à 1)
+var _nuit := 0.0                      # 0 le jour, 1 la nuit (fenêtres allumées)
+var _part_allumees := 0.0             # part des fenêtres allumées selon l'heure (eclairage.gd)
 ## Enseignes des bâtiments remarquables du dernier morceau construit : [position, direction vers la rue, texte].
 var panneaux := []
 var _region := 0                      # style : 0 Bretagne, 1 nord et Europe, 2 Sud, 3 tropiques, 4 désert, 5 Amérique du Nord, 6 pays froids
@@ -111,6 +113,15 @@ func regler_neige(part: float) -> void:
 		m.set_shader_parameter("neige_tombee", part)
 
 
+## Fenêtres allumées la nuit : nuit (0 à 1) et part des fenêtres allumées, pour toutes les matières.
+func regler_fenetres(nuit: float, part: float) -> void:
+	_nuit = nuit
+	_part_allumees = part
+	for m in _matieres.values():
+		m.set_shader_parameter("nuit", nuit)
+		m.set_shader_parameter("fenetres_allumees", part)
+
+
 ## Reçoit les photos de détail et les donne aux matières déjà créées.
 func regler_textures(tableau: Texture2DArray) -> void:
 	_photos = tableau
@@ -135,6 +146,8 @@ func _materiau() -> ShaderMaterial:
 		m.set_shader_parameter("part_volets", VOLETS_STYLE[_region])   # maisons qui ont des volets battants
 		m.set_shader_parameter("tuiles_canal", _region == 2 or _region == 4)   # Sud et désert : tuiles rondes
 		m.set_shader_parameter("neige_tombee", _neige)
+		m.set_shader_parameter("nuit", _nuit)                        # fenêtres déjà allumées s'il fait nuit
+		m.set_shader_parameter("fenetres_allumees", _part_allumees)
 		_matieres[_region] = m
 		_poser_photos(m)
 	return _matieres[_region]

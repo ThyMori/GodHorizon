@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.37.0] - 2026-12-04
+
+- Éclairage de nuit : lampadaires, fenêtres allumées, lampe torche
+
 ## [0.36.0] - 2026-12-04
 
 - Maisons vieillies : réel, médiéval et post-apo selon le quartier

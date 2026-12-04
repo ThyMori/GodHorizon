@@ -73,6 +73,7 @@ var _version := 0                           # augmente à chaque téléportation
 
 var _cases := {}                            # Vector2i → Array de formes, ou false si introuvable
 var _batis := {}                            # Vector2i → bâtiments de la case (extraits une fois des formes)
+var _rues := {}                             # Vector2i → routes de la case : [points (lat, lon), largeur, numéro, boîte (lat, lon)]
 var _reperes := {}                          # Vector2i → [latitude, longitude, 0 = vieux centre / 1 = zone commerciale]
 var _en_preparation := {}                   # cases en cours de lecture ou d'analyse (dans un fil à part)
 var _a_telecharger: Array[Vector2i] = []    # cases en attente de téléchargement
@@ -760,6 +761,40 @@ func reperes_dans(x0: float, z0: float, x1: float, z1: float) -> Array:
 			_reperes[k] = r
 		for r in _reperes[k]:
 			liste.append([TERRAIN_REEL.xz(r[0], r[1]), r[2]])
+	return liste
+
+
+## Routes et rues (pas les chemins) qui passent dans le rectangle (mètres), élargi de 20 m :
+## [[tracé (x, z), largeur (m), numéro OSM], …], chaque route une seule fois, tracé complet.
+## Sert aux lampadaires et au mobilier urbain (lampadaires.gd, mobilier.gd).
+func rues_dans(x0: float, z0: float, x1: float, z1: float) -> Array:
+	var liste := []
+	var vus := {}                                              # une route peut être dans deux cases
+	var no := TERRAIN_REEL.lat_lon(x0 - 20.0, z0 - 20.0)       # coin nord-ouest (latitude haute, longitude basse)
+	var se := TERRAIN_REEL.lat_lon(x1 + 20.0, z1 + 20.0)       # coin sud-est
+	var cadre := Rect2(se.x, no.y, no.x - se.x, se.y - no.y)   # rectangle en (latitude, longitude)
+	for k in _cases_couvrant(Vector2(x0, z0), Vector2(x1, z1)):
+		if not (_cases.get(k) is Array):
+			continue
+		if not _rues.has(k):                                   # première fois : on trie les routes de la case
+			var r := []
+			for f in _cases[k]:
+				if f[0] != ROUTE or not f[1]:
+					continue
+				var pts: PackedVector2Array = f[3]
+				var boite := Rect2(pts[0], Vector2.ZERO)
+				for p in pts:
+					boite = boite.expand(p)                    # boîte englobante du tracé
+				r.append([pts, f[2], f[4], boite])
+			_rues[k] = r
+		for r in _rues[k]:
+			if vus.has(r[2]) or not (r[3] as Rect2).grow(0.00001).intersects(cadre):
+				continue                                       # déjà vue, ou loin du rectangle
+			vus[r[2]] = true
+			var trace := PackedVector2Array()
+			for ll in r[0]:
+				trace.append(TERRAIN_REEL.xz(ll.x, ll.y))      # latitude, longitude → mètres
+			liste.append([trace, r[1], r[2]])
 	return liste
 
 

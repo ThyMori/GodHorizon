@@ -289,6 +289,11 @@ Les maisons ne font plus neuves. Chacune est un peu usée (coulures, mousse au p
 - médiéval (colombages, rez-de-chaussée en pierre, petits carreaux, volets de bois), surtout à moins de 250 m d'une église, d'une mairie, d'un château ou d'un musée ;
 - post-apocalyptique (vitres cassées, fenêtres condamnées par des planches, suie, rouille, toits percés), surtout près des grandes surfaces et des grands bâtiments.
 
+### 0.37.0 : éclairage de nuit
+- Lampadaires le long des rues en ville, d'après OpenStreetMap : modernes en général, lanternes à l'ancienne dans les vieux centres, mâts penchés et lampes éteintes ou qui clignotent près des zones commerciales. Ils s'allument au coucher du soleil et éclairent vraiment la rue autour de toi.
+- Fenêtres allumées la nuit, plus nombreuses le soir qu'au milieu de la nuit (heure locale). Les vitraux des églises s'éclairent le soir.
+- L : lampe torche.
+
 ## Sources des données et des modèles
 - Personnage : Quaternius, Universal Base Characters et Universal Animation Library (CC0), voir `modeles/personnage/PROVENANCE.md`.
 - Rivières et lacs de la carte : Natural Earth (domaine public), préparés par `outils/preparer_hydro.py`.
