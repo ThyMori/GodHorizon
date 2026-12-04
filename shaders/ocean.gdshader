@@ -113,6 +113,17 @@ vec3 gerstner(vec4 vague, vec2 p, inout vec3 tangente, inout vec3 binormale) {
 	return vec3(d.x * a * cos(f), a * sin(f), d.y * a * cos(f));
 }
 
+// Vrai si la mer peut se montrer ici : côté mer du trait de côte (ou à moins de 10 m), sur les plages,
+// rochers et marais du bord, sur l'eau douce (mer calme cachée dessous), ou là où le sol n'est pas connu.
+bool mer_permise(vec2 p) {
+	int c = classe_sol(p);
+	if (c == SOL_MER || c == SOL_INCONNU || c == SOL_EAU || c == SOL_SABLE || c == SOL_ROCHE || c == SOL_ZONE_HUMIDE) {
+		return true;
+	}
+	return classe_sol(p + vec2(10.0, 0.0)) == SOL_MER || classe_sol(p - vec2(10.0, 0.0)) == SOL_MER
+		|| classe_sol(p + vec2(0.0, 10.0)) == SOL_MER || classe_sol(p - vec2(0.0, 10.0)) == SOL_MER;
+}
+
 void vertex() {
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; // position du sommet dans le monde
 	vec3 t = vec3(1.0, 0.0, 0.0);                    // pente le long de x, au départ à plat
@@ -140,6 +151,11 @@ void fragment() {
 	// Mer lointaine : on n'y dessine rien là où la mer proche est déjà présente.
 	if (rayon_trou > 0.0 && distance(p, CAMERA_POSITION_WORLD.xz) < rayon_trou) {
 		discard;                                        // abandonne ce pixel
+	}
+	// Trait de côte : la mer n'apparaît que là où OpenStreetMap la place (plus de mer dans un polder
+	// ni dans un creux sous le niveau 0 à l'intérieur des terres).
+	if (!mer_permise(p)) {
+		discard;
 	}
 	// Deux couches de rides qui dérivent dans des sens différents : jamais le même motif.
 	vec2 uv1 = p * echelle_rides + TIME * vec2(0.012, 0.007);

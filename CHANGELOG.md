@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.14.0] - 2026-12-04
+
+- Vraie côte : la mer seulement du côté mer du trait de côte
+
 ## [0.13.0] - 2026-12-04
 
 - Nage, niveau des rivières sans marches, mer calme sous l'eau douce

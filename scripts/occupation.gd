@@ -13,7 +13,7 @@ extends Node
 const TERRAIN_REEL := preload("res://scripts/terrain_reel.gd")   # passage latitude / longitude ↔ mètres
 const ADRESSE := "https://overpass-api.de/api/interpreter"       # service public de lecture d'OpenStreetMap
 const DOSSIER := "user://occupation/"                              # cache sur le disque
-const VERSION_CACHE := "v2"                                        # change si le format des fichiers change
+const VERSION_CACHE := "v3"                                        # change si le format des fichiers change
 const CASE_LAT := 0.03                     # hauteur d'une case en degrés (environ 3,3 km)
 const CASE_LON := 0.045                    # largeur d'une case en degrés (environ 3,3 km en Bretagne)
 const PAS := 2.0                           # mètres entre deux points de la carte d'occupation
@@ -35,10 +35,11 @@ const EAU := 10
 const HAIE := 11
 const CHEMIN := 12
 const ROUTE := 13
+const MER := 14                            # mer, du bon côté du trait de côte
 const INCONNU := 255
 
 # Ordre de dessin : un numéro plus grand passe par-dessus (une route traverse une forêt).
-const PRIORITES := {VILLE: 1, CHAMP: 2, PRAIRIE: 3, PARC: 3, BROUSSAILLES: 4, FORET: 5, FORET_RESINEUX: 5,
+const PRIORITES := {MER: 0, VILLE: 1, CHAMP: 2, PRAIRIE: 3, PARC: 3, BROUSSAILLES: 4, FORET: 5, FORET_RESINEUX: 5,
 	ZONE_HUMIDE: 6, ROCHE: 6, SABLE: 6, EAU: 7, HAIE: 8, CHEMIN: 9, ROUTE: 10}
 
 ## Carte d'occupation actuelle, ou null. Rouge = numéro du sol ; pour les rivières tracées en ligne,
@@ -242,6 +243,7 @@ func _requete_osm(k: Vector2i) -> String:
 		+ "way[leisure~\"^(park|garden|golf_course|pitch|playground)$\"]" + b + ";" \
 		+ "way[waterway~\"^(river|stream|canal|riverbank)$\"]" + b + ";" \
 		+ "way[highway]" + b + ";way[barrier=hedge]" + b + ";" \
+		+ "way[natural=coastline]" + b + ";" \
 		+ ");out geom;"
 
 
@@ -259,7 +261,7 @@ func _recue(resultat: int, code: int, _entetes: PackedStringArray, corps: Packed
 
 # (Fil à part) Transforme la réponse en formes, et la garde sur le disque si elle est bonne.
 func _analyser(k: Vector2i, corps: PackedByteArray) -> void:
-	var formes = _lire_osm(corps.get_string_from_utf8())
+	var formes = _lire_osm(corps.get_string_from_utf8(), k)
 	if formes is Array:
 		var f := FileAccess.open(DOSSIER + "%s_%d_%d.bin" % [VERSION_CACHE, k.x, k.y], FileAccess.WRITE)
 		if f != null:
@@ -292,12 +294,20 @@ func _echec(k: Vector2i) -> void:
 
 # Lit le texte JSON d'Overpass. Renvoie un tableau de formes [sol, ligne ?, largeur (m), points, numéro OSM],
 # ou null si la réponse est illisible. Les points sont des Vector2(latitude, longitude).
-func _lire_osm(texte: String):
+# La mer de la case (d'après le trait de côte) vient en premier, pour être dessinée sous tout le reste.
+func _lire_osm(texte: String, k: Vector2i):
 	var json = JSON.parse_string(texte)
 	if typeof(json) != TYPE_DICTIONARY or not json.has("elements"):
 		return null
 	var formes := []
+	var cotes := []                                            # morceaux du trait de côte
 	for el in json["elements"]:
+		var etiquettes: Dictionary = el.get("tags", {})
+		if el.get("type") == "way" and str(etiquettes.get("natural", "")) == "coastline":
+			var trace := _points(el.get("geometry", []))
+			if trace.size() >= 2:
+				cotes.append(trace)                            # trait de côte : traité à part
+			continue
 		var regle := _classer(el.get("tags", {}))              # [sol, ligne ?, largeur] ou vide
 		if regle.is_empty():
 			continue
@@ -321,7 +331,202 @@ func _lire_osm(texte: String):
 				formes.append([regle[0], false, 0.0, anneau, id])
 			for anneau in _anneaux(dedans):                    # un trou devient de la prairie, dessinée juste après
 				formes.append([PRAIRIE, false, 0.0, anneau, id])
+	var tout := _mer(k, cotes, formes.is_empty())              # la mer d'abord (dessinée dessous)
+	tout.append_array(formes)
+	return tout
+
+
+# ---------- Mer d'une case, d'après le trait de côte d'OpenStreetMap ----------
+# Dans OpenStreetMap, le trait de côte est tracé terre à gauche, mer à droite. On le coupe au bord
+# de la case, puis on referme chaque morceau en suivant le bord de la case dans le sens des aiguilles
+# d'une montre : on obtient les surfaces de mer. Les îles entières dans la case redeviennent de la terre.
+# Sans trait de côte : une case vide (aucune route, aucun champ…) est en pleine mer, sinon c'est la terre.
+# Si le trait de côte est incohérent, toute la case est « mer » sous les autres sols (comme avant 0.14.0).
+# Calculs en Vector2(longitude, latitude) = (x vers l'est, y vers le nord). Renvoie des formes.
+func _mer(k: Vector2i, cotes: Array, case_vide: bool) -> Array:
+	var r := Rect2(k.y * CASE_LON, k.x * CASE_LAT, CASE_LON, CASE_LAT)   # la case (ouest, sud, largeur, hauteur)
+	var toute := [[MER, false, 0.0, _vers_lat_lon(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])), 0]]
+	var morceaux := []                                         # morceaux de côte qui traversent la case
+	var iles := []                                             # îles entières dans la case
+	for chaine in _chaines(cotes):
+		var xy := PackedVector2Array()
+		for p in chaine:
+			xy.append(Vector2(p.y, p.x))                       # (latitude, longitude) → (x, y)
+		if xy[0] == xy[xy.size() - 1]:                         # tracé fermé (une île)
+			var dehors := -1                                   # un point hors de la case ?
+			for i in xy.size():
+				if not r.has_point(xy[i]):
+					dehors = i
+					break
+			if dehors == -1:
+				iles.append(chaine)                            # île entière dans la case
+				continue
+			var tour := xy.slice(dehors, xy.size() - 1)        # on fait partir le tour d'un point dehors
+			tour.append_array(xy.slice(0, dehors + 1))
+			xy = tour
+		var coupes = _couper(xy, r)
+		if coupes == null:
+			return toute                                       # tracé incohérent : toute la case en mer
+		morceaux.append_array(coupes)
+	var formes := []
+	if morceaux.is_empty():
+		if iles.is_empty() and not case_vide:
+			return []                                          # case à terre, sans mer
+		formes = toute.duplicate()                             # pleine mer (avec peut-être des îles)
+	else:
+		var surfaces = _refermer(morceaux, r)
+		if surfaces == null:
+			return toute
+		for surface in surfaces:
+			formes.append([MER, false, 0.0, _vers_lat_lon(surface), 0])
+	for ile in iles:
+		formes.append([PRAIRIE, false, -1.0, ile, 0])          # largeur -1 : dessinée au niveau du fond
 	return formes
+
+
+# Recolle les morceaux du trait de côte bout à bout, dans leur sens de tracé.
+func _chaines(cotes: Array) -> Array:
+	var restants := cotes.duplicate()
+	var chaines := []
+	while not restants.is_empty():
+		var c: PackedVector2Array = restants.pop_back()
+		var progres := true
+		while progres and c[0] != c[c.size() - 1]:            # pas encore fermée
+			progres = false
+			for i in restants.size():
+				var m: PackedVector2Array = restants[i]
+				if m[0] == c[c.size() - 1]:                    # continue après la fin
+					c.append_array(m.slice(1))
+				elif m[m.size() - 1] == c[0]:                  # vient avant le début
+					var debut := m.duplicate()
+					debut.append_array(c.slice(1))
+					c = debut
+				else:
+					continue
+				restants.remove_at(i)
+				progres = true
+				break
+		chaines.append(c)
+	return chaines
+
+
+# Coupe un tracé (qui commence hors de la case) au bord de la case. Renvoie les morceaux à l'intérieur,
+# chacun entrant et sortant par le bord, ou null si le tracé commence ou finit dans la case.
+func _couper(xy: PackedVector2Array, r: Rect2):
+	if r.has_point(xy[0]):
+		return null                                            # commence dans la case : incohérent
+	var morceaux := []
+	var courant := PackedVector2Array()
+	var dedans := false
+	for i in range(1, xy.size()):
+		var a := xy[i - 1]
+		var b := xy[i]
+		var t := _traverse(a, b, r)                            # (entrée, sortie) le long du segment
+		if dedans:
+			if r.has_point(b):
+				courant.append(b)                              # reste dans la case
+			else:
+				courant.append(a.lerp(b, t.y))                 # sort par le bord
+				morceaux.append(courant)
+				courant = PackedVector2Array()
+				dedans = false
+		elif t.x >= 0.0:                                       # le segment touche la case
+			courant = PackedVector2Array([a.lerp(b, t.x)])     # entre par le bord
+			if r.has_point(b):
+				courant.append(b)
+				dedans = true
+			else:
+				courant.append(a.lerp(b, t.y))                 # la traverse d'un coup
+				morceaux.append(courant)
+				courant = PackedVector2Array()
+	if dedans:
+		return null                                            # finit dans la case : incohérent
+	return morceaux
+
+
+# Partie d'un segment a → b dans la case (méthode de Liang-Barsky) : (début, fin) entre 0 et 1, ou (-1, -1).
+func _traverse(a: Vector2, b: Vector2, r: Rect2) -> Vector2:
+	var t0 := 0.0
+	var t1 := 1.0
+	var d := b - a
+	var p := [-d.x, d.x, -d.y, d.y]                            # sens par rapport aux 4 bords
+	var q := [a.x - r.position.x, r.end.x - a.x, a.y - r.position.y, r.end.y - a.y]   # distances aux 4 bords
+	for i in 4:
+		if p[i] == 0.0:
+			if q[i] < 0.0:
+				return Vector2(-1.0, -1.0)                     # parallèle au bord et dehors
+		else:
+			var t: float = q[i] / p[i]
+			if p[i] < 0.0:
+				t0 = maxf(t0, t)                               # entre plus tard
+			else:
+				t1 = minf(t1, t)                               # sort plus tôt
+	if t0 > t1:
+		return Vector2(-1.0, -1.0)                             # ne touche pas la case
+	return Vector2(t0, t1)
+
+
+# Position d'un point du bord de la case, mesurée en tournant dans le sens des aiguilles d'une montre
+# depuis le coin nord-ouest : bord nord vers l'est, bord est vers le sud, bord sud vers l'ouest, bord ouest vers le nord.
+func _position_bord(p: Vector2, r: Rect2) -> float:
+	var w := r.size.x
+	var h := r.size.y
+	var ecarts := [absf(p.y - r.end.y), absf(p.x - r.end.x), absf(p.y - r.position.y), absf(p.x - r.position.x)]
+	var bord := ecarts.find(ecarts.min())                      # bord le plus proche
+	match bord:
+		0: return p.x - r.position.x                           # nord
+		1: return w + (r.end.y - p.y)                          # est
+		2: return w + h + (r.end.x - p.x)                      # sud
+	return 2.0 * w + h + (p.y - r.position.y)                  # ouest
+
+
+# Referme les morceaux de côte en surfaces de mer : après la sortie d'un morceau, on suit le bord dans le
+# sens des aiguilles d'une montre (la mer reste à droite) jusqu'à l'entrée du morceau suivant.
+func _refermer(morceaux: Array, r: Rect2):
+	var perimetre := 2.0 * (r.size.x + r.size.y)
+	var coins := [[0.0, Vector2(r.position.x, r.end.y)], [r.size.x, r.end],       # nord-ouest, nord-est
+		[r.size.x + r.size.y, Vector2(r.end.x, r.position.y)], [2.0 * r.size.x + r.size.y, r.position]]   # sud-est, sud-ouest
+	var restants := morceaux.duplicate()
+	var surfaces := []
+	while not restants.is_empty():
+		var premier: PackedVector2Array = restants.pop_back()
+		var courant := premier
+		var surface := PackedVector2Array()
+		for garde in 1000:                                     # sécurité contre une boucle sans fin
+			surface.append_array(courant)
+			var sortie := _position_bord(courant[courant.size() - 1], r)
+			var suivant := -1                                  # -1 = on revient au premier morceau
+			var ecart := fposmod(_position_bord(premier[0], r) - sortie, perimetre)
+			for i in restants.size():
+				var e := fposmod(_position_bord(restants[i][0], r) - sortie, perimetre)
+				if e < ecart:
+					ecart = e
+					suivant = i
+			var passes := []                                   # coins rencontrés en chemin, dans l'ordre
+			for c in coins:
+				var e := fposmod(c[0] - sortie, perimetre)
+				if e > 0.0 and e < ecart:
+					passes.append([e, c[1]])
+			passes.sort_custom(func(a, b): return a[0] < b[0])
+			for c in passes:
+				surface.append(c[1])
+			if suivant == -1:
+				break                                          # surface refermée
+			courant = restants[suivant]
+			restants.remove_at(suivant)
+			if garde == 999:
+				return null
+		if surface.size() >= 3:
+			surfaces.append(surface)
+	return surfaces
+
+
+# Points (x = longitude, y = latitude) → Vector2(latitude, longitude), comme les autres formes.
+func _vers_lat_lon(xy: PackedVector2Array) -> PackedVector2Array:
+	var ll := PackedVector2Array()
+	for p in xy:
+		ll.append(Vector2(p.y, p.x))
+	return ll
 
 
 # Longueur approximative d'une ligne (mètres).
@@ -487,8 +692,10 @@ func _dessiner() -> void:
 			else:                                              # surface
 				if ecran[0] == ecran[ecran.size() - 1]:
 					ecran.remove_at(ecran.size() - 1)         # le dernier point répète le premier
-				_polygone(ecran, sol, PRIORITES[sol])
-				if sol == CHAMP or sol == PRAIRIE:             # bocage : une haie autour des champs et des prés
+				if sol == MER and Geometry2D.triangulate_polygon(ecran).is_empty():
+					ecran = _en_points(coins, origine)        # mer trop compliquée à dessiner : toute la case
+				_polygone(ecran, sol, 0 if f[2] < 0.0 else PRIORITES[sol])   # -1 : île, au niveau du fond
+				if (sol == CHAMP or sol == PRAIRIE) and f[2] >= 0.0:   # bocage : une haie autour des champs et des prés (pas des îles)
 					var tour := ecran.duplicate()
 					tour.append(ecran[0])
 					_ligne(tour, HAIE, 1.5, PRIORITES[HAIE])   # haie de 3 m

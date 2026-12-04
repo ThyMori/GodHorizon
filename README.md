@@ -168,6 +168,10 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - Le niveau des rivières et lacs ne dépend que de l'endroit : plus de marches entre morceaux de terrain ni de plaques qui flottent.
 - Au-dessus des rivières et des lacs, la mer devient plate et calme sous l'eau douce : plus de « deuxième eau » dans la Garonne ou le Léguer.
 
+### 0.14.0 : vraie côte
+- La mer n'apparaît plus que du côté mer du trait de côte d'OpenStreetMap : un creux sous le niveau 0 à l'intérieur des terres (polder, carrière, lit de rivière) reste à sec. Valable dans les 2 km autour du joueur (la carte du sol) ; au-delà, comme avant.
+- Les données OpenStreetMap sont téléchargées à nouveau une fois (nouveau format).
+
 ## Données
 - `donnees/relief.bin` : relief mondial de secours (ETOPO, NOAA, domaine public), voir `donnees/RELIEF-LICENCE.txt`.
 - Tuiles d'altitude : Terrain Tiles sur AWS (SRTM, GMTED, ETOPO1, EU-DEM…), téléchargées pendant le jeu.

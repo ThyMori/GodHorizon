@@ -22,6 +22,7 @@ const int SOL_EAU = 10;
 const int SOL_HAIE = 11;
 const int SOL_CHEMIN = 12;
 const int SOL_ROUTE = 13;
+const int SOL_MER = 14;
 const int SOL_INCONNU = 255;
 
 // Numéro du sol d'un point de la carte (colonne, ligne), ou SOL_INCONNU hors de la carte.
