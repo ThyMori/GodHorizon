@@ -97,7 +97,8 @@ func preparer() -> void:
 ## Plante les arbres d'un morceau de terrain (k = numéro du morceau, taille en mètres).
 ## « hauteur » donne l'altitude du sol en (x, z), « sol » le numéro du sol réel (occupation.gd).
 ## Renvoie le nœud qui porte les arbres.
-func planter_morceau(k: Vector2i, taille: float, hauteur: Callable, sol: Callable) -> Node3D:
+## « pilote » (le terrain) : si donné, on lui rend la main tous les 60 essais (await pilote.souffler()).
+func planter_morceau(k: Vector2i, taille: float, hauteur: Callable, sol: Callable, pilote: Object = null) -> Node3D:
 	var hasard := RandomNumberGenerator.new()      # générateur de nombres aléatoires
 	hasard.seed = hash(k) ^ graine                 # mêmes arbres à chaque passage dans ce morceau
 	var places := []                               # pour chaque forme : liste des positions
@@ -109,6 +110,8 @@ func planter_morceau(k: Vector2i, taille: float, hauteur: Callable, sol: Callabl
 	var densite: float = biome["densite"]          # désert : très peu d'arbres ; tropiques : davantage
 	var limite: float = biome["limite_arbres"]     # altitude où les arbres s'arrêtent
 	for i in essais:
+		if pilote != null and i % 60 == 59:
+			await pilote.souffler()                    # l'image est pleine : on reprend à la suivante
 		var x := (k.x + hasard.randf()) * taille   # point au hasard dans le morceau
 		var z := (k.y + hasard.randf()) * taille
 		var cl: int = sol.call(x, z)               # sol réel à cet endroit

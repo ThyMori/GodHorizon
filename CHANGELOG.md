@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.27.2] - 2026-12-04
+
+- Construction du terrain étalée sur plusieurs images (fin des chutes d'i/s en marchant), cause des pannes météo affichée
+
 ## [0.27.1] - 2026-12-04
 
 - Reflet du soleil dans les vitres adouci (chute d'images par seconde), lueur plafonnée

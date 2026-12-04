@@ -50,7 +50,8 @@ var _region := 0                      # style : 0 Bretagne, 1 nord et Europe, 2 
 
 ## Construit le maillage des bâtiments [[contour (x, z), hauteur, numéro OSM], …].
 ## hauteur_sol(x, z) donne l'altitude du terrain ; latitude et longitude choisissent le style régional. null si rien.
-func construire(liste: Array, hauteur_sol: Callable, latitude: float, longitude: float) -> ArrayMesh:
+## « pilote » (le terrain) : si donné, on lui rend la main entre deux bâtiments (await pilote.souffler()).
+func construire(liste: Array, hauteur_sol: Callable, latitude: float, longitude: float, pilote: Object = null) -> ArrayMesh:
 	_sommets = PackedVector3Array()
 	_normales = PackedVector3Array()
 	_couleurs = PackedColorArray()
@@ -73,6 +74,8 @@ func construire(liste: Array, hauteur_sol: Callable, latitude: float, longitude:
 			_cloture(b[0], b[1], b[2], hauteur_sol)
 		else:
 			_batiment(b[0], b[1], b[2], hauteur_sol)
+		if pilote != null:
+			await pilote.souffler()                        # l'image est pleine : on reprend à la suivante
 	if _sommets.is_empty():
 		return null
 	var tableaux := []

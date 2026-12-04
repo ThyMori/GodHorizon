@@ -35,6 +35,9 @@ var mer_reelle := false       # vrai dès que la houle vient vraiment d'Open-Met
 var _requete_temps := HTTPRequest.new()   # requête « temps »
 var _requete_mer := HTTPRequest.new()     # requête « mer »
 var _attente := 0.0                       # secondes depuis la dernière demande
+var _simple := false                      # vrai : demande réduite (sans neige au sol ni fuseau), si la complète est refusée
+## Dernier échec de la demande « temps » (affiché en bas de l'écran), "" si tout va bien.
+var erreur := ""
 
 
 func _ready() -> void:
@@ -49,7 +52,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	transition_rapide = maxf(0.0, transition_rapide - delta)   # le changement rapide s'arrête après quelques secondes
 	_attente += delta
-	if _attente >= INTERVALLE:            # toutes les 15 minutes
+	if _attente >= (INTERVALLE if temps_reel else 60.0):   # toutes les 15 minutes ; chaque minute tant que rien n'est arrivé
 		_demander()
 
 
@@ -116,16 +119,29 @@ func _demander() -> void:
 	_attente = 0.0
 	var o := TERRAIN_REEL.origine                         # lieu du monde (change avec la téléportation)
 	var lieu := "latitude=%.2f&longitude=%.2f" % [o.x, o.y]
-	_requete_temps.cancel_request()       # annule une demande encore en cours
-	_requete_temps.request("https://api.open-meteo.com/v1/forecast?" + lieu
-		+ "&current=temperature_2m,cloud_cover,precipitation,snowfall,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility,snow_depth"
-		+ "&wind_speed_unit=ms&timezone=auto")              # auto : la réponse donne le fuseau horaire du lieu
+	_demander_temps()
 	var mer := lieu                                       # ailleurs : la mer la plus proche du lieu
 	if o.distance_to(Vector2(ASTRO.LATITUDE, ASTRO.LONGITUDE)) < 0.3:   # autour de Lannion
 		mer = "latitude=%.2f&longitude=%.2f" % [LATITUDE_MER, LONGITUDE_MER]
 	_requete_mer.cancel_request()
 	_requete_mer.request("https://marine-api.open-meteo.com/v1/marine?" + mer
 		+ "&current=wave_height,wave_direction,wave_period&timezone=GMT")
+
+
+# Demande le temps actuel. Demande complète (neige au sol, fuseau horaire du lieu), ou réduite
+# à ce qui marchait avant 0.25 si Open-Meteo a refusé la complète.
+func _demander_temps() -> void:
+	var o := TERRAIN_REEL.origine
+	var lieu := "latitude=%.2f&longitude=%.2f" % [o.x, o.y]
+	var mesures := "temperature_2m,cloud_cover,precipitation,snowfall,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility"
+	var suite := "&wind_speed_unit=ms&timezone=GMT"
+	if not _simple:
+		mesures += ",snow_depth"                          # neige au sol (m)
+		suite = "&wind_speed_unit=ms&timezone=auto"       # auto : la réponse donne le fuseau horaire du lieu
+	_requete_temps.cancel_request()                       # annule une demande encore en cours
+	var e := _requete_temps.request("https://api.open-meteo.com/v1/forecast?" + lieu + "&current=" + mesures + suite)
+	if e != OK:
+		erreur = "demande impossible (%d)" % e            # la demande n'a même pas pu partir
 
 
 # Lit la partie « current » d'une réponse, ou un dictionnaire vide si elle est inutilisable.
@@ -147,7 +163,15 @@ func _nombre(d: Dictionary, cle: String, defaut: float) -> float:
 func _temps_recu(resultat: int, code: int, _entetes: PackedStringArray, corps: PackedByteArray) -> void:
 	var c := _lire(resultat, code, corps)
 	if c.is_empty():
+		if resultat != HTTPRequest.RESULT_SUCCESS:
+			erreur = "réseau, code %d" % resultat                    # pas de réponse (connexion, délai, certificat…)
+		else:
+			erreur = "Open-Meteo répond %d" % code                   # le serveur a répondu, mais pas « 200 OK »
+			if code == 400 and not _simple:
+				_simple = true                                        # demande refusée : on réessaie en plus simple
+				_demander_temps.call_deferred()                       # juste après cette réponse
 		return                                                        # on garde les valeurs actuelles
+	erreur = ""
 	var json = JSON.parse_string(corps.get_string_from_utf8())       # réponse entière : on y lit le fuseau horaire
 	var ecart = json.get("utc_offset_seconds")
 	if typeof(ecart) == TYPE_FLOAT or typeof(ecart) == TYPE_INT:

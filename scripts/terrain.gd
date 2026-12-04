@@ -46,6 +46,12 @@ var _centre_lointain := Vector2(INF, INF)
 var _matiere_eau := ShaderMaterial.new()   # surface des rivières et lacs
 var _compteur := 0              # images écoulées (pour vérifier l'eau de temps en temps)
 var _batisseur = BATIMENTS.new()   # fabrique les bâtiments d'un morceau
+const TRANCHE := 5000           # temps de construction (µs) au plus par image, terrain et arbres ensemble
+var _debut_tranche := 0         # début du temps de construction de l'image en cours (µs)
+var _en_cours := false          # un morceau est en construction (étalée sur plusieurs images)
+var _k_en_cours := Vector2i(1 << 30, 0)   # ce morceau-là
+var _plantation := false        # des arbres sont en train d'être plantés (étalé aussi)
+var _generation := 0            # augmente à chaque téléportation : ce qui était commencé est jeté
 
 @onready var _tuiles = get_parent().get_node("Tuiles")
 @onready var _vegetation = get_parent().get_node("Arbres")
@@ -101,20 +107,21 @@ func vider() -> void:
 	_centre_lointain = Vector2(INF, INF)               # force une nouvelle nappe lointaine
 	_lointain.mesh = null                              # l'ancien horizon disparaît
 	_carte_a_jour = false                              # l'herbe attendra sa nouvelle carte
+	_generation += 1                                   # les constructions en cours seront jetées
 	pret = false
 
 
-## Montre ou cache tous les arbres (essais de vitesse, touche 6).
-## Photos de détail des murs et des toits (null : pas de photos, détail calculé).
 ## Neige tombée sur les toits (0 à 1), transmise au bâtisseur.
 func regler_neige_bati(part: float) -> void:
 	_batisseur.regler_neige(part)
 
 
+## Photos de détail des murs et des toits (null : pas de photos, détail calculé).
 func regler_textures_bati(tableau: Texture2DArray) -> void:
 	_batisseur.regler_textures(tableau)
 
 
+## Montre ou cache tous les arbres (essais de vitesse, touche 6).
 func montrer_arbres(oui: bool) -> void:
 	arbres_visibles = oui
 	for k in _arbres:
@@ -143,12 +150,11 @@ func suivre(p: Vector3) -> void:
 	if c != _centre:                                      # le joueur a changé de morceau
 		_centre = c
 		_replanifier()
-	var debut := Time.get_ticks_usec()
-	while Time.get_ticks_usec() - debut < 6000:           # au plus 6 ms de construction par image
-		if not _construire_un():
-			break
+	_debut_tranche = Time.get_ticks_usec()               # la construction a TRANCHE µs dans cette image
+	if not _en_cours:
+		_construire_un()                                  # commence un morceau (il continue seul aux images suivantes)
 	var i := 0
-	while i < _file_arbres.size() and Time.get_ticks_usec() - debut < 8000:
+	while not _plantation and i < _file_arbres.size():
 		var k: Vector2i = _file_arbres[i]
 		# On attend le sol et l'occupation réelle (forêts, haies…) de ce morceau.
 		if not _morceaux.has(k) or not _occupation.zone_prete(k.x * TAILLE, k.y * TAILLE, (k.x + 1) * TAILLE, (k.y + 1) * TAILLE):
@@ -156,10 +162,7 @@ func suivre(p: Vector3) -> void:
 			continue
 		_file_arbres.remove_at(i)
 		if _dist(k) <= RAYON_ARBRES and not _arbres.has(k):
-			var noeud: Node3D = _vegetation.planter_morceau(k, TAILLE, hauteur, _occupation.classe)
-			noeud.visible = arbres_visibles                # suit l'essai de vitesse en cours
-			add_child(noeud)
-			_arbres[k] = noeud
+			_planter(k)                                   # plantation étalée sur quelques images
 	_compteur += 1
 	if _compteur % 30 == 0:                               # environ deux fois par seconde
 		_reprendre_eau()
@@ -167,6 +170,20 @@ func suivre(p: Vector3) -> void:
 		_essayer_carte()
 	_suivre_lointain(p)
 	pret = _centre_construit()
+
+
+# Plante les arbres du morceau k (coroutine : étalée sur plusieurs images).
+func _planter(k: Vector2i) -> void:
+	_plantation = true
+	var gen := _generation
+	var noeud: Node3D = await _vegetation.planter_morceau(k, TAILLE, hauteur, _occupation.classe, self)
+	_plantation = false
+	if gen != _generation or _dist(k) > RAYON_ARBRES or _arbres.has(k):
+		noeud.free()                                       # plus utile (téléportation, joueur parti)
+		return
+	noeud.visible = arbres_visibles                        # suit l'essai de vitesse en cours
+	add_child(noeud)
+	_arbres[k] = noeud
 
 
 # Distance (en morceaux) entre un morceau et celui du joueur.
@@ -220,19 +237,41 @@ func _construire_un() -> bool:
 		var marge := 40.0
 		if _zone_prete(k.x * TAILLE - marge, k.y * TAILLE - marge, (k.x + 1) * TAILLE + marge, (k.y + 1) * TAILLE + marge, ZOOM_PROCHE):
 			_file.remove_at(i)
-			_construire(k, _voulu[k])
+			_construire(k, _voulu[k])                      # coroutine : continue seule aux images suivantes
 			return true
 	return false
 
 
-# Fabrique le maillage d'un morceau : n × n points, plus une « jupe » qui descend de 20 m sur
-# les bords pour cacher les fentes entre morceaux de finesses différentes.
 # Latitude et longitude du milieu d'un morceau (style des maisons selon le climat de l'endroit).
 func _lieu_morceau(k: Vector2i) -> Vector2:
 	return TERRAIN_REEL.lat_lon((k.x + 0.5) * TAILLE, (k.y + 0.5) * TAILLE)
 
 
+## Laisse passer une image quand la construction a déjà pris sa part de temps (TRANCHE) dans
+## celle-ci : un morceau se construit sur plusieurs images au lieu d'en bloquer une seule
+## (chute d'images par seconde quand on arrive dans un nouveau morceau). À appeler avec « await ».
+func souffler() -> void:
+	if Time.get_ticks_usec() - _debut_tranche > TRANCHE:
+		await get_tree().process_frame                 # reprise à l'image suivante
+		_debut_tranche = Time.get_ticks_usec()
+
+
+# Vrai si la construction de k (n points) ne sert plus : téléportation, ou morceau plus voulu à
+# cette finesse. Libère alors la place pour la construction suivante.
+func _perime(k: Vector2i, n: int, gen: int) -> bool:
+	if gen == _generation and _voulu.has(k) and _voulu[k] == n:
+		return false
+	_en_cours = false
+	return true
+
+
+# Fabrique le maillage d'un morceau : n × n points, plus une « jupe » qui descend de 20 m sur
+# les bords pour cacher les fentes entre morceaux de finesses différentes.
+# Coroutine : le calcul est étalé sur plusieurs images (voir souffler).
 func _construire(k: Vector2i, n: int) -> void:
+	_en_cours = true                                       # une seule construction à la fois
+	_k_en_cours = k
+	var gen := _generation                                 # pour savoir si une téléportation a eu lieu entre-temps
 	var m := n + 2                                         # points par côté avec la jupe
 	var pas := TAILLE / (n - 1)                            # mètres entre deux points
 	var x0 := k.x * TAILLE
@@ -242,13 +281,18 @@ func _construire(k: Vector2i, n: int) -> void:
 	for j in m:
 		for i in m:
 			h[j * m + i] = terrain.hauteur(x0 + (i - 1) * pas, z0 + (j - 1) * pas, ZOOM_PROCHE)
+		await souffler()                                   # une rangée, puis la main si l'image est pleine
+		if _perime(k, n, gen):
+			return
 	# Rivières et lacs : on creuse le lit et les berges si l'occupation du sol est connue ici.
 	var eau_connue: bool = _occupation.zone_prete(x0 - 16.0, z0 - 16.0, x0 + TAILLE + 16.0, z0 + TAILLE + 16.0)
 	var brut := h.duplicate()                              # altitudes avant creusement
 	var etat_eau := PackedByteArray()                      # 0 = sec, 1 = berge, 2 = eau
 	var flux := PackedVector2Array()                       # sens du courant d'après OpenStreetMap
 	if eau_connue:
-		var lu: Array = _lire_sols(x0, z0, pas, m)
+		var lu: Array = await _lire_sols(x0, z0, pas, m)
+		if _perime(k, n, gen):
+			return
 		etat_eau = lu[0]
 		var chaussee: PackedByteArray = lu[1]
 		flux = lu[2]
@@ -261,6 +305,9 @@ func _construire(k: Vector2i, n: int) -> void:
 						for di in [-1, 0, 1]:
 							somme += brut[idx + dj * m + di]
 					h[idx] = somme / 9.0 - 0.05
+			await souffler()
+		if _perime(k, n, gen):
+			return
 		for idx in m * m:
 			if etat_eau[idx] == 2:
 				h[idx] -= PROFONDEUR_LIT
@@ -301,7 +348,12 @@ func _construire(k: Vector2i, n: int) -> void:
 			noeud.add_child(surface)
 	if eau_connue and n >= 33:                             # bâtiments jusqu'à environ 900 m
 		var liste: Array = _occupation.batiments_dans(x0, z0, x0 + TAILLE, z0 + TAILLE)
-		var bati: ArrayMesh = _batisseur.construire(liste, hauteur, _lieu_morceau(k).x, _lieu_morceau(k).y) if not liste.is_empty() else null
+		var bati: ArrayMesh = null
+		if not liste.is_empty():
+			bati = await _batisseur.construire(liste, hauteur, _lieu_morceau(k).x, _lieu_morceau(k).y, self)
+		if _perime(k, n, gen):
+			noeud.free()                                   # pas encore dans la scène : libéré tout de suite
+			return
 		if bati != null:
 			var maisons := MeshInstance3D.new()
 			maisons.mesh = bati
@@ -313,6 +365,10 @@ func _construire(k: Vector2i, n: int) -> void:
 				corps_bati.add_child(forme_bati)
 				maisons.add_child(corps_bati)
 			noeud.add_child(maisons)
+	if _perime(k, n, gen):
+		noeud.free()
+		return
+	_en_cours = false                                      # place à la construction suivante
 	add_child(noeud)
 	if _morceaux.has(k):                                   # remplace l'ancienne version
 		_morceaux[k]["noeud"].queue_free()
@@ -356,6 +412,7 @@ func _lire_sols(x0: float, z0: float, pas: float, m: int) -> Array:
 				for e in [Vector2(d, 0), Vector2(-d, 0), Vector2(0, d), Vector2(0, -d), Vector2(2 * d, 0), Vector2(-2 * d, 0), Vector2(0, 2 * d), Vector2(0, -2 * d)]:
 					f += _occupation.flux(x + e.x, z + e.y)
 				flux[idx] = f.normalized() if f.length() > 0.2 else Vector2.ZERO
+		await souffler()                                   # une rangée, puis la main si l'image est pleine
 	return [etat, chaussee, flux]
 
 
@@ -450,7 +507,7 @@ func _surface_eau(x0: float, z0: float, pas: float, n: int, m: int, _brut: Packe
 # Morceaux construits avant l'arrivée des rivières et lacs : on les reconstruit quand elles sont là.
 func _reprendre_eau() -> void:
 	for k in _morceaux:
-		if _morceaux[k]["eau"] or _file.has(k) or not _voulu.has(k) or _dist(k) > 4:
+		if _morceaux[k]["eau"] or _file.has(k) or not _voulu.has(k) or _dist(k) > 4 or (_en_cours and k == _k_en_cours):
 			continue                                       # déjà fait, en attente, ou trop loin (hors de la carte du sol)
 		if _occupation.zone_prete(k.x * TAILLE - 16.0, k.y * TAILLE - 16.0, (k.x + 1) * TAILLE + 16.0, (k.y + 1) * TAILLE + 16.0):
 			_file.append(k)                                # sera reconstruit avec l'eau

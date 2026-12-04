@@ -123,7 +123,7 @@ func _texte_meteo() -> String:
 	if m.mode_test != 0:
 		t += " · MÉTÉO DE TEST : " + m.NOMS_TEST[m.mode_test] + " (T)"
 	if not m.temps_reel:
-		t += " · météo simulée (réseau absent ou en attente)"
+		t += " · météo simulée (" + (m.erreur if m.erreur != "" else "en attente") + ")"   # cause affichée pour chercher la panne
 	return t
 
 
