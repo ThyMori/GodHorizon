@@ -59,6 +59,8 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `shaders/carte.gdshader` | couleurs et ombrage du relief de la carte |
 | `scripts/ecran_meteo.gd` | gouttes et flocons sur l'écran |
 | `shaders/ecran_meteo.gdshader` | dessin des gouttes (effet loupe) et des flocons |
+| `scripts/occupation.gd` | sol réel d'OpenStreetMap (téléchargement, cache, carte d'occupation) |
+| `shaders/occupation.gdshaderinc` | lecture de la carte d'occupation, partagée par le sol et l'herbe |
 | `scripts/bump-version.mjs` | incrémente la version (project.godot + CHANGELOG) |
 
 ## Fonctions
@@ -134,10 +136,19 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - Météo réelle : les rafales et l'orage viennent aussi d'Open-Meteo (affichés sur la ligne du bas).
 - Pas encore de son (ni pluie ni tonnerre).
 
+### 0.10.0 : sol réel (OpenStreetMap)
+- Forêts, champs, prés, landes, villes, routes, chemins, haies, rivières et lacs viennent d'OpenStreetMap, téléchargés pendant le jeu (service Overpass, gratuit, sans compte) par cases d'environ 3 km, puis gardés sur le disque (`%APPDATA%\Godot\app_userdata\GodHorizon\occupation`).
+- Le sol prend la couleur du vrai terrain : litière en forêt, terre labourée ou culture dans les champs, bitume sur les routes, terre battue sur les chemins, eau sombre et brillante dans les rivières et lacs.
+- Arbres : dans les vraies forêts (conifères si la forêt est notée « résineux »), le long des haies et du tour des champs (bocage), quelques-uns dans les prés, les parcs et en ville. Plus d'arbres sur les routes ni dans l'eau.
+- Herbe : haute dans les prés et les landes, rase dans les parcs, clairsemée en forêt et dans les champs, absente des routes, chemins, plages et de l'eau.
+- La ligne du bas indique « sol réel », « sol réel en chargement » ou « sol inventé (OpenStreetMap injoignable) ». Sans données, l'ancien sol inventé revient.
+- Limites connues : les rivières et lacs sont peints sur le relief (pas encore de vraie surface d'eau ni de berges creusées) ; pas de bâtiments.
+
 ## Données
 - `donnees/relief.bin` : relief mondial de secours (ETOPO, NOAA, domaine public), voir `donnees/RELIEF-LICENCE.txt`.
 - Tuiles d'altitude : Terrain Tiles sur AWS (SRTM, GMTED, ETOPO1, EU-DEM…), téléchargées pendant le jeu.
 - Météo : Open-Meteo (CC BY 4.0).
+- Occupation du sol : © contributeurs OpenStreetMap, licence ODbL (https://www.openstreetmap.org/copyright), lue par le service Overpass.
 
 ## Dépannage
 
@@ -148,6 +159,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - **La ligne météo dit « météo simulée » en permanence** : le jeu n'arrive pas à joindre Open-Meteo (pare-feu, pas d'Internet). Lance le jeu avec `Godot_v4.7.2-stable_win64_console.exe` et envoie-moi les messages de la fenêtre noire.
 - **Le chargement reste bloqué sur « Chargement du relief réel »** : les tuiles n'arrivent pas (pas d'Internet ?). Le relief de secours doit prendre le relais après 20 secondes ; sinon, lance le jeu avec la version `_console.exe` de Godot et envoie-moi les messages.
 - **Petits à-coups en marchant** : c'est la construction des morceaux de terrain (environ 50 ms chacun) et de l'horizon tous les 2 km. Connu, à améliorer.
+- **Pas de forêts ni de routes (« sol inventé »)** : le service Overpass n'a pas répondu (il est parfois surchargé). Relance plus tard : chaque case est réessayée 3 fois puis abandonnée jusqu'au prochain lancement.
 - **Le jeu rame** : note les images par seconde affichées en bas à gauche et envoie-les-moi.
 
 ## Feuille de route (si l'essai convainc)

@@ -1,14 +1,20 @@
-# Arbres : feuillus en plaine, sapins en altitude, regroupés en bosquets, plantés morceau par morceau.
+# Arbres plantés morceau par morceau : dans les vraies forêts et le long des haies du bocage
+# (d'après OpenStreetMap, voir occupation.gd), quelques-uns isolés dans les prés et en ville.
+# Sans données (hors ligne) : feuillus en plaine, sapins en altitude, regroupés en bosquets inventés.
 # Chaque espèce est un seul « MultiMesh » : Godot dessine des milliers de copies d'un
 # même arbre en une fois, ce qui coûte bien moins cher que des milliers de nœuds.
 extends Node3D
 
 ## Nombre d'emplacements essayés par morceau de 256 m (seuls ceux qui conviennent reçoivent un arbre).
-@export var essais: int = 220
+@export var essais: int = 400
 ## Graine du hasard pour la position des arbres.
 @export var graine: int = 7
 
 const FEUILLAGE := preload("res://shaders/feuillage.gdshader")  # shader des feuilles (couleur et vent)
+const OCC := preload("res://scripts/occupation.gd")              # numéros des sols
+# Chance qu'un emplacement essayé reçoive un arbre, selon le sol réel.
+const CHANCES := {OCC.FORET: 0.6, OCC.FORET_RESINEUX: 0.6, OCC.HAIE: 0.9, OCC.BROUSSAILLES: 0.08,
+	OCC.PRAIRIE: 0.012, OCC.PARC: 0.04, OCC.VILLE: 0.03, OCC.ZONE_HUMIDE: 0.05}
 
 var _matieres_feuilles: Array[ShaderMaterial] = []   # matières du feuillage, pour régler le vent
 var _bosquets := FastNoiseLite.new()                  # bruit qui dessine les zones boisées
@@ -32,8 +38,9 @@ func preparer() -> void:
 
 
 ## Plante les arbres d'un morceau de terrain (k = numéro du morceau, taille en mètres).
-## « hauteur » est la fonction qui donne l'altitude du sol en (x, z). Renvoie le nœud qui les porte.
-func planter_morceau(k: Vector2i, taille: float, hauteur: Callable) -> Node3D:
+## « hauteur » donne l'altitude du sol en (x, z), « sol » le numéro du sol réel (occupation.gd).
+## Renvoie le nœud qui porte les arbres.
+func planter_morceau(k: Vector2i, taille: float, hauteur: Callable, sol: Callable) -> Node3D:
 	var hasard := RandomNumberGenerator.new()      # générateur de nombres aléatoires
 	hasard.seed = hash(k) ^ graine                 # mêmes arbres à chaque passage dans ce morceau
 	var sapins: Array[Transform3D] = []            # positions retenues pour les sapins
@@ -41,8 +48,13 @@ func planter_morceau(k: Vector2i, taille: float, hauteur: Callable) -> Node3D:
 	for i in essais:
 		var x := (k.x + hasard.randf()) * taille   # point au hasard dans le morceau
 		var z := (k.y + hasard.randf()) * taille
-		var densite := _bosquets.get_noise_2d(x, z)  # -1 à 1 : forêt là où c'est haut
-		if densite < 0.1 and hasard.randf() > 0.04:  # hors bosquet : quelques arbres isolés seulement
+		var cl: int = sol.call(x, z)               # sol réel à cet endroit
+		var tirage := hasard.randf()               # tiré dans tous les cas : mêmes arbres à chaque passage
+		if cl == OCC.INCONNU:                      # pas de données : bosquets inventés
+			var densite := _bosquets.get_noise_2d(x, z)  # -1 à 1 : forêt là où c'est haut
+			if densite < 0.1 and tirage > 0.04:    # hors bosquet : quelques arbres isolés seulement
+				continue
+		elif tirage > CHANCES.get(cl, 0.0):        # route, champ, eau… : pas d'arbre
 			continue
 		var h: float = hauteur.call(x, z)          # altitude du sol
 		if h < 4.0 or h > 700.0:                   # pas sur la plage ni en haute montagne
@@ -52,10 +64,17 @@ func planter_morceau(k: Vector2i, taille: float, hauteur: Callable) -> Node3D:
 		if pente > 0.6:                            # pas dans les pentes raides
 			continue
 		var echelle := hasard.randf_range(0.7, 1.4)                   # arbres de tailles variées
+		if cl == OCC.BROUSSAILLES:
+			echelle *= 0.5                                            # arbustes de la lande
 		var base := Basis(Vector3.UP, hasard.randf() * TAU).scaled(Vector3.ONE * echelle)  # orientation au hasard
 		var t := Transform3D(base, Vector3(x, h - 0.2, z))            # pied légèrement enfoncé
-		# Feuillus en plaine, sapins en altitude, mélangés entre 80 et 250 m.
-		if hasard.randf() < smoothstep(80.0, 250.0, h):
+		# Conifères dans les forêts de résineux ; ailleurs feuillus en plaine, sapins en altitude (80 à 250 m).
+		var part_sapins := smoothstep(80.0, 250.0, h)
+		if cl == OCC.FORET_RESINEUX:
+			part_sapins = 0.9
+		elif cl == OCC.FORET or cl == OCC.HAIE:
+			part_sapins *= 0.3                                        # bois et haies bretons : surtout des feuillus
+		if hasard.randf() < part_sapins:
 			sapins.append(t)
 		else:
 			feuillus.append(t)

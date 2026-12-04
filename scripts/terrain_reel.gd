@@ -56,6 +56,12 @@ static func lat_lon(x: float, z: float) -> Vector2:
 	return Vector2(lat, origine.y + x / (METRES_PAR_DEGRE * cos_lat))
 
 
+## Position dans le monde (x, z en mètres) d'une latitude / longitude : l'inverse de lat_lon.
+static func xz(lat: float, lon: float) -> Vector2:
+	var cos_lat := maxf(0.002, cos(deg_to_rad(clampf(lat, -89.9, 89.9))))      # même rétrécissement que lat_lon
+	return Vector2((lon - origine.y) * METRES_PAR_DEGRE * cos_lat, (origine.x - lat) * METRES_PAR_DEGRE)
+
+
 # Près de la mer, la grille floue donne des pentes trop douces : on les redresse (plages et falaises).
 static func _redresser(h: float) -> float:
 	var a := absf(h)

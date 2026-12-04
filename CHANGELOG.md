@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.10.0] - 2026-12-04
+
+- Sol réel d'OpenStreetMap : forêts, champs, prés, landes, villes, routes, chemins, haies, rivières et lacs ; arbres dans les vraies forêts et le bocage, herbe selon le sol.
+
 ## [0.9.0] - 2026-12-04
 
 - Pluie, neige et tempête : météo de test (touche T), gouttes et flocons sur l'écran, rafales, éclairs, ciel plus sombre sous la pluie.

@@ -264,5 +264,6 @@ func _dessiner_calque() -> void:
 	if not is_nan(h):
 		texte += " · %d m" % roundi(h) if h > 0.0 else " · mer"
 	_ecrire(texte, Vector2(16, 56), 15, Color(0.9, 0.9, 0.9))
+	_ecrire("Relief : Terrain Tiles (AWS) · Sol : © contributeurs OpenStreetMap", Vector2(16, size.y - 80), 13, Color(0.85, 0.85, 0.85))   # attributions obligatoires
 	if _message != "":
 		_ecrire(_message, Vector2(16, 82), 17, Color(1.0, 0.6, 0.3))

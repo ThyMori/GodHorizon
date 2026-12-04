@@ -1,8 +1,9 @@
-[gd_scene load_steps=34 format=3]
+[gd_scene load_steps=35 format=3]
 
 [ext_resource type="Script" path="res://scripts/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://scripts/terrain.gd" id="2_terrain"]
 [ext_resource type="Script" path="res://scripts/tuiles.gd" id="15_tuiles"]
+[ext_resource type="Script" path="res://scripts/occupation.gd" id="16_occupation"]
 [ext_resource type="Script" path="res://scripts/joueur.gd" id="3_joueur"]
 [ext_resource type="Script" path="res://scripts/interface.gd" id="4_interface"]
 [ext_resource type="Shader" path="res://shaders/ocean.gdshader" id="5_ocean"]
@@ -177,6 +178,9 @@ mesh = SubResource("Ocean_lointain_maillage")
 
 [node name="Tuiles" type="Node" parent="."]
 script = ExtResource("15_tuiles")
+
+[node name="Occupation" type="Node" parent="."]
+script = ExtResource("16_occupation")
 
 [node name="Terrain" type="Node3D" parent="."]
 script = ExtResource("2_terrain")

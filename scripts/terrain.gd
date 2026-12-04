@@ -39,6 +39,7 @@ var _centre_lointain := Vector2(INF, INF)
 @onready var _tuiles = get_parent().get_node("Tuiles")
 @onready var _vegetation = get_parent().get_node("Arbres")
 @onready var _herbe = get_parent().get_node("Herbe")
+@onready var _occupation = get_parent().get_node("Occupation")   # sol réel (forêts, champs…)
 
 
 func _ready() -> void:
@@ -106,13 +107,16 @@ func suivre(p: Vector3) -> void:
 	while Time.get_ticks_usec() - debut < 6000:           # au plus 6 ms de construction par image
 		if not _construire_un():
 			break
-	while not _file_arbres.is_empty() and Time.get_ticks_usec() - debut < 8000:
-		var k: Vector2i = _file_arbres[0]
-		if not _morceaux.has(k):                          # le sol n'est pas encore là : on attend
-			break
-		_file_arbres.pop_front()
+	var i := 0
+	while i < _file_arbres.size() and Time.get_ticks_usec() - debut < 8000:
+		var k: Vector2i = _file_arbres[i]
+		# On attend le sol et l'occupation réelle (forêts, haies…) de ce morceau.
+		if not _morceaux.has(k) or not _occupation.zone_prete(k.x * TAILLE, k.y * TAILLE, (k.x + 1) * TAILLE, (k.y + 1) * TAILLE):
+			i += 1                                        # pas encore prêt : on passe au suivant
+			continue
+		_file_arbres.remove_at(i)
 		if _dist(k) <= RAYON_ARBRES and not _arbres.has(k):
-			var noeud: Node3D = _vegetation.planter_morceau(k, TAILLE, hauteur)
+			var noeud: Node3D = _vegetation.planter_morceau(k, TAILLE, hauteur, _occupation.classe)
 			noeud.visible = arbres_visibles                # suit l'essai de vitesse en cours
 			add_child(noeud)
 			_arbres[k] = noeud

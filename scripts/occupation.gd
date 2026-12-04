@@ -1,0 +1,507 @@
+# Occupation du sol réelle, d'après OpenStreetMap : forêts, champs, prairies, villes, routes,
+# chemins, haies, rivières et lacs.
+# 1. Le monde est découpé en « cases » d'environ 3 km. Pour chaque case, on demande une fois
+#    les données au service Overpass (gratuit, sans compte), puis on les garde sur le disque
+#    (user://occupation) : une zone déjà visitée remarche hors ligne.
+# 2. Autour du joueur, on dessine une « carte d'occupation » de 4 km × 4 km (un point tous les 4 m),
+#    où chaque point porte un numéro de sol (forêt, champ…). Le dessin est fait par la carte
+#    graphique dans une vue cachée (SubViewport), ce qui est très rapide.
+# 3. Cette carte est envoyée aux shaders du sol et de l'herbe, et sert à planter les arbres.
+# Jamais de plantage réseau : une case introuvable reste « inconnue » et l'ancien sol inventé la remplace.
+extends Node
+
+const TERRAIN_REEL := preload("res://scripts/terrain_reel.gd")   # passage latitude / longitude ↔ mètres
+const ADRESSE := "https://overpass-api.de/api/interpreter"       # service public de lecture d'OpenStreetMap
+const DOSSIER := "user://occupation/"                              # cache sur le disque
+const VERSION_CACHE := "v1"                                        # change si le format des fichiers change
+const CASE_LAT := 0.03                     # hauteur d'une case en degrés (environ 3,3 km)
+const CASE_LON := 0.045                    # largeur d'une case en degrés (environ 3,3 km en Bretagne)
+const PAS := 4.0                           # mètres entre deux points de la carte d'occupation
+const COTE := 1024                         # points par côté (1024 × 4 m = 4 km)
+const SAUT := 1024.0                       # la carte est recentrée par sauts de 1 km
+
+# Numéros des sols (les mêmes que dans shaders/occupation.gdshaderinc).
+const PRAIRIE := 0
+const FORET := 1
+const FORET_RESINEUX := 2
+const BROUSSAILLES := 3
+const CHAMP := 4
+const VILLE := 5
+const PARC := 6
+const ZONE_HUMIDE := 7
+const SABLE := 8
+const ROCHE := 9
+const EAU := 10
+const HAIE := 11
+const CHEMIN := 12
+const ROUTE := 13
+const INCONNU := 255
+
+# Ordre de dessin : un numéro plus grand passe par-dessus (une route traverse une forêt).
+const PRIORITES := {VILLE: 1, CHAMP: 2, PRAIRIE: 3, PARC: 3, BROUSSAILLES: 4, FORET: 5, FORET_RESINEUX: 5,
+	ZONE_HUMIDE: 6, ROCHE: 6, SABLE: 6, EAU: 7, HAIE: 8, CHEMIN: 9, ROUTE: 10}
+
+## Carte d'occupation actuelle (un octet par point = numéro du sol), ou null.
+var image: Image = null
+var _origine := Vector2.ZERO                # coin nord-ouest de la carte (x, z en mètres)
+var _centre := Vector2(INF, INF)            # centre voulu de la carte
+var _incluses := {}                         # cases déjà présentes dans la carte dessinée
+var _a_redessiner := false                  # une case est arrivée ou le joueur s'est éloigné
+var _dessin_en_cours := false
+var _version := 0                           # augmente à chaque téléportation (dessins périmés ignorés)
+
+var _cases := {}                            # Vector2i → Array de formes, ou false si introuvable
+var _en_preparation := {}                   # cases en cours de lecture ou d'analyse (dans un fil à part)
+var _a_telecharger: Array[Vector2i] = []    # cases en attente de téléchargement
+var _echecs := {}                           # Vector2i → nombre d'échecs
+var _requete := HTTPRequest.new()           # une seule demande à la fois (service partagé)
+var _en_cours := Vector2i.ZERO              # case en cours de téléchargement
+var _occupe := false
+var _pause := 0.0                           # secondes d'attente avant la prochaine demande
+var _vue := SubViewport.new()               # vue cachée où l'on dessine la carte d'occupation
+
+@onready var _terrain = get_parent().get_node("Terrain")
+@onready var _herbe: GeometryInstance3D = get_parent().get_node("Herbe")
+
+
+func _ready() -> void:
+	DirAccess.make_dir_recursive_absolute(DOSSIER)             # crée le dossier de cache si besoin
+	_requete.timeout = 60.0                                    # Overpass peut être lent
+	_requete.use_threads = true                                # ne fige pas le jeu pendant la réception
+	add_child(_requete)
+	_requete.request_completed.connect(_recue)
+	_vue.size = Vector2i(COTE, COTE)
+	_vue.disable_3d = true                                     # seulement du dessin à plat
+	_vue.transparent_bg = false
+	_vue.render_target_update_mode = SubViewport.UPDATE_DISABLED   # ne dessine que sur demande
+	add_child(_vue)
+
+
+## Numéro de case (ligne, colonne) qui contient une latitude / longitude.
+static func cle_case(lat: float, lon: float) -> Vector2i:
+	return Vector2i(floori(lat / CASE_LAT), floori(lon / CASE_LON))
+
+
+## À appeler à chaque image avec la position du joueur.
+func suivre(p: Vector3, delta: float) -> void:
+	var c := Vector2(snappedf(p.x, SAUT), snappedf(p.z, SAUT))
+	if c != _centre:                                           # le joueur s'est éloigné : on recentre
+		_centre = c
+		_a_redessiner = true
+	var demi := Vector2.ONE * COTE * PAS * 0.5
+	var ici := cle_case(TERRAIN_REEL.lat_lon(p.x, p.z).x, TERRAIN_REEL.lat_lon(p.x, p.z).y)
+	var voulues := _cases_couvrant(c - demi, c + demi)
+	voulues.sort_custom(func(a, b): return (a - ici).length_squared() < (b - ici).length_squared())   # la plus proche d'abord
+	for k in voulues:
+		_demander(k)
+	_telecharger(delta)
+	if _a_redessiner and not _dessin_en_cours:
+		_a_redessiner = false
+		_dessiner()
+
+
+## Oublie la carte (après une téléportation) : les coordonnées du monde ont changé.
+func vider() -> void:
+	_version += 1
+	image = null
+	_incluses.clear()
+	_centre = Vector2(INF, INF)
+	for m in _materiaux():
+		m.set_shader_parameter("occupation_prete", false)
+
+
+## Numéro du sol en un point du monde (x, z), ou INCONNU.
+func classe(x: float, z: float) -> int:
+	if image == null:
+		return INCONNU
+	var px := floori((x - _origine.x) / PAS)
+	var py := floori((z - _origine.y) / PAS)
+	if px < 0 or py < 0 or px >= COTE or py >= COTE:
+		return INCONNU
+	return roundi(image.get_pixel(px, py).r * 255.0)
+
+
+## Vrai quand l'occupation de ce rectangle (mètres) est connue et dessinée, ou introuvable
+## (dans ce cas classe() renvoie INCONNU et les arbres suivent l'ancienne règle).
+func zone_prete(x0: float, z0: float, x1: float, z1: float) -> bool:
+	var toutes_echouees := true
+	for k in _cases_couvrant(Vector2(x0, z0), Vector2(x1, z1)):
+		if not _cases.has(k):
+			return false                                       # encore en attente
+		if _cases[k] is Array:
+			toutes_echouees = false
+			if not _incluses.has(k):
+				return false                                   # arrivée mais pas encore dessinée
+	if toutes_echouees:
+		return true
+	return image != null and x0 >= _origine.x and z0 >= _origine.y \
+		and x1 <= _origine.x + COTE * PAS and z1 <= _origine.y + COTE * PAS
+
+
+## Résumé pour l'écran : « sol réel », « sol en chargement » ou « sol inventé ».
+func etat_texte(x: float, z: float) -> String:
+	var ll := TERRAIN_REEL.lat_lon(x, z)
+	var k := cle_case(ll.x, ll.y)
+	if not _cases.has(k):
+		return "sol réel en chargement"
+	if not (_cases[k] is Array):
+		return "sol inventé (OpenStreetMap injoignable)"
+	return "sol réel" if classe(x, z) != INCONNU else "sol réel en chargement"
+
+
+# Les trois matières qui lisent la carte d'occupation (sol proche, sol lointain, herbe).
+func _materiaux() -> Array:
+	return [_terrain.materiau, _terrain.materiau_lointain, _herbe.material_override]
+
+
+# Cases qui touchent le rectangle (coin nord-ouest a, coin sud-est b), en mètres.
+func _cases_couvrant(a: Vector2, b: Vector2) -> Array:
+	var no := TERRAIN_REEL.lat_lon(a.x, a.y)                    # nord-ouest : latitude haute, longitude basse
+	var se := TERRAIN_REEL.lat_lon(b.x, b.y)                    # sud-est : latitude basse, longitude haute
+	var k0 := cle_case(se.x, no.y)
+	var k1 := cle_case(no.x, se.y)
+	var liste := []
+	for i in range(k0.x, k1.x + 1):
+		for j in range(k0.y, k1.y + 1):
+			liste.append(Vector2i(i, j))
+	return liste
+
+
+# Charge une case depuis le disque (dans un fil à part), sinon la met en file de téléchargement.
+func _demander(k: Vector2i) -> void:
+	if _cases.has(k) or _en_preparation.has(k) or _a_telecharger.has(k) or (_occupe and _en_cours == k):
+		return                                                 # déjà connue ou en route
+	var fichier := DOSSIER + "%s_%d_%d.bin" % [VERSION_CACHE, k.x, k.y]
+	if FileAccess.file_exists(fichier):
+		_en_preparation[k] = true
+		WorkerThreadPool.add_task(_lire_fichier.bind(k, fichier))   # lecture sans figer le jeu
+	else:
+		_a_telecharger.append(k)
+
+
+# (Fil à part) Lit une case gardée sur le disque.
+func _lire_fichier(k: Vector2i, fichier: String) -> void:
+	var f := FileAccess.open(fichier, FileAccess.READ)
+	var formes = f.get_var() if f != null else null
+	call_deferred("_case_lue", k, formes, fichier)
+
+
+# (Fil principal) Une case lue sur le disque est prête, ou le fichier était abîmé.
+func _case_lue(k: Vector2i, formes, fichier: String) -> void:
+	_en_preparation.erase(k)
+	if formes is Array:
+		_cases[k] = formes
+		_a_redessiner = true
+	else:
+		DirAccess.remove_absolute(fichier)                     # fichier abîmé : on retélécharge
+		_a_telecharger.append(k)
+
+
+# Envoie la demande suivante à Overpass, une à la fois, avec une pause entre deux.
+func _telecharger(delta: float) -> void:
+	_pause = maxf(0.0, _pause - delta)
+	if _occupe or _pause > 0.0 or _a_telecharger.is_empty():
+		return
+	var k: Vector2i = _a_telecharger.pop_front()
+	_occupe = true
+	_en_cours = k
+	var entetes := PackedStringArray(["Content-Type: application/x-www-form-urlencoded", "User-Agent: GodHorizon (jeu personnel, Godot)"])
+	if _requete.request(ADRESSE, entetes, HTTPClient.METHOD_POST, "data=" + _requete_osm(k).uri_encode()) != OK:
+		_echec(k)
+
+
+# Texte de la demande Overpass pour une case : tout ce qui couvre le sol, les routes, les haies et l'eau.
+func _requete_osm(k: Vector2i) -> String:
+	var b := "(%.5f,%.5f,%.5f,%.5f)" % [k.x * CASE_LAT, k.y * CASE_LON, (k.x + 1) * CASE_LAT, (k.y + 1) * CASE_LON]  # sud, ouest, nord, est
+	var naturel := "[natural~\"^(wood|scrub|heath|grassland|water|wetland|beach|sand|bare_rock|scree)$\"]"
+	return "[out:json][timeout:90];(" \
+		+ "way[landuse]" + b + ";relation[landuse]" + b + ";" \
+		+ "way" + naturel + b + ";relation" + naturel + b + ";" \
+		+ "way[leisure~\"^(park|garden|golf_course|pitch|playground)$\"]" + b + ";" \
+		+ "way[waterway~\"^(river|stream|canal|riverbank)$\"]" + b + ";" \
+		+ "way[highway]" + b + ";way[barrier=hedge]" + b + ";" \
+		+ ");out geom;"
+
+
+# Réponse d'Overpass : l'analyse se fait dans un fil à part (gros fichiers en ville).
+func _recue(resultat: int, code: int, _entetes: PackedStringArray, corps: PackedByteArray) -> void:
+	_occupe = false
+	var k := _en_cours
+	if resultat == HTTPRequest.RESULT_SUCCESS and code == 200:
+		_en_preparation[k] = true
+		WorkerThreadPool.add_task(_analyser.bind(k, corps))
+		_pause = 1.0                                           # politesse envers le service
+	else:
+		_echec(k)
+
+
+# (Fil à part) Transforme la réponse en formes, et la garde sur le disque si elle est bonne.
+func _analyser(k: Vector2i, corps: PackedByteArray) -> void:
+	var formes = _lire_osm(corps.get_string_from_utf8())
+	if formes is Array:
+		var f := FileAccess.open(DOSSIER + "%s_%d_%d.bin" % [VERSION_CACHE, k.x, k.y], FileAccess.WRITE)
+		if f != null:
+			f.store_var(formes)                                # gardée pour la prochaine fois
+	call_deferred("_case_analysee", k, formes)
+
+
+# (Fil principal) Résultat de l'analyse.
+func _case_analysee(k: Vector2i, formes) -> void:
+	_en_preparation.erase(k)
+	if formes is Array:
+		_cases[k] = formes
+		_a_redessiner = true
+	else:
+		_echec(k)
+
+
+# Échec : on réessaie plus tard (le service est souvent chargé), puis on abandonne après 3 essais.
+func _echec(k: Vector2i) -> void:
+	_occupe = false
+	var n: int = _echecs.get(k, 0) + 1
+	_echecs[k] = n
+	if n >= 3:
+		_cases[k] = false                                      # introuvable : sol inventé ici
+		_a_redessiner = true
+	else:
+		_a_telecharger.append(k)
+	_pause = 10.0 * n                                          # 10 s, puis 20 s d'attente
+
+
+# Lit le texte JSON d'Overpass. Renvoie un tableau de formes [sol, ligne ?, largeur (m), points, numéro OSM],
+# ou null si la réponse est illisible. Les points sont des Vector2(latitude, longitude).
+func _lire_osm(texte: String):
+	var json = JSON.parse_string(texte)
+	if typeof(json) != TYPE_DICTIONARY or not json.has("elements"):
+		return null
+	var formes := []
+	for el in json["elements"]:
+		var regle := _classer(el.get("tags", {}))              # [sol, ligne ?, largeur] ou vide
+		if regle.is_empty():
+			continue
+		var id: int = int(el.get("id", 0))
+		if el.get("type") == "way":
+			var pts := _points(el.get("geometry", []))
+			if pts.size() >= (2 if regle[1] else 3):
+				formes.append([regle[0], regle[1], regle[2], pts, id])
+		elif el.get("type") == "relation" and not regle[1]:    # surface en plusieurs morceaux
+			var dehors := []                                   # contours extérieurs
+			var dedans := []                                   # trous (clairières, îles)
+			for m in el.get("members", []):
+				if m.get("type") != "way":
+					continue
+				var pts := _points(m.get("geometry", []))
+				if pts.size() >= 2:
+					(dedans if m.get("role") == "inner" else dehors).append(pts)
+			for anneau in _anneaux(dehors):
+				formes.append([regle[0], false, 0.0, anneau, id])
+			for anneau in _anneaux(dedans):                    # un trou devient de la prairie, dessinée juste après
+				formes.append([PRAIRIE, false, 0.0, anneau, id])
+	return formes
+
+
+# Liste de points OSM [{lat, lon}, …] → PackedVector2Array(latitude, longitude).
+func _points(geometrie) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	if not (geometrie is Array):
+		return pts
+	for g in geometrie:
+		if g is Dictionary and g.has("lat") and g.has("lon"):
+			pts.append(Vector2(float(g["lat"]), float(g["lon"])))
+	return pts
+
+
+# Recolle les morceaux de contour d'une relation (souvent coupés en plusieurs chemins) en anneaux fermés.
+func _anneaux(morceaux: Array) -> Array:
+	var restants := morceaux.duplicate()
+	var anneaux := []
+	while not restants.is_empty():
+		var anneau: PackedVector2Array = restants.pop_back()
+		var progres := true
+		while anneau[0] != anneau[anneau.size() - 1] and progres:   # pas encore fermé
+			progres = false
+			for i in restants.size():
+				var m: PackedVector2Array = restants[i]
+				var inverse := m.duplicate()
+				inverse.reverse()
+				if m[0] == anneau[anneau.size() - 1]:          # se colle à la fin, dans le bon sens
+					anneau.append_array(m.slice(1))
+				elif inverse[0] == anneau[anneau.size() - 1]:  # se colle à la fin, à l'envers
+					anneau.append_array(inverse.slice(1))
+				elif m[m.size() - 1] == anneau[0]:             # se colle au début
+					var debut := m.duplicate()
+					debut.append_array(anneau.slice(1))
+					anneau = debut
+				elif inverse[inverse.size() - 1] == anneau[0]: # se colle au début, à l'envers
+					inverse.append_array(anneau.slice(1))
+					anneau = inverse
+				else:
+					continue
+				restants.remove_at(i)
+				progres = true
+				break
+		if anneau.size() >= 3:
+			anneaux.append(anneau)
+	return anneaux
+
+
+# Règle de classement d'un objet OSM selon ses étiquettes : [sol, ligne ?, largeur en mètres], ou [] à ignorer.
+func _classer(tags: Dictionary) -> Array:
+	if tags.has("highway"):
+		if str(tags.get("tunnel", "no")) != "no" or str(tags.get("area", "no")) == "yes":
+			return []                                          # sous terre, ou place piétonne
+		match str(tags["highway"]):
+			"motorway", "trunk", "primary", "motorway_link", "trunk_link", "primary_link":
+				return [ROUTE, true, 10.0]
+			"secondary", "tertiary", "secondary_link", "tertiary_link":
+				return [ROUTE, true, 7.0]
+			"unclassified", "residential", "living_street", "service", "road":
+				return [ROUTE, true, 5.0]
+			"track":
+				return [CHEMIN, true, 3.0]
+			"path", "footway", "bridleway", "cycleway", "steps", "pedestrian":
+				return [CHEMIN, true, 1.5]
+		return []
+	if tags.has("waterway"):
+		if str(tags.get("tunnel", "no")) != "no":
+			return []                                          # buse ou canal souterrain
+		var w := str(tags["waterway"])
+		if w == "riverbank":
+			return [EAU, false, 0.0]                           # ancienne façon de dessiner une rivière large
+		var largeur: float = {"river": 15.0, "canal": 10.0, "stream": 3.0}.get(w, 0.0)
+		var indiquee := str(tags.get("width", "")).to_float()  # largeur réelle si elle est notée
+		if indiquee > 0.0:
+			largeur = indiquee
+		return [EAU, true, largeur] if largeur > 0.0 else []
+	if str(tags.get("barrier", "")) == "hedge":
+		return [HAIE, true, 3.0]
+	var resineux := str(tags.get("leaf_type", "")) == "needleleaved"   # forêt de conifères ?
+	match str(tags.get("natural", "")):
+		"wood":
+			return [FORET_RESINEUX if resineux else FORET, false, 0.0]
+		"scrub", "heath":
+			return [BROUSSAILLES, false, 0.0]
+		"grassland":
+			return [PRAIRIE, false, 0.0]
+		"water":
+			return [EAU, false, 0.0]
+		"wetland":
+			return [ZONE_HUMIDE, false, 0.0]
+		"beach", "sand":
+			return [SABLE, false, 0.0]
+		"bare_rock", "scree":
+			return [ROCHE, false, 0.0]
+	match str(tags.get("landuse", "")):
+		"forest":
+			return [FORET_RESINEUX if resineux else FORET, false, 0.0]
+		"farmland", "vineyard", "allotments", "plant_nursery":
+			return [CHAMP, false, 0.0]
+		"meadow", "village_green":
+			return [PRAIRIE, false, 0.0]
+		"grass", "cemetery", "recreation_ground", "orchard":
+			return [PARC, false, 0.0]
+		"residential", "commercial", "industrial", "retail", "railway", "construction", "garages", \
+				"brownfield", "military", "farmyard", "education", "religious":
+			return [VILLE, false, 0.0]
+		"quarry", "landfill":
+			return [ROCHE, false, 0.0]
+		"reservoir", "basin":
+			return [EAU, false, 0.0]
+	if str(tags.get("leisure", "")) in ["park", "garden", "golf_course", "pitch", "playground"]:
+		return [PARC, false, 0.0]
+	return []
+
+
+# Dessine la carte d'occupation autour du centre voulu, avec toutes les cases déjà connues.
+func _dessiner() -> void:
+	_dessin_en_cours = true
+	var version := _version
+	for enfant in _vue.get_children():
+		enfant.free()                                          # efface l'ancien dessin
+	var origine := _centre - Vector2.ONE * COTE * PAS * 0.5
+	var fond := ColorRect.new()                                # partout : « inconnu » au départ
+	fond.color = Color8(INCONNU, 0, 0)
+	fond.size = Vector2(COTE, COTE)
+	fond.z_index = -10
+	_vue.add_child(fond)
+	var incluses := {}
+	var vus := {}                                              # objets déjà dessinés (présents dans deux cases)
+	for k in _cases_couvrant(origine, origine + Vector2.ONE * COTE * PAS):
+		if not _cases.has(k):
+			continue
+		incluses[k] = true
+		if not (_cases[k] is Array):
+			continue                                           # case introuvable : reste « inconnu »
+		# Fond de la case : prairie là où OpenStreetMap ne dit rien.
+		var coins := PackedVector2Array([Vector2(k.x + 1, k.y), Vector2(k.x + 1, k.y + 1), Vector2(k.x, k.y + 1), Vector2(k.x, k.y)])
+		for i in 4:
+			coins[i] = Vector2(coins[i].x * CASE_LAT, coins[i].y * CASE_LON)
+		_polygone(_en_points(coins, origine), PRAIRIE, 0)
+		for f in _cases[k]:
+			var pts: PackedVector2Array = f[3]
+			var marque := "%d_%d_%s" % [f[4], f[0], str(pts[0])]
+			if vus.has(marque):
+				continue
+			vus[marque] = true
+			var ecran := _en_points(pts, origine)
+			var sol: int = f[0]
+			if f[1]:                                           # ligne : route, chemin, haie, ruisseau
+				_ligne(ecran, sol, maxf(1.2, f[2] / PAS), 11 if sol == EAU else PRIORITES[sol])
+			else:                                              # surface
+				if ecran[0] == ecran[ecran.size() - 1]:
+					ecran.remove_at(ecran.size() - 1)         # le dernier point répète le premier
+				_polygone(ecran, sol, PRIORITES[sol])
+				if sol == CHAMP or sol == PRAIRIE:             # bocage : une haie autour des champs et des prés
+					var tour := ecran.duplicate()
+					tour.append(ecran[0])
+					_ligne(tour, HAIE, 1.0, PRIORITES[HAIE])
+	_vue.render_target_update_mode = SubViewport.UPDATE_ONCE  # la carte graphique dessine une fois
+	await RenderingServer.frame_post_draw                      # attend la fin du dessin
+	if version != _version:                                    # téléportation pendant le dessin : périmé
+		_dessin_en_cours = false
+		return
+	var img := _vue.get_texture().get_image()                  # récupère le dessin
+	img.convert(Image.FORMAT_R8)                               # un octet par point suffit
+	image = img
+	_origine = origine
+	_incluses = incluses
+	var tex := ImageTexture.create_from_image(img)
+	for m in _materiaux():
+		m.set_shader_parameter("carte_occupation", tex)
+		m.set_shader_parameter("origine_occupation", origine)
+		m.set_shader_parameter("pas_occupation", PAS)
+		m.set_shader_parameter("cote_occupation", COTE)
+		m.set_shader_parameter("occupation_prete", true)
+	_dessin_en_cours = false
+
+
+# Latitudes / longitudes → points de la carte d'occupation (pixels).
+func _en_points(ll: PackedVector2Array, origine: Vector2) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	pts.resize(ll.size())
+	for i in ll.size():
+		pts[i] = (TERRAIN_REEL.xz(ll[i].x, ll[i].y) - origine) / PAS
+	return pts
+
+
+# Surface pleine d'un sol, dessinée au niveau de priorité donné.
+func _polygone(pts: PackedVector2Array, sol: int, niveau: int) -> void:
+	if pts.size() < 3:
+		return
+	var p := Polygon2D.new()
+	p.polygon = pts
+	p.color = Color8(sol, 0, 0)                                # le numéro du sol est rangé dans le rouge
+	p.z_index = niveau
+	_vue.add_child(p)
+
+
+# Ligne d'un sol (route, rivière…), largeur en points de carte.
+func _ligne(pts: PackedVector2Array, sol: int, largeur: float, niveau: int) -> void:
+	var l := Line2D.new()
+	l.points = pts
+	l.width = largeur
+	l.default_color = Color8(sol, 0, 0)
+	l.antialiased = false                                      # bords nets : un numéro exact par point
+	l.joint_mode = Line2D.LINE_JOINT_ROUND
+	l.z_index = niveau
+	_vue.add_child(l)

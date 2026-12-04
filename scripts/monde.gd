@@ -9,6 +9,7 @@ const TERRAIN_REEL := preload("res://scripts/terrain_reel.gd")   # origine du mo
 @onready var _terrain = $Terrain                       # monde réel par morceaux (script terrain.gd)
 @onready var _joueur: CharacterBody3D = $Joueur       # personnage
 @onready var _arbres = $Arbres                         # arbres (script arbres.gd)
+@onready var _occupation = $Occupation                 # sol réel d'OpenStreetMap (script occupation.gd)
 @onready var _herbe = $Herbe                           # herbe autour du joueur (script herbe.gd)
 
 # Écart entre deux points de la grille de l'océan (taille 1000 m / 250 cases).
@@ -56,6 +57,7 @@ func teleporter(lat: float, lon: float, nom: String) -> void:
 	nom_lieu = nom
 	TERRAIN_REEL.origine = Vector2(lat, lon)             # nouveau point zéro du monde
 	_terrain.vider()                                     # l'ancien sol disparaît
+	_occupation.vider()                                  # l'ancienne carte des forêts et champs aussi
 	_herbe.oublier_carte()                               # herbe cachée jusqu'au nouveau sol
 	en_chargement = true                                 # on attend le sol avant de poser le joueur
 	_joueur.set_physics_process(false)                   # immobile en attendant
@@ -69,11 +71,12 @@ func mettre_en_pause(pause: bool) -> void:
 	_joueur.set_physics_process(not pause and not en_chargement)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var p := _joueur.global_position
 	if en_chargement:
 		p = Vector3.ZERO                                 # on construit d'abord autour du départ
 	_terrain.suivre(p)                                   # charge le terrain autour du joueur
+	_occupation.suivre(p, delta)                         # forêts, champs, routes et eau autour du joueur
 	if en_chargement and _terrain.pret:                  # le sol est là : on pose le joueur
 		en_chargement = false
 		placer_joueur()

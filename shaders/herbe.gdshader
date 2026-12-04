@@ -21,6 +21,8 @@ uniform sampler2D grain : filter_linear_mipmap, repeat_enable;       // même br
 uniform float force_vent = 1.0;                  // 1 = vent moyen (6 m/s), envoyé par ambiance.gd
 uniform vec2 direction_vent = vec2(1.0, 0.0);    // vers où souffle le vent (x, z)
 
+#include "res://shaders/occupation.gdshaderinc"
+
 varying float hauteur_brin;   // 0 au pied du brin, 1 à la pointe
 varying float seche;          // 0 = herbe verte, 1 = herbe sèche
 
@@ -74,6 +76,19 @@ void vertex() {
 	masque *= 1.0 - smoothstep(altitude_max - 10.0, altitude_max, sol);  // pas sur les sommets
 	masque *= 1.0 - smoothstep(rayon * 0.7, rayon, distance(base, CAMERA_POSITION_WORLD.xz)); // s'efface au loin
 	masque *= carte_prete ? 1.0 : 0.0;                                   // cachée tant que le sol n'est pas connu
+
+	// Occupation réelle : part des touffes gardées et leur taille selon le sol.
+	int cl = classe_sol(base);
+	float densite = 1.0;                                                 // prairie, haie ou sol inconnu : partout
+	float grandeur = 1.0;
+	if (cl == SOL_PARC) { densite = 0.8; grandeur = 0.45; }                       // pelouse tondue
+	else if (cl == SOL_BROUSSAILLES) { grandeur = 1.4; }                          // lande haute
+	else if (cl == SOL_ZONE_HUMIDE) { grandeur = 1.5; }                           // roseaux, joncs
+	else if (cl == SOL_FORET || cl == SOL_FORET_RESINEUX) { densite = 0.3; grandeur = 0.8; }  // sous-bois clairsemé
+	else if (cl == SOL_CHAMP) { densite = 0.35; grandeur = 0.5; }                 // culture basse ou chaume
+	else if (cl == SOL_VILLE) { densite = 0.25; }                                 // quelques bords d'herbe
+	else if (cl == SOL_ROUTE || cl == SOL_CHEMIN || cl == SOL_EAU || cl == SOL_SABLE || cl == SOL_ROCHE) { densite = 0.0; }
+	masque *= step(hasard(cellule + 91.3), densite) * grandeur;          // touffe gardée ou non, puis taille
 
 	float taille_touffe = masque * (0.6 + 0.8 * h4);              // hauteur variable, 0 = touffe cachée
 	local *= taille_touffe;

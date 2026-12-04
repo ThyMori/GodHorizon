@@ -106,6 +106,8 @@ func _texte_meteo() -> String:
 		t += " · brouillard"
 	t += (" · houle %.1f m" % m.houle_hauteur).replace(".", ",")
 	t += " · " + _source_relief(monde)
+	var j: Vector3 = monde.get_node("Joueur").global_position
+	t += " · " + monde.get_node("Occupation").etat_texte(j.x, j.z)   # forêts et champs réels ou non
 	if m.mode_test != 0:
 		t += " · MÉTÉO DE TEST : " + m.NOMS_TEST[m.mode_test] + " (T)"
 	if not m.temps_reel:
