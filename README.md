@@ -272,7 +272,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - En 1re personne, le corps suit la caméra quand il se penche en courant.
 
 ### 0.32.0 : marche réaliste, sprint d'Usain Bolt
-- Par défaut on marche comme un vrai piéton (5 km/h) ; **Maj** = sprint à 44,7 km/h.
+- Par défaut on marche comme un vrai piéton (5 km/h) ; **Maj** = sprint (44,7 km/h en 0.32.0, ramené à 32 km/h en 0.34.2).
 
 ### 0.33.0 / 0.34.0 / 0.34.1 : fluidité en ville
 - Avec F3, touche 8 = cacher les maisons, touche 9 = 3D à 75 % ou pleine résolution.

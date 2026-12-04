@@ -5,9 +5,9 @@ extends CharacterBody3D
 
 ## Vitesse de marche, en mètres par seconde : celle d'un vrai piéton (5 km/h).
 @export var vitesse_marche: float = 1.4
-## Vitesse de sprint (touche Maj), en mètres par seconde : pointe d'Usain Bolt au 100 m de 2009
-## (12,4 m/s, environ 44,7 km/h), pour traverser vite les grands espaces.
-@export var vitesse_course: float = 12.4
+## Vitesse de sprint (touche Maj), en mètres par seconde : 9 m/s (32 km/h), un très bon sprinteur.
+## (12,4 m/s, la pointe d'Usain Bolt, essayée en 0.32.0, ne faisait pas réaliste.)
+@export var vitesse_course: float = 9.0
 ## Vitesse verticale au moment du saut.
 @export var force_saut: float = 5.0
 ## Sensibilité de la souris (rotation par pixel déplacé).

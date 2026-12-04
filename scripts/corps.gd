@@ -147,7 +147,7 @@ func _choisir_animation() -> void:
 			nom = "Jog_Fwd_Loop"                       # marche du jeu (4,5 m/s) : petite foulée de course
 			cadence = v / VITESSE_JOGGING
 		else:
-			nom = "Sprint_Loop"                        # sprint du jeu (12,4 m/s, Usain Bolt)
+			nom = "Sprint_Loop"                        # sprint du jeu (9 m/s)
 			cadence = v / VITESSE_SPRINT
 	if nom != _actuelle:
 		var reel := _nom_reel(nom)

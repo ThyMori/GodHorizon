@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.34.2] - 2026-12-04
+
+- Sprint ramené à 9 m/s (32 km/h)
+
 ## [0.34.1] - 2026-12-04
 
 - Herbe à 5 brins et SSAO en qualité basse, pour gagner des i/s
