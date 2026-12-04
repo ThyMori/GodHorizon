@@ -311,6 +311,14 @@ Un rond en bas à gauche dit d'où vient la météo : vert = météo et mer rée
 ### 0.39.3 : rivages sans plaques en escalier
 Près des côtes, le relief des tuiles passe parfois sous le niveau de la mer côté terre : la mer y était effacée et laissait des plaques brunes en escalier. La terre ferme ne descend plus sous 30 cm.
 
+### 0.40.0 : mer réaliste
+- Vraies houles (principale et secondaire) et mer du vent d'Open-Meteo Marine, chacune avec sa hauteur, sa période et sa direction : 5 vagues de Gerstner qui changent en douceur.
+- Écume : moutons quand le vent dépasse 4 à 5 m/s, brisants là où le fond remonte (les vagues se cambrent et déferlent), écume au bord ; elle dérive avec le courant réel.
+- Marée réelle (niveau horaire, suivi par la touche H) : la mer monte et descend, les estuaires suivent, le sable reste mouillé sous la dernière marée haute, l'estran découvert montre sable et rochers à algues.
+- À la nage en mer, le courant emporte le joueur.
+- Ligne météo : hauteur et période de la mer, température de l'eau, marée (↑ montante, ↓ descendante), courant en nœuds.
+- Limite : la marée d'Open-Meteo est un modèle mondial, peu précis tout près de la côte (quelques dizaines de cm à 1 m d'écart possibles).
+
 ## Sources des données et des modèles
 - Personnage : Quaternius, Universal Base Characters et Universal Animation Library (CC0), voir `modeles/personnage/PROVENANCE.md`.
 - Rivières et lacs de la carte : Natural Earth (domaine public), préparés par `outils/preparer_hydro.py`.

@@ -125,6 +125,7 @@ func teleporter(lat: float, lon: float, nom: String) -> void:
 	_occupation.vider()                                  # l'ancienne carte des forêts et champs aussi
 	$Ambiance_meteo.rafraichir_saison()                 # climat du nouveau lieu : herbe, neige, feuillages
 	_herbe.oublier_carte()                               # herbe cachée jusqu'au nouveau sol
+	(_ocean.mesh.material as ShaderMaterial).set_shader_parameter("carte_prete", false)   # profondeurs de l'ancien lieu oubliées
 	en_chargement = true                                 # on attend le sol avant de poser le joueur
 	_joueur.set_physics_process(false)                   # immobile en attendant
 	_joueur.velocity = Vector3.ZERO
@@ -150,7 +151,8 @@ func _process(delta: float) -> void:
 		_joueur.set_physics_process(not get_node("Interface").carte_ouverte())
 		$Evtol.set_physics_process(not get_node("Interface").carte_ouverte())
 	# L'océan suit le joueur, par sauts d'une case pour que les vagues ne « glissent » pas.
-	_ocean.global_position = Vector3(snappedf(p.x, PAS_OCEAN), 0.0, snappedf(p.z, PAS_OCEAN))
+	# Elle est posée à la hauteur de la marée réelle (meteo.gd ; 0 = niveau moyen si la marée est inconnue).
+	_ocean.global_position = Vector3(snappedf(p.x, PAS_OCEAN), $Meteo.niveau_mer, snappedf(p.z, PAS_OCEAN))
 	_ocean_lointain.global_position = _ocean.global_position  # la mer lointaine suit aussi
 	_herbe.suivre(p)                                     # l'herbe suit le joueur
 	_attente_sauvegarde -= delta

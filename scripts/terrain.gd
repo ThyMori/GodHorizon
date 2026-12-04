@@ -27,6 +27,7 @@ const TROUPEAUX := preload("res://scripts/troupeaux.gd")   # vaches, moutons, ch
 const PROFONDEUR_LIT := 2.0     # le lit d'une rivière ou d'un lac est creusé de 2 m
 const PROFONDEUR_BERGE := 0.8   # les berges (à moins de quelques mètres de l'eau) de 0,8 m
 const HAUT_RIVAGE := 0.3        # la terre ferme (d'après OpenStreetMap) ne descend jamais sous 30 cm
+const LIMITE_ESTUAIRE := 3.0    # une rivière plus basse que 3 m monte avec la marée (estuaire)
 
 ## Matière du sol des morceaux proches (shaders/terrain.gdshader).
 @export var materiau: Material
@@ -39,6 +40,7 @@ var terrain                     # calcul des altitudes (terrain_reel.gd)
 var arbres_visibles := true     # faux pendant un essai de vitesse sans arbres
 var batiments_visibles := true  # faux pendant un essai de vitesse sans maisons
 var pret := false               # vrai quand les 9 morceaux autour du joueur sont construits
+var niveau_mer := 0.0           # niveau de la mer avec la marée (m), réglé par regler_maree
 var _morceaux := {}             # Vector2i → {"noeud", "res", "hauteurs"}
 var _voulu := {}                # Vector2i → points par côté voulus
 var _file: Array[Vector2i] = [] # morceaux à (re)construire, du plus proche au plus lointain
@@ -86,11 +88,26 @@ func hauteur(x: float, z: float) -> float:
 	return terrain.hauteur(x, z, ZOOM_PROCHE)
 
 
-## Niveau de l'eau (mètres) en un point : la mer (0), ou une rivière ou un lac plus haut.
+## Niveau de l'eau (mètres) en un point : la mer (avec la marée), ou une rivière ou un lac plus haut.
+## Sur la terre ferme (d'après OpenStreetMap), la marée haute ne monte pas : on n'y nage pas.
 func niveau_eau(x: float, z: float) -> float:
-	if _occupation.classe(x, z) != OCC.EAU:
-		return 0.0                                     # hors des rivières et lacs : la mer
-	return niveau_eau_douce(x, z)
+	var cl: int = _occupation.classe(x, z)
+	if cl == OCC.EAU:
+		var douce := niveau_eau_douce(x, z)
+		return maxf(douce, niveau_mer) if douce < LIMITE_ESTUAIRE else douce   # estuaire : la marée remonte
+	if cl == OCC.MER or cl == OCC.INCONNU or cl == OCC.SABLE or cl == OCC.ROCHE or cl == OCC.ZONE_HUMIDE:
+		return niveau_mer                              # la mer, à la hauteur de la marée
+	return minf(niveau_mer, 0.0)                       # terre ferme : jamais plus haut que le niveau moyen
+
+
+## Marée réelle (meteo.gd, par ambiance.gd) : niveau de la mer et plus haut niveau des 6 dernières heures
+## (le sable reste mouillé jusque-là). La mer elle-même est posée à la bonne hauteur par monde.gd.
+func regler_maree(niveau: float, laisse: float) -> void:
+	niveau_mer = niveau
+	for m: Material in [materiau, materiau_lointain]:
+		if m != null:
+			(m as ShaderMaterial).set_shader_parameter("niveau_mouille", laisse)
+	_matiere_eau.set_shader_parameter("niveau_mer", niveau)       # les estuaires montent avec la marée
 
 
 ## Niveau d'une rivière ou d'un lac en un point : le plus bas du relief au point et à 6 m autour,
@@ -697,7 +714,15 @@ func _essayer_carte() -> void:
 					valeurs[(dz * 64 + v) * cote + dx * 64 + u] = hs[v * 65 + u]
 	var image := Image.create_from_data(cote, cote, false, Image.FORMAT_RF, valeurs.to_byte_array())
 	var origine := Vector2((_centre.x - 1) * TAILLE, (_centre.y - 1) * TAILLE)
-	_herbe.regler_carte(ImageTexture.create_from_image(image), origine, TAILLE / 64.0, cote)
+	var carte := ImageTexture.create_from_image(image)
+	_herbe.regler_carte(carte, origine, TAILLE / 64.0, cote)
+	# La mer proche lit la même carte : profondeur d'eau, vagues qui déferlent et meurent sur la plage.
+	var mer := (get_parent().get_node("Ocean") as MeshInstance3D).mesh.material as ShaderMaterial
+	mer.set_shader_parameter("carte_hauteur", carte)
+	mer.set_shader_parameter("origine_carte", origine)
+	mer.set_shader_parameter("pas_carte", TAILLE / 64.0)
+	mer.set_shader_parameter("cote_carte", cote)
+	mer.set_shader_parameter("carte_prete", true)
 	_carte_a_jour = true
 
 

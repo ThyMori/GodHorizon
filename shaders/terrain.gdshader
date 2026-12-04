@@ -14,6 +14,7 @@ uniform vec3 couleur_herbe_seche : source_color = vec3(0.44, 0.45, 0.21);  // he
 uniform vec3 couleur_roche : source_color = vec3(0.47, 0.45, 0.42);        // roche claire
 uniform vec3 couleur_roche_sombre : source_color = vec3(0.23, 0.22, 0.21); // veines sombres de la roche
 uniform float hauteur_plage = 2.5;    // altitude (m) où le sable laisse place à l'herbe
+uniform float niveau_mouille = 0.0;   // plus haute mer des 6 dernières heures (marée réelle) : sable mouillé en dessous
 uniform float pente_roche = 0.30;     // raideur (0 = plat, 1 = vertical) où la roche apparaît
 uniform float altitude_roche = 85.0;  // altitude (m) des sommets rocheux (limite des arbres + 300 m, ambiance.gd)
 uniform float neige_tombee = 0.0;          // neige tombée pendant la partie (0 à 1, ambiance.gd), par plaques puis partout
@@ -131,6 +132,9 @@ vec3 couleur_surface(int cl, vec3 herbe, vec3 roche, float g_fin, float g_moyen,
 		return couleur_sable;                                                  // plage ou dune au-dessus de la mer
 	} else if (cl == SOL_ROCHE) {
 		return roche;                                                          // rochers, carrières
+	} else if (cl == SOL_MER) {
+		// Estran découvert à marée basse : sable mouillé, et rochers couverts d'algues brunes par endroits.
+		return mix(couleur_sable_mouille, mix(vec3(0.16, 0.14, 0.08), vec3(0.24, 0.20, 0.10), g_fin), smoothstep(0.5, 0.65, g_moyen));
 	}
 	return herbe;                                                              // prairie, route, eau ou inconnu
 }
@@ -157,7 +161,7 @@ void fragment() {
 	vec2 gx_z = dFdx(uv_z);
 	vec2 gy_z = dFdy(uv_z);
 
-	vec3 sable = mix(couleur_sable_mouille, couleur_sable, smoothstep(0.0, 1.2, p.y));     // mouillé près de l'eau
+	vec3 sable = mix(couleur_sable_mouille, couleur_sable, smoothstep(niveau_mouille, niveau_mouille + 1.2, p.y));   // mouillé sous la dernière marée haute
 	vec3 herbe = mix(couleur_herbe, couleur_herbe_seche, smoothstep(0.35, 0.7, g_large));  // plaques d'herbe sèche
 	vec3 roche = mix(couleur_roche_sombre, couleur_roche, smoothstep(0.2, 0.8, g_moyen));  // veines dans la roche
 
@@ -262,7 +266,7 @@ void fragment() {
 	bosses = mix(bosses, 0.1, neige);
 	bool eau = part_eau > 0.5;
 	ALBEDO = c;
-	float mouille = (1.0 - smoothstep(0.0, 0.6, p.y)) * (1.0 - part_herbe);    // sable au ras de l'eau
+	float mouille = (1.0 - smoothstep(niveau_mouille, niveau_mouille + 0.6, p.y)) * (1.0 - part_herbe);   // sable que la mer vient de quitter
 	ROUGHNESS = mix(mix(rugosite, 0.45, mouille), 0.06, part_eau);            // le sable mouillé et l'eau brillent
 
 	vec2 r = texture(relief_fin, p.xz * 0.15).rg * 2.0 - 1.0;                  // petites bosses (motif de 6,7 m)

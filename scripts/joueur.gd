@@ -31,6 +31,7 @@ var _gravite: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 @onready var _tete: Node3D = $Tete
 # Terrain : donne le niveau de l'eau (mer ou rivière) sous le joueur.
 @onready var _terrain = get_parent().get_node("Terrain")
+@onready var _ambiance = get_parent().get_node("Ambiance_meteo")   # courant de la mer
 
 
 func _ready() -> void:
@@ -118,4 +119,11 @@ func _physics_process(delta: float) -> void:
 	else:                                       # aucune touche : on s'arrête en douceur
 		velocity.x = move_toward(velocity.x, 0.0, vitesse)
 		velocity.z = move_toward(velocity.z, 0.0, vitesse)
+	# En mer, le courant réel emporte le nageur (la rivière garde son propre comportement).
+	var derive := Vector3.ZERO
+	if nage and absf(niveau - _terrain.niveau_mer) < 0.05:
+		var c: Vector2 = _ambiance.courant                 # courant de surface (m/s), x = est, y = sud
+		derive = Vector3(c.x, 0.0, c.y)
+	velocity += derive                          # le courant s'ajoute à la nage
 	move_and_slide()                            # déplace le corps en glissant contre le sol et les pentes
+	velocity -= derive                          # retiré aussitôt : seule la nage s'amortit à l'image suivante

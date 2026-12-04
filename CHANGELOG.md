@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.40.0] - 2026-12-04
+
+- Mer réaliste : vraies houles, mer du vent, écume, courants et marée
+
 ## [0.39.3] - 2026-12-04
 
 - Rivages : plus de plaques de sable mouillé en escalier

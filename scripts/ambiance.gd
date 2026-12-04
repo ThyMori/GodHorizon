@@ -32,9 +32,11 @@ var _pluie := 0.0
 var _brouillard := 0.0
 var _vent := Vector2(6, 0)   # vers où va le vent, multiplié par sa vitesse (m/s)
 var _decalage_nuages := Vector2.ZERO
-var _angle_houle := 0.0      # direction où va la houle (radians)
-var _longueur_houle := 1.0   # facteur de longueur des grandes vagues
-var _raideur_houle := 0.3    # facteur de raideur des grandes vagues
+var _vagues := []           # les 5 vagues appliquées : Vector4(direction x, direction z, raideur, longueur), adoucies
+## Courant de surface réel (m/s) : x vers l'est, y vers le sud (z). Lu par le joueur qui nage.
+var courant := Vector2.ZERO
+var _derive := Vector2.ZERO  # chemin parcouru par le courant (m) : l'écume dérive avec lui
+var _maree_posee := INF      # dernier niveau de marée envoyé au terrain
 
 
 ## Faux pour couper les ombres du soleil (essais de vitesse, touche 3).
@@ -165,24 +167,7 @@ func _process(delta: float) -> void:
 	_herbe.set_shader_parameter("force_vent", clampf(force / 6.0, 0.15, 2.5))
 	_herbe.set_shader_parameter("direction_vent", direction)
 	_arbres.regler_vent(clampf(force / 6.0, 0.15, 2.5), direction)
-	for m in [_ocean, _ocean_loin]:
-		m.set_shader_parameter("force_rides", 0.12 + clampf(force / 10.0, 0.0, 1.0) * 0.4)
-		m.set_shader_parameter("angle_vent", atan2(direction.y, direction.x))
-		m.set_shader_parameter("raideur_vent", clampf(force / 8.0, 0.1, 1.4))
-
-	# 7. Houle réelle : direction, hauteur et longueur des grandes vagues.
-	var vers_houle: Vector2 = ASTRO.vers_ou_ca_va(_meteo.houle_provenance)
-	var longueur := clampf(pow(_meteo.houle_periode / 6.35, 2.0), 0.7, 2.5)  # longueur liée à la période (physique)
-	var raideur := clampf(_meteo.houle_hauteur / (2.9 * longueur), 0.05, 1.5)  # hauteur des vagues ≈ houle réelle
-	if douceur >= 1.0:                                                 # premier passage : valeurs directes
-		_angle_houle = atan2(vers_houle.y, vers_houle.x)
-	_angle_houle = lerp_angle(_angle_houle, atan2(vers_houle.y, vers_houle.x), douceur)
-	_longueur_houle = lerpf(_longueur_houle, longueur, douceur)
-	_raideur_houle = lerpf(_raideur_houle, raideur, douceur)
-	for m in [_ocean, _ocean_loin]:
-		m.set_shader_parameter("angle_houle", _angle_houle)
-		m.set_shader_parameter("longueur_houle", _longueur_houle)
-		m.set_shader_parameter("raideur_houle", _raideur_houle)
+	_regler_mer(delta, douceur, force)
 
 	# 8. Pluie ou neige autour de la caméra.
 	_precipitations.regler(_pluie, _meteo.neige, _vent, _camera.global_position)
@@ -275,6 +260,73 @@ func _saisons() -> void:
 	_herbe.set_shader_parameter("altitude_neige", l["altitude_neige"])
 	_herbe.set_shader_parameter("altitude_max", limite + 300.0)        # alpages jusqu'à 300 m au-dessus des arbres
 	_herbe.set_shader_parameter("densite_climat", clampf(l["densite"] * 1.5, 0.08, 1.0))   # désert : herbe rare
+
+
+# 7. Mer réelle : houles, mer du vent, écume, courant et marée.
+# Chaque vague de Gerstner reçoit sa direction (où elle va), sa raideur et sa longueur :
+# A = houle principale, B = deuxième houle (ou une houle croisée tirée de la principale),
+# C, D, E = mer du vent (une vague dans le vent, deux de travers, plus courtes).
+# Longueur d'onde en eau profonde = g × période² / 2π ≈ 1,56 × période². Raideur = 2π × amplitude / longueur.
+func _regler_mer(delta: float, douceur: float, force: float) -> void:
+	var cibles: Array[Vector4] = []
+	var hh: float = _meteo.houle_hauteur
+	cibles.append(_vague(_meteo.houle_provenance, _meteo.houle_periode, hh * 0.5 * 0.8, 0.0, 1.0))
+	if _meteo.houle2_hauteur > 0.05:
+		cibles.append(_vague(_meteo.houle2_provenance, _meteo.houle2_periode, _meteo.houle2_hauteur * 0.5 * 0.8, 0.0, 1.0))
+	else:
+		cibles.append(_vague(_meteo.houle_provenance, _meteo.houle_periode, hh * 0.5 * 0.35, 28.0, 0.63))   # houle croisée
+	var hv: float = _meteo.vagues_vent_hauteur
+	var tv: float = _meteo.vagues_vent_periode
+	var dv: float = _meteo.vagues_vent_provenance
+	if not _meteo.mer_reelle:                                          # pas de données : mer du vent tirée du vent local
+		hv = minf(0.02 * force * force, 6.0)
+		tv = 1.5 + 0.35 * force
+		dv = _meteo.vent_provenance
+	cibles.append(_vague(dv, tv, hv * 0.5 * 0.7, 0.0, 1.0))
+	cibles.append(_vague(dv, tv, hv * 0.5 * 0.4, -32.0, 0.71))
+	cibles.append(_vague(dv, tv, hv * 0.5 * 0.3, 47.0, 0.43))
+	# Les crêtes de Gerstner se retournent si la somme des raideurs dépasse 1 : on garde de la marge.
+	var somme := 0.0
+	for v: Vector4 in cibles:
+		somme += v.z
+	if somme > 0.85:
+		for i in cibles.size():
+			var v: Vector4 = cibles[i]
+			v.z *= 0.85 / somme
+			cibles[i] = v
+	# Passage en douceur d'un état de la mer à l'autre (une vingtaine de secondes).
+	if _vagues.size() != cibles.size() or douceur >= 1.0:
+		_vagues = cibles.duplicate()
+	for i in cibles.size():
+		var a: Vector4 = _vagues[i]
+		var b: Vector4 = cibles[i]
+		var dir := Vector2(a.x, a.y).lerp(Vector2(b.x, b.y), douceur).normalized()
+		_vagues[i] = Vector4(dir.x, dir.y, lerpf(a.z, b.z, douceur), lerpf(a.w, b.w, douceur))
+	# Courant réel (vers où il va) : l'écume et les rides dérivent avec lui.
+	var vers_courant: Vector2 = ASTRO.vers_ou_ca_va(_meteo.courant_vers + 180.0) if _meteo.courant_vitesse > 0.01 else Vector2.ZERO
+	courant = courant.lerp(vers_courant * _meteo.courant_vitesse, douceur)
+	_derive += courant * delta
+	for m: ShaderMaterial in [_ocean, _ocean_loin]:
+		var noms := ["vague_a", "vague_b", "vague_c", "vague_d", "vague_e"]
+		for i in 5:
+			m.set_shader_parameter(noms[i], _vagues[i])
+		m.set_shader_parameter("hauteur_vagues", maxf(_meteo.vagues_hauteur, hh))
+		m.set_shader_parameter("ecume_vent", smoothstep(4.5, 12.0, force))   # moutons dès 4 à 5 m/s de vent
+		m.set_shader_parameter("derive_courant", _derive)
+		m.set_shader_parameter("force_rides", 0.12 + clampf(force / 10.0, 0.0, 1.0) * 0.4)
+	# Marée : la mer, les rivières près de la côte et le sable mouillé suivent le niveau réel.
+	if absf(_meteo.niveau_mer - _maree_posee) > 0.005:
+		_maree_posee = _meteo.niveau_mer
+		_monde.get_node("Terrain").regler_maree(_meteo.niveau_mer, _meteo.laisse)
+
+
+# Une vague : provenance (degrés, d'où elle vient), période (s), amplitude (m), écart d'angle (degrés)
+# et facteur de longueur. Renvoie Vector4(direction x, direction z, raideur, longueur d'onde).
+func _vague(provenance: float, periode: float, amplitude: float, ecart: float, facteur: float) -> Vector4:
+	var dir: Vector2 = ASTRO.vers_ou_ca_va(provenance + ecart)
+	var longueur := clampf(1.56 * periode * periode * facteur, 8.0, 400.0)
+	var raideur := clampf(TAU * amplitude / longueur, 0.0, 0.45)
+	return Vector4(dir.x, dir.y, raideur, longueur)
 
 
 ## Recalcule tout de suite la saison et le climat (après une téléportation).

@@ -10,11 +10,16 @@ uniform vec3 couleur : source_color = vec3(0.05, 0.08, 0.07);   // eau douce un 
 uniform sampler2D rides : filter_linear_mipmap, repeat_enable;    // bruit en relief (le même que le sol)
 uniform float force_rides = 0.12;                                 // hauteur des rides
 uniform float vitesse = 0.6;                                      // vitesse du courant (mètres par seconde environ)
+uniform float niveau_mer = 0.0;                                   // marée réelle (m) : les estuaires montent avec elle
 
 varying vec3 position_monde;   // position du point dans le monde
 varying vec3 courant;          // x, z = sens du courant ; troisième valeur = 1 si l'eau coule
 
 void vertex() {
+	// Estuaire (eau à moins de 3 m d'altitude) : à marée haute, la mer remonte la rivière jusqu'à son niveau.
+	if (VERTEX.y < 3.0 && VERTEX.y < niveau_mer) {
+		VERTEX.y = niveau_mer - 0.03;
+	}
 	position_monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	courant = vec3(COLOR.r * 2.0 - 1.0, COLOR.b, COLOR.g * 2.0 - 1.0);   // (x, coule ?, z)
 }

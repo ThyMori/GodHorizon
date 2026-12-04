@@ -19,9 +19,30 @@ var vent_vitesse := 6.0       # vitesse du vent, en mètres par seconde
 var vent_provenance := 270.0  # d'où vient le vent, en degrés (270 = ouest)
 var temperature := 10.0       # en degrés Celsius
 var epaisseur_neige := 0.0    # neige au sol mesurée (m), donnée par Open-Meteo (0 tant qu'on ne sait pas)
-var houle_hauteur := 1.0      # hauteur significative de la houle, en mètres
+var houle_hauteur := 1.0      # hauteur significative de la houle principale, en mètres
 var houle_provenance := 285.0 # d'où vient la houle, en degrés
 var houle_periode := 8.0      # temps entre deux vagues, en secondes
+var houle2_hauteur := 0.0     # deuxième houle (une autre tempête, plus loin), 0 s'il n'y en a pas
+var houle2_provenance := 250.0
+var houle2_periode := 7.0
+var vagues_vent_hauteur := 0.3      # mer du vent : vagues levées par le vent local
+var vagues_vent_provenance := 270.0
+var vagues_vent_periode := 3.5
+var vagues_hauteur := 1.0     # hauteur significative de toutes les vagues ensemble (affichée)
+var courant_vitesse := 0.0    # courant de surface (marée surtout), en m/s
+var courant_vers := 0.0       # direction VERS laquelle va le courant, en degrés (0 = vers le nord)
+var temperature_mer := NAN    # température de l'eau en surface (°C), NAN tant qu'on ne sait pas
+## Niveau de la mer à cet instant (m, au-dessus du niveau moyen) : marée réelle, 0 si inconnue.
+var niveau_mer := 0.0
+## Plus haut niveau de la mer des 6 dernières heures (limite du sable mouillé).
+var laisse := 0.0
+## Vrai quand la mer monte.
+var maree_montante := true
+var maree_reelle := false     # vrai quand le niveau de la mer vient d'Open-Meteo
+var _maree_temps := PackedFloat64Array()    # instants (temps unix) des niveaux connus, heure par heure
+var _maree_niveaux := PackedFloat32Array()  # niveaux de la mer (m) à ces instants
+var _mer_simple := false      # vrai : demande marine réduite (houle seule), si la complète est refusée
+var _attente_maree := 0.0     # secondes avant de recalculer le niveau de la mer
 var rafales := 8.0            # vitesse des rafales, en mètres par seconde
 var orage := false            # vrai s'il y a de l'orage (éclairs)
 ## Météo de test (touche T) : 0 = réelle, 1 = pluie, 2 = neige, 3 = tempête.
@@ -55,6 +76,10 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	transition_rapide = maxf(0.0, transition_rapide - delta)   # le changement rapide s'arrête après quelques secondes
+	_attente_maree -= delta
+	if _attente_maree <= 0.0:
+		_attente_maree = 1.0
+		_suivre_maree()
 	_attente += delta
 	if _attente >= (INTERVALLE if temps_reel else 60.0):   # toutes les 15 minutes ; chaque minute tant que rien n'est arrivé
 		_demander()
@@ -105,6 +130,13 @@ func _forcer() -> void:
 			houle_hauteur = 5.5
 			houle_periode = 11.0
 			houle_provenance = 280.0
+			houle2_hauteur = 1.5
+			houle2_periode = 8.0
+			houle2_provenance = 240.0
+			vagues_vent_hauteur = 3.0
+			vagues_vent_periode = 6.5
+			vagues_vent_provenance = 250.0
+			vagues_hauteur = 6.5
 
 
 ## Fuseau horaire du lieu (heure d'été comprise), donné par Open-Meteo : écart avec le temps universel.
@@ -115,6 +147,11 @@ var fuseau_connu := false    # faux tant qu'Open-Meteo n'a pas répondu pour ce 
 ## Le monde a changé de lieu (téléportation) : redemande tout de suite la météo.
 func changer_lieu() -> void:
 	fuseau_connu = false                                  # l'ancien fuseau ne vaut plus ici
+	_maree_temps = PackedFloat64Array()                  # la marée d'ailleurs ne vaut plus ici
+	_maree_niveaux = PackedFloat32Array()
+	maree_reelle = false
+	niveau_mer = 0.0
+	laisse = 0.0
 	_demander()
 
 
@@ -127,9 +164,60 @@ func _demander() -> void:
 	var mer := lieu                                       # ailleurs : la mer la plus proche du lieu
 	if o.distance_to(Vector2(ASTRO.LATITUDE, ASTRO.LONGITUDE)) < 0.3:   # autour de Lannion
 		mer = "latitude=%.2f&longitude=%.2f" % [LATITUDE_MER, LONGITUDE_MER]
+	_demander_mer(mer)
+
+
+# Demande l'état de la mer : houles, mer du vent, courant, température de l'eau, et la marée
+# (niveau de la mer heure par heure, d'hier à après-demain : la touche H peut décaler l'heure).
+# Si Open-Meteo refuse la demande complète, on revient à la demande d'avant 0.40 (houle seule).
+func _demander_mer(mer: String) -> void:
+	_lieu_mer = mer
+	var mesures := "wave_height,wave_direction,wave_period"
+	var suite := "&timezone=GMT"
+	if not _mer_simple:
+		mesures += ",swell_wave_height,swell_wave_direction,swell_wave_period"
+		mesures += ",secondary_swell_wave_height,secondary_swell_wave_direction,secondary_swell_wave_period"
+		mesures += ",wind_wave_height,wind_wave_direction,wind_wave_period"
+		mesures += ",ocean_current_velocity,ocean_current_direction,sea_surface_temperature"
+		suite = "&hourly=sea_level_height_msl&past_days=1&forecast_days=2&timeformat=unixtime&timezone=GMT"
 	_requete_mer.cancel_request()
-	_requete_mer.request("https://marine-api.open-meteo.com/v1/marine?" + mer
-		+ "&current=wave_height,wave_direction,wave_period&timezone=GMT")
+	_requete_mer.request("https://marine-api.open-meteo.com/v1/marine?" + mer + "&current=" + mesures + suite)
+
+
+var _lieu_mer := ""           # coordonnées de la dernière demande marine (pour la redemander en plus simple)
+
+
+## Niveau de la mer (m) à un instant (temps unix), d'après la série heure par heure d'Open-Meteo,
+## reliée par une courbe douce (la marée monte et descend en douceur). 0 si la série manque.
+func niveau_a(t: float) -> float:
+	var n := _maree_temps.size()
+	if n < 4:
+		return 0.0
+	if t <= _maree_temps[0]:
+		return _maree_niveaux[0]
+	if t >= _maree_temps[n - 1]:
+		return _maree_niveaux[n - 1]
+	var i := 0
+	while i < n - 2 and _maree_temps[i + 1] < t:
+		i += 1                                                # heure juste avant t
+	var u := (t - _maree_temps[i]) / maxf(_maree_temps[i + 1] - _maree_temps[i], 1.0)   # 0 à 1 dans l'heure
+	var p0: float = _maree_niveaux[maxi(i - 1, 0)]
+	var p1: float = _maree_niveaux[i]
+	var p2: float = _maree_niveaux[i + 1]
+	var p3: float = _maree_niveaux[mini(i + 2, n - 1)]
+	# Courbe de Catmull-Rom : passe par chaque valeur horaire, sans cassure.
+	return 0.5 * ((2.0 * p1) + (-p0 + p2) * u + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * u * u + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * u * u * u)
+
+
+# Recalcule le niveau de la mer, sa tendance et la laisse de haute mer (chaque seconde).
+func _suivre_maree() -> void:
+	var maintenant: float = get_parent().get_node("Temps").maintenant()   # heure de test comprise (touche H)
+	niveau_mer = niveau_a(maintenant)
+	maree_montante = niveau_a(maintenant + 600.0) > niveau_mer
+	var haut := niveau_mer
+	for i in range(1, 25):                                   # toutes les 15 minutes sur 6 heures
+		haut = maxf(haut, niveau_a(maintenant - i * 900.0))
+	laisse = haut
 
 
 # Demande le temps actuel. Demande complète (neige au sol, fuseau horaire du lieu), ou réduite
@@ -146,6 +234,31 @@ func _demander_temps() -> void:
 	var e := _requete_temps.request("https://api.open-meteo.com/v1/forecast?" + lieu + "&current=" + mesures + suite)
 	if e != OK:
 		erreur = "demande impossible (%d)" % e            # la demande n'a même pas pu partir
+
+
+# Lit la série de la marée (niveau de la mer heure par heure) dans la réponse marine, si elle y est.
+func _lire_maree(corps: PackedByteArray) -> void:
+	var json = JSON.parse_string(corps.get_string_from_utf8())
+	if typeof(json) != TYPE_DICTIONARY or typeof(json.get("hourly")) != TYPE_DICTIONARY:
+		return
+	var h: Dictionary = json["hourly"]
+	var temps = h.get("time")
+	var niveaux = h.get("sea_level_height_msl")
+	if typeof(temps) != TYPE_ARRAY or typeof(niveaux) != TYPE_ARRAY:
+		return
+	var t := PackedFloat64Array()
+	var v := PackedFloat32Array()
+	for i in mini(temps.size(), niveaux.size()):
+		var a = temps[i]
+		var b = niveaux[i]
+		if (typeof(a) == TYPE_INT or typeof(a) == TYPE_FLOAT) and (typeof(b) == TYPE_INT or typeof(b) == TYPE_FLOAT):
+			t.append(float(a))
+			v.append(clampf(float(b), -9.0, 9.0))             # valeurs manquantes (null) laissées de côté
+	if t.size() >= 4:
+		_maree_temps = t
+		_maree_niveaux = v
+		maree_reelle = true
+		_suivre_maree()
 
 
 # Lit la partie « current » d'une réponse, ou un dictionnaire vide si elle est inutilisable.
@@ -206,11 +319,32 @@ func _mer_recue(resultat: int, code: int, _entetes: PackedStringArray, corps: Pa
 	var c := _lire(resultat, code, corps)
 	if c.is_empty():
 		erreur_mer = ("réseau, code %d" % resultat) if resultat != HTTPRequest.RESULT_SUCCESS else ("Open-Meteo Marine répond %d" % code)
+		if code == 400 and not _mer_simple:
+			_mer_simple = true                                # demande refusée : on réessaie en plus simple
+			_demander_mer.call_deferred(_lieu_mer)
 		return
 	erreur_mer = ""
 	mer_reelle = true
-	houle_hauteur = clampf(_nombre(c, "wave_height", houle_hauteur), 0.0, 12.0)
-	houle_provenance = _nombre(c, "wave_direction", houle_provenance)
-	houle_periode = clampf(_nombre(c, "wave_period", houle_periode), 2.0, 20.0)
+	# Toutes les vagues ensemble (sert aussi de houle si la décomposition manque).
+	vagues_hauteur = clampf(_nombre(c, "wave_height", vagues_hauteur), 0.0, 15.0)
+	var direction := _nombre(c, "wave_direction", houle_provenance)
+	var periode := clampf(_nombre(c, "wave_period", houle_periode), 2.0, 20.0)
+	# Houle principale (venue de loin), sinon toutes les vagues.
+	houle_hauteur = clampf(_nombre(c, "swell_wave_height", vagues_hauteur), 0.0, 12.0)
+	houle_provenance = _nombre(c, "swell_wave_direction", direction)
+	houle_periode = clampf(_nombre(c, "swell_wave_period", periode), 3.0, 20.0)
+	# Deuxième houle : absente de certains modèles (0 = pas de deuxième houle).
+	houle2_hauteur = clampf(_nombre(c, "secondary_swell_wave_height", 0.0), 0.0, 8.0)
+	houle2_provenance = _nombre(c, "secondary_swell_wave_direction", houle_provenance + 35.0)
+	houle2_periode = clampf(_nombre(c, "secondary_swell_wave_period", houle_periode * 0.8), 3.0, 20.0)
+	# Mer du vent : sinon, estimée d'après le vent local.
+	vagues_vent_hauteur = clampf(_nombre(c, "wind_wave_height", 0.02 * vent_vitesse * vent_vitesse), 0.0, 10.0)
+	vagues_vent_provenance = _nombre(c, "wind_wave_direction", vent_provenance)
+	vagues_vent_periode = clampf(_nombre(c, "wind_wave_period", 1.5 + 0.35 * vent_vitesse), 1.5, 12.0)
+	# Courant de surface : donné en km/h, vers où il va.
+	courant_vitesse = clampf(_nombre(c, "ocean_current_velocity", 0.0) / 3.6, 0.0, 4.0)
+	courant_vers = _nombre(c, "ocean_current_direction", courant_vers)
+	temperature_mer = _nombre(c, "sea_surface_temperature", temperature_mer)
+	_lire_maree(corps)
 	if mode_test == 3:
 		_forcer()                                                      # la houle de tempête reste prioritaire

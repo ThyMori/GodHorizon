@@ -91,7 +91,7 @@ func _process(delta: float) -> void:
 		_aide.modulate.a = clampf(1.0 - (_temps - 8.0) / 2.0, 0.0, 1.0)
 
 
-# Ligne météo : « Lannion · 23 h 59 (test +2 h) · 9 °C · vent d'ouest 6 m/s · nuages 80 % · pluie · houle 1,2 m ».
+# Ligne météo : « Lannion · 23 h 59 (test +2 h) · 9 °C · vent d'ouest 6 m/s · nuages 80 % · pluie · mer 1,2 m, 9 s · eau 13 °C · marée +1,8 m ↑ ».
 func _texte_meteo() -> String:
 	var monde := get_parent()
 	var temps = monde.get_node("Temps")
@@ -116,7 +116,13 @@ func _texte_meteo() -> String:
 	t += " · " + _texte_lune(amb.part_lune, amb.lune_croissante)       # phase de la vraie Lune
 	if not amb.climat.is_empty():
 		t += " · climat " + amb.climat["nom"] + " (" + amb.climat["code"] + ")"   # climat de Köppen du lieu
-	t += (" · houle %.1f m" % m.houle_hauteur).replace(".", ",")
+	t += (" · mer %.1f m, %d s" % [m.vagues_hauteur, roundi(m.houle_periode)]).replace(".", ",")   # hauteur des vagues, période de la houle
+	if not is_nan(m.temperature_mer):
+		t += " · eau %d °C" % roundi(m.temperature_mer)               # température de la mer
+	if m.maree_reelle:
+		t += (" · marée %+.1f m %s" % [m.niveau_mer, "↑" if m.maree_montante else "↓"]).replace(".", ",")   # niveau et sens
+	if m.courant_vitesse > 0.1:
+		t += (" · courant %.1f nœud" % (m.courant_vitesse * 1.944)).replace(".", ",")   # 1 m/s = 1,944 nœud
 	t += " · " + _source_relief(monde)
 	var j: Vector3 = monde.get_node("Joueur").global_position
 	t += " · " + monde.get_node("Occupation").etat_texte(j.x, j.z)   # forêts et champs réels ou non
