@@ -3,12 +3,11 @@
 # en haut à gauche des lettres est « Z » sur un clavier français (AZERTY).
 extends CharacterBody3D
 
-## Vitesse de marche, en mètres par seconde.
-@export var vitesse_marche: float = 4.5
-## Vitesse de course (touche Maj), en mètres par seconde.
-@export var vitesse_course: float = 9.0
-## Vitesse au pas (m/s), Ctrl maintenu : vraie marche d'un piéton (5 km/h).
-@export var vitesse_pas: float = 1.4
+## Vitesse de marche, en mètres par seconde : celle d'un vrai piéton (5 km/h).
+@export var vitesse_marche: float = 1.4
+## Vitesse de sprint (touche Maj), en mètres par seconde : pointe d'Usain Bolt au 100 m de 2009
+## (12,4 m/s, environ 44,7 km/h), pour traverser vite les grands espaces.
+@export var vitesse_course: float = 12.4
 ## Vitesse verticale au moment du saut.
 @export var force_saut: float = 5.0
 ## Sensibilité de la souris (rotation par pixel déplacé).
@@ -47,7 +46,6 @@ func _creer_touches() -> void:
 	_ajouter("droite", KEY_D)         # D
 	_ajouter("sauter", KEY_SPACE)     # barre d'espace
 	_ajouter("courir", KEY_SHIFT)     # Maj
-	_ajouter("au_pas", KEY_CTRL)      # Ctrl : marcher au pas
 	_ajouter("tourner_gauche", KEY_LEFT)   # flèche gauche : tourner la tête
 	_ajouter("tourner_droite", KEY_RIGHT)  # flèche droite
 	_ajouter("lever_tete", KEY_UP)         # flèche haut : regarder vers le haut
@@ -112,8 +110,6 @@ func _physics_process(delta: float) -> void:
 	var entree := Input.get_vector("gauche", "droite", "avancer", "reculer")
 	var direction := (transform.basis * Vector3(entree.x, 0.0, entree.y)).normalized()  # dans le sens du regard
 	var vitesse := vitesse_course if Input.is_action_pressed("courir") else vitesse_marche
-	if Input.is_action_pressed("au_pas"):
-		vitesse = vitesse_pas                   # Ctrl : au pas (l'animation de marche suit)
 	if nage:                                    # à la nage : bien plus lent qu'à pied
 		vitesse = vitesse_nage * (2.0 if Input.is_action_pressed("courir") else 1.0)
 	if direction != Vector3.ZERO:               # une touche de déplacement est appuyée

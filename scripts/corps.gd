@@ -147,7 +147,7 @@ func _choisir_animation() -> void:
 			nom = "Jog_Fwd_Loop"                       # marche du jeu (4,5 m/s) : petite foulée de course
 			cadence = v / VITESSE_JOGGING
 		else:
-			nom = "Sprint_Loop"                        # course du jeu (9 m/s)
+			nom = "Sprint_Loop"                        # sprint du jeu (12,4 m/s, Usain Bolt)
 			cadence = v / VITESSE_SPRINT
 	if nom != _actuelle:
 		var reel := _nom_reel(nom)
@@ -155,7 +155,7 @@ func _choisir_animation() -> void:
 			_anim.get_animation(reel).loop_mode = Animation.LOOP_LINEAR   # toutes ces animations tournent en boucle
 			_anim.play(reel, 0.25)                     # passage en douceur (0,25 s)
 		_actuelle = nom
-	_anim.speed_scale = clampf(cadence, 0.5, 2.0)
+	_anim.speed_scale = clampf(cadence, 0.5, 2.2)
 
 
 # Nom de l'animation dans le lecteur. À l'import, Godot retire le suffixe « _Loop » des noms

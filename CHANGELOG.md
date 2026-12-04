@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.32.0] - 2026-12-04
+
+- Marche réaliste par défaut, Maj = sprint d'Usain Bolt
+
 ## [0.31.0] - 2026-12-04
 
 - Ctrl pour marcher au pas ; plus de morceaux de tête en courant
