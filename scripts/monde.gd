@@ -11,7 +11,7 @@ const TERRAIN_REEL := preload("res://scripts/terrain_reel.gd")   # origine du mo
 @onready var _arbres = $Arbres                         # arbres (script arbres.gd)
 @onready var _herbe = $Herbe                           # herbe autour du joueur (script herbe.gd)
 
-# Écart entre deux points de la grille de l'océan (taille 1600 m / 400 cases).
+# Écart entre deux points de la grille de l'océan (taille 1000 m / 250 cases).
 const PAS_OCEAN := 4.0
 
 ## Vrai tant que le sol autour du point de départ n'est pas encore construit.

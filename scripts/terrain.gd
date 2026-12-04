@@ -207,6 +207,9 @@ func _construire(k: Vector2i, n: int) -> void:
 	var maillage := _maillage(sommets, normales, m, materiau)
 	var noeud := MeshInstance3D.new()
 	noeud.mesh = maillage
+	# Seuls les morceaux proches projettent des ombres : les ombres coûtent cher (mesuré : +12 i/s sans elles)
+	# et le soleil n'en dessine de toute façon que jusqu'à 150 m.
+	noeud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if n == 65 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if n == 65:                                            # morceaux proches : le sol est solide
 		var corps := StaticBody3D.new()
 		var forme := CollisionShape3D.new()

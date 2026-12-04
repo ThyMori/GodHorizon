@@ -39,7 +39,7 @@ uniform float echelle_rides = 0.08;
 // Image de rides (bruit converti en relief), fabriquée par Godot dans la scène.
 uniform sampler2D carte_rides : filter_linear_mipmap, repeat_enable;
 // Distance (en mètres) à laquelle la houle s'est complètement aplatie.
-uniform float distance_fondu_vagues = 650.0;
+uniform float distance_fondu_vagues = 400.0;
 // Rayon (en mètres) du trou au centre : sert à la mer lointaine, qui ne
 // doit pas se dessiner sous la mer proche. 0 = pas de trou.
 uniform float rayon_trou = 0.0;

@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.8.4] - 2026-12-04
+
+- Vitesse : ombres sur 2 cascades et 150 m, seuls les morceaux proches projettent des ombres ; mer proche de 1 km au lieu de 1,6 km.
+
 ## [0.8.3] - 2026-12-04
 
 - Essais de vitesse : avec F3, les touches 1 à 7 coupent SSAO, brume volumétrique, ombres, mer, herbe, arbres ou lueur.

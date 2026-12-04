@@ -18,7 +18,7 @@ Essai de Godot 4 pour comparer avec ThyHorizon (Three.js) : monde réel autour d
 ## Particularités
 - Pas de Godot dans l'environnement de Claude : rien n'est exécuté avant livraison, Thierry teste en appuyant sur F5.
 - L'océan suit le joueur par pas de 4 m (taille d'une case de sa grille) pour que les vagues ne glissent pas.
-- Deux mers avec le même shader : `Ocean` (1,6 km, vagues) et `OceanLointain` (40 km, plate, avec un trou de 790 m sous la mer proche via `rayon_trou`). La houle s'aplatit avant le bord de la mer proche (`distance_fondu_vagues`).
+- Deux mers avec le même shader : `Ocean` (1 km, vagues, réduite de 1,6 km en 0.8.4 pour la vitesse) et `OceanLointain` (40 km, plate, avec un trou de 490 m sous la mer proche via `rayon_trou`). La houle s'aplatit avant le bord de la mer proche (`distance_fondu_vagues`).
 - `project.godot` doit rester au format exact que Godot réécrit (en-tête anglais d'origine, clés dans l'ordre de Godot, pas de valeur par défaut comme `vsync_mode=1` ou `rendering_method="forward_plus"`). Sinon Godot le modifie à l'ouverture et `git pull` est bloqué chez Thierry.
 - Ciel : shader de ciel maison (`ciel.gdshader`) piloté par `ambiance.gd` (le ciel physique de Godot restait gris chez Thierry, cause non trouvée). La lune est une 2e lumière directionnelle avec `sky_mode = 1` (lumière seulement) pour que LIGHT0 reste le soleil.
 - Temps réel permanent (choix de Thierry), à Lannion (48,73 N ; 3,46 O). Touche H / Maj+H = décalage de test d'une heure, à garder tant qu'il le veut.
@@ -28,6 +28,8 @@ Essai de Godot 4 pour comparer avec ThyHorizon (Three.js) : monde réel autour d
 - Les couleurs du sol viennent de `terrain.gdshader` (altitude + pente + textures de bruit déclarées dans la scène).
 - Arbres : un MultiMesh par espèce et par morceau (tronc = surface 0, feuillage = surface 1), plantés par `terrain.gd` jusqu'à 3 morceaux via `arbres.planter_morceau`. Pas de collision.
 - Herbe : grille de touffes (MultiMesh) recentrée sur le joueur par pas de `espacement`. Le shader (`world_vertex_coords`) calcule la position réelle à partir du numéro de case dans le monde (pas de l'instance), lit le sol dans une carte des hauteurs de 3 × 3 morceaux fournie par `terrain.gd` (`regler_carte`, image FORMAT_RF, `texelFetch`) et cache les touffes hors des zones vertes. Les règles sable/roche doivent rester alignées avec `terrain.gdshader`.
+- Ombres du soleil : 2 cascades, 150 m, seuls les morceaux de terrain proches (65 points) projettent des ombres. Mesure de Thierry à Étretat (0.8.3) : ombres = le plus gros coût (+12 i/s si coupées), puis la mer (+7), SSAO (+3).
+- Touches de test : F3 = mesures, 1 à 7 = couper un effet (`essais_rendu.gd`).
 - Budget de performance accepté par Thierry : moyenne 50-55 i/s, creux à 35-40 i/s sur son portable.
 - Cible visuelle : Road to Vostok (réaliste, désaturé, brumeux). Effets actifs : AgX, SSAO, brume volumétrique, ombres douces (`light_angular_distance`).
 - Le dossier `.godot/` est un cache : jamais dans le dépôt.

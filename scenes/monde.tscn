@@ -83,13 +83,13 @@ shader_parameter/carte_rides = SubResource("Carte_rides")
 render_priority = 0
 shader = ExtResource("5_ocean")
 shader_parameter/carte_rides = SubResource("Carte_rides")
-shader_parameter/rayon_trou = 790.0
+shader_parameter/rayon_trou = 490.0
 
 [sub_resource type="PlaneMesh" id="Ocean_maillage"]
 material = SubResource("Ocean_materiau")
-size = Vector2(1600, 1600)
-subdivide_width = 399
-subdivide_depth = 399
+size = Vector2(1000, 1000)
+subdivide_width = 249
+subdivide_depth = 249
 
 [sub_resource type="PlaneMesh" id="Ocean_lointain_maillage"]
 material = SubResource("Ocean_lointain_materiau")
@@ -148,7 +148,8 @@ light_color = Color(1, 0.91, 0.78, 1)
 light_energy = 1.4
 light_angular_distance = 0.8
 shadow_enabled = true
-directional_shadow_max_distance = 250.0
+directional_shadow_mode = 1
+directional_shadow_max_distance = 150.0
 
 [node name="Lune" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.894427, -0.239046, 0.377964, 0, 0.845154, 0.534522, -0.447214, -0.478091, 0.755929, 0, 0, 0)
