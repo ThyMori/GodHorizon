@@ -105,6 +105,11 @@ func vider() -> void:
 
 
 ## Montre ou cache tous les arbres (essais de vitesse, touche 6).
+## Photos de détail des murs et des toits (null : pas de photos, détail calculé).
+func regler_textures_bati(tableau: Texture2DArray) -> void:
+	_batisseur.regler_textures(tableau)
+
+
 func montrer_arbres(oui: bool) -> void:
 	arbres_visibles = oui
 	for k in _arbres:

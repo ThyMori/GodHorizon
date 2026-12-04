@@ -4,6 +4,7 @@
 extends Node3D
 
 const TERRAIN_REEL := preload("res://scripts/terrain_reel.gd")   # origine du monde (latitude, longitude)
+const TEXTURES := preload("res://scripts/textures.gd")           # photos de détail (sol, maisons, écorces)
 
 @onready var _ocean: MeshInstance3D = $Ocean          # surface de la mer, autour du joueur
 @onready var _ocean_lointain: MeshInstance3D = $OceanLointain  # mer plate jusqu'à l'horizon (20 km)
@@ -64,6 +65,26 @@ func _ready() -> void:
 	_herbe.preparer()                                    # grille d'herbe
 	_joueur.global_position = Vector3(0.0, 400.0, 0.0)   # en attendant le sol : au-dessus de Lannion
 	_joueur.set_physics_process(false)                   # immobile tant que le sol n'existe pas
+	WorkerThreadPool.add_task(_preparer_textures)        # photos lues à part : le jeu démarre sans attendre
+
+
+# Lit les photos de détail (fil à part), puis les confie au fil principal.
+func _preparer_textures() -> void:
+	call_deferred("_poser_textures", TEXTURES.preparer())
+
+
+# Donne les photos au sol, aux bâtiments et aux arbres.
+func _poser_textures(images: Dictionary) -> void:
+	var sol := TEXTURES.tableau(images["sol"])
+	var normales := TEXTURES.tableau(images["sol_normales"])
+	if sol != null and normales != null:
+		for m in [_terrain.materiau, _terrain.materiau_lointain]:
+			m.set_shader_parameter("textures_sol", sol)
+			m.set_shader_parameter("normales_sol", normales)
+			m.set_shader_parameter("textures_pretes", true)
+	_terrain.regler_textures_bati(TEXTURES.tableau(images["bati"]))
+	_arbres.regler_ecorces(TEXTURES.simple(images["ecorce_feuillu"]), TEXTURES.simple(images["ecorce_feuillu_normale"]),
+		TEXTURES.simple(images["ecorce_sapin"]), TEXTURES.simple(images["ecorce_sapin_normale"]))
 
 
 ## Pose le joueur à l'origine (x = 0, z = 0), ou sur la terre la plus proche si c'est la mer.

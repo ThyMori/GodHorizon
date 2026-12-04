@@ -1,6 +1,8 @@
 // Sol du monde : couleur selon l'occupation réelle (forêt, champ, ville, route, eau… d'après
 // OpenStreetMap), puis sable près de la mer et roche dans les pentes raides et sur les sommets.
 // Ajoute du grain et du petit relief pour que le sol ne paraisse pas lisse.
+// Depuis 0.24.0 : détail photographique (Poly Haven, CC0) multiplié à la couleur de chaque sol,
+// et relief des photos (cartes de normales), près du joueur seulement.
 shader_type spatial;
 // Éclairage réaliste.
 render_mode diffuse_burley, specular_schlick_ggx;
@@ -21,7 +23,24 @@ uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 // Même bruit converti en relief, pour les petites bosses.
 uniform sampler2D relief_fin : filter_linear_mipmap, repeat_enable;
 
+// Textures photo de détail (scripts/textures.gd) : 0 herbe, 1 litière, 2 terre, 3 sable, 4 roche,
+// 5 bitume, 6 gravier, 7 trottoir. Rapport centré sur 0,5 : la couleur reste celle du jeu.
+uniform sampler2DArray textures_sol : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray normales_sol : filter_linear_mipmap, repeat_enable;
+uniform bool textures_pretes = false;     // faux tant que les photos ne sont pas chargées
+uniform float echelle_photo = 0.4;        // répétitions par mètre (une photo couvre 2,5 m)
+uniform float force_photo = 0.55;         // relief des photos
+
 #include "res://shaders/occupation.gdshaderinc"
+
+const int COUCHE_HERBE = 0;
+const int COUCHE_LITIERE = 1;
+const int COUCHE_TERRE = 2;
+const int COUCHE_SABLE = 3;
+const int COUCHE_ROCHE = 4;
+const int COUCHE_BITUME = 5;
+const int COUCHE_GRAVIER = 6;
+const int COUCHE_TROTTOIR = 7;
 
 varying vec3 position_monde;   // position du point dans le monde
 varying vec3 normale_monde;    // orientation de la surface dans le monde
@@ -54,6 +73,33 @@ void lire_quatre(vec2 p, out ivec4 sols, out vec4 parts) {
 float poids_de(int sol, ivec4 sols, vec4 parts) {
 	return (sols.x == sol ? parts.x : 0.0) + (sols.y == sol ? parts.y : 0.0)
 		+ (sols.z == sol ? parts.z : 0.0) + (sols.w == sol ? parts.w : 0.0);
+}
+
+// Photo de détail à utiliser pour un sol.
+int couche_de(int cl) {
+	if (cl == SOL_FORET || cl == SOL_FORET_RESINEUX || cl == SOL_HAIE || cl == SOL_BROUSSAILLES) {
+		return COUCHE_LITIERE;
+	} else if (cl == SOL_CHAMP) {
+		return COUCHE_TERRE;
+	} else if (cl == SOL_SABLE) {
+		return COUCHE_SABLE;
+	} else if (cl == SOL_ROCHE) {
+		return COUCHE_ROCHE;
+	} else if (cl == SOL_BATI) {
+		return COUCHE_TROTTOIR;
+	}
+	return COUCHE_HERBE;
+}
+
+// Détail d'une photo (×1 en moyenne). « proche » vaut 0 au loin : on ne lit rien (économie).
+// gx, gy : variation de uv d'un pixel à l'autre, calculée avant tout « if » (sinon les
+// niveaux de flou de la texture seraient faux au bord des routes).
+vec3 detail(int couche, vec2 uv, vec2 gx, vec2 gy, float proche) {
+	if (proche <= 0.0) {
+		return vec3(1.0);
+	}
+	vec3 d = textureGrad(textures_sol, vec3(uv, float(couche)), gx, gy).rgb * 2.0;
+	return mix(vec3(1.0), d, proche);
 }
 
 // Couleur du dessus d'un sol (avant le sable des plages et la roche des pentes).
@@ -97,6 +143,17 @@ void fragment() {
 	float g_moyen = triplan(grain, p, n, 0.05);       // taches moyennes (environ 20 m)
 	float g_fin = triplan(grain, p, n, 0.5);          // grain fin (environ 2 m)
 	float pente = 1.0 - n.y;                          // 0 = plat, 1 = vertical
+	// Photos de détail : pleines jusqu'à 120 m, effacées à 250 m (au-delà, le grain de bruit suffit).
+	float proche = textures_pretes ? 1.0 - smoothstep(120.0, 250.0, distance(p, CAMERA_POSITION_WORLD)) : 0.0;
+	vec2 uv = p.xz * echelle_photo;                   // coordonnées des photos sur le sol
+	vec2 gx = dFdx(uv);                               // variation d'un pixel à l'autre (avant tout « if »)
+	vec2 gy = dFdy(uv);
+	vec2 uv_x = p.zy * echelle_photo;                 // photos des falaises (faces est-ouest et nord-sud)
+	vec2 uv_z = p.xy * echelle_photo;
+	vec2 gx_x = dFdx(uv_x);
+	vec2 gy_x = dFdy(uv_x);
+	vec2 gx_z = dFdx(uv_z);
+	vec2 gy_z = dFdy(uv_z);
 
 	vec3 sable = mix(couleur_sable_mouille, couleur_sable, smoothstep(0.0, 1.2, p.y));     // mouillé près de l'eau
 	vec3 herbe = mix(couleur_herbe, couleur_herbe_seche, smoothstep(0.35, 0.7, g_large));  // plaques d'herbe sèche
@@ -122,27 +179,52 @@ void fragment() {
 	float part_eau = smoothstep(0.3, 0.7, poids_de(SOL_EAU, sols_ligne, parts_ligne));
 	// Couleur des surfaces : mélange des couleurs des 4 points (les lignes y comptent comme de l'herbe).
 	vec3 dessus = vec3(0.0);
+	float part_max = 0.0;                                            // sol le plus présent : son relief photo
+	int couche_dominante = COUCHE_HERBE;
 	for (int i = 0; i < 4; i++) {
-		dessus += parts_surface[i] * couleur_surface(sols_surface[i], herbe, roche, g_fin, g_moyen, g_large);
+		int couche = couche_de(sols_surface[i]);
+		dessus += parts_surface[i] * couleur_surface(sols_surface[i], herbe, roche, g_fin, g_moyen, g_large) * detail(couche, uv, gx, gy, proche);
+		if (parts_surface[i] > part_max) {
+			part_max = parts_surface[i];
+			couche_dominante = couche;
+		}
 	}
 	herbe = dessus;
 	float limite_plage = hauteur_plage + (g_moyen - 0.5) * 3.0;                // limite sable/herbe irrégulière
 	float part_herbe = smoothstep(limite_plage - 0.8, limite_plage + 0.8, p.y);
+	if (part_herbe < 0.99) {
+		sable *= detail(COUCHE_SABLE, uv, gx, gy, proche);                             // grains de sable
+	}
 	vec3 c = mix(sable, herbe, part_herbe);                                    // sable puis herbe
 
 	float limite_pente = pente_roche + (g_moyen - 0.5) * 0.15;                 // limite herbe/roche irrégulière
 	float part_roche = smoothstep(limite_pente - 0.05, limite_pente + 0.05, pente);
 	float sommet = smoothstep(altitude_roche - 10.0, altitude_roche + 10.0, p.y + (g_large - 0.5) * 30.0);
 	part_roche = max(part_roche, sommet);                                      // roche en pente ou au sommet
+	if (part_roche > 0.01 && proche > 0.0) {
+		// Roche : photo posée sur les trois faces (pas étirée dans les falaises).
+		vec3 w = abs(n) / (abs(n.x) + abs(n.y) + abs(n.z));
+		roche *= detail(COUCHE_ROCHE, uv_x, gx_x, gy_x, proche) * w.x + detail(COUCHE_ROCHE, uv, gx, gy, proche) * w.y
+			+ detail(COUCHE_ROCHE, uv_z, gx_z, gy_z, proche) * w.z;
+	}
 	c = mix(c, roche, part_roche);
 
 	float rugosite = 0.92;                                                     // sol mat
 	float bosses = force_relief;
-	c *= 0.8 + 0.4 * g_fin;                                                    // grain : variations de clarté
+	c *= mix(0.8 + 0.4 * g_fin, 0.92 + 0.16 * g_fin, proche);                  // grain : plus discret là où la photo en donne
 	// Routes, chemins et eau recouvrent tout (ni sable ni roche par-dessus), avec des bords fondus.
 	vec3 bitume = mix(vec3(0.15, 0.15, 0.16), vec3(0.22, 0.22, 0.23), g_fin);
 	vec3 terre_battue = mix(vec3(0.30, 0.25, 0.18), vec3(0.40, 0.34, 0.25), g_fin);
 	vec3 beton = mix(vec3(0.33, 0.32, 0.30), vec3(0.41, 0.40, 0.38), g_fin);   // trottoir (enrobé clair ou dalles)
+	if (part_chemin > 0.01) {
+		terre_battue *= detail(COUCHE_GRAVIER, uv, gx, gy, proche);                    // cailloux du chemin
+	}
+	if (part_trottoir > 0.01) {
+		beton *= detail(COUCHE_TROTTOIR, uv, gx, gy, proche);                          // dalles ou enrobé
+	}
+	if (part_route > 0.01) {
+		bitume *= detail(COUCHE_BITUME, uv * 0.8, gx * 0.8, gy * 0.8, proche);                     // gravillons du bitume
+	}
 	c = mix(c, terre_battue, part_chemin);
 	c = mix(c, beton, part_trottoir);
 	c = mix(c, bitume, part_route);
@@ -168,5 +250,16 @@ void fragment() {
 		bosses = 0.08;
 	}
 	vec3 nd = normalize(n + vec3(r.x, 0.0, r.y) * bosses);                     // orientation avec les bosses
+	if (!eau && proche > 0.0) {
+		// Relief de la photo du sol le plus présent ici (une seule lecture).
+		int couche_relief = couche_dominante;
+		if (part_herbe < 0.5) { couche_relief = COUCHE_SABLE; }
+		if (part_roche > 0.5) { couche_relief = COUCHE_ROCHE; }
+		if (part_chemin > 0.5) { couche_relief = COUCHE_GRAVIER; }
+		if (part_trottoir > 0.5) { couche_relief = COUCHE_TROTTOIR; }
+		if (part_route > 0.5) { couche_relief = COUCHE_BITUME; }
+		vec2 np = textureGrad(normales_sol, vec3(uv, float(couche_relief)), gx, gy).rg * 2.0 - 1.0;   // pente de la photo (x, y)
+		nd = normalize(nd + vec3(np.x, 0.0, -np.y) * force_photo * proche);  // y de l'image = vers le nord (-z)
+	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(nd, 0.0)).xyz);                     // convertie pour la caméra
 }

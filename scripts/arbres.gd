@@ -36,6 +36,24 @@ var _matieres_caduques: Array[ShaderMaterial] = []   # feuillages qui changent a
 var _bosquets := FastNoiseLite.new()                  # bruit qui dessine les zones boisées
 var _formes: Array[ArrayMesh] = []                    # formes détaillées : 0 = sapin, 1 à 4 = feuillus
 var _formes_loin: Array[ArrayMesh] = []               # mêmes formes, simplifiées
+var _matieres_bois := []                              # [matière, conifère ?] : écorces à poser quand les photos arrivent
+
+
+## Pose les photos d'écorce sur les troncs et les branches (feuillus et sapins).
+func regler_ecorces(feuillu: Texture2D, feuillu_normale: Texture2D, sapin: Texture2D, sapin_normale: Texture2D) -> void:
+	for paire in _matieres_bois:
+		var m: StandardMaterial3D = paire[0]
+		var photo: Texture2D = sapin if paire[1] else feuillu
+		var relief: Texture2D = sapin_normale if paire[1] else feuillu_normale
+		if photo == null:
+			continue
+		m.albedo_texture = photo
+		m.albedo_color = Color(minf(m.albedo_color.r * 2.6, 1.0), minf(m.albedo_color.g * 2.6, 1.0), minf(m.albedo_color.b * 2.6, 1.0))   # la photo donne déjà la couleur
+		if relief != null:
+			m.normal_enabled = true
+			m.normal_texture = relief
+		m.uv1_triplanar = true                         # posée sur les trois faces : jamais étirée sur les branches
+		m.uv1_scale = Vector3(0.9, 0.9, 0.9)           # une photo pour un peu plus d'un mètre d'écorce
 
 
 ## Règle les saisons des feuillus (valeurs de saisons.gd : feuilles, automne, printemps).
@@ -155,11 +173,12 @@ func _creer_foret(parent: Node3D, maillage: Mesh, positions: Array, centre: Vect
 	parent.add_child(affichage)
 
 
-# Matière unie (tronc).
-func _matiere_unie(couleur: Color) -> StandardMaterial3D:
+# Matière du bois (tronc, branches), unie en attendant la photo d'écorce.
+func _matiere_unie(couleur: Color, conifere: bool) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = couleur
 	m.roughness = 1.0                              # écorce mate
+	_matieres_bois.append([m, conifere])           # gardée pour lui poser l'écorce
 	return m
 
 
@@ -188,7 +207,7 @@ func _assembler(bois: Array, feuilles: Array, couleur_bois: Color, couleur_feuil
 	for morceau in feuilles:
 		st.append_from(morceau[0], 0, morceau[1])
 	st.commit(maillage)                            # ajoute le feuillage
-	maillage.surface_set_material(0, _matiere_unie(couleur_bois))
+	maillage.surface_set_material(0, _matiere_unie(couleur_bois, not caduc))   # les sapins ne sont pas caducs
 	maillage.surface_set_material(1, _matiere_feuilles(couleur_feuilles, caduc, lointain))
 	return maillage
 

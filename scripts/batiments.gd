@@ -29,6 +29,7 @@ var _couleurs := PackedColorArray()
 var _uv := PackedVector2Array()       # sur les murs : (distance le long du mur, hauteur au-dessus du sol), en mètres
 var _uv2 := PackedVector2Array()      # sur les murs : (hauteur du mur, longueur du mur)
 var _matieres := {}                   # une matière par région (part de volets roulants différente)
+var _photos: Texture2DArray = null    # photos de détail : crépi, tuiles canal, tuiles plates, ardoise
 var _region := 0                      # 0 = Bretagne, 1 = nord et centre, 2 = Sud
 
 
@@ -69,6 +70,20 @@ func construire(liste: Array, hauteur_sol: Callable, latitude: float, longitude:
 	return maillage
 
 
+## Reçoit les photos de détail et les donne aux matières déjà créées.
+func regler_textures(tableau: Texture2DArray) -> void:
+	_photos = tableau
+	for m in _matieres.values():
+		_poser_photos(m)
+
+
+# Donne les photos (si elles sont prêtes) à une matière.
+func _poser_photos(m: ShaderMaterial) -> void:
+	if _photos != null:
+		m.set_shader_parameter("textures_bati", _photos)
+		m.set_shader_parameter("textures_pretes", true)
+
+
 # Matière commune : couleur des sommets, fenêtres et volets dessinés par le shader.
 func _materiau() -> ShaderMaterial:
 	if not _matieres.has(_region):
@@ -76,7 +91,9 @@ func _materiau() -> ShaderMaterial:
 		m.shader = SHADER
 		# Volets roulants : la majorité en Île-de-France et dans le Nord, moins en Bretagne et dans le Sud.
 		m.set_shader_parameter("part_roulants", [0.35, 0.65, 0.4][_region])
+		m.set_shader_parameter("tuiles_canal", _region == 2)       # Sud : tuiles rondes
 		_matieres[_region] = m
+		_poser_photos(m)
 	return _matieres[_region]
 
 

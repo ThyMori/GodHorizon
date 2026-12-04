@@ -225,10 +225,17 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - **Façades** : volets roulants (coffre, tablier plus ou moins baissé ; majorité en Île-de-France), portes de garage sectionnelles, vitres qui reflètent le ciel avec un petit bois et parfois un rideau, grain du crépi, taches, soubassement, ombre sous le débord, descentes de gouttière.
 - **Toits** : rangées de tuiles (bombées, décalées) ou d'ardoises, chaque tuile un peu différente, coulures de mousse ; débord de 50 cm avec dessous visible, planches de rive, cheminées (6 maisons sur 10).
 
+### 0.24.0 : textures photographiques
+- Sol, murs, toits et écorces prennent le **détail de vraies photos** (Poly Haven, CC0) : brins d'herbe, feuilles mortes, terre, grains de sable, roche, gravillons du bitume, dalles des trottoirs, crépi, tuiles canal ou plates, ardoises, écorces.
+- Seul le détail de la photo est gardé (`outils/preparer_textures.py`) : les couleurs restent celles du jeu (saisons, régions), et la répétition se voit peu.
+- Relief des photos (cartes de normales) sur le sol et les écorces. Les photos s'effacent entre 120 et 250 m (économie).
+- Chargées au lancement dans un fil à part (environ 2 s), compressées en mémoire vidéo (~25 Mo). Dossier `textures/` (non importé par Godot : `.gdignore`), provenance dans `textures/PROVENANCE.md`.
+
 ## Données
 - `donnees/relief.bin` : relief mondial de secours (ETOPO, NOAA, domaine public), voir `donnees/RELIEF-LICENCE.txt`.
 - Tuiles d'altitude : Terrain Tiles sur AWS (SRTM, GMTED, ETOPO1, EU-DEM…), téléchargées pendant le jeu.
 - Météo : Open-Meteo (CC BY 4.0).
+- Textures : Poly Haven (CC0), voir `textures/PROVENANCE.md`.
 - Étoiles : Yale Bright Star Catalog, 5e édition (Hoffleit et Warren, NASA ADC, domaine public), via le dépôt GitHub brettonw/YaleBrightStarCatalog ; converti par `outils/preparer_etoiles.py`.
 - Communes : `donnees/communes.txt` (nom, centre, population), préparé par `outils/preparer_communes.py` à partir des contours IGN Admin Express (dépôt gregoiredavid/france-geojson) et des populations INSEE (@etalab/decoupage-administratif), Licence ouverte.
 - Position réelle approximative : ipwho.is (adresse IP).

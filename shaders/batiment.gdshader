@@ -10,6 +10,10 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
 uniform float part_roulants = 0.5;   // part des maisons à volets roulants (selon la région, batiments.gd)
+uniform bool tuiles_canal = false;   // Sud : tuiles rondes ; ailleurs tuiles plates
+// Photos de détail (scripts/textures.gd) : 0 crépi, 1 tuiles canal, 2 tuiles plates, 3 ardoise.
+uniform sampler2DArray textures_bati : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform bool textures_pretes = false;
 
 varying vec2 mur;      // position sur le mur (m), ou (-1, -1) sur un toit
 varying vec2 dims;     // hauteur et longueur du mur (m)
@@ -55,13 +59,22 @@ void fragment() {
 	vec3 n = normale_monde;
 	vec3 travers = normalize(cross(n, vec3(0.0, 1.0, 0.0)) + vec3(0.0001));   // horizontale le long de la face
 	vec2 plan = vec2(dot(pos_monde, travers), pos_monde.y); // position sur la face (m), même pour les pignons
+	bool ardoise = teinte.b > teinte.r;                    // l'ardoise est bleu-gris, les tuiles rouges ou brunes
+	// Photos lues ici, hors de tout « if » (niveaux de flou justes) : crépi et couverture du toit.
+	vec3 photo_mur = vec3(1.0);
+	vec3 photo_toit = vec3(1.0);
+	if (textures_pretes) {
+		photo_mur = texture(textures_bati, vec3(plan / 1.6, 0.0)).rgb * 2.0;
+		float couche_toit = ardoise ? 3.0 : (tuiles_canal ? 1.0 : 2.0);
+		photo_toit = texture(textures_bati, vec3(plan.x / 2.0, -plan.y / 1.3, couche_toit)).rgb * 2.0;   // 2 m de toit par photo (1,3 m de haut à 40°)
+	}
 
 	if (abs(n.y) < 0.3) {
 		// ---------- Murs ----------
 		// Grain du crépi et taches d'humidité, partout (pignons compris).
 		float grain = bruit(plan * 9.0) * 0.5 + bruit(plan * 31.0) * 0.5;
 		float taches = bruit(plan * 0.6 + teinte.a * 13.0);
-		c *= 0.93 + 0.1 * grain;
+		c *= textures_pretes ? photo_mur : vec3(0.93 + 0.1 * grain);   // crépi photographié (ou grain calculé)
 		c *= 1.0 - 0.08 * smoothstep(0.55, 0.85, taches);
 		if (mur.x >= 0.0) {
 			float soubassement = 1.0 - smoothstep(0.35, 0.45, mur.y);   // bande du bas (enduit plus sombre)
@@ -138,20 +151,23 @@ void fragment() {
 		c = vec3(0.55, 0.50, 0.44);
 	} else if (n.y < 0.97) {
 		// ---------- Toit en pente : tuiles ou ardoises ----------
-		bool ardoise = teinte.b > teinte.r;                // l'ardoise est bleu-gris, les tuiles rouges ou brunes
 		float hauteur_rang = ardoise ? 0.13 : 0.22;        // écart vertical entre deux rangées
 		float largeur_tuile = ardoise ? 0.3 : 0.24;
 		float rang = plan.y / hauteur_rang;
 		float decale = mod(floor(rang), 2.0) * 0.5;        // joints décalés d'une rangée à l'autre
 		float le_long = plan.x / largeur_tuile + decale;
 		float f = fract(rang);
-		c *= 0.72 + 0.28 * smoothstep(0.0, 0.3, f);        // ombre du bas de chaque rangée (recouvrement)
-		if (ardoise) {
-			c *= 1.0 - 0.15 * bande(fract(le_long), 0.0, 0.04);   // joints entre ardoises
+		if (textures_pretes) {
+			c *= photo_toit;                               // tuiles ou ardoises photographiées
 		} else {
-			c *= 0.86 + 0.14 * sin(fract(le_long) * 3.1416);     // tuile bombée
+			c *= 0.72 + 0.28 * smoothstep(0.0, 0.3, f);    // ombre du bas de chaque rangée (recouvrement)
+			if (ardoise) {
+				c *= 1.0 - 0.15 * bande(fract(le_long), 0.0, 0.04);   // joints entre ardoises
+			} else {
+				c *= 0.86 + 0.14 * sin(fract(le_long) * 3.1416);     // tuile bombée
+			}
+			c *= 0.88 + 0.24 * hasard(vec2(floor(le_long), floor(rang)));   // chaque tuile un peu différente
 		}
-		c *= 0.88 + 0.24 * hasard(vec2(floor(le_long), floor(rang)));   // chaque tuile un peu différente
 		float coulures = bruit(vec2(plan.x * 2.0, plan.y * 0.15) + teinte.a * 7.0);   // mousse et salissures en coulures
 		c *= 1.0 - 0.18 * smoothstep(0.5, 0.85, coulures);
 		rugosite = ardoise ? 0.55 : 0.8;                   // l'ardoise brille un peu sous la pluie

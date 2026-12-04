@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.24.0] - 2026-12-04
+
+- Textures photographiques (Poly Haven CC0) : sol, murs, toits, écorces
+
 ## [0.23.0] - 2026-12-04
 
 - Arbres variés, forêts denses avec arbres simplifiés au loin, hiver sans taches, façades et toits détaillés
