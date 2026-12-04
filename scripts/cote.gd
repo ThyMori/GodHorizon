@@ -196,7 +196,13 @@ static func preparer(img: Image, origine: Vector2, cote: int, pas: float) -> Arr
 	# 5. Genre du rivage et poids adoucis (7 cases, environ 56 m) : pas de cassure entre plage et rochers.
 	plage = _flou(plage, n, 3)
 	poids = _flou(poids, n, 1)
-	return [n, origine, signee, plage, poids]
+	# 6. Image pour la mer (distance et confiance côte à côte) : les vagues tournent vers le rivage.
+	var rg := PackedFloat32Array()
+	rg.resize(n * n * 2)
+	for k in n * n:
+		rg[k * 2] = signee[k]
+		rg[k * 2 + 1] = poids[k] if absf(signee[k]) < PORTEE - 1.0 else 0.0
+	return [n, origine, signee, plage, poids, rg]
 
 
 # Un passage de la distance : le point k peut-il être plus proche de la côte en passant par q ?
@@ -231,15 +237,27 @@ static func _flou(t: PackedFloat32Array, n: int, r: int) -> PackedFloat32Array:
 
 
 ## Remplace la carte des distances par celle que preparer() a calculée.
-func publier(r: Array) -> void:
+## Donne aussi la carte aux matières de la mer et des embruns (vagues.gdshaderinc).
+func publier(r: Array, matieres: Array) -> void:
 	_origine = r[1]
 	_signee = r[2]
 	_plage = r[3]
 	_poids = r[4]
 	_n = r[0]
+	var rg: PackedFloat32Array = r[5]
+	var image := Image.create_from_data(_n, _n, false, Image.FORMAT_RGF, rg.to_byte_array())
+	var texture := ImageTexture.create_from_image(image)
+	for m: ShaderMaterial in matieres:
+		m.set_shader_parameter("carte_cote", texture)
+		m.set_shader_parameter("origine_cote", _origine + Vector2.ONE * PAS * 0.5)   # centre du premier point
+		m.set_shader_parameter("pas_cote", PAS)
+		m.set_shader_parameter("cote_cote", _n)
+		m.set_shader_parameter("cote_prete", true)
 
 
 ## Oublie la carte (téléportation : les coordonnées du monde changent).
-func vider() -> void:
+func vider(matieres: Array) -> void:
 	_n = 0
 	haute_mer = 0.8
+	for m: ShaderMaterial in matieres:
+		m.set_shader_parameter("cote_prete", false)

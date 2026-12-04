@@ -326,6 +326,12 @@ Près des côtes, le relief des tuiles passe parfois sous le niveau de la mer c�
 - Touche G : houle grossie ×1,5, ×2,5, ×4 (Maj + G pour revenir). Tempête de test (T) plus forte.
 - Grosse mer (plus de 3 m) : vagues scélérates de temps en temps, un groupe de vagues deux fois plus hautes qui traverse la mer.
 
+### 0.42.0 : vagues des côtes, rouleaux, embruns, couleur de l'eau
+- Près des côtes, chaque houle « sent le fond » : ses crêtes tournent pour arriver parallèles au rivage (réfraction), elle raccourcit, ralentit et grandit, puis déferle quand elle atteint environ 0,8 fois la profondeur. Une côte abritée de la houle reste calme. Période et direction viennent toujours d'Open-Meteo (houles et mer du vent).
+- Rouleaux : juste avant de casser, la crête se creuse et se jette en avant. La mer est plus finement découpée près du joueur pour les dessiner.
+- Embruns : gouttes projetées par les vagues qui déferlent, et arrachées aux crêtes par vent fort, emportées par le vent.
+- Couleur et transparence de l'eau selon la région et la température de l'eau (Bretagne bleu-vert, Méditerranée bleu limpide, mers chaudes turquoise, mer du Nord trouble), troublée par la tempête.
+
 ## Sources des données et des modèles
 - Personnage : Quaternius, Universal Base Characters et Universal Animation Library (CC0), voir `modeles/personnage/PROVENANCE.md`.
 - Rivières et lacs de la carte : Natural Earth (domaine public), préparés par `outils/preparer_hydro.py`.

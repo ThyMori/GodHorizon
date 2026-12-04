@@ -3,6 +3,7 @@
 # Les changements de météo sont adoucis sur une vingtaine de secondes.
 extends Node
 
+const EAU_DE_MER := preload("res://scripts/eau_de_mer.gd")   # couleur de la mer selon le lieu
 const ASTRO := preload("res://scripts/astro.gd")   # formules du soleil et couleurs du ciel
 const TERRAIN_REEL := preload("res://scripts/terrain_reel.gd")  # lieu où se trouve le monde (origine)
 const SAISONS := preload("res://scripts/saisons.gd")   # feuilles et herbe selon la date
@@ -21,6 +22,8 @@ const HERBE_SECHE_REFERENCE := Color(0.44, 0.45, 0.21)
 @onready var _ciel: ShaderMaterial = _env.sky.sky_material
 @onready var _ocean: ShaderMaterial = (_monde.get_node("Ocean") as MeshInstance3D).mesh.material
 @onready var _ocean_loin: ShaderMaterial = (_monde.get_node("OceanLointain") as MeshInstance3D).mesh.material
+@onready var _embruns: GPUParticles3D = _monde.get_node("Embruns")   # gouttes des vagues qui déferlent
+@onready var _embruns_mat: ShaderMaterial = _embruns.process_material
 @onready var _herbe: ShaderMaterial = (_monde.get_node("Herbe") as GeometryInstance3D).material_override
 @onready var _arbres = _monde.get_node("Arbres")
 @onready var _precipitations = _monde.get_node("Precipitations")
@@ -42,6 +45,9 @@ var _scelerate_age := -1.0      # âge (s) de la vague scélérate en cours, -1 
 var _scelerate_duree := 0.0     # durée de sa traversée (s)
 var _scelerate := Vector4.ZERO  # direction x, direction z, raideur au plus fort, longueur d'onde
 var _scelerate_centre := Vector2.ZERO   # centre du groupe de vagues (x, z)
+var _eau_profonde := Color(0.02, 0.10, 0.18)   # couleur de l'eau appliquée (rejoint doucement celle du lieu)
+var _eau_claire := Color(0.06, 0.38, 0.40)
+var _eau_transparence := 7.0
 
 
 ## Faux pour couper les ombres du soleil (essais de vitesse, touche 3).
@@ -317,11 +323,25 @@ func _regler_mer(delta: float, douceur: float, force: float) -> void:
 	var hs: float = maxf(_meteo.vagues_hauteur * g, hh)                # hauteur significative de toute la mer
 	_vague_scelerate(delta, hs)
 	var vers_vent: Vector2 = ASTRO.vers_ou_ca_va(_meteo.vent_provenance)
-	for m: ShaderMaterial in [_ocean, _ocean_loin]:
+	# Couleur et transparence de l'eau du lieu (région, température), troublée par la grosse mer.
+	var ll: Vector2 = _monde.get_node("Terrain").lat_lon(_camera.global_position.x, _camera.global_position.z)
+	var eau: Array = EAU_DE_MER.couleurs(ll.x, ll.y, _meteo.temperature_mer, hs)
+	_eau_profonde = _eau_profonde.lerp(eau[0], douceur)
+	_eau_claire = _eau_claire.lerp(eau[1], douceur)
+	_eau_transparence = lerpf(_eau_transparence, eau[2], douceur)
+	# Embruns : posés sous la caméra, à la hauteur de la marée ; même mer qu'à l'écran.
+	_embruns.global_position = Vector3(_camera.global_position.x, _meteo.niveau_mer, _camera.global_position.z)
+	_embruns_mat.set_shader_parameter("ecume_vent", smoothstep(8.0, 20.0, force))   # crêtes arrachées dès 8 m/s
+	_embruns_mat.set_shader_parameter("vent", vers_vent * force)
+	for m: ShaderMaterial in [_ocean, _ocean_loin, _embruns_mat]:
 		var noms := ["vague_a", "vague_b", "vague_c", "vague_d", "vague_e"]
 		for i in 5:
 			m.set_shader_parameter(noms[i], _vagues[i])
 		m.set_shader_parameter("hauteur_vagues", hs)
+	for m: ShaderMaterial in [_ocean, _ocean_loin]:
+		m.set_shader_parameter("couleur_profonde", _eau_profonde)
+		m.set_shader_parameter("couleur_claire", _eau_claire)
+		m.set_shader_parameter("profondeur_transparence", _eau_transparence)
 		m.set_shader_parameter("trainees", smoothstep(12.0, 22.0, force))   # traînées d'écume dès force 6 à 7
 		m.set_shader_parameter("direction_vent", vers_vent)
 		m.set_shader_parameter("ecume_vent", smoothstep(4.5, 12.0, force))   # moutons dès 4 à 5 m/s de vent
@@ -363,7 +383,7 @@ func _vague_scelerate(delta: float, hs: float) -> void:
 	var monte := 0.0
 	if _scelerate_age >= 0.0:
 		monte = smoothstep(0.0, 10.0, _scelerate_age) * (1.0 - smoothstep(_scelerate_duree - 10.0, _scelerate_duree, _scelerate_age))
-	for m: ShaderMaterial in [_ocean, _ocean_loin]:
+	for m: ShaderMaterial in [_ocean, _ocean_loin, _embruns_mat]:
 		m.set_shader_parameter("scelerate", Vector4(_scelerate.x, _scelerate.y, _scelerate.z * monte, _scelerate.w))
 		m.set_shader_parameter("centre_scelerate", _scelerate_centre)
 

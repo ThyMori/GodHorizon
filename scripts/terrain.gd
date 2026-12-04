@@ -746,12 +746,13 @@ func _essayer_carte() -> void:
 	var carte := ImageTexture.create_from_image(image)
 	_herbe.regler_carte(carte, origine, TAILLE / 64.0, cote)
 	# La mer proche lit la même carte : profondeur d'eau, vagues qui déferlent et meurent sur la plage.
-	var mer := (get_parent().get_node("Ocean") as MeshInstance3D).mesh.material as ShaderMaterial
-	mer.set_shader_parameter("carte_hauteur", carte)
-	mer.set_shader_parameter("origine_carte", origine)
-	mer.set_shader_parameter("pas_carte", TAILLE / 64.0)
-	mer.set_shader_parameter("cote_carte", cote)
-	mer.set_shader_parameter("carte_prete", true)
+	# Les embruns aussi (mêmes vagues, vagues.gdshaderinc).
+	for mer: ShaderMaterial in _occupation.matieres_vagues():
+		mer.set_shader_parameter("carte_hauteur", carte)
+		mer.set_shader_parameter("origine_carte", origine)
+		mer.set_shader_parameter("pas_carte", TAILLE / 64.0)
+		mer.set_shader_parameter("cote_carte", cote)
+		mer.set_shader_parameter("carte_prete", true)
 	_carte_a_jour = true
 
 

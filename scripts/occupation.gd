@@ -132,7 +132,7 @@ func suivre(p: Vector3, delta: float) -> void:
 func vider() -> void:
 	_version += 1
 	image = null
-	rivage.vider()                                             # nouvelle origine : distances à refaire
+	rivage.vider(matieres_vagues())                            # nouvelle origine : distances à refaire
 	_incluses.clear()
 	_centre = Vector2(INF, INF)
 	for m in _materiaux():
@@ -201,6 +201,19 @@ func _materiaux() -> Array:
 		var mer := get_parent().get_node_or_null(nom) as MeshInstance3D
 		if mer != null and mer.mesh != null and mer.mesh.surface_get_material(0) != null:
 			liste.append(mer.mesh.surface_get_material(0))     # matière de la mer (dans son maillage)
+	return liste
+
+
+## Matières qui calculent les vagues (vagues.gdshaderinc) : la mer proche, la mer lointaine et les embruns.
+func matieres_vagues() -> Array:
+	var liste := []
+	for nom in ["Ocean", "OceanLointain"]:
+		var mer := get_parent().get_node_or_null(nom) as MeshInstance3D
+		if mer != null and mer.mesh != null and mer.mesh.surface_get_material(0) is ShaderMaterial:
+			liste.append(mer.mesh.surface_get_material(0))
+	var embruns := get_parent().get_node_or_null("Embruns") as GPUParticles3D
+	if embruns != null and embruns.process_material is ShaderMaterial:
+		liste.append(embruns.process_material)
 	return liste
 
 
@@ -913,7 +926,7 @@ func _dessiner() -> void:
 	if version != _version:                                    # téléportation pendant le calcul : périmé
 		_dessin_en_cours = false
 		return
-	rivage.publier(_calcul_rivage)
+	rivage.publier(_calcul_rivage, matieres_vagues())
 	image = img
 	_origine = origine
 	_incluses = incluses

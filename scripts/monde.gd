@@ -125,7 +125,8 @@ func teleporter(lat: float, lon: float, nom: String) -> void:
 	_occupation.vider()                                  # l'ancienne carte des forêts et champs aussi
 	$Ambiance_meteo.rafraichir_saison()                 # climat du nouveau lieu : herbe, neige, feuillages
 	_herbe.oublier_carte()                               # herbe cachée jusqu'au nouveau sol
-	(_ocean.mesh.material as ShaderMaterial).set_shader_parameter("carte_prete", false)   # profondeurs de l'ancien lieu oubliées
+	for mer: ShaderMaterial in _occupation.matieres_vagues():
+		mer.set_shader_parameter("carte_prete", false)   # profondeurs de l'ancien lieu oubliées
 	en_chargement = true                                 # on attend le sol avant de poser le joueur
 	_joueur.set_physics_process(false)                   # immobile en attendant
 	_joueur.velocity = Vector3.ZERO

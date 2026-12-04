@@ -1,8 +1,8 @@
 // Océan : surface animée par des vagues de Gerstner (les vagues « réalistes » où l'eau monte,
 // avance et redescend en formant des crêtes pointues), réglées sur la mer réelle (ambiance.gd) :
 // - A : houle principale, B : deuxième houle (ou houle croisée), C, D, E : mer du vent ;
-// - près des côtes (carte des hauteurs du terrain) : les vagues grandissent un peu puis meurent sur
-//   la plage, et déferlent là où l'eau devient trop peu profonde pour elles (écume des brisants) ;
+// - près des côtes (vagues.gdshaderinc) : réfraction selon les fonds, vagues plus courtes et plus hautes,
+//   rouleaux qui déferlent quand l'eau devient trop peu profonde pour elles (écume des brisants) ;
 // - au large : moutons d'écume sur les crêtes qui se resserrent, selon la force du vent ;
 // - l'écume est une dentelle (filaments qui s'épaississent en nappe trouée quand elle est forte) ;
 // - tempête : traînées d'écume dans le sens du vent, crêtes blanches, et de temps en temps
@@ -11,7 +11,8 @@
 //   (le nœud est posé à la hauteur de la marée par monde.gd).
 shader_type spatial;
 // Mélange transparent, écrit la profondeur, éclairage réaliste (reflets du ciel).
-render_mode blend_mix, depth_draw_always, cull_back, diffuse_burley, specular_schlick_ggx;
+// Les deux faces sont dessinées : on voit le dessous de la lèvre d'un rouleau.
+render_mode blend_mix, depth_draw_always, cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 // Couleur de l'eau profonde (loin du fond).
 uniform vec3 couleur_profonde : source_color = vec3(0.02, 0.10, 0.18);
@@ -25,27 +26,13 @@ uniform vec3 couleur_ecume : source_color = vec3(0.92, 0.96, 0.96);
 uniform float profondeur_transparence = 7.0;
 // Épaisseur d'eau (en mètres) sur laquelle l'écume apparaît au rivage.
 uniform float largeur_ecume = 0.9;
-// Chaque vague : direction où elle va (x, z), raideur (0 à 1), longueur d'onde en mètres (ambiance.gd).
-uniform vec4 vague_a = vec4(1.0, 0.3, 0.13, 63.0);
-uniform vec4 vague_b = vec4(0.55, 1.0, 0.11, 37.3);
-uniform vec4 vague_c = vec4(-0.6, 0.75, 0.09, 23.7);
-uniform vec4 vague_d = vec4(-0.95, 0.15, 0.06, 29.1);
-uniform vec4 vague_e = vec4(0.9, -0.45, 0.07, 17.9);
-// Hauteur significative de toutes les vagues ensemble (m) : profondeur où elles déferlent.
-uniform float hauteur_vagues = 1.0;
 // Moutons d'écume au large (0 = vent faible, 1 = vent fort), réglé par ambiance.gd.
 uniform float ecume_vent = 0.0;
 // Traînées d'écume dans le sens du vent (0 = aucune, 1 = tempête), et direction où va le vent (x, z).
 uniform float trainees = 0.0;
 uniform vec2 direction_vent = vec2(1.0, 0.0);
-// Vague scélérate : direction où elle va (x, z), raideur (0 = aucune), longueur d'onde (m),
-// et centre du groupe de vagues dans le monde (x, z), déplacé par ambiance.gd.
-uniform vec4 scelerate = vec4(1.0, 0.0, 0.0, 200.0);
-uniform vec2 centre_scelerate = vec2(0.0, 0.0);
 // Chemin parcouru par le courant depuis le début (m) : l'écume et les rides dérivent avec lui.
 uniform vec2 derive_courant = vec2(0.0);
-// Taille des « trains de vagues » : zones où la houle est plus forte, d'autres plus calmes.
-uniform float taille_trains = 180.0;
 // Force des petites rides de surface (0 = eau lisse).
 uniform float force_rides = 0.35;
 // Taille des rides : 0,08 = le motif se répète tous les 12,5 m.
@@ -61,18 +48,13 @@ uniform float distance_fondu_vagues = 470.0;
 // Rayon (en mètres) du trou au centre : sert à la mer lointaine, qui ne
 // doit pas se dessiner sous la mer proche. 0 = pas de trou.
 uniform float rayon_trou = 0.0;
-// Carte des hauteurs du sol autour du joueur (la même que l'herbe, fournie par terrain.gd) :
-// sert à connaître la profondeur d'eau sous chaque point de la mer proche.
-uniform sampler2D carte_hauteur : filter_nearest, repeat_disable;
-uniform vec2 origine_carte = vec2(0.0);    // coin nord-ouest de la carte, en mètres (x, z)
-uniform float pas_carte = 4.0;             // mètres entre deux points de la carte
-uniform int cote_carte = 193;              // points par côté de la carte
-uniform bool carte_prete = false;          // faux tant que le terrain n'a pas fourni sa carte
 // Image de profondeur de la scène : sert à savoir quelle épaisseur d'eau on traverse.
 uniform sampler2D texture_profondeur : hint_depth_texture, filter_linear_mipmap;
 
 // Carte d'occupation du sol (rivières et lacs, trait de côte), fournie par scripts/occupation.gd.
 #include "res://shaders/occupation.gdshaderinc"
+// Vagues (large, côtes, rouleaux, vague scélérate), partagées avec les embruns.
+#include "res://shaders/vagues.gdshaderinc"
 
 // Position du point dans le monde, transmise du calcul des sommets au calcul des pixels.
 varying vec3 position_monde;
@@ -88,6 +70,8 @@ varying float pli;
 varying float deferle;
 // Position dans la houle principale : (cosinus, sinus) de sa phase (sinus = 1 sur la crête).
 varying vec2 phase_houle;
+// Rouleau (0 à 1) : la vague va casser, sa crête se replie (eau plus claire et plus mince).
+varying float rouleau;
 // 1 là où la mer a le droit de se montrer (côté mer du trait de côte), 0 côté terre, en fondu.
 varying float permise;
 
@@ -131,50 +115,13 @@ float part_permise(vec2 p) {
 	return meilleur;
 }
 
-// Hauteur du sol (m) en un point, lue dans la carte des hauteurs (bilinéaire), ou -1000 hors de la carte.
-float sol_ici(vec2 p) {
-	if (!carte_prete) {
-		return -1000.0;
-	}
-	vec2 q = (p - origine_carte) / pas_carte;            // position en points de carte
-	if (q.x < 0.0 || q.y < 0.0 || q.x > float(cote_carte - 2) || q.y > float(cote_carte - 2)) {
-		return -1000.0;                                  // hors de la carte : on suppose l'eau profonde
-	}
-	ivec2 i = ivec2(floor(q));
-	vec2 f = fract(q);
-	float a = texelFetch(carte_hauteur, i, 0).r;
-	float b = texelFetch(carte_hauteur, i + ivec2(1, 0), 0).r;
-	float c = texelFetch(carte_hauteur, i + ivec2(0, 1), 0).r;
-	float d = texelFetch(carte_hauteur, i + ivec2(1, 1), 0).r;
-	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-}
-
-// Variation lente de la force d'une vague selon l'endroit et le temps (entre 0,5 et 1,3).
-float train(vec2 p, vec2 dir, float decalage) {
-	vec2 travers = vec2(-dir.y, dir.x);                  // les trains s'étirent en travers de la vague
-	float f = dot(p, normalize(travers + dir * 0.3)) / taille_trains + TIME * 0.04 + decalage;   // phase lente du train
-	return 0.9 + 0.4 * sin(f) * sin(f * 0.61 + decalage * 2.3);                // deux ondes lentes mêlées
-}
-
-// Calcule le déplacement d'un point par une vague de Gerstner, et cumule les deux directions
-// de la pente pour en déduire la normale. « m » affaiblit la vague (loin, eau douce, plage).
-// « q » : part du mouvement en avant (1 = crêtes pointues de Gerstner, moins = vague plus ronde).
-vec3 gerstner(vec4 vague, float m, float q, vec2 p, inout vec3 tangente, inout vec3 binormale) {
-	float k = 2.0 * PI / vague.w;              // nombre d'onde : combien de vagues par mètre
-	float c = sqrt(9.8 / k);                   // vitesse de la vague en eau profonde (physique réelle)
-	vec2 d = normalize(vague.xy);              // direction de la vague, ramenée à une longueur de 1
-	float f = k * (dot(d, p) - c * TIME);      // phase : où en est la vague à cet endroit et à cet instant
-	float s = vague.z * m;                     // raideur de la vague
-	float a = s / k;                           // hauteur (amplitude) déduite de la raideur
-	// Pente le long de l'axe x (dérivée du déplacement).
-	tangente += vec3(-d.x * d.x * q * s * sin(f), d.x * s * cos(f), -d.x * d.y * q * s * sin(f));
-	// Pente le long de l'axe z.
-	binormale += vec3(-d.x * d.y * q * s * sin(f), d.y * s * cos(f), -d.y * d.y * q * s * sin(f));
-	// Déplacement : l'eau avance vers la crête et monte, ce qui pointe les crêtes.
-	return vec3(d.x * q * a * cos(f), a * sin(f), d.y * q * a * cos(f));
-}
-
 void vertex() {
+	// Mer proche : les points de la grille sont resserrés près du joueur (1 m) et espacés au bord (7 m),
+	// pour dessiner les rouleaux de près sans plus de points en tout.
+	if (rayon_trou <= 0.0) {
+		vec2 u = abs(VERTEX.xz);
+		VERTEX.xz = sign(VERTEX.xz) * (0.25 * u + 0.75 * u * u / 500.0);
+	}
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; // position du sommet dans le monde (y = niveau de la marée)
 	vec3 t = vec3(1.0, 0.0, 0.0);                    // pente le long de x, au départ à plat
 	vec3 b = vec3(0.0, 0.0, 1.0);                    // pente le long de z, au départ à plat
@@ -184,29 +131,13 @@ void vertex() {
 	calme = part_eau_douce(p.xz);                    // rivière ou lac ici : pas de vagues
 	att *= 1.0 - calme;                              // la houle disparaît au-dessus de l'eau douce
 	permise = part_permise(p.xz);
-	// Profondeur d'eau sous ce point : les vagues grandissent un peu en arrivant sur le fond
-	// (moins de 12 m), puis meurent sur la plage ; elles déferlent quand l'eau devient trop mince.
-	float profondeur = p.y - sol_ici(p.xz);
-	float fond = smoothstep(0.0, 2.5, profondeur) * (1.0 + 0.35 * (1.0 - smoothstep(3.0, 12.0, profondeur)));
-	float h = max(hauteur_vagues, 0.2);
-	deferle = (1.0 - smoothstep(0.9 * h, 1.8 * h, profondeur)) * smoothstep(0.05, 0.4, profondeur) * (1.0 - calme);
-	float m = att * fond;
-	// Chaque vague est affaiblie (m) et varie d'un endroit à l'autre (train).
-	vec3 dep = gerstner(vague_a, m * train(p.xz, vague_a.xy, 0.0), 1.0, p.xz, t, b);    // houle principale
-	dep += gerstner(vague_b, m * train(p.xz, vague_b.xy, 1.7), 1.0, p.xz, t, b);        // deuxième houle
-	dep += gerstner(vague_c, m * train(p.xz, vague_c.xy, 3.1), 1.0, p.xz, t, b);        // mer du vent
-	dep += gerstner(vague_d, m * train(p.xz, vague_d.xy, 4.4), 1.0, p.xz, t, b);        // vagues de travers
-	dep += gerstner(vague_e, m * train(p.xz, vague_e.xy, 5.9), 1.0, p.xz, t, b);        // clapot
-	// Vague scélérate : un groupe de deux ou trois vagues énormes, limité dans l'espace (forme en cloche,
-	// plus large que long), qui avance avec la houle. Moins pointue (q = 0,5) pour ne pas se retourner.
-	if (scelerate.z > 0.0) {
-		vec2 ds = normalize(scelerate.xy);
-		vec2 r = p.xz - centre_scelerate;                       // position par rapport au centre du groupe
-		float long_ = dot(r, ds) / scelerate.w;                 // en longueurs d'onde, dans le sens de la marche
-		float large = dot(r, vec2(-ds.y, ds.x)) / (3.0 * scelerate.w);   // en travers (trois fois plus large)
-		float enveloppe = exp(-long_ * long_ - large * large);
-		dep += gerstner(scelerate, m * enveloppe, 0.5, p.xz, t, b);
-	}
+	float casse;                                     // déferlement ici
+	vec2 phase;                                      // phase de la houle principale
+	float lip;                                       // rouleau ici
+	vec3 dep = vagues_en(p.xz, p.y, att, t, b, casse, phase, lip);
+	deferle = casse;
+	phase_houle = phase;
+	rouleau = lip;
 	hauteur_vague = dep.y;                           // hauteur au-dessus du niveau moyen (crêtes plus claires)
 	// Au-dessus de l'eau douce, la mer reste au plus au niveau 0, cachée sous la rivière
 	// (à marée haute, c'est la rivière qui monte, eau_douce.gdshader).
@@ -216,10 +147,6 @@ void vertex() {
 	NORMAL = normale_monde;                          // normale utilisée par l'éclairage
 	position_monde = p + dep;                        // position finale, pour le calcul des pixels
 	pli = t.x * b.z - t.z * b.x;                     // surface resserrée (< 1) ou étirée (> 1)
-	// Position dans la houle principale : sert à faire courir l'écume des brisants avec les vagues.
-	float ka = 2.0 * PI / vague_a.w;
-	float fa = ka * (dot(normalize(vague_a.xy), p.xz) - sqrt(9.8 / ka) * TIME);
-	phase_houle = vec2(cos(fa), sin(fa));
 }
 
 void fragment() {
@@ -248,6 +175,9 @@ void fragment() {
 	// Les rides s'effacent au loin pour éviter le scintillement.
 	vec2 g = (r1 + r2) * force_rides * (1.0 - smoothstep(60.0, 400.0, distance_vue)) * (1.0 - 0.7 * calme);  // rides plus douces sur l'eau douce
 	vec3 n = normalize(normale_monde + vec3(g.x, 0.0, g.y));   // normale avec rides, dans le monde
+	if (!FRONT_FACING) {
+		n = -n;                                                // dessous d'une lèvre de rouleau
+	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);      // convertie dans le repère de la caméra
 
 	float prof = texture(texture_profondeur, SCREEN_UV).r;     // profondeur de ce qu'il y a derrière l'eau
@@ -258,6 +188,8 @@ void fragment() {
 	float t = clamp(epaisseur / profondeur_transparence, 0.0, 1.0); // 0 = très peu d'eau, 1 = eau profonde
 	vec3 couleur = mix(couleur_claire, couleur_profonde, t);   // turquoise près du bord, bleu sombre au large
 	couleur = mix(couleur, couleur_crete, smoothstep(0.3, 2.0, hauteur_vague) * t); // crêtes plus claires au large
+	// Rouleau : la lumière traverse la crête mince qui se dresse (vert clair translucide).
+	couleur = mix(couleur, couleur_claire * 1.6, rouleau * smoothstep(0.0, 1.0, hauteur_vague) * 0.6);
 
 	// ---------- Écume ----------
 	// Dentelle : deux couches de cellules (filaments clairs sur leurs bords) qui dérivent avec le courant,

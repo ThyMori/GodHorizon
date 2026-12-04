@@ -1,4 +1,4 @@
-[gd_scene load_steps=44 format=3]
+[gd_scene load_steps=50 format=3]
 
 [ext_resource type="Script" path="res://scripts/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://scripts/terrain.gd" id="2_terrain"]
@@ -21,6 +21,7 @@
 [ext_resource type="Script" path="res://scripts/corps.gd" id="19_personnage"]
 [ext_resource type="Script" path="res://scripts/eclairage.gd" id="20_eclairage"]
 [ext_resource type="Script" path="res://scripts/faune.gd" id="21_faune"]
+[ext_resource type="Shader" path="res://shaders/embruns.gdshader" id="22_embruns"]
 
 [sub_resource type="FastNoiseLite" id="Bruit_nuages"]
 frequency = 0.008
@@ -104,6 +105,32 @@ width = 512
 height = 512
 seamless = true
 noise = SubResource("Bruit_dentelle")
+
+[sub_resource type="ShaderMaterial" id="Embruns_materiau"]
+shader = ExtResource("22_embruns")
+
+[sub_resource type="Gradient" id="Degrade_goutte"]
+colors = PackedColorArray(1, 1, 1, 0.9, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="Texture_goutte"]
+gradient = SubResource("Degrade_goutte")
+width = 64
+height = 64
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="StandardMaterial3D" id="Goutte_materiau"]
+transparency = 1
+cull_mode = 2
+vertex_color_use_as_albedo = true
+albedo_texture = SubResource("Texture_goutte")
+roughness = 0.8
+billboard_mode = 3
+billboard_keep_scale = true
+
+[sub_resource type="QuadMesh" id="Goutte_maillage"]
+material = SubResource("Goutte_materiau")
 
 [sub_resource type="ShaderMaterial" id="Ocean_materiau"]
 render_priority = 0
@@ -257,6 +284,14 @@ script = ExtResource("20_eclairage")
 
 [node name="Faune" type="Node3D" parent="."]
 script = ExtResource("21_faune")
+
+[node name="Embruns" type="GPUParticles3D" parent="."]
+cast_shadow = 0
+amount = 1500
+lifetime = 1.4
+visibility_aabb = AABB(-160, -40, -160, 320, 120, 320)
+process_material = SubResource("Embruns_materiau")
+draw_pass_1 = SubResource("Goutte_maillage")
 
 [node name="Interface" type="CanvasLayer" parent="."]
 script = ExtResource("4_interface")

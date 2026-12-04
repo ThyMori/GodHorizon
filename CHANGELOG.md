@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.42.0] - 2026-12-04
+
+- Vagues des côtes : réfraction, rouleaux, embruns, couleur de l'eau selon la région
+
 ## [0.41.0] - 2026-12-04
 
 - Côtes et tempêtes : plages en pente douce, écume en dentelle, houle grossie (G), vagues scélérates
