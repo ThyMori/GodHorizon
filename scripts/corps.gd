@@ -25,6 +25,11 @@ var _anim: AnimationPlayer                     # lecteur des animations du modè
 var _tete_cachee                               # modificateur qui cache la tête (1re personne)
 var _bras                                      # modificateur qui montre les mains devant soi (1re personne)
 var _pas := 0.0                                # avancement du balancement des mains en marchant
+var _squelette: Skeleton3D                     # squelette du modèle
+var _os_tete := -1                             # numéro de l'os de la tête
+var _peau: Array[ShaderMaterial] = []          # matières de la peau et des habits
+## Distance (m) entre la caméra et la tête du corps, vers l'arrière, en 1re personne.
+const RECUL_TETE := 0.1
 var _actuelle := ""                            # animation en cours
 @onready var _joueur: CharacterBody3D = get_parent()
 @onready var _tete: Node3D = _joueur.get_node("Tete")
@@ -47,6 +52,8 @@ func _ready() -> void:
 				_anim.get_animation(nom).loop_mode = Animation.LOOP_LINEAR   # marche, course… en boucle
 	var squelettes := modele.find_children("*", "Skeleton3D", true, false)
 	if not squelettes.is_empty():
+		_squelette = squelettes[0]
+		_os_tete = _squelette.find_bone("Head")
 		_tete_cachee = CACHER_TETE.new()
 		squelettes[0].add_child(_tete_cachee)          # passe après l'animation, à chaque image
 		_bras = BRAS_VUE.new()
@@ -73,9 +80,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _appliquer_vue() -> void:
 	if _tete_cachee != null:
 		_tete_cachee.cachee = not troisieme
-	# 1re personne : corps un peu en arrière de la caméra (on ne voit pas l'intérieur du cou),
-	# assez près pour que les bras atteignent le bas de l'écran.
-	position.z = 0.0 if troisieme else 0.1
+	for m in _peau:
+		m.set_shader_parameter("cacher_tete", not troisieme)   # restes de la tête effacés en 1re personne
 	if not troisieme:
 		_camera.position = Vector3.ZERO                # caméra dans les yeux
 
@@ -90,6 +96,22 @@ func _process(delta: float) -> void:
 	var assis: bool = _evtol != null and _evtol.pilote
 	position.y = move_toward(position.y, 0.4 if assis else 0.0, delta * 2.0)
 	_regler_bras(delta, assis)
+	_placer_sous_camera(delta)
+
+
+# 1re personne : le corps est déplacé pour que sa tête reste juste derrière la caméra, même quand
+# l'animation penche le buste (course) : sinon on verrait ses épaules et son cou devant soi.
+# 3e personne : le corps reprend sa place normale.
+func _placer_sous_camera(delta: float) -> void:
+	var part := minf(1.0, delta * 20.0)                    # correction rapide mais sans à-coups
+	if troisieme or _squelette == null or _os_tete < 0:
+		position.x = move_toward(position.x, 0.0, part)
+		position.z = move_toward(position.z, 0.0, part)
+		return
+	var tete := _squelette.global_transform * _squelette.get_bone_global_pose(_os_tete).origin
+	var ici := _joueur.to_local(tete)                      # tête dans le repère du joueur (caméra en x = z = 0)
+	position.x -= ici.x * part                             # tête dans l'axe de la caméra
+	position.z += (RECUL_TETE - ici.z) * part              # et un peu derrière elle
 
 
 # Mains devant soi : seulement à pied ou immobile en 1re personne (pas en nageant ni aux commandes,
@@ -184,6 +206,7 @@ func _habiller(mi: MeshInstance3D) -> void:
 			matiere.set_shader_parameter("couleur_pantalon", PANTALON)
 			matiere.set_shader_parameter("couleur_chaussures", CHAUSSURES)
 			mi.set_surface_override_material(s, matiere)
+			_peau.append(matiere)
 		else:
 			var copie := importee.duplicate() as StandardMaterial3D
 			copie.vertex_color_use_as_albedo = false              # la couleur des points ne compte pas

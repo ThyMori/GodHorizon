@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.31.0] - 2026-12-04
+
+- Ctrl pour marcher au pas ; plus de morceaux de tête en courant
+
 ## [0.30.0] - 2026-12-04
 
 - Mains visibles en 1re personne, regard libre avec Alt

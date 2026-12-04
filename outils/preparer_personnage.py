@@ -6,7 +6,8 @@
 # et on l'applique à la pose de repos du corps). Seul le bassin garde son déplacement.
 # On ajoute aussi au corps une couleur par point (COLOR_0) qui dit quelle part du point est
 # couverte par la veste (rouge), le pantalon (vert) ou les chaussures (bleu) : le shader du jeu
-# s'en sert pour dessiner les habits par-dessus la peau.
+# s'en sert pour dessiner les habits par-dessus la peau. L'alpha vaut 1 moins la part de la tête :
+# en 1re personne, le shader efface ce qui est surtout porté par l'os de la tête.
 # Usage : python3 -I outils/preparer_personnage.py Superhero_Male.gltf UAL1_Standard.glb modeles/personnage
 import json      # lecture et écriture du glTF
 import os        # chemins
@@ -114,7 +115,9 @@ def main():
             po = lire_acces(g, b, p["attributes"]["WEIGHTS_0"])
             couleur = np.zeros((len(jo), 4))
             couleur[:, 3] = 1.0
+            tete = os_noms.index("Head")                    # os de la tête
             for k in range(4):                              # quatre os par point
+                couleur[:, 3] -= np.where(jo[:, k] == tete, po[:, k], 0.0)   # part de la tête retirée
                 z = zones[jo[:, k]]
                 for c in range(3):
                     couleur[:, c] += np.where(z == c, po[:, k], 0.0)

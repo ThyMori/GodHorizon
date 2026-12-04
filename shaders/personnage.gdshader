@@ -11,6 +11,7 @@ uniform sampler2D rugosite : hint_roughness_g, filter_linear_mipmap;          //
 uniform vec3 couleur_veste : source_color = vec3(0.24, 0.27, 0.22);           // veste de toile vert olive
 uniform vec3 couleur_pantalon : source_color = vec3(0.17, 0.18, 0.21);        // pantalon sombre
 uniform vec3 couleur_chaussures : source_color = vec3(0.13, 0.11, 0.10);      // chaussures de marche brunes
+uniform bool cacher_tete = false;   // 1re personne : efface la tête (alpha de la couleur des points = 1 - part de la tête)
 
 // Bruit doux (0 à 1) sur une grille, pour les plis et l'usure du tissu.
 float bruit(vec2 p) {
@@ -25,6 +26,9 @@ float bruit(vec2 p) {
 }
 
 void fragment() {
+	if (cacher_tete && COLOR.a < 0.7) {
+		discard;                                                    // tête : la caméra est dedans
+	}
 	vec3 peau_ici = texture(peau, UV).rgb;                          // couleur de la peau à cet endroit
 	// Part de chaque habit, avec un bord net (poignets, ceinture, chevilles).
 	float veste = smoothstep(0.4, 0.6, COLOR.r);
