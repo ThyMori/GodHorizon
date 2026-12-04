@@ -9,6 +9,8 @@ extends RefCounted
 const SOL := ["herbe", "foret", "terre", "sable", "roche", "bitume", "gravier", "trottoir"]
 ## Couches des bâtiments, dans l'ordre attendu par batiment.gdshader.
 const BATI := ["crepi", "tuiles_canal", "tuiles_plates", "ardoise"]
+## Couches du voilier, dans l'ordre attendu par voilier.gdshader (acier peint, pont en teck, bois verni).
+const BATEAU := ["coque", "pont", "bois"]
 
 
 ## Lit et prépare toutes les images (à appeler dans un fil à part : environ 2 secondes).
@@ -17,6 +19,8 @@ static func preparer() -> Dictionary:
 		"sol": _images(SOL, "sol_", "", 1024),
 		"sol_normales": _images(SOL, "sol_", "_normale", 512),
 		"bati": _images(BATI, "bati_", "", 1024),
+		"bateau": _images(BATEAU, "bateau_", "", 1024),
+		"bateau_normales": _images(BATEAU, "bateau_", "_normale", 512),
 		"ecorce_feuillu": _image("ecorce_feuillu", 512),
 		"ecorce_feuillu_normale": _image("ecorce_feuillu_normale", 512),
 		"ecorce_sapin": _image("ecorce_sapin", 512),

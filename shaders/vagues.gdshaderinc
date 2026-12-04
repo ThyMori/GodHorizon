@@ -15,6 +15,9 @@ uniform vec4 vague_b = vec4(0.55, 1.0, 0.11, 37.3);
 uniform vec4 vague_c = vec4(-0.6, 0.75, 0.09, 23.7);
 uniform vec4 vague_d = vec4(-0.95, 0.15, 0.06, 29.1);
 uniform vec4 vague_e = vec4(0.9, -0.45, 0.07, 17.9);
+// Horloge des vagues (s), avancée par ambiance.gd : la même que celle du voilier (houle.gd), qui monte
+// et descend ainsi avec les vagues qu'on voit (le TIME de Godot n'est pas lisible depuis les scripts).
+uniform float temps_vagues = 0.0;
 // Hauteur significative de toutes les vagues ensemble (m) : sert quand la côte est inconnue.
 uniform float hauteur_vagues = 1.0;
 // Taille des « trains de vagues » : zones où la houle est plus forte, d'autres plus calmes.
@@ -77,7 +80,7 @@ vec2 cote_ici(vec2 p) {
 // Variation lente de la force d'une vague selon l'endroit et le temps (entre 0,5 et 1,3).
 float train(vec2 p, vec2 dir, float decalage) {
 	vec2 travers = vec2(-dir.y, dir.x);                  // les trains s'étirent en travers de la vague
-	float f = dot(p, normalize(travers + dir * 0.3)) / taille_trains + TIME * 0.04 + decalage;   // phase lente du train
+	float f = dot(p, normalize(travers + dir * 0.3)) / taille_trains + temps_vagues * 0.04 + decalage;   // phase lente du train
 	return 0.9 + 0.4 * sin(f) * sin(f * 0.61 + decalage * 2.3);                // deux ondes lentes mêlées
 }
 
@@ -95,7 +98,7 @@ vec3 gerstner(vec4 vague, float m, float q, vec2 p, inout vec3 tangente, inout v
 	float k = 2.0 * PI / vague.w;              // nombre d'onde : combien de vagues par mètre
 	float c = sqrt(9.8 / k);                   // vitesse de la vague en eau profonde (physique réelle)
 	vec2 d = normalize(vague.xy);              // direction de la vague, ramenée à une longueur de 1
-	float f = k * (dot(d, p) - c * TIME);      // phase : où en est la vague à cet endroit et à cet instant
+	float f = k * (dot(d, p) - c * temps_vagues);      // phase : où en est la vague à cet endroit et à cet instant
 	return onde(d, k, vague.z * m / k, q, f, tangente, binormale);
 }
 
@@ -118,7 +121,7 @@ vec3 vague_rive(vec4 vague, float m, float h, float e, vec2 n, float decalage, i
 	a = min(a, 0.42 * hh + 0.02);              // après le déferlement : la vague ne dépasse plus ~0,8 × la profondeur
 	// Phase : les crêtes suivent les lignes de même distance au rivage et avancent vers lui.
 	// 2 × e × k = chemin parcouru en nombre d'ondes sur une pente régulière (k grandit vers la plage).
-	f = -2.0 * e * k - om * TIME + decalage;
+	f = -2.0 * e * k - om * temps_vagues + decalage;
 	// Rouleau : quand la vague va déferler, la crête se replie (q > 1) et se jette en avant.
 	float casse = smoothstep(0.5, 0.85, rapport);
 	vec3 dep = onde(n, k, a, 1.0 + 0.7 * casse, f, tangente, binormale);
@@ -174,7 +177,7 @@ vec3 vagues_en(vec2 p, float niveau, float att, inout vec3 t, inout vec3 b,
 	rouleau = smoothstep(0.5, 0.85, ra) * (1.0 - smoothstep(0.85, 1.4, ra)) * wa * att;   // juste avant de casser
 	// Phase de la houle principale (pour l'écume des brisants) : celle du large, ou celle de la côte.
 	float k0 = 2.0 * PI / vague_a.w;
-	float fl = k0 * (dot(normalize(vague_a.xy), p) - sqrt(9.8 / k0) * TIME);
+	float fl = k0 * (dot(normalize(vague_a.xy), p) - sqrt(9.8 / k0) * temps_vagues);
 	phase = normalize(mix(vec2(cos(fl), sin(fl)), vec2(cos(fa), sin(fa)), wa) + vec2(0.0001));
 	return dep;
 }

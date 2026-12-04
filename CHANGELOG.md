@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.43.0] - 2026-12-04
+
+- Voilier habitable, étape 1 : ketch de 13 m au mouillage devant Ploumanac'h, marche à bord, s'accroupir (Ctrl)
+
 ## [0.42.3] - 2026-12-04
 
 - Mer de retour devant Ploumanac'h : le fond de prairie de la carte du sol ne passe plus par-dessus la mer

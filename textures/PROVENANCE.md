@@ -21,3 +21,6 @@ Elles sont transformées par `outils/preparer_textures.py` : pour le sol et les 
 | bati_ardoise | roof_slates_02 |
 | ecorce_feuillu | bark_brown_02 |
 | ecorce_sapin | pine_bark |
+| bateau_coque | rusty_painted_metal |
+| bateau_pont | wood_floor_deck |
+| bateau_bois | teak_veneer |

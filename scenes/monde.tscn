@@ -1,4 +1,4 @@
-[gd_scene load_steps=50 format=3]
+[gd_scene load_steps=51 format=3]
 
 [ext_resource type="Script" path="res://scripts/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://scripts/terrain.gd" id="2_terrain"]
@@ -22,6 +22,7 @@
 [ext_resource type="Script" path="res://scripts/eclairage.gd" id="20_eclairage"]
 [ext_resource type="Script" path="res://scripts/faune.gd" id="21_faune"]
 [ext_resource type="Shader" path="res://shaders/embruns.gdshader" id="22_embruns"]
+[ext_resource type="Script" path="res://scripts/voilier.gd" id="23_voilier"]
 
 [sub_resource type="FastNoiseLite" id="Bruit_nuages"]
 frequency = 0.008
@@ -196,7 +197,7 @@ shader = ExtResource("9_herbe")
 shader_parameter/grain = SubResource("Grain")
 
 [sub_resource type="CapsuleShape3D" id="Corps"]
-radius = 0.35
+radius = 0.3
 height = 1.8
 
 [node name="Monde" type="Node3D"]
@@ -275,6 +276,9 @@ script = ExtResource("19_personnage")
 
 [node name="Evtol" type="CharacterBody3D" parent="."]
 script = ExtResource("18_evtol")
+
+[node name="Voilier" type="AnimatableBody3D" parent="."]
+script = ExtResource("23_voilier")
 
 [node name="Ambiance_meteo" type="Node" parent="."]
 script = ExtResource("13_ambiance")

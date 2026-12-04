@@ -18,6 +18,8 @@ SOL = {"herbe": "sparse_grass", "foret": "forest_floor", "terre": "farm_soil", "
 BATI = {"crepi": "white_plaster_rough_01", "tuiles_canal": "clay_roof_tiles", "tuiles_plates": "roof_tiles_14",
         "ardoise": "roof_slates_02"}
 ECORCE = {"ecorce_feuillu": "bark_brown_02", "ecorce_sapin": "pine_bark"}
+# Voilier (voilier.gd) : acier peint et rouillé de la coque, pont en lattes de teck, bois verni.
+BATEAU = {"coque": "rusty_painted_metal", "pont": "wood_floor_deck", "bois": "teak_veneer"}
 
 def flou_raccord(a, rayon):
     # Flou d'une image qui se répète : on la pose en 3 × 3 pour que les bords se raccordent.
@@ -45,4 +47,8 @@ for nom, photo in BATI.items():
 for nom, photo in ECORCE.items():
     Image.open(os.path.join(source, photo + "_diff.jpg")).convert("RGB").resize((512, 512), Image.LANCZOS).save(os.path.join(sortie, nom + ".jpg"), quality=88)
     normale(photo, 512).save(os.path.join(sortie, nom + "_normale.jpg"), quality=90)
+for nom, photo in BATEAU.items():
+    part = 0.4 if nom == "coque" else 0.0                      # coulures de rouille teintées ; bois : clarté seule
+    detail(photo, part).save(os.path.join(sortie, "bateau_" + nom + ".jpg"), quality=88)       # détail seul
+    normale(photo, 512).save(os.path.join(sortie, "bateau_" + nom + "_normale.jpg"), quality=90)
 print("textures prêtes")

@@ -84,3 +84,26 @@ func triangle(a: Vector3, b: Vector3, c: Vector3, n: Vector3, couleur: Color) ->
 		_st.set_normal(nm)
 		_st.add_vertex(p)
 	_vide = false
+
+
+## Triangle aux normales lissées (une normale par sommet), placé par t ; l'ordre des sommets est
+## corrigé d'après la normale moyenne. Sert aux surfaces courbes (coque du voilier).
+func triangle_lisse(a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vector3, couleur: Color) -> void:
+	var pa := t * a
+	var pb := t * b
+	var pc := t * c
+	var ma := (t.basis * na).normalized()                   # normales dans le monde
+	var mb := (t.basis * nb).normalized()
+	var mc := (t.basis * nc).normalized()
+	if (pb - pa).cross(pc - pa).dot(ma + mb + mc) > 0.0:    # mauvais sens : on échange b et c
+		var e := pb
+		pb = pc
+		pc = e
+		var m := mb
+		mb = mc
+		mc = m
+	for i in 3:
+		_st.set_color(couleur)
+		_st.set_normal([ma, mb, mc][i])
+		_st.add_vertex([pa, pb, pc][i])
+	_vide = false

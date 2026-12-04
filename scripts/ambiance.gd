@@ -38,6 +38,8 @@ var _decalage_nuages := Vector2.ZERO
 var _vagues := []           # les 5 vagues appliquées : Vector4(direction x, direction z, raideur, longueur), adoucies
 ## Courant de surface réel (m/s) : x vers l'est, y vers le sud (z). Lu par le joueur qui nage.
 var courant := Vector2.ZERO
+## Horloge des vagues (s) : envoyée aux shaders de la mer, lue par le voilier (houle.gd).
+var temps_vagues := 0.0
 var _derive := Vector2.ZERO  # chemin parcouru par le courant (m) : l'écume dérive avec lui
 var _maree_posee := INF      # dernier niveau de marée envoyé au terrain
 var _attente_scelerate := 45.0  # secondes avant la prochaine vague scélérate possible (grosse mer)
@@ -278,7 +280,14 @@ func _saisons() -> void:
 # A = houle principale, B = deuxième houle (ou une houle croisée tirée de la principale),
 # C, D, E = mer du vent (une vague dans le vent, deux de travers, plus courtes).
 # Longueur d'onde en eau profonde = g × période² / 2π ≈ 1,56 × période². Raideur = 2π × amplitude / longueur.
+## Les 5 vagues appliquées en ce moment (Vector4 : direction x, direction z, raideur, longueur d'onde).
+func vagues() -> Array:
+	return _vagues
+
+
 func _regler_mer(delta: float, douceur: float, force: float) -> void:
+	# Horloge des vagues, repartie de zéro chaque heure comme le TIME de Godot (précision des calculs).
+	temps_vagues = fmod(temps_vagues + delta, 3600.0)
 	var cibles: Array[Vector4] = []
 	# Touche G (essai) : houle grossie ; une mer plus grosse a aussi des vagues plus longues.
 	var g: float = _meteo.facteur_houle
@@ -338,6 +347,7 @@ func _regler_mer(delta: float, douceur: float, force: float) -> void:
 		for i in 5:
 			m.set_shader_parameter(noms[i], _vagues[i])
 		m.set_shader_parameter("hauteur_vagues", hs)
+		m.set_shader_parameter("temps_vagues", temps_vagues)
 	for m: ShaderMaterial in [_ocean, _ocean_loin]:
 		m.set_shader_parameter("couleur_profonde", _eau_profonde)
 		m.set_shader_parameter("couleur_claire", _eau_claire)

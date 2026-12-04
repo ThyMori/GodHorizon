@@ -2,7 +2,7 @@
 # météo du moment, version et images par seconde (en bas à gauche).
 extends CanvasLayer
 
-const AIDE := "Z Q S D : marcher · Maj : sprint · Espace : sauter · F : vue 1re / 3e personne · L : lampe torche\nSouris ou flèches : regarder · Alt maintenu : regarder autour · F11 : plein écran · Échap : libérer la souris\nH : avancer d'une heure (test) · Maj + H : reculer d'une heure · M : carte (téléportation) · T : météo de test · G : grossir la houle · F3 : mesures\nE : monter dans l'eVTOL ou en descendre · en vol : Z Q S D pencher, Espace monter, C descendre, souris tourner"
+const AIDE := "Z Q S D : marcher · Maj : sprint · Espace : sauter · Ctrl : s'accroupir · O : vue 1re / 3e personne · L : lampe torche · B : retour à bord du voilier\nSouris ou flèches : regarder · Alt maintenu : regarder autour · F11 : plein écran · Échap : libérer la souris\nH : avancer d'une heure (test) · Maj + H : reculer d'une heure · M : carte (téléportation) · T : météo de test · G : grossir la houle · F3 : mesures\nE : monter dans l'eVTOL ou en descendre · en vol : Z Q S D pencher, Espace monter, C descendre, souris tourner"
 const ASTRO := preload("res://scripts/astro.gd")   # noms des directions
 const BOUSSOLE := preload("res://scripts/boussole.gd")  # bandeau de boussole
 const ESSAIS := preload("res://scripts/essais_rendu.gd")   # touches 1 à 9 : couper les effets

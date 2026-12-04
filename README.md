@@ -22,9 +22,11 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | Z Q S D | marcher (par position : W A S D sur un clavier anglais) |
 | Maj | courir |
 | Espace | sauter (dans l'eau : se hisser) |
+| Ctrl (maintenu) | s'accroupir (on reste accroupi tant qu'un plafond bas empêche de se relever) |
 | Souris ou flèches | regarder |
 | F11 | plein écran ou fenêtre |
-| F | vue à la 1re ou à la 3e personne |
+| O | vue à la 1re ou à la 3e personne (F est gardée pour agir sur les objets) |
+| B | retour à bord du voilier |
 | V | couper ou remettre le son |
 | Échap | libérer la souris (un clic la reprend) |
 | H / Maj + H | avancer / reculer d'une heure (outil de test) |
@@ -69,6 +71,11 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `scripts/geolocalisation.gd` | position réelle approximative (adresse IP) |
 | `outils/preparer_communes.py` | fabrication de `donnees/communes.txt` |
 | `scripts/bump-version.mjs` | incrémente la version (project.godot + CHANGELOG) |
+| `scripts/plan_voilier.gd` | plan de formes du voilier : coque, quille, emplacements (logique pure) |
+| `scripts/fabrique_voilier.gd` | maillage du voilier : coque, pont, rouf, cockpit, mâts, gréement, filières |
+| `scripts/voilier.gd` | voilier au mouillage : évitage au vent, houle, collisions, joueur à bord |
+| `scripts/houle.gd` | hauteur de la houle du large calculée par le processeur (logique pure) |
+| `shaders/voilier.gdshader` | matières du voilier (acier peint, teck, bois verni, inox, verre) |
 
 ## Fonctions
 
@@ -331,6 +338,13 @@ Près des côtes, le relief des tuiles passe parfois sous le niveau de la mer c�
 - Rouleaux : juste avant de casser, la crête se creuse et se jette en avant. La mer est plus finement découpée près du joueur pour les dessiner.
 - Embruns : gouttes projetées par les vagues qui déferlent, et arrachées aux crêtes par vent fort, emportées par le vent.
 - Couleur et transparence de l'eau selon la région et la température de l'eau (Bretagne bleu-vert, Méditerranée bleu limpide, mers chaudes turquoise, mer du Nord trouble), troublée par la tempête.
+
+### 0.43.0 : voilier habitable, étape 1 (extérieur)
+- Ketch de 13 m en acier, à la façon de Joshua (coque pointue aux deux bouts, quille longue, beaupré), avec des idées prises aux croiseurs récents : rouf bas à hublots ronds, timonerie vitrée, cockpit à bancs de teck et puits, barre franche, filières, grand mât de 15 m et artimon de 10,5 m, voiles ferlées sous taud, génois et trinquette enroulés. Modèle original, entièrement fabriqué par script.
+- Textures photo : acier peint avec coulures de rouille, pont en lattes de teck grisé, bois verni ; antifouling et bande de flottaison selon la hauteur.
+- Au mouillage devant la plage de Saint-Guirec (Ploumanac'h), par environ 17 m de fond : le bateau évite face au vent réel au bout de 30 m de chaîne, avec une lente embardée, et suit la houle réelle (monte, descend, tangue et roule avec les vagues qu'on voit).
+- On part à bord à chaque lancement (essai). On marche partout sur le pont, on monte sur les bancs et le pont sans sauter (marches de 45 cm au plus), les filières retiennent. Touche B : retour à bord.
+- Ctrl maintenu : s'accroupir. La vue 3e personne passe de F à O.
 
 ## Sources des données et des modèles
 - Personnage : Quaternius, Universal Base Characters et Universal Animation Library (CC0), voir `modeles/personnage/PROVENANCE.md`.

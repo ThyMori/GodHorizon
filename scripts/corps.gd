@@ -1,7 +1,8 @@
 # Corps du joueur : humain texturé (Quaternius, CC0, modeles/personnage/) habillé par ce script,
 # animé selon ce que fait le joueur (immobile, marche, course, saut, nage, assis dans l'eVTOL).
 # Vue à la 1re personne : on voit son corps, ses bras et ses jambes en baissant les yeux (tête cachée).
-# Touche F : vue à la 3e personne, caméra derrière l'épaule, qui ne traverse pas les murs.
+# Touche O : vue à la 3e personne, caméra derrière l'épaule, qui ne traverse pas les murs.
+# (F est gardée pour agir sur les objets : ouvrir, prendre…)
 extends Node3D
 
 const MODELE := "res://modeles/personnage/personnage.gltf"
@@ -17,6 +18,7 @@ const CHAUSSURES := Color(0.13, 0.11, 0.10)    # chaussures de marche brunes
 const VITESSE_MARCHE := 1.5
 const VITESSE_JOGGING := 3.3
 const VITESSE_SPRINT := 6.5
+const VITESSE_ACCROUPI := 1.0
 
 ## Vrai : vue à la 3e personne.
 var troisieme := false
@@ -63,7 +65,7 @@ func _ready() -> void:
 	for mi in modele.find_children("*", "MeshInstance3D", true, false):
 		_habiller(mi as MeshInstance3D)                    # peau texturée, habits peints
 	var touche := InputEventKey.new()
-	touche.physical_keycode = KEY_F                    # F (même place sur AZERTY et QWERTY)
+	touche.physical_keycode = KEY_O                    # O (même place sur AZERTY et QWERTY)
 	if not InputMap.has_action("vue"):
 		InputMap.add_action("vue")
 		InputMap.action_add_event("vue", touche)
@@ -139,6 +141,9 @@ func _choisir_animation() -> void:
 		nom = "Swim_Fwd_Loop" if v > 0.3 else "Swim_Idle_Loop"
 	elif not _joueur.is_on_floor() and absf(_joueur.velocity.y) > 1.0:
 		nom = "Jump_Loop"                              # en l'air
+	elif _joueur.accroupi:
+		nom = "Crouch_Fwd_Loop" if v > 0.2 else "Crouch_Idle_Loop"   # accroupi (Ctrl)
+		cadence = maxf(v, 0.5) / VITESSE_ACCROUPI
 	elif v > 0.3:
 		if v < 2.2:
 			nom = "Walk_Loop"

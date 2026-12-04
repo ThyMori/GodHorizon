@@ -5,6 +5,11 @@ extends Node3D
 
 const TERRAIN_REEL := preload("res://scripts/terrain_reel.gd")   # origine du monde (latitude, longitude)
 const TEXTURES := preload("res://scripts/textures.gd")           # photos de détail (sol, maisons, écorces)
+const VOILIER := preload("res://scripts/voilier.gd")             # place de l'ancre du voilier
+
+## Essai du voilier (choix de Thierry) : à chaque lancement, on part à bord, mouillé devant Ploumanac'h.
+const DEPART_A_BORD := true
+const NOM_VOILIER := "Ploumanac'h (voilier)"
 
 @onready var _ocean: MeshInstance3D = $Ocean          # surface de la mer, autour du joueur
 @onready var _ocean_lointain: MeshInstance3D = $OceanLointain  # mer plate jusqu'à l'horizon (20 km)
@@ -25,11 +30,17 @@ var nom_lieu := "Lannion"
 const SAUVEGARDE := "user://sauvegarde.cfg"            # dernière position du joueur
 var _regard_garde := 0.0                               # direction du regard retrouvée au lancement
 var _attente_sauvegarde := 10.0                        # secondes avant la prochaine sauvegarde
+var _a_bord := false                                   # vrai : poser le joueur sur le voilier à l'arrivée
 
 
 # Avant tout le reste (les enfants démarrent après) : on reprend le dernier endroit visité,
 # pour que le terrain, la météo et le soleil partent directement de là.
 func _enter_tree() -> void:
+	if DEPART_A_BORD:                                    # essai du voilier : départ à bord, devant Ploumanac'h
+		TERRAIN_REEL.origine = VOILIER.ANCRE
+		nom_lieu = NOM_VOILIER
+		_a_bord = true
+		return
 	var f := ConfigFile.new()
 	if f.load(SAUVEGARDE) != OK:
 		return                                           # premier lancement : départ à Lannion
@@ -86,6 +97,7 @@ func _poser_textures(images: Dictionary) -> void:
 			m.set_shader_parameter("normales_sol", normales)
 			m.set_shader_parameter("textures_pretes", true)
 	_terrain.regler_textures_bati(TEXTURES.tableau(images["bati"]))
+	$Voilier.regler_textures(TEXTURES.tableau(images["bateau"]), TEXTURES.tableau(images["bateau_normales"]))   # coque, pont, bois
 	_arbres.regler_ecorces(TEXTURES.simple(images["ecorce_feuillu"]), TEXTURES.simple(images["ecorce_feuillu_normale"]),
 		TEXTURES.simple(images["ecorce_sapin"]), TEXTURES.simple(images["ecorce_sapin_normale"]))
 
@@ -93,12 +105,20 @@ func _poser_textures(images: Dictionary) -> void:
 ## Pose le joueur à l'origine (x = 0, z = 0), ou sur la terre la plus proche si c'est la mer.
 ## Regard vers le nord.
 func placer_joueur() -> void:
+	$Evtol.poser_pres_du_joueur()                        # l'eVTOL attend à quelques mètres
+	if _a_bord and $Voilier.actif:                       # départ sur le voilier, dans le cockpit, face à l'avant
+		_a_bord = false
+		_joueur.global_position = $Voilier.place_a_bord()
+		_joueur.velocity = Vector3.ZERO
+		_joueur.rotation.y = $Voilier.cap()
+		_regard_garde = 0.0
+		return
+	_a_bord = false
 	var p := _point_a_terre()                            # point de départ (x, z)
 	_joueur.global_position = Vector3(p.x, _terrain.hauteur(p.x, p.y) + 1.0, p.y)
 	_joueur.velocity = Vector3.ZERO                      # aucune vitesse résiduelle
 	_joueur.rotation.y = _regard_garde                   # regarde vers le nord (-z), ou comme à la dernière partie
 	_regard_garde = 0.0                                  # après une téléportation : vers le nord
-	$Evtol.poser_pres_du_joueur()                        # l'eVTOL attend à quelques mètres
 
 
 # Cherche, en cercles de plus en plus grands autour de l'origine, un point au-dessus de la mer.
@@ -164,7 +184,23 @@ func _process(delta: float) -> void:
 		_joueur.global_position.y = _terrain.hauteur(p.x, p.z) + 1.0    # remis dessus
 
 
+## Retour à bord du voilier (touche B) : directement s'il est près, sinon par téléportation.
+func retour_a_bord() -> void:
+	if en_chargement:
+		return
+	$Evtol.abandonner()                                  # on quitte l'eVTOL si on y était
+	if $Voilier.actif:
+		_a_bord = true
+		placer_joueur()
+		_joueur.set_physics_process(not get_node("Interface").carte_ouverte())   # libre de marcher (même sorti de l'eVTOL)
+	else:
+		teleporter(VOILIER.ANCRE.x, VOILIER.ANCRE.y, NOM_VOILIER)
+		_a_bord = true                                   # posé à bord quand le sol sera prêt
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_B:
+		retour_a_bord()
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F11:
 		var fenetre := DisplayServer.window_get_mode()       # mode actuel de la fenêtre
 		if fenetre == DisplayServer.WINDOW_MODE_FULLSCREEN:  # déjà en plein écran
