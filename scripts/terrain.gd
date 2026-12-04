@@ -212,8 +212,21 @@ func _construire(k: Vector2i, n: int) -> void:
 	var eau_connue: bool = _occupation.zone_prete(x0 - 16.0, z0 - 16.0, x0 + TAILLE + 16.0, z0 + TAILLE + 16.0)
 	var brut := h.duplicate()                              # altitudes avant creusement
 	var etat_eau := PackedByteArray()                      # 0 = sec, 1 = berge, 2 = eau
+	var flux := PackedVector2Array()                       # sens du courant d'après OpenStreetMap
 	if eau_connue:
-		etat_eau = _etat_eau(x0, z0, pas, m)
+		var lu: Array = _lire_sols(x0, z0, pas, m)
+		etat_eau = lu[0]
+		var chaussee: PackedByteArray = lu[1]
+		flux = lu[2]
+		for j in range(1, m - 1):
+			for i in range(1, m - 1):
+				var idx := j * m + i
+				if chaussee[idx] == 1:                     # route ou chemin : chaussée aplanie (moyenne des voisins)
+					var somme := 0.0
+					for dj in [-1, 0, 1]:
+						for di in [-1, 0, 1]:
+							somme += brut[idx + dj * m + di]
+					h[idx] = somme / 9.0 - 0.05
 		for idx in m * m:
 			if etat_eau[idx] == 2:
 				h[idx] -= PROFONDEUR_LIT
@@ -246,7 +259,7 @@ func _construire(k: Vector2i, n: int) -> void:
 		corps.add_child(forme)
 		noeud.add_child(corps)
 	if eau_connue:
-		var eau := _surface_eau(x0, z0, pas, n, m, brut, h, etat_eau)
+		var eau := _surface_eau(x0, z0, pas, n, m, brut, etat_eau, flux)
 		if eau != null:
 			var surface := MeshInstance3D.new()
 			surface.mesh = eau
@@ -265,69 +278,96 @@ func _construire(k: Vector2i, n: int) -> void:
 	_morceaux[k] = {"noeud": noeud, "res": n, "hauteurs": interieur, "eau": eau_connue}
 
 
-# Pour chaque point de la grille (jupe comprise) : 2 = dans l'eau, 1 = berge (eau à quelques mètres), 0 = sec.
-func _etat_eau(x0: float, z0: float, pas: float, m: int) -> PackedByteArray:
+# Lit le sol réel à chaque point de la grille (jupe comprise). Renvoie :
+# [0] eau : 2 = dans l'eau, 1 = berge (eau à quelques mètres), 0 = sec ;
+# [1] chaussée : 1 = route ou chemin ;
+# [2] sens du courant (x, z) d'après le sens de tracé des rivières dans OpenStreetMap, ou (0, 0).
+func _lire_sols(x0: float, z0: float, pas: float, m: int) -> Array:
 	var etat := PackedByteArray()
 	etat.resize(m * m)
+	var chaussee := PackedByteArray()
+	chaussee.resize(m * m)
+	var flux := PackedVector2Array()
+	flux.resize(m * m)
 	var d := maxf(pas * 0.5, 3.0)                          # distance où l'on cherche l'eau autour du point
 	for j in m:
 		for i in m:
+			var idx := j * m + i
 			var x := x0 + (i - 1) * pas
 			var z := z0 + (j - 1) * pas
-			if _occupation.classe(x, z) == OCC.EAU:
-				etat[j * m + i] = 2
+			var cl: int = _occupation.classe(x, z)
+			if cl == OCC.ROUTE or cl == OCC.CHEMIN:
+				chaussee[idx] = 1
+			if cl == OCC.EAU:
+				etat[idx] = 2
 			elif _occupation.classe(x + d, z) == OCC.EAU or _occupation.classe(x - d, z) == OCC.EAU \
 					or _occupation.classe(x, z + d) == OCC.EAU or _occupation.classe(x, z - d) == OCC.EAU:
-				etat[j * m + i] = 1
-	return etat
+				etat[idx] = 1
+			if etat[idx] != 0:                             # près de l'eau : sens du courant, cherché autour
+				var f: Vector2 = _occupation.flux(x, z)
+				for e in [Vector2(d, 0), Vector2(-d, 0), Vector2(0, d), Vector2(0, -d), Vector2(2 * d, 0), Vector2(-2 * d, 0), Vector2(0, 2 * d), Vector2(0, -2 * d)]:
+					f += _occupation.flux(x + e.x, z + e.y)
+				flux[idx] = f.normalized() if f.length() > 0.2 else Vector2.ZERO
+	return [etat, chaussee, flux]
 
 
-# Surface d'eau d'un morceau : plate au niveau le plus bas du relief d'origine autour de chaque point,
-# 30 cm sous ce niveau ; sur les berges elle rejoint le sol pour ne pas laisser de vide. null s'il n'y a pas d'eau.
+# Surface d'eau d'un morceau. Chaque point dans l'eau prend le niveau le plus bas du relief d'origine
+# dans un carré de 5 × 5 points autour (30 cm dessous) : l'eau est plate par paliers doux et descend
+# avec la vallée. Les cases qui touchent l'eau sont toutes couvertes, leurs coins secs prenant le niveau
+# de l'eau voisine : le sol plus haut recouvre l'eau et dessine seul le rivage (plus de plaques inclinées).
+# Près de la mer (niveau sous 0,5 m) : rien, la mer s'en charge. null s'il n'y a pas d'eau.
 func _surface_eau(x0: float, z0: float, pas: float, n: int, m: int, brut: PackedFloat32Array,
-		h: PackedFloat32Array, etat: PackedByteArray) -> ArrayMesh:
+		etat: PackedByteArray, flux: PackedVector2Array) -> ArrayMesh:
 	var niveaux := PackedFloat32Array()
 	niveaux.resize(m * m)
-	for j in range(1, m - 1):                              # 1. points dans l'eau
-		for i in range(1, m - 1):
+	niveaux.fill(INF)                                      # INF = pas de niveau
+	for j in m:                                            # 1. points dans l'eau (jupe comprise)
+		for i in m:
 			var idx := j * m + i
 			if etat[idx] != 2:
 				continue
 			var mini := brut[idx]
-			for dj in [-1, 0, 1]:                          # le plus bas des voisins dans l'eau
-				for di in [-1, 0, 1]:
-					var voisin: int = idx + dj * m + di
-					if etat[voisin] == 2:
-						mini = minf(mini, brut[voisin])
+			for dj in range(-2, 3):                        # le plus bas des points d'eau voisins (5 × 5)
+				for di in range(-2, 3):
+					var jj := clampi(j + dj, 0, m - 1)
+					var ii := clampi(i + di, 0, m - 1)
+					if etat[jj * m + ii] == 2:
+						mini = minf(mini, brut[jj * m + ii])
 			niveaux[idx] = mini - 0.3
-	for j in range(1, m - 1):                              # 2. berges : niveau de l'eau voisine, sans dépasser le sol
+	var niveaux_tous := niveaux.duplicate()                # 2. points secs ou berges qui touchent l'eau
+	var sens := flux.duplicate()
+	for j in range(1, m - 1):
 		for i in range(1, m - 1):
 			var idx := j * m + i
-			if etat[idx] != 1:
+			if etat[idx] == 2:
 				continue
-			var niveau := INF
 			for dj in [-1, 0, 1]:
 				for di in [-1, 0, 1]:
 					var voisin: int = idx + dj * m + di
-					if etat[voisin] == 2 and niveaux[voisin] != 0.0:
-						niveau = minf(niveau, niveaux[voisin])
-			niveaux[idx] = minf(h[idx], niveau)            # sous le sol de la berge : le rivage se dessine seul
+					if niveaux[voisin] < niveaux_tous[idx]:
+						niveaux_tous[idx] = niveaux[voisin]    # niveau de l'eau voisine la plus basse
+						sens[idx] = flux[voisin]
 	var sommets := PackedVector3Array()
-	for v in n - 1:                                        # 3. cases dont les 4 coins sont mouillés
+	var couleurs := PackedColorArray()                     # sens du courant, rangé dans la couleur des sommets
+	for v in n - 1:                                        # 3. cases qui touchent l'eau
 		for u in n - 1:
 			var a := (v + 1) * m + u + 1
 			var b := a + 1
 			var c := a + m
 			var d := c + 1
-			if etat[a] == 0 or etat[b] == 0 or etat[c] == 0 or etat[d] == 0:
+			if etat[a] != 2 and etat[b] != 2 and etat[c] != 2 and etat[d] != 2:
+				continue                                   # pas d'eau dans cette case
+			if niveaux_tous[a] == INF or niveaux_tous[b] == INF or niveaux_tous[c] == INF or niveaux_tous[d] == INF:
 				continue
-			if maxi(maxi(etat[a], etat[b]), maxi(etat[c], etat[d])) < 2:
-				continue                                   # que des berges : pas d'eau ici
-			var pa := Vector3(x0 + u * pas, niveaux[a], z0 + v * pas)
-			var pb := Vector3(x0 + (u + 1) * pas, niveaux[b], z0 + v * pas)
-			var pc := Vector3(x0 + u * pas, niveaux[c], z0 + (v + 1) * pas)
-			var pd := Vector3(x0 + (u + 1) * pas, niveaux[d], z0 + (v + 1) * pas)
-			sommets.append_array(PackedVector3Array([pa, pb, pc, pb, pd, pc]))  # même sens de rotation que le sol
+			if maxf(maxf(niveaux_tous[a], niveaux_tous[b]), maxf(niveaux_tous[c], niveaux_tous[d])) < 0.5:
+				continue                                   # au niveau de la mer : la mer recouvre déjà
+			var coins := [a, b, c, b, d, c]                # même sens de rotation que le sol
+			var places := [Vector2(u, v), Vector2(u + 1, v), Vector2(u, v + 1), Vector2(u + 1, v), Vector2(u + 1, v + 1), Vector2(u, v + 1)]
+			for t in 6:
+				var idx: int = coins[t]
+				sommets.append(Vector3(x0 + places[t].x * pas, niveaux_tous[idx], z0 + places[t].y * pas))
+				var f: Vector2 = sens[idx]
+				couleurs.append(Color(f.x * 0.5 + 0.5, f.y * 0.5 + 0.5, 1.0 if f != Vector2.ZERO else 0.0))
 	if sommets.is_empty():
 		return null
 	var normales := PackedVector3Array()
@@ -337,6 +377,7 @@ func _surface_eau(x0: float, z0: float, pas: float, n: int, m: int, brut: Packed
 	tableaux.resize(Mesh.ARRAY_MAX)
 	tableaux[Mesh.ARRAY_VERTEX] = sommets
 	tableaux[Mesh.ARRAY_NORMAL] = normales
+	tableaux[Mesh.ARRAY_COLOR] = couleurs
 	var maillage := ArrayMesh.new()
 	maillage.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tableaux)
 	maillage.surface_set_material(0, _matiere_eau)

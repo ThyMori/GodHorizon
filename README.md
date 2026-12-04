@@ -62,6 +62,9 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `scripts/occupation.gd` | sol réel d'OpenStreetMap (téléchargement, cache, carte d'occupation) |
 | `shaders/occupation.gdshaderinc` | lecture de la carte d'occupation, partagée par le sol et l'herbe |
 | `shaders/eau_douce.gdshader` | surface des rivières et des lacs |
+| `scripts/communes.gd` | lecture des communes pour la carte |
+| `scripts/geolocalisation.gd` | position réelle approximative (adresse IP) |
+| `outils/preparer_communes.py` | fabrication de `donnees/communes.txt` |
 | `scripts/bump-version.mjs` | incrémente la version (project.godot + CHANGELOG) |
 
 ## Fonctions
@@ -154,10 +157,18 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - Les morceaux de terrain construits avant l'arrivée des données d'OpenStreetMap sont reconstruits automatiquement (petit à-coup possible).
 - Limites : pas encore de nage (on marche au fond), l'eau ne coule pas, les ruisseaux plus étroits que 4 m sont élargis.
 
+### 0.12.0 : eau qui coule, vraies routes, toutes les communes, position réelle
+- Carte : les 35 000 communes de France, de plus en plus nombreuses en zoomant (Lésigny, Canéjan, Le Castellet…), sans que les noms se chevauchent ; clic sur un nom pour y aller (au centre du territoire de la commune). Lieux remarquables en bleu clair.
+- Carte : ta position réelle approximative (point bleu), d'après ta connexion Internet (service ipwho.is) ; touche **P** pour centrer la carte dessus, clic pour y aller. Précision : la ville de ton fournisseur d'accès, parfois à quelques dizaines de kilomètres.
+- Eau : plus de plaques inclinées ni d'eau douce au bord de la mer ; le rivage est dessiné par le relief. Les rivières coulent vers l'aval (sens de tracé d'OpenStreetMap), avec des traînées claires ; les lacs restent calmes.
+- Routes : la chaussée est aplanie ; les allées privées, trottoirs, escaliers et bouts de chemin de moins de 80 m sont ignorés. Les données d'OpenStreetMap sont retéléchargées une fois (nouveau format).
+
 ## Données
 - `donnees/relief.bin` : relief mondial de secours (ETOPO, NOAA, domaine public), voir `donnees/RELIEF-LICENCE.txt`.
 - Tuiles d'altitude : Terrain Tiles sur AWS (SRTM, GMTED, ETOPO1, EU-DEM…), téléchargées pendant le jeu.
 - Météo : Open-Meteo (CC BY 4.0).
+- Communes : `donnees/communes.txt` (nom, centre, population), préparé par `outils/preparer_communes.py` à partir des contours IGN Admin Express (dépôt gregoiredavid/france-geojson) et des populations INSEE (@etalab/decoupage-administratif), Licence ouverte.
+- Position réelle approximative : ipwho.is (adresse IP).
 - Occupation du sol : © contributeurs OpenStreetMap, licence ODbL (https://www.openstreetmap.org/copyright), lue par le service Overpass.
 
 ## Dépannage

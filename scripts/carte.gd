@@ -1,14 +1,18 @@
-# Carte (touche M) : relief réel en couleurs, villes, position du joueur.
+# Carte (touche M) : relief réel en couleurs, toutes les communes de France (plus ou moins selon
+# le zoom), lieux remarquables, position du joueur et position réelle approximative de l'ordinateur.
 # Molette = zoom, glisser = déplacer, clic = se téléporter à cet endroit (ou à la ville cliquée).
 # La carte utilise les mêmes tuiles d'altitude que le terrain (tuiles.gd), à des zooms plus larges.
 extends Control
 
-const VILLES := preload("res://scripts/villes.gd")             # liste des lieux
+const VILLES := preload("res://scripts/villes.gd")             # lieux remarquables (pas des communes)
+const COMMUNES := preload("res://scripts/communes.gd")         # toutes les communes de France
+const GEOLOCALISATION := preload("res://scripts/geolocalisation.gd")   # position réelle approximative
 const TERRAIN_REEL := preload("res://scripts/terrain_reel.gd") # passage mètres ↔ latitude / longitude
 const SHADER_CARTE := preload("res://shaders/carte.gdshader")  # couleurs du relief
 const ZOOM_MIN := 3.0             # vue la plus large (l'Europe)
 const ZOOM_MAX := 13.0            # vue la plus proche (environ 15 m par point)
-const AIDE := "Carte · molette : zoom · glisser : déplacer · clic : y aller · M ou Échap : fermer"
+const AIDE := "Carte · molette : zoom · glisser : déplacer · clic : y aller · P : ma position réelle · M ou Échap : fermer"
+const MAX_NOMS := 250             # noms affichés au plus (lisibilité et vitesse)
 
 var _centre := Vector2(0.5, 0.5)  # centre de la vue, en coordonnées de carte (0 à 1 sur tout le monde)
 var _zoom := 8.0                  # niveau de zoom (chaque +1 grossit deux fois)
@@ -18,6 +22,9 @@ var _appuye := false              # bouton gauche enfoncé ?
 var _deplacement := 0.0           # pixels parcourus depuis l'appui (pour distinguer clic et glissement)
 var _souris := Vector2.ZERO       # position de la souris sur l'écran
 var _message := ""                # message d'erreur (ex. « c'est la mer »)
+var _communes := COMMUNES.new()   # communes, lues au premier affichage
+var _geo := GEOLOCALISATION.new() # position réelle d'après la connexion Internet
+var _etiquettes := []             # noms dessinés à l'image précédente : [nom, latitude, longitude, position à l'écran]
 
 @onready var _monde = get_parent().get_parent()    # interface → monde
 @onready var _tuiles = _monde.get_node("Tuiles")    # tuiles d'altitude
@@ -36,6 +43,7 @@ func _ready() -> void:
 	_fond.material = m
 	_fond.draw.connect(_dessiner_fond)              # le fond se dessine avec _dessiner_fond
 	_calque.draw.connect(_dessiner_calque)          # le calque avec _dessiner_calque
+	add_child(_geo)
 
 
 ## Coordonnées de carte (0 à 1, projection de Mercator) d'une latitude / longitude.
@@ -81,6 +89,9 @@ func ouvrir() -> void:
 	_centre = vers_carte(ll.x, ll.y)                # centrée sur le joueur
 	_zoom = 8.0                                     # environ la Bretagne
 	_message = ""
+	if not _communes.pret:
+		_communes.charger()                         # première ouverture : lecture des communes
+	_geo.demander()                                 # position réelle (une fois par partie)
 	visible = true
 	_process(0.0)                                   # met tout de suite la carte à la taille de la fenêtre
 	_centre = vers_carte(ll.x, ll.y)                # (recentrée une fois la taille connue)
@@ -103,6 +114,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			fermer()
 		else:
 			ouvrir()
+		get_viewport().set_input_as_handled()
+	elif visible and event.physical_keycode == KEY_P and not is_nan(_geo.position.x):   # P : centre sur la vraie position
+		_centre = vers_carte(_geo.position.x, _geo.position.y)
+		_zoom = maxf(_zoom, 10.0)
 		get_viewport().set_input_as_handled()
 	elif visible and event.physical_keycode == KEY_ESCAPE:   # Échap ferme la carte
 		fermer()
@@ -140,17 +155,31 @@ func _zoomer(pas: float, e: Vector2) -> void:
 	_centre += avant - _point(e)                    # on recale pour qu'il reste sous la souris
 
 
-# La ville est-elle affichée à ce zoom ?
-func _ville_visible(rang: int) -> bool:
-	return rang == 1 or (rang == 2 and _zoom >= 7.0) or (rang == 3 and _zoom >= 9.0)
+# Population minimale des communes affichées à ce zoom (les plus petites apparaissent en se rapprochant).
+func _population_min() -> int:
+	if _zoom < 5.0:
+		return 500000
+	if _zoom < 6.0:
+		return 150000
+	if _zoom < 7.0:
+		return 50000
+	if _zoom < 8.0:
+		return 15000
+	if _zoom < 9.0:
+		return 4000
+	if _zoom < 10.0:
+		return 1000
+	if _zoom < 11.0:
+		return 200
+	return 0
 
 
 # Clic : téléportation vers la ville cliquée, sinon vers le point cliqué (s'il est à terre).
 func _cliquer(e: Vector2) -> void:
 	var cible := _point(e)
 	var nom := ""
-	for v in VILLES.LISTE:                          # une ville sous la souris ?
-		if _ville_visible(v[3]) and _ecran(vers_carte(v[1], v[2])).distance_to(e) < 14.0:
+	for v in _etiquettes:                           # un nom sous la souris ?
+		if v[3].distance_to(e) < 14.0:
 			cible = vers_carte(v[1], v[2])
 			nom = v[0]
 			break
@@ -224,6 +253,22 @@ func _dessiner_fond() -> void:
 					break
 
 
+# Dessine un point et un nom s'il reste de la place ; le retient pour les clics.
+func _placer_nom(nom: String, lat: float, lon: float, taille: int, couleur: Color, occupes: Array[Rect2], police: Font) -> void:
+	var e := _ecran(vers_carte(lat, lon))
+	var cadre := Rect2(e + Vector2(-4, -taille), Vector2(police.get_string_size(nom, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x + 14, taille + 8))
+	for r in occupes:
+		if r.intersects(cadre):
+			return                                  # la place est prise : nom caché à ce zoom
+	occupes.append(cadre)
+	var survol := e.distance_to(_souris) < 14.0     # la souris est dessus
+	var teinte := Color(1.0, 0.85, 0.4) if survol else couleur
+	_calque.draw_circle(e, 4.5, Color(0, 0, 0, 0.8))
+	_calque.draw_circle(e, 3.0, teinte)
+	_ecrire(nom, e + Vector2(7, 5), taille, teinte)
+	_etiquettes.append([nom, lat, lon, e])
+
+
 # Écrit un texte lisible sur tous les fonds (contour sombre).
 func _ecrire(texte: String, pos: Vector2, taille: int, couleur: Color) -> void:
 	var police := get_theme_default_font()
@@ -231,19 +276,32 @@ func _ecrire(texte: String, pos: Vector2, taille: int, couleur: Color) -> void:
 	_calque.draw_string(police, pos, texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, couleur)
 
 
-# Villes, joueur, aide et coordonnées sous la souris.
+# Communes, lieux, joueur, position réelle, aide et coordonnées sous la souris.
 func _dessiner_calque() -> void:
-	for v in VILLES.LISTE:
-		if not _ville_visible(v[3]):
-			continue
-		var e := _ecran(vers_carte(v[1], v[2]))
-		if e.x < -100.0 or e.y < -20.0 or e.x > size.x + 20.0 or e.y > size.y + 20.0:   # hors de l'écran
-			continue
-		var rayon := 5.0 if v[3] == 1 else 3.5      # grandes villes en plus gros
-		var survol := e.distance_to(_souris) < 14.0 # la souris est dessus
-		_calque.draw_circle(e, rayon + 1.5, Color(0, 0, 0, 0.8))
-		_calque.draw_circle(e, rayon, Color(1.0, 0.85, 0.4) if survol else Color.WHITE)
-		_ecrire(v[0], e + Vector2(8, 5), 17 if v[3] == 1 else 14, Color(1.0, 0.85, 0.4) if survol else Color.WHITE)
+	_etiquettes = []
+	var occupes: Array[Rect2] = []                  # places déjà prises par un nom (pas de chevauchement)
+	var police := get_theme_default_font()
+	# Position réelle approximative (bleu), en premier pour qu'aucun nom ne la cache.
+	if not is_nan(_geo.position.x):
+		var g := _ecran(vers_carte(_geo.position.x, _geo.position.y))
+		_calque.draw_circle(g, 9.0, Color(0.25, 0.55, 1.0, 0.35))   # halo : la position est approximative
+		_calque.draw_circle(g, 5.0, Color(0.25, 0.55, 1.0))
+		var texte := "Toi (≈ " + _geo.ville + ", d'après ta connexion)" if _geo.ville != "" else "Toi (approximatif)"
+		_ecrire(texte, g + Vector2(10, -8), 14, Color(0.6, 0.8, 1.0))
+		occupes.append(Rect2(g + Vector2(-10, -22), Vector2(police.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 24, 28)))
+		_etiquettes.append(["Chez toi (≈ " + _geo.ville + ")", _geo.position.x, _geo.position.y, g])
+	# Lieux remarquables (bleu clair), visibles dès que l'on voit une région.
+	if _zoom >= 6.0:
+		for v in VILLES.LISTE:
+			_placer_nom(v[0], v[1], v[2], 14, Color(0.7, 0.9, 1.0), occupes, police)
+	# Communes, des plus peuplées aux moins peuplées, sans que les noms se chevauchent.
+	var no := depuis_carte(_point(Vector2(-60, -20)))    # un peu au-delà des bords de l'écran
+	var se := depuis_carte(_point(size + Vector2(60, 20)))
+	for c in _communes.dans(se.x, no.x, no.y, se.y, _population_min()):
+		if _etiquettes.size() >= MAX_NOMS:
+			break
+		var taille := 17 if c[3] >= 100000 else (15 if c[3] >= 10000 else 13)   # grandes villes en plus gros
+		_placer_nom(c[0], c[1], c[2], taille, Color.WHITE, occupes, police)
 	# Le joueur : une flèche rouge qui montre où il regarde.
 	var ll := _position_joueur()
 	var j := _ecran(vers_carte(ll.x, ll.y))
@@ -264,6 +322,6 @@ func _dessiner_calque() -> void:
 	if not is_nan(h):
 		texte += " · %d m" % roundi(h) if h > 0.0 else " · mer"
 	_ecrire(texte, Vector2(16, 56), 15, Color(0.9, 0.9, 0.9))
-	_ecrire("Relief : Terrain Tiles (AWS) · Sol : © contributeurs OpenStreetMap", Vector2(16, size.y - 80), 13, Color(0.85, 0.85, 0.85))   # attributions obligatoires
+	_ecrire("Relief : Terrain Tiles (AWS) · Sol : © contributeurs OpenStreetMap · Communes : IGN, INSEE (Licence ouverte) · Position : ipwho.is", Vector2(16, size.y - 80), 13, Color(0.85, 0.85, 0.85))   # attributions obligatoires
 	if _message != "":
 		_ecrire(_message, Vector2(16, 82), 17, Color(1.0, 0.6, 0.3))

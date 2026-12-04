@@ -13,7 +13,7 @@ extends Node
 const TERRAIN_REEL := preload("res://scripts/terrain_reel.gd")   # passage latitude / longitude ↔ mètres
 const ADRESSE := "https://overpass-api.de/api/interpreter"       # service public de lecture d'OpenStreetMap
 const DOSSIER := "user://occupation/"                              # cache sur le disque
-const VERSION_CACHE := "v1"                                        # change si le format des fichiers change
+const VERSION_CACHE := "v2"                                        # change si le format des fichiers change
 const CASE_LAT := 0.03                     # hauteur d'une case en degrés (environ 3,3 km)
 const CASE_LON := 0.045                    # largeur d'une case en degrés (environ 3,3 km en Bretagne)
 const PAS := 2.0                           # mètres entre deux points de la carte d'occupation
@@ -41,7 +41,8 @@ const INCONNU := 255
 const PRIORITES := {VILLE: 1, CHAMP: 2, PRAIRIE: 3, PARC: 3, BROUSSAILLES: 4, FORET: 5, FORET_RESINEUX: 5,
 	ZONE_HUMIDE: 6, ROCHE: 6, SABLE: 6, EAU: 7, HAIE: 8, CHEMIN: 9, ROUTE: 10}
 
-## Carte d'occupation actuelle (un octet par point = numéro du sol), ou null.
+## Carte d'occupation actuelle, ou null. Rouge = numéro du sol ; pour les rivières tracées en ligne,
+## vert et bleu = sens du courant (128 = immobile), d'après le sens de tracé dans OpenStreetMap (vers l'aval).
 var image: Image = null
 var _origine := Vector2.ZERO                # coin nord-ouest de la carte (x, z en mètres)
 var _centre := Vector2(INF, INF)            # centre voulu de la carte
@@ -119,6 +120,21 @@ func classe(x: float, z: float) -> int:
 	if px < 0 or py < 0 or px >= COTE or py >= COTE:
 		return INCONNU
 	return roundi(image.get_pixel(px, py).r * 255.0)
+
+
+## Sens du courant (x, z, longueur 1) au point du monde donné, ou (0, 0) hors d'une rivière tracée.
+func flux(x: float, z: float) -> Vector2:
+	if image == null:
+		return Vector2.ZERO
+	var px := floori((x - _origine.x) / PAS)
+	var py := floori((z - _origine.y) / PAS)
+	if px < 0 or py < 0 or px >= COTE or py >= COTE:
+		return Vector2.ZERO
+	var c := image.get_pixel(px, py)
+	if roundi(c.r * 255.0) != EAU:
+		return Vector2.ZERO
+	var f := Vector2(c.g * 255.0 - 128.0, c.b * 255.0 - 128.0) / 127.0
+	return f.normalized() if f.length() > 0.3 else Vector2.ZERO
 
 
 ## Vrai quand l'occupation de ce rectangle (mètres) est connue et dessinée, ou introuvable
@@ -282,6 +298,8 @@ func _lire_osm(texte: String):
 		var id: int = int(el.get("id", 0))
 		if el.get("type") == "way":
 			var pts := _points(el.get("geometry", []))
+			if regle[0] == CHEMIN and _longueur(pts) < 80.0:
+				continue                                   # bout de chemin isolé : ignoré
 			if pts.size() >= (2 if regle[1] else 3):
 				formes.append([regle[0], regle[1], regle[2], pts, id])
 		elif el.get("type") == "relation" and not regle[1]:    # surface en plusieurs morceaux
@@ -298,6 +316,15 @@ func _lire_osm(texte: String):
 			for anneau in _anneaux(dedans):                    # un trou devient de la prairie, dessinée juste après
 				formes.append([PRAIRIE, false, 0.0, anneau, id])
 	return formes
+
+
+# Longueur approximative d'une ligne (mètres).
+func _longueur(pts: PackedVector2Array) -> float:
+	var total := 0.0
+	for i in range(1, pts.size()):
+		var d := pts[i] - pts[i - 1]
+		total += Vector2(d.x * 111320.0, d.y * 111320.0 * cos(deg_to_rad(pts[i].x))).length()
+	return total
 
 
 # Liste de points OSM [{lat, lon}, …] → PackedVector2Array(latitude, longitude).
@@ -355,13 +382,13 @@ func _classer(tags: Dictionary) -> Array:
 				return [ROUTE, true, 10.0]
 			"secondary", "tertiary", "secondary_link", "tertiary_link":
 				return [ROUTE, true, 7.0]
-			"unclassified", "residential", "living_street", "service", "road":
+			"unclassified", "residential", "living_street", "road":
 				return [ROUTE, true, 5.0]
 			"track":
 				return [CHEMIN, true, 3.0]
-			"path", "footway", "bridleway", "cycleway", "steps", "pedestrian":
+			"path", "bridleway":
 				return [CHEMIN, true, 1.5]
-		return []
+		return []                                          # allées privées, trottoirs, escaliers… : ignorés (bouts sans issue)
 	if tags.has("waterway"):
 		if str(tags.get("tunnel", "no")) != "no":
 			return []                                          # buse ou canal souterrain
@@ -423,6 +450,9 @@ func _dessiner() -> void:
 	fond.size = Vector2(COTE, COTE)
 	fond.z_index = -10
 	_vue.add_child(fond)
+	var rivieres := Rivieres.new()                             # rivières en ligne, avec le sens du courant
+	rivieres.z_index = 11
+	_vue.add_child(rivieres)
 	var incluses := {}
 	var vus := {}                                              # objets déjà dessinés (présents dans deux cases)
 	for k in _cases_couvrant(origine, origine + Vector2.ONE * COTE * PAS):
@@ -444,8 +474,10 @@ func _dessiner() -> void:
 			vus[marque] = true
 			var ecran := _en_points(pts, origine)
 			var sol: int = f[0]
-			if f[1]:                                           # ligne : route, chemin, haie, ruisseau
-				_ligne(ecran, sol, maxf(1.2, f[2] / PAS), 11 if sol == EAU else PRIORITES[sol])
+			if f[1] and sol == EAU:                            # rivière : le sens de tracé donne le courant
+				rivieres.ajouter(ecran, maxf(1.5, f[2] / PAS))
+			elif f[1]:                                         # ligne : route, chemin, haie
+				_ligne(ecran, sol, maxf(1.2, f[2] / PAS), PRIORITES[sol])
 			else:                                              # surface
 				if ecran[0] == ecran[ecran.size() - 1]:
 					ecran.remove_at(ecran.size() - 1)         # le dernier point répète le premier
@@ -460,11 +492,13 @@ func _dessiner() -> void:
 		_dessin_en_cours = false
 		return
 	var img := _vue.get_texture().get_image()                  # récupère le dessin
-	img.convert(Image.FORMAT_R8)                               # un octet par point suffit
+	img.convert(Image.FORMAT_RGB8)                             # sol + sens du courant (pour le terrain)
 	image = img
 	_origine = origine
 	_incluses = incluses
-	var tex := ImageTexture.create_from_image(img)
+	var pour_shaders := img.duplicate()
+	pour_shaders.convert(Image.FORMAT_R8)                      # les shaders n'ont besoin que du sol
+	var tex := ImageTexture.create_from_image(pour_shaders)
 	for m in _materiaux():
 		m.set_shader_parameter("carte_occupation", tex)
 		m.set_shader_parameter("origine_occupation", origine)
@@ -504,3 +538,23 @@ func _ligne(pts: PackedVector2Array, sol: int, largeur: float, niveau: int) -> v
 	l.joint_mode = Line2D.LINE_JOINT_ROUND
 	l.z_index = niveau
 	_vue.add_child(l)
+
+
+# Rivières tracées en ligne : chaque segment est dessiné avec le sens du courant dans le vert et le bleu.
+class Rivieres extends Node2D:
+	const EAU := 10                                            # même numéro que dans occupation.gd
+	var _segments := []                                        # [début, fin, largeur, couleur]
+
+	## Ajoute une rivière (points dans le sens du courant, vers l'aval) et sa largeur en points de carte.
+	func ajouter(pts: PackedVector2Array, largeur: float) -> void:
+		for i in range(1, pts.size()):
+			var sens := (pts[i] - pts[i - 1]).normalized()   # vers l'aval
+			var couleur := Color8(EAU, clampi(roundi(128.0 + sens.x * 127.0), 0, 255), clampi(roundi(128.0 + sens.y * 127.0), 0, 255))
+			_segments.append([pts[i - 1], pts[i], largeur, couleur])
+		queue_redraw()
+
+	func _draw() -> void:
+		for s in _segments:
+			draw_line(s[0], s[1], s[3], s[2], false)          # trait net, sans lissage
+			if s[2] > 2.0:
+				draw_circle(s[1], s[2] * 0.5, s[3])           # joint arrondi (pas de trou dans les virages)

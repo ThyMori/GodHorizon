@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.12.0] - 2026-12-04
+
+- Eau qui coule et sans plaques inclinées, chaussées aplanies et chemins sans bouts isolés, toutes les communes de France sur la carte, position réelle approximative (touche P).
+
 ## [0.11.0] - 2026-12-04
 
 - Rivières et lacs : lit et berges creusés d'après OpenStreetMap, surface d'eau plate et brillante qui suit la vallée.
