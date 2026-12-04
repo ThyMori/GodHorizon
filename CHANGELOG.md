@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.11.0] - 2026-12-04
+
+- Rivières et lacs : lit et berges creusés d'après OpenStreetMap, surface d'eau plate et brillante qui suit la vallée.
+
 ## [0.10.1] - 2026-12-04
 
 - Sol réel plus doux : carte deux fois plus fine (2 m) et couleurs fondues entre les points (plus d'escaliers sur les routes et les champs).

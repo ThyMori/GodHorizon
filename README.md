@@ -61,6 +61,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `shaders/ecran_meteo.gdshader` | dessin des gouttes (effet loupe) et des flocons |
 | `scripts/occupation.gd` | sol réel d'OpenStreetMap (téléchargement, cache, carte d'occupation) |
 | `shaders/occupation.gdshaderinc` | lecture de la carte d'occupation, partagée par le sol et l'herbe |
+| `shaders/eau_douce.gdshader` | surface des rivières et des lacs |
 | `scripts/bump-version.mjs` | incrémente la version (project.godot + CHANGELOG) |
 
 ## Fonctions
@@ -146,6 +147,12 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 
 ### 0.10.1 : bords plus doux
 - Carte du sol deux fois plus fine (un point tous les 2 m) et couleurs fondues entre les points : routes, chemins, rivières et limites de champs ne font plus d'escaliers.
+
+### 0.11.0 : rivières et lacs
+- Là où OpenStreetMap place une rivière, un ruisseau, un canal ou un lac, le lit est creusé de 2 m et les berges de 0,8 m dans le relief, puis une surface d'eau plate et brillante, avec de petites rides, est posée dedans.
+- Le niveau de l'eau suit le point le plus bas du relief autour : elle descend avec la vallée.
+- Les morceaux de terrain construits avant l'arrivée des données d'OpenStreetMap sont reconstruits automatiquement (petit à-coup possible).
+- Limites : pas encore de nage (on marche au fond), l'eau ne coule pas, les ruisseaux plus étroits que 4 m sont élargis.
 
 ## Données
 - `donnees/relief.bin` : relief mondial de secours (ETOPO, NOAA, domaine public), voir `donnees/RELIEF-LICENCE.txt`.

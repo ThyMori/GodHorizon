@@ -3,6 +3,9 @@
 # et une grande nappe de 24 km à 250 m entre deux points pour l'horizon.
 # Chaque morceau attend que ses tuiles d'altitude réelles soient arrivées (ou aient échoué).
 # Le travail est réparti sur plusieurs images (6 ms par image au plus) pour ne pas figer le jeu.
+# Rivières et lacs (d'après OpenStreetMap, occupation.gd) : le lit est creusé de 2 m, les berges
+# de 0,8 m, et une surface d'eau plate est posée dedans. Un morceau construit avant l'arrivée
+# de ces données est reconstruit quand elles arrivent.
 extends Node3D
 
 const RELIEF := preload("res://scripts/relief.gd")
@@ -15,6 +18,10 @@ const ZOOM_LOIN := 10           # tuiles d'environ 100 m par point (horizon)
 const POINTS_LOIN := 97         # points par côté de la nappe lointaine
 const PAS_LOIN := 250.0         # mètres entre deux points de la nappe lointaine
 const RAYON_TROU := 2000.0      # la nappe lointaine ne se dessine pas sous les morceaux proches
+const OCC := preload("res://scripts/occupation.gd")   # numéros des sols (EAU)
+const EAU_DOUCE := preload("res://shaders/eau_douce.gdshader")
+const PROFONDEUR_LIT := 2.0     # le lit d'une rivière ou d'un lac est creusé de 2 m
+const PROFONDEUR_BERGE := 0.8   # les berges (à moins de quelques mètres de l'eau) de 0,8 m
 
 ## Matière du sol des morceaux proches (shaders/terrain.gdshader).
 @export var materiau: Material
@@ -35,6 +42,8 @@ var _centre := Vector2i(1 << 30, 0)   # morceau où se trouve le joueur
 var _carte_a_jour := false      # la carte des hauteurs de l'herbe correspond-elle au centre actuel ?
 var _lointain := MeshInstance3D.new()
 var _centre_lointain := Vector2(INF, INF)
+var _matiere_eau := ShaderMaterial.new()   # surface des rivières et lacs
+var _compteur := 0              # images écoulées (pour vérifier l'eau de temps en temps)
 
 @onready var _tuiles = get_parent().get_node("Tuiles")
 @onready var _vegetation = get_parent().get_node("Arbres")
@@ -49,6 +58,8 @@ func _ready() -> void:
 	terrain = TERRAIN_REEL.new(relief, graine, _tuiles)
 	_lointain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_lointain)
+	_matiere_eau.shader = EAU_DOUCE
+	_matiere_eau.set_shader_parameter("rides", (materiau as ShaderMaterial).get_shader_parameter("relief_fin"))  # même bruit que le sol
 
 
 ## Altitude du sol (mètres) en un point, avec les tuiles fines.
@@ -120,6 +131,9 @@ func suivre(p: Vector3) -> void:
 			noeud.visible = arbres_visibles                # suit l'essai de vitesse en cours
 			add_child(noeud)
 			_arbres[k] = noeud
+	_compteur += 1
+	if _compteur % 30 == 0:                               # environ deux fois par seconde
+		_reprendre_eau()
 	if not _carte_a_jour:
 		_essayer_carte()
 	_suivre_lointain(p)
@@ -194,6 +208,17 @@ func _construire(k: Vector2i, n: int) -> void:
 	for j in m:
 		for i in m:
 			h[j * m + i] = terrain.hauteur(x0 + (i - 1) * pas, z0 + (j - 1) * pas, ZOOM_PROCHE)
+	# Rivières et lacs : on creuse le lit et les berges si l'occupation du sol est connue ici.
+	var eau_connue: bool = _occupation.zone_prete(x0 - 16.0, z0 - 16.0, x0 + TAILLE + 16.0, z0 + TAILLE + 16.0)
+	var brut := h.duplicate()                              # altitudes avant creusement
+	var etat_eau := PackedByteArray()                      # 0 = sec, 1 = berge, 2 = eau
+	if eau_connue:
+		etat_eau = _etat_eau(x0, z0, pas, m)
+		for idx in m * m:
+			if etat_eau[idx] == 2:
+				h[idx] -= PROFONDEUR_LIT
+			elif etat_eau[idx] == 1:
+				h[idx] -= PROFONDEUR_BERGE
 	var sommets := PackedVector3Array()
 	sommets.resize(m * m)
 	var normales := PackedVector3Array()
@@ -220,6 +245,13 @@ func _construire(k: Vector2i, n: int) -> void:
 		forme.shape = maillage.create_trimesh_shape()
 		corps.add_child(forme)
 		noeud.add_child(corps)
+	if eau_connue:
+		var eau := _surface_eau(x0, z0, pas, n, m, brut, h, etat_eau)
+		if eau != null:
+			var surface := MeshInstance3D.new()
+			surface.mesh = eau
+			surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # l'eau ne fait pas d'ombre
+			noeud.add_child(surface)
 	add_child(noeud)
 	if _morceaux.has(k):                                   # remplace l'ancienne version
 		_morceaux[k]["noeud"].queue_free()
@@ -230,7 +262,94 @@ func _construire(k: Vector2i, n: int) -> void:
 			for u in n:
 				interieur[v * n + u] = h[(v + 1) * m + u + 1]
 		_carte_a_jour = false
-	_morceaux[k] = {"noeud": noeud, "res": n, "hauteurs": interieur}
+	_morceaux[k] = {"noeud": noeud, "res": n, "hauteurs": interieur, "eau": eau_connue}
+
+
+# Pour chaque point de la grille (jupe comprise) : 2 = dans l'eau, 1 = berge (eau à quelques mètres), 0 = sec.
+func _etat_eau(x0: float, z0: float, pas: float, m: int) -> PackedByteArray:
+	var etat := PackedByteArray()
+	etat.resize(m * m)
+	var d := maxf(pas * 0.5, 3.0)                          # distance où l'on cherche l'eau autour du point
+	for j in m:
+		for i in m:
+			var x := x0 + (i - 1) * pas
+			var z := z0 + (j - 1) * pas
+			if _occupation.classe(x, z) == OCC.EAU:
+				etat[j * m + i] = 2
+			elif _occupation.classe(x + d, z) == OCC.EAU or _occupation.classe(x - d, z) == OCC.EAU \
+					or _occupation.classe(x, z + d) == OCC.EAU or _occupation.classe(x, z - d) == OCC.EAU:
+				etat[j * m + i] = 1
+	return etat
+
+
+# Surface d'eau d'un morceau : plate au niveau le plus bas du relief d'origine autour de chaque point,
+# 30 cm sous ce niveau ; sur les berges elle rejoint le sol pour ne pas laisser de vide. null s'il n'y a pas d'eau.
+func _surface_eau(x0: float, z0: float, pas: float, n: int, m: int, brut: PackedFloat32Array,
+		h: PackedFloat32Array, etat: PackedByteArray) -> ArrayMesh:
+	var niveaux := PackedFloat32Array()
+	niveaux.resize(m * m)
+	for j in range(1, m - 1):                              # 1. points dans l'eau
+		for i in range(1, m - 1):
+			var idx := j * m + i
+			if etat[idx] != 2:
+				continue
+			var mini := brut[idx]
+			for dj in [-1, 0, 1]:                          # le plus bas des voisins dans l'eau
+				for di in [-1, 0, 1]:
+					var voisin: int = idx + dj * m + di
+					if etat[voisin] == 2:
+						mini = minf(mini, brut[voisin])
+			niveaux[idx] = mini - 0.3
+	for j in range(1, m - 1):                              # 2. berges : niveau de l'eau voisine, sans dépasser le sol
+		for i in range(1, m - 1):
+			var idx := j * m + i
+			if etat[idx] != 1:
+				continue
+			var niveau := INF
+			for dj in [-1, 0, 1]:
+				for di in [-1, 0, 1]:
+					var voisin: int = idx + dj * m + di
+					if etat[voisin] == 2 and niveaux[voisin] != 0.0:
+						niveau = minf(niveau, niveaux[voisin])
+			niveaux[idx] = minf(h[idx], niveau)            # sous le sol de la berge : le rivage se dessine seul
+	var sommets := PackedVector3Array()
+	for v in n - 1:                                        # 3. cases dont les 4 coins sont mouillés
+		for u in n - 1:
+			var a := (v + 1) * m + u + 1
+			var b := a + 1
+			var c := a + m
+			var d := c + 1
+			if etat[a] == 0 or etat[b] == 0 or etat[c] == 0 or etat[d] == 0:
+				continue
+			if maxi(maxi(etat[a], etat[b]), maxi(etat[c], etat[d])) < 2:
+				continue                                   # que des berges : pas d'eau ici
+			var pa := Vector3(x0 + u * pas, niveaux[a], z0 + v * pas)
+			var pb := Vector3(x0 + (u + 1) * pas, niveaux[b], z0 + v * pas)
+			var pc := Vector3(x0 + u * pas, niveaux[c], z0 + (v + 1) * pas)
+			var pd := Vector3(x0 + (u + 1) * pas, niveaux[d], z0 + (v + 1) * pas)
+			sommets.append_array(PackedVector3Array([pa, pb, pc, pb, pd, pc]))  # même sens de rotation que le sol
+	if sommets.is_empty():
+		return null
+	var normales := PackedVector3Array()
+	normales.resize(sommets.size())
+	normales.fill(Vector3.UP)                              # eau plate : éclairée par-dessus
+	var tableaux := []
+	tableaux.resize(Mesh.ARRAY_MAX)
+	tableaux[Mesh.ARRAY_VERTEX] = sommets
+	tableaux[Mesh.ARRAY_NORMAL] = normales
+	var maillage := ArrayMesh.new()
+	maillage.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tableaux)
+	maillage.surface_set_material(0, _matiere_eau)
+	return maillage
+
+
+# Morceaux construits avant l'arrivée des rivières et lacs : on les reconstruit quand elles sont là.
+func _reprendre_eau() -> void:
+	for k in _morceaux:
+		if _morceaux[k]["eau"] or _file.has(k) or not _voulu.has(k) or _dist(k) > 4:
+			continue                                       # déjà fait, en attente, ou trop loin (hors de la carte du sol)
+		if _occupation.zone_prete(k.x * TAILLE - 16.0, k.y * TAILLE - 16.0, (k.x + 1) * TAILLE + 16.0, (k.y + 1) * TAILLE + 16.0):
+			_file.append(k)                                # sera reconstruit avec l'eau
 
 
 # Assemble un maillage de grille m × m (deux triangles par case).
