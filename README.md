@@ -24,6 +24,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | Espace | sauter (dans l'eau : se hisser) |
 | Souris ou flèches | regarder |
 | F11 | plein écran ou fenêtre |
+| F | vue à la 1re ou à la 3e personne |
 | V | couper ou remettre le son |
 | Échap | libérer la souris (un clic la reprend) |
 | H / Maj + H | avancer / reculer d'une heure (outil de test) |
@@ -249,7 +250,13 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - La neige réellement au sol (Open-Meteo, `snow_depth`) est prise en compte dès le lancement : 10 cm couvrent tout.
 - L'heure du bas d'écran : heure locale du lieu avec son fuseau, et temps universel (0.25.2).
 
-## Données
+### 0.27.0 : le corps du personnage
+- Le joueur a un corps : mannequin humain articulé (53 os, doigts compris) et ses animations (Quaternius, Universal Animation Library, CC0), dans `modeles/personnage/` (premier modèle importé du projet).
+- Vêtements et peau coloriés par `scripts/corps.gd` selon les os : veste olive, pantalon sombre, chaussures, mains et visage.
+- Animations choisies d'après ce que fait le joueur : immobile, marche, petite foulée (marche du jeu à 16 km/h), sprint, saut, nage, aux commandes de l'eVTOL (mains devant soi). Leur vitesse suit la vitesse réelle.
+- 1re personne : on voit son corps en baissant les yeux (tête cachée par `scripts/cacher_tete.gd`). **F** : 3e personne, caméra derrière l'épaule qui s'avance devant les murs.
+
+- Personnage : Quaternius, Universal Animation Library (CC0), voir `modeles/personnage/PROVENANCE.md`.
 - Climats : carte de Köppen-Geiger (Rubel et al. 2016) via le paquet kgcpy (BSD), voir `donnees/CLIMAT-LICENCE.txt` ; recodée par `outils/preparer_climat.py`.
 - `donnees/relief.bin` : relief mondial de secours (ETOPO, NOAA, domaine public), voir `donnees/RELIEF-LICENCE.txt`.
 - Tuiles d'altitude : Terrain Tiles sur AWS (SRTM, GMTED, ETOPO1, EU-DEM…), téléchargées pendant le jeu.

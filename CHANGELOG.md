@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.27.0] - 2026-12-04
+
+- Le personnage a un corps animé (mannequin CC0), vue 1re ou 3e personne (touche F)
+
 ## [0.26.2] - 2026-12-04
 
 - Dessous des toits fermé partout, portes au niveau du sol, trottoirs droits (marches de la carte effacées), rives en bois dans le Sud
