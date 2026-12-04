@@ -22,7 +22,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | Z Q S D | marcher (par position : W A S D sur un clavier anglais) |
 | Maj | courir |
 | Espace | sauter (dans l'eau : se hisser) |
-| Ctrl (maintenu) | s'accroupir (on reste accroupi tant qu'un plafond bas empêche de se relever) |
+| Ctrl (maintenu) | s'accroupir (on reste accroupi tant qu'un plafond bas empêche de se relever) ; double appui : rester accroupi, un appui pour se relever |
 | Souris ou flèches | regarder |
 | F11 | plein écran ou fenêtre |
 | O | vue à la 1re ou à la 3e personne (F est gardée pour agir sur les objets) |
@@ -345,6 +345,10 @@ Près des côtes, le relief des tuiles passe parfois sous le niveau de la mer c�
 - Au mouillage devant la plage de Saint-Guirec (Ploumanac'h), par environ 17 m de fond : le bateau évite face au vent réel au bout de 30 m de chaîne, avec une lente embardée, et suit la houle réelle (monte, descend, tangue et roule avec les vagues qu'on voit).
 - On part à bord à chaque lancement (essai). On marche partout sur le pont, on monte sur les bancs et le pont sans sauter (marches de 45 cm au plus), les filières retiennent. Touche B : retour à bord.
 - Ctrl maintenu : s'accroupir. La vue 3e personne passe de F à O.
+
+### 0.43.1 : roue de barre, accroupi bloqué
+- Roue de barre de 90 cm sur piédestal avec compas, à l'arrière du cockpit, à la place de la barre franche.
+- Double appui sur Ctrl : on reste accroupi sans tenir la touche ; un appui pour se relever.
 
 ## Sources des données et des modèles
 - Personnage : Quaternius, Universal Base Characters et Universal Animation Library (CC0), voir `modeles/personnage/PROVENANCE.md`.

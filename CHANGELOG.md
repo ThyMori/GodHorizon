@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.43.1] - 2026-12-04
+
+- Roue de barre à la place de la barre franche ; double appui sur Ctrl pour rester accroupi
+
 ## [0.43.0] - 2026-12-04
 
 - Voilier habitable, étape 1 : ketch de 13 m au mouillage devant Ploumanac'h, marche à bord, s'accroupir (Ctrl)

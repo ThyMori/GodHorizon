@@ -385,16 +385,40 @@ func _safran_et_barre() -> void:
 		var z := lerpf(z1, z0, float(k) / 6.0)
 		profil.append(Vector2(z, PLAN.fond(PLAN.s_de(z)) - 0.02))
 	_plaque(solide, profil, 0.045, _c(ROUGE_COQUE, COQUE))
-	# Mèche (axe) qui traverse le pont arrière, puis la barre franche en teck vers le cockpit.
+	# Tête de mèche sur le pont arrière (prise de la barre de secours), puis la roue sur son piédestal.
 	var zm := PLAN.z_de(PLAN.S_MECHE)
 	var yp := PLAN.pont(0.0, PLAN.S_MECHE)
-	fin.cylindre(Vector3(0.0, yp - 0.05, zm), Vector3(0.0, yp + 0.16, zm), 0.06, 0.06, 10, _c(INOX, METAL))
-	fin.pave(Vector3(0.0, yp + 0.16, zm - 0.05), Vector3(0.05, 0.05, 0.12), _c(INOX, METAL))
-	var tete := Vector3(0.0, yp + 0.17, zm - 0.12)
-	var milieu := Vector3(0.0, yp + 0.10, zm - 0.95)
-	var bout := Vector3(0.0, yp + 0.12, zm - 1.75)         # légèrement relevée au bout (poignée)
-	fin.cylindre(tete, milieu, 0.04, 0.034, 10, _c(TECK_VERNI, BOIS))
-	fin.cylindre(milieu, bout, 0.034, 0.026, 10, _c(TECK_VERNI, BOIS), true)
+	fin.cylindre(Vector3(0.0, yp - 0.05, zm), Vector3(0.0, yp + 0.04, zm), 0.07, 0.07, 10, _c(INOX, METAL))
+	_roue()
+
+
+# Roue de barre (choix de Thierry, 0.43.1) : piédestal au fond du puits, à l'arrière du cockpit, compas sur le
+# dessus, roue verticale de 90 cm face à l'avant (jante en bois, rayons et poignées en inox).
+func _roue() -> void:
+	var s := PLAN.S_FIN_COCKPIT - 0.035                    # 45 cm devant la paroi arrière du cockpit
+	var z := PLAN.z_de(s)
+	var plancher := PLAN.franc_bord(s) - PLAN.PLANCHER
+	var axe := Vector3(0.0, plancher + 0.98, z)             # moyeu de la roue
+	var inox := _c(INOX, METAL)
+	solide.cylindre(Vector3(0.0, plancher, z + 0.08), Vector3(0.0, plancher + 0.88, z + 0.08), 0.09, 0.075, 12, inox)   # piédestal
+	solide.pave(Vector3(0.0, plancher + 0.03, z + 0.08), Vector3(0.16, 0.03, 0.16), inox)                              # semelle
+	fin.cylindre(Vector3(0.0, plancher + 0.88, z + 0.08), Vector3(0.0, plancher + 1.02, z + 0.08), 0.11, 0.11, 14, _c(SOMBRE, NOIR))   # habitacle du compas
+	fin.cylindre(Vector3(0.0, plancher + 1.02, z + 0.08), Vector3(0.0, plancher + 1.09, z + 0.08), 0.09, 0.0, 14, _c(VITRE, VERRE))    # dôme du compas
+	fin.cylindre(axe + Vector3(0, 0, 0.08), axe - Vector3(0, 0, 0.06), 0.035, 0.035, 10, inox)   # arbre de la roue
+	var rayon := 0.45
+	var bois := _c(TECK_VERNI, BOIS)
+	var cotes := 24
+	for i in cotes:                                         # jante : petits tronçons de bois en cercle
+		var a0 := TAU * i / cotes
+		var a1 := TAU * (i + 1) / cotes
+		var p0 := axe + Vector3(cos(a0), sin(a0), 0.0) * rayon - Vector3(0, 0, 0.06)
+		var p1 := axe + Vector3(cos(a1), sin(a1), 0.0) * rayon - Vector3(0, 0, 0.06)
+		fin.cylindre(p0, p1, 0.022, 0.022, 6, bois)
+	for i in 6:                                             # six rayons, avec une poignée qui dépasse de la jante
+		var a := TAU * i / 6.0 + PI * 0.5
+		var d := Vector3(cos(a), sin(a), 0.0)
+		fin.cylindre(axe - Vector3(0, 0, 0.06), axe + d * rayon - Vector3(0, 0, 0.06), 0.012, 0.012, 6, inox)
+		fin.cylindre(axe + d * rayon - Vector3(0, 0, 0.06), axe + d * (rayon + 0.11) - Vector3(0, 0, 0.06), 0.017, 0.014, 6, bois, true)
 
 
 # Plaque épaisse (safran) : contour (z, y) dans le plan de symétrie, demi-épaisseur e.

@@ -35,6 +35,8 @@ const YEUX_ACCROUPI := 1.05
 var nage := false
 ## Vrai quand le joueur est accroupi (lu par corps.gd pour l'animation).
 var accroupi := false
+var _accroupi_bloque := false   # double appui sur Ctrl : on reste accroupi sans tenir la touche
+var _dernier_ctrl := -10000     # instant (ms) du dernier appui sur Ctrl
 
 # Pesanteur lue dans les réglages du projet (9,8 m/s² par défaut).
 var _gravite: float = ProjectSettings.get_setting("physics/3d/default_gravity")
@@ -157,8 +159,19 @@ func _physics_process(delta: float) -> void:
 
 # Ctrl maintenu : on s'accroupit (corps plus court, yeux plus bas). Relâché : on se relève, seulement
 # s'il y a la place au-dessus de la tête (sous un toit bas, on reste accroupi).
+# Double appui sur Ctrl (choix de Thierry, 0.43.1) : on reste accroupi ; un nouvel appui relève.
 func _accroupir(delta: float) -> void:
-	var veut := Input.is_action_pressed("accroupir") and not nage
+	if Input.is_action_just_pressed("accroupir"):
+		var maintenant := Time.get_ticks_msec()
+		if _accroupi_bloque:
+			_accroupi_bloque = false                        # un appui : on ne reste plus accroupi
+			maintenant = -10000                             # cet appui ne compte pas pour un double appui
+		elif maintenant - _dernier_ctrl < 350:
+			_accroupi_bloque = true                         # deux appuis en moins de 0,35 s : bloqué accroupi
+		_dernier_ctrl = maintenant
+	if nage:
+		_accroupi_bloque = false                            # dans l'eau, on nage
+	var veut := (Input.is_action_pressed("accroupir") or _accroupi_bloque) and not nage
 	if veut and not accroupi:
 		accroupi = true
 		_forme.height = TAILLE_ACCROUPI                     # capsule raccourcie, pieds au même endroit
