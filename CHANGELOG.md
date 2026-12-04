@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.8.3] - 2026-12-04
+
+- Essais de vitesse : avec F3, les touches 1 à 7 coupent SSAO, brume volumétrique, ombres, mer, herbe, arbres ou lueur.
+
 ## [0.8.2] - 2026-12-03
 
 - Touche F3 : mesures de performance (temps par image, appels de dessin, triangles, morceaux de terrain).

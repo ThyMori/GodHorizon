@@ -24,6 +24,7 @@ const RAYON_TROU := 2000.0      # la nappe lointaine ne se dessine pas sous les 
 @export var graine: int = 2026
 
 var terrain                     # calcul des altitudes (terrain_reel.gd)
+var arbres_visibles := true     # faux pendant un essai de vitesse sans arbres
 var pret := false               # vrai quand les 9 morceaux autour du joueur sont construits
 var _morceaux := {}             # Vector2i → {"noeud", "res", "hauteurs"}
 var _voulu := {}                # Vector2i → points par côté voulus
@@ -72,6 +73,13 @@ func vider() -> void:
 	pret = false
 
 
+## Montre ou cache tous les arbres (essais de vitesse, touche 6).
+func montrer_arbres(oui: bool) -> void:
+	arbres_visibles = oui
+	for k in _arbres:
+		_arbres[k].visible = oui
+
+
 ## Résumé pour les mesures (F3) : morceaux construits, en attente, arbres.
 func etat_texte() -> String:
 	return "Terrain : %d morceaux, %d en attente · arbres sur %d morceaux" % [_morceaux.size(), _file.size(), _arbres.size()]
@@ -105,6 +113,7 @@ func suivre(p: Vector3) -> void:
 		_file_arbres.pop_front()
 		if _dist(k) <= RAYON_ARBRES and not _arbres.has(k):
 			var noeud: Node3D = _vegetation.planter_morceau(k, TAILLE, hauteur)
+			noeud.visible = arbres_visibles                # suit l'essai de vitesse en cours
 			add_child(noeud)
 			_arbres[k] = noeud
 	if not _carte_a_jour:

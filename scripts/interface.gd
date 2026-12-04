@@ -5,6 +5,7 @@ extends CanvasLayer
 const AIDE := "Z Q S D : marcher · Maj : courir · Espace : sauter\nSouris ou flèches : regarder · F11 : plein écran · Échap : libérer la souris\nH : avancer d'une heure (test) · Maj + H : reculer d'une heure · M : carte (téléportation) · F3 : mesures"
 const ASTRO := preload("res://scripts/astro.gd")   # noms des directions
 const BOUSSOLE := preload("res://scripts/boussole.gd")  # bandeau de boussole
+const ESSAIS := preload("res://scripts/essais_rendu.gd")   # touches 1 à 7 : couper les effets
 const CARTE := preload("res://scripts/carte.gd")   # carte et téléportation
 const AIDE_PAUSE := "Clique dans la fenêtre pour reprendre"
 
@@ -13,6 +14,7 @@ var _version: Label     # texte de version
 var _meteo_texte: Label # ligne météo, au-dessus de la version
 var _boussole: Control  # boussole en haut au centre
 var _carte: Control     # carte (touche M)
+var _essais: Node       # essais de vitesse (touches 1 à 7)
 var _mesures: Label     # mesures de performance (touche F3)
 var _temps := 0.0       # secondes écoulées depuis le lancement
 
@@ -28,6 +30,8 @@ func _ready() -> void:
 	add_child(_boussole)
 	_mesures = _creer_etiquette(14)    # mesures, cachées au départ
 	_mesures.visible = false
+	_essais = ESSAIS.new()
+	add_child(_essais)
 	_carte = CARTE.new()               # carte, cachée au départ
 	add_child(_carte)
 
@@ -56,7 +60,7 @@ func _process(delta: float) -> void:
 	_meteo_texte.position = Vector2(16, bas - 54)        # juste au-dessus
 	_meteo_texte.text = _texte_meteo()
 	if _mesures.visible:
-		_mesures.position = Vector2(16, bas - 170)       # au-dessus de la ligne météo
+		_mesures.position = Vector2(16, bas - 190)       # au-dessus de la ligne météo
 		_mesures.text = _texte_mesures()
 	_boussole.cap = _cap()                               # direction du regard
 	_boussole.visible = not _carte.visible               # la carte a sa propre aide en haut
@@ -129,12 +133,13 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # Mesures utiles pour trouver ce qui ralentit : temps de calcul, dessin, quantité de géométrie.
 func _texte_mesures() -> String:
-	var t := "Image : %.1f ms (calcul %.1f ms, physique %.1f ms)\n" % [
+	var t := "Image : %.1f ms (image entière côté processeur %.1f ms, physique %.1f ms)\n" % [
 		1000.0 / maxf(1.0, Engine.get_frames_per_second()),
 		Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0]
 	t += "Appels de dessin : %d · objets : %d · triangles : %d k\n" % [
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
 		Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000]
 	t += "Mémoire vidéo : %d Mo · nœuds : %d\n" % [Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576, Performance.get_monitor(Performance.OBJECT_NODE_COUNT)]
-	t += get_parent().get_node("Terrain").etat_texte()  # morceaux de terrain construits / en attente
+	t += get_parent().get_node("Terrain").etat_texte() + "\n"  # morceaux de terrain construits / en attente
+	t += _essais.texte()                                  # effets allumés ou coupés
 	return t

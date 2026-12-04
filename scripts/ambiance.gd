@@ -31,6 +31,9 @@ var _longueur_houle := 1.0   # facteur de longueur des grandes vagues
 var _raideur_houle := 0.3    # facteur de raideur des grandes vagues
 
 
+## Faux pour couper les ombres du soleil (essais de vitesse, touche 3).
+var ombres_autorisees := true
+
 func _process(delta: float) -> void:
 	# 1. Le soleil à sa vraie place.
 	var hj: Dictionary = ASTRO.heure_et_jour(_temps.maintenant(), TERRAIN_REEL.origine.y)
@@ -69,7 +72,7 @@ func _process(delta: float) -> void:
 	# 4. Lumières : soleil voilé par les nuages, faible clair de lune la nuit.
 	_soleil.light_color = (c["soleil"] as Color).lerp(Color(0.85, 0.87, 0.9), _nuages * 0.8)  # couvert : lumière grise
 	_soleil.light_energy = c["intensite"] / 3.5 * 1.5 * (1.0 - 0.75 * _nuages)
-	_soleil.shadow_enabled = hauteur > -2.0                            # pas d'ombres du soleil la nuit
+	_soleil.shadow_enabled = hauteur > -2.0 and ombres_autorisees                           # pas d'ombres du soleil la nuit
 	_lune.light_energy = 0.22 * (1.0 - jour) * (1.0 - 0.5 * _nuages)   # assez pour deviner le paysage
 
 	# 5. Brume : plus dense par temps couvert, pluie ou brouillard ; couleur de l'horizon.
