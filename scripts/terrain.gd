@@ -129,6 +129,22 @@ func montrer_arbres(oui: bool) -> void:
 		_arbres[k].visible = oui
 
 
+# Enseigne d'un bâtiment remarquable : texte clair posé contre le mur, lisible jusqu'à 150 m.
+func _enseigne(lieu: Vector3, dehors: Vector3, texte: String) -> Label3D:
+	var t := Label3D.new()
+	t.text = texte
+	t.font_size = 48                                       # lettres d'environ 55 cm
+	t.pixel_size = 0.012
+	t.outline_size = 10                                    # contour sombre : lisible sur un mur clair
+	t.modulate = Color(0.93, 0.90, 0.80)
+	t.outline_modulate = Color(0.12, 0.11, 0.10)
+	t.double_sided = false                                 # pas de texte à l'envers vu de l'intérieur
+	t.visibility_range_end = 150.0                         # inutile de le dessiner de plus loin
+	# Le texte regarde vers +z : on tourne l'étiquette pour que +z pointe vers la rue.
+	t.transform = Transform3D(Basis.looking_at(-dehors, Vector3.UP), lieu)
+	return t
+
+
 ## Montre ou cache toutes les maisons (essai de vitesse, touche 8).
 func montrer_batiments(oui: bool) -> void:
 	batiments_visibles = oui
@@ -361,8 +377,10 @@ func _construire(k: Vector2i, n: int) -> void:
 	if eau_connue and n >= 33:                             # bâtiments jusqu'à environ 900 m
 		var liste: Array = _occupation.batiments_dans(x0, z0, x0 + TAILLE, z0 + TAILLE)
 		var bati: ArrayMesh = null
+		var panneaux := []
 		if not liste.is_empty():
 			bati = await _batisseur.construire(liste, hauteur, _lieu_morceau(k).x, _lieu_morceau(k).y, self)
+			panneaux = _batisseur.panneaux.duplicate()     # enseignes des monuments (mairie, école…)
 		if _perime(k, n, gen):
 			noeud.free()                                   # pas encore dans la scène : libéré tout de suite
 			return
@@ -378,6 +396,8 @@ func _construire(k: Vector2i, n: int) -> void:
 				forme_bati.shape = bati.create_trimesh_shape()
 				corps_bati.add_child(forme_bati)
 				maisons.add_child(corps_bati)
+			for p in panneaux:
+				maisons.add_child(_enseigne(p[0], p[1], p[2]))
 			noeud.add_child(maisons)
 	if _perime(k, n, gen):
 		noeud.free()

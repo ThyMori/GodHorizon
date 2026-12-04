@@ -13,7 +13,7 @@ extends Node
 const TERRAIN_REEL := preload("res://scripts/terrain_reel.gd")   # passage latitude / longitude ↔ mètres
 const ADRESSE := "https://overpass-api.de/api/interpreter"       # service public de lecture d'OpenStreetMap
 const DOSSIER := "user://occupation/"                              # cache sur le disque
-const VERSION_CACHE := "v5"                                        # change si le format des fichiers change
+const VERSION_CACHE := "v6"                                        # change si le format des fichiers change
 const CASE_LAT := 0.03                     # hauteur d'une case en degrés (environ 3,3 km)
 const CASE_LON := 0.045                    # largeur d'une case en degrés (environ 3,3 km en Bretagne)
 const PAS := 2.0                           # mètres entre deux points de la carte d'occupation
@@ -37,6 +37,19 @@ const CHEMIN := 12
 const ROUTE := 13
 const MER := 14                            # mer, du bon côté du trait de côte
 const BATI := 15                           # emprise d'un bâtiment (la hauteur est rangée à la place de la largeur)
+# Bâtiments remarquables (pour se repérer), rangés en 6e place des formes BATI, nom en 7e (cache v6).
+const MONU_AUCUN := 0
+const MONU_EGLISE := 1                     # église, chapelle, cathédrale : nef et clocher
+const MONU_MOSQUEE := 2                    # mosquée : coupole et minaret
+const MONU_ECOLE := 3                      # école, collège, lycée, université : enseigne
+const MONU_MAIRIE := 4                     # mairie : enseigne et drapeau
+const MONU_MUSEE := 5                      # musée : enseigne
+const MONU_COMMERCE := 6                   # grande surface, centre commercial : bandeau de couleur et enseigne
+const MONU_CHATEAU := 7                    # château, fort : créneaux et tours rondes
+const MONU_PHARE := 8                      # phare : tour ronde blanche et lanterne
+const MONU_GARE := 9                       # gare : enseigne
+const MONU_HOPITAL := 10                   # hôpital : enseigne
+const MONU_CHATEAU_EAU := 11               # château d'eau : pied et cuve
 const TROTTOIR := 16                       # trottoir le long des rues de quartier (dessiné sous la rue)
 const MURET := 17                          # mur bas (jardin, soutènement) : en 3D seulement, pas sur la carte
 const CLOTURE := 18                        # clôture : en 3D seulement, pas sur la carte
@@ -324,7 +337,10 @@ func _lire_osm(texte: String, k: Vector2i):
 			if regle[0] == CHEMIN and _longueur(pts) < 80.0:
 				continue                                   # bout de chemin isolé : ignoré
 			if pts.size() >= (2 if regle[1] else 3):
-				formes.append([regle[0], regle[1], regle[2], pts, id])
+				if regle[0] == BATI:                       # bâtiment : genre remarquable et nom en plus
+					formes.append([regle[0], regle[1], regle[2], pts, id, _monument(etiquettes), str(etiquettes.get("name", ""))])
+				else:
+					formes.append([regle[0], regle[1], regle[2], pts, id])
 		elif el.get("type") == "relation" and not regle[1]:    # surface en plusieurs morceaux
 			var dehors := []                                   # contours extérieurs
 			var dedans := []                                   # trous (clairières, îles)
@@ -669,6 +685,36 @@ func _classer(tags: Dictionary) -> Array:
 	return []
 
 
+# Genre remarquable d'un bâtiment d'après ses étiquettes OpenStreetMap (MONU_*), pour se repérer.
+func _monument(tags: Dictionary) -> int:
+	var b := str(tags.get("building", ""))
+	var lieu := str(tags.get("amenity", ""))
+	var religion := str(tags.get("religion", ""))
+	if str(tags.get("man_made", "")) == "lighthouse" or b == "lighthouse":
+		return MONU_PHARE
+	if str(tags.get("man_made", "")) == "water_tower" or b == "water_tower":
+		return MONU_CHATEAU_EAU
+	if b == "mosque" or (lieu == "place_of_worship" and religion == "muslim"):
+		return MONU_MOSQUEE
+	if b in ["church", "cathedral", "chapel", "basilica"] or (lieu == "place_of_worship" and religion in ["christian", ""]):
+		return MONU_EGLISE
+	if str(tags.get("historic", "")) in ["castle", "fort", "citywalls"] or b in ["castle", "fortress"] or tags.has("castle_type"):
+		return MONU_CHATEAU
+	if lieu == "townhall" or b == "townhall":
+		return MONU_MAIRIE
+	if str(tags.get("tourism", "")) == "museum":
+		return MONU_MUSEE
+	if b == "train_station" or str(tags.get("railway", "")) == "station":
+		return MONU_GARE
+	if lieu == "hospital" or b == "hospital":
+		return MONU_HOPITAL
+	if lieu in ["school", "college", "university", "kindergarten"] or b in ["school", "college", "university", "kindergarten"]:
+		return MONU_ECOLE
+	if str(tags.get("shop", "")) in ["mall", "supermarket", "department_store", "doityourself", "hardware", "furniture", "garden_centre"] or b in ["supermarket", "retail", "commercial"]:
+		return MONU_COMMERCE                                   # trié encore par la taille au moment de construire
+	return MONU_AUCUN
+
+
 # Hauteur totale d'un bâtiment (m) : notée dans OpenStreetMap, sinon d'après les étages, sinon selon son genre.
 func _hauteur_batiment(tags: Dictionary, genre: String) -> float:
 	var h := str(tags.get("height", "")).to_float()        # « 12 » ou « 12 m »
@@ -713,7 +759,8 @@ func batiments_dans(x0: float, z0: float, x1: float, z1: float) -> Array:
 			var contour := PackedVector2Array()
 			for ll in pts:
 				contour.append(TERRAIN_REEL.xz(ll.x, ll.y))    # latitude, longitude → mètres
-			liste.append([contour, f[2], f[4], f[0]])          # contour, hauteur, numéro OSM, genre
+			# contour, hauteur, numéro OSM, genre, bâtiment remarquable, nom
+			liste.append([contour, f[2], f[4], f[0], f[5] if f.size() > 5 else MONU_AUCUN, f[6] if f.size() > 6 else ""])
 	return liste
 
 

@@ -13,6 +13,7 @@ const DEBORD := 0.5                  # le toit dépasse des murs de 50 cm
 const SHADER := preload("res://shaders/batiment.gdshader")
 const OCC := preload("res://scripts/occupation.gd")    # genres : bâtiment, muret, clôture
 const CLIMAT := preload("res://scripts/climat.gd")     # style des maisons selon le climat, hors de France
+const MONUMENTS := preload("res://scripts/monuments.gd")   # églises, phares, enseignes…
 
 # Couleurs des murs selon la région, et des toits.
 const MURS_BRETAGNE := [Color(0.86, 0.85, 0.80), Color(0.60, 0.58, 0.55), Color(0.70, 0.67, 0.62)]   # chaux, granit
@@ -45,6 +46,8 @@ var _uv2 := PackedVector2Array()      # sur les murs : (hauteur du mur, longueur
 var _matieres := {}                   # une matière par région (part de volets roulants différente)
 var _photos: Texture2DArray = null    # photos de détail : crépi, tuiles canal, tuiles plates, ardoise
 var _neige := 0.0                     # neige tombée sur les toits (0 à 1)
+## Enseignes des bâtiments remarquables du dernier morceau construit : [position, direction vers la rue, texte].
+var panneaux := []
 var _region := 0                      # style : 0 Bretagne, 1 nord et Europe, 2 Sud, 3 tropiques, 4 désert, 5 Amérique du Nord, 6 pays froids
 
 
@@ -57,6 +60,7 @@ func construire(liste: Array, hauteur_sol: Callable, latitude: float, longitude:
 	_couleurs = PackedColorArray()
 	_uv = PackedVector2Array()
 	_uv2 = PackedVector2Array()
+	panneaux = []
 	var style: int = CLIMAT.biome(latitude, longitude)["style"]
 	if style != CLIMAT.STYLE_FRANCE:
 		_region = style                                    # hors de France : style du climat
@@ -73,7 +77,7 @@ func construire(liste: Array, hauteur_sol: Callable, latitude: float, longitude:
 		elif genre == OCC.CLOTURE:
 			_cloture(b[0], b[1], b[2], hauteur_sol)
 		else:
-			_batiment(b[0], b[1], b[2], hauteur_sol)
+			_batiment(b[0], b[1], b[2], hauteur_sol, b[4] if b.size() > 4 else OCC.MONU_AUCUN, b[5] if b.size() > 5 else "")
 		if pilote != null:
 			await pilote.souffler()                        # l'image est pleine : on reprend à la suivante
 	if _sommets.is_empty():
@@ -128,7 +132,7 @@ func _materiau() -> ShaderMaterial:
 
 
 # Un bâtiment : contour (x, z), hauteur totale (m), numéro OSM (pour des couleurs stables).
-func _batiment(contour: PackedVector2Array, hauteur: float, numero: int, hauteur_sol: Callable) -> void:
+func _batiment(contour: PackedVector2Array, hauteur: float, numero: int, hauteur_sol: Callable, monument := 0, nom := "") -> void:
 	var pts := contour.duplicate()
 	if pts.size() > 1 and pts[0] == pts[pts.size() - 1]:
 		pts.remove_at(pts.size() - 1)                     # le dernier point répète le premier
@@ -174,7 +178,13 @@ func _batiment(contour: PackedVector2Array, hauteur: float, numero: int, hauteur
 	var boite := _rectangle_englobant(pts)                 # [4 coins, longueur, largeur]
 	var largeur: float = boite[2]
 	var remplissage := aire / maxf(boite[1] * largeur, 0.01)   # 1 = vrai rectangle
-	var en_pente := largeur <= 16.0 and hauteur <= 15.0 and remplissage > 0.7
+	if monument != OCC.MONU_AUCUN:
+		var fait: bool = MONUMENTS.construire(self, monument, nom, pts, boite, base, haut, hauteur, aire, numero)
+		if fait:
+			return                                         # forme propre au monument (église, phare…)
+		if monument == OCC.MONU_COMMERCE and aire > 600.0:
+			hauteur = maxf(hauteur, 7.0)                   # grande surface : toit plat, bandeau plus bas
+	var en_pente := largeur <= 16.0 and hauteur <= 15.0 and remplissage > 0.7 and not (monument == OCC.MONU_COMMERCE and aire > 600.0)
 	if _region == 4 and tirage_toit < 0.8:
 		en_pente = false                                   # désert : surtout des toits-terrasses
 	var faitage := minf(0.5 * (largeur + 2.0 * DEBORD) * PENTE_STYLE[_region], FAITAGE_MAX) if en_pente else 0.0

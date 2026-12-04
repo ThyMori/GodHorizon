@@ -82,11 +82,36 @@ void fragment() {
 			float soubassement = 1.0 - smoothstep(0.35, 0.45, mur.y);   // bande du bas (enduit plus sombre)
 			c *= 1.0 - 0.18 * soubassement;
 			// Ombre sous le débord du toit, et gouttière tout en haut.
-			float sous_toit = smoothstep(dims.x - 0.6, dims.x - 0.05, mur.y);
+			float sous_toit = smoothstep(abs(dims.x) - 0.6, abs(dims.x) - 0.05, mur.y);   // hauteur négative = église
 			c *= 1.0 - 0.3 * sous_toit;
 			// Descente de gouttière à un bout du mur (une maison sur deux).
 			float descente = bande(mur.x, 0.18, 0.28) * step(0.5, fract(teinte.a * 11.0)) * step(4.0, dims.y);
 			c = mix(c, vec3(0.55, 0.55, 0.53), descente);
+		}
+		if (mur.x >= 0.0 && dims.x < -2.2) {
+			// Église (hauteur de mur négative, monuments.gd) : grands vitraux en ogive tous les 4 m,
+			// verre sombre aux petits carreaux colorés, encadrement de pierre plus claire.
+			float h = -dims.x;
+			float pas = 4.0;
+			float nb = floor((dims.y - 1.0) / pas);
+			float x = mur.x - (dims.y - nb * pas) * 0.5;
+			float col = floor(x / pas);
+			float dx = x - (col + 0.5) * pas;
+			float ici = step(0.0, col) * step(col, nb - 1.0) * step(1.0, nb);
+			float bas = 2.2;
+			float haut_v = max(bas + 1.5, h - 1.2);             // haut du vitrail
+			float demi = 0.55;
+			float arc_y = haut_v - demi;                         // l'ogive commence une demi-largeur sous le haut
+			float dans_arc = (mur.y > arc_y) ? (1.0 - step(demi * sqrt(max(0.0, 1.0 - pow((mur.y - arc_y) / demi, 2.0))), abs(dx))) : 1.0;
+			float vitre = bande(dx, -demi, demi) * bande(mur.y, bas, haut_v) * dans_arc * ici;
+			float cadre = bande(dx, -demi - 0.15, demi + 0.15) * bande(mur.y, bas - 0.15, haut_v + 0.15) * ici;
+			c = mix(c, c * 1.15, cadre);
+			vec2 carreau = floor(vec2(dx, mur.y) / 0.18);
+			float t = hasard(carreau + col * 7.0);
+			vec3 couleur_verre = t < 0.25 ? vec3(0.35, 0.08, 0.08) : (t < 0.5 ? vec3(0.08, 0.12, 0.35) : (t < 0.65 ? vec3(0.30, 0.25, 0.06) : vec3(0.10, 0.11, 0.12)));
+			float plomb = max(bande(fract(dx / 0.18), 0.0, 0.08), bande(fract(mur.y / 0.18), 0.0, 0.08));
+			c = mix(c, mix(couleur_verre, vec3(0.05), plomb), vitre);
+			rugosite = mix(rugosite, 0.3, vitre);
 		}
 		if (mur.x >= 0.0 && dims.x > 2.2) {                // un mur assez haut pour des fenêtres
 			float etage = floor(mur.y / 3.0);              // numéro de l'étage (0 = rez-de-chaussée)

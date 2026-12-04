@@ -279,6 +279,11 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - 0.34.0 : 3D à 75 % par défaut, agrandie avec netteté (AMD FSR 1) : 33 → 43 i/s en ville.
 - 0.34.1 : herbe à 5 brins au lieu de 7, ombres de contact (SSAO) en qualité basse (environ 5 i/s chacun d'après les mesures).
 
+### 0.35.0 : monuments pour se repérer
+- Églises (nef à vitraux, clocher et flèche, croix), mosquées (coupole, minaret), châteaux (créneaux, tours), phares, châteaux d'eau ont leur vraie silhouette.
+- Écoles, mairies (avec drapeau en France), musées, gares, hôpitaux, grandes surfaces (bandeau de couleur) ont une enseigne avec leur nom.
+- Les données OpenStreetMap sont retéléchargées une fois (nouveau cache v6) : les zones déjà visitées se rechargent.
+
 ## Sources des données et des modèles
 - Personnage : Quaternius, Universal Base Characters et Universal Animation Library (CC0), voir `modeles/personnage/PROVENANCE.md`.
 - Rivières et lacs de la carte : Natural Earth (domaine public), préparés par `outils/preparer_hydro.py`.
