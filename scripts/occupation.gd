@@ -400,8 +400,7 @@ func _classer(tags: Dictionary) -> Array:
 			return [PRAIRIE, false, 0.0]
 		"grass", "cemetery", "recreation_ground", "orchard":
 			return [PARC, false, 0.0]
-		"residential", "commercial", "industrial", "retail", "railway", "construction", "garages", \
-				"brownfield", "military", "farmyard", "education", "religious":
+		"residential", "commercial", "industrial", "retail", "railway", "construction", "garages", "brownfield", "military", "farmyard", "education", "religious":
 			return [VILLE, false, 0.0]
 		"quarry", "landfill":
 			return [ROCHE, false, 0.0]
