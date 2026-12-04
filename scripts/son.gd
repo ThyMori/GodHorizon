@@ -108,12 +108,12 @@ func _mesurer_alentours(p: Vector3) -> void:
 	_distance_riviere = INF
 	var arbres := 0
 	var total := 0
-	for d in [0.0, 15.0, 35.0, 70.0, 130.0, 220.0]:        # anneaux de plus en plus larges
+	for d: float in [0.0, 15.0, 35.0, 70.0, 130.0, 220.0]: # anneaux de plus en plus larges
 		var directions := 1 if d == 0.0 else 12
 		for k in directions:
 			var a := TAU * k / directions
-			var x := p.x + cos(a) * d
-			var z := p.z + sin(a) * d
+			var x: float = p.x + cos(a) * d
+			var z: float = p.z + sin(a) * d
 			var cl: int = _occupation.classe(x, z)
 			if d < _distance_mer and _est_mer(x, z, cl):
 				_distance_mer = d

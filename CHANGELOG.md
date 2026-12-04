@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.15.1] - 2026-12-04
+
+- Correction : erreur de lecture du script du son
+
 ## [0.15.0] - 2026-12-04
 
 - Le son : vent, ressac, pluie, tonnerre, rivière, oiseaux, pas, fabriqués par calcul
