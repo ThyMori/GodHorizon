@@ -7,8 +7,8 @@ extends MultiMeshInstance3D
 @export var nombre_cote: int = 120
 ## Écart entre deux touffes, en mètres (doit être le même que dans le shader).
 @export var espacement: float = 0.42
-## Nombre de brins par touffe.
-@export var brins: int = 7
+## Nombre de brins par touffe (7 jusqu'à 0.34.0 ; 5 un peu plus larges : même aspect, herbe moins chère).
+@export var brins: int = 5
 
 
 ## Prépare la grille de touffes (appelé une fois au démarrage). L'herbe reste cachée
@@ -63,7 +63,7 @@ func _touffe() -> ArrayMesh:
 	for i in brins:
 		var pied := Vector3(hasard.randf_range(-0.2, 0.2), 0.0, hasard.randf_range(-0.2, 0.2))
 		var angle := hasard.randf() * TAU          # orientation du brin
-		var cote := Vector3(cos(angle), 0.0, sin(angle)) * 0.05  # demi-largeur du brin
+		var cote := Vector3(cos(angle), 0.0, sin(angle)) * 0.06  # demi-largeur du brin
 		var penche := Vector3(sin(angle), 0.0, -cos(angle)) * hasard.randf_range(0.05, 0.2)  # inclinaison
 		var h := hasard.randf_range(0.35, 0.6)     # hauteur du brin
 		var milieu := pied + Vector3(0.0, h * 0.5, 0.0) + penche * 0.4

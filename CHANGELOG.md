@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.34.1] - 2026-12-04
+
+- Herbe à 5 brins et SSAO en qualité basse, pour gagner des i/s
+
 ## [0.34.0] - 2026-12-04
 
 - 3D à 75 % avec FSR par défaut (+10 i/s en ville)

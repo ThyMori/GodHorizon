@@ -61,6 +61,7 @@ Essai de Godot 4 pour comparer avec ThyHorizon (Three.js) : monde réel autour d
 - Touches de test : F3 = mesures, 1 à 9 = couper un effet (`essais_rendu.gd` ; 8 = maisons via `terrain.montrer_batiments`, nœud « Maisons » ; 9 = 3D à 75 % + FSR 1, allumé par défaut depuis 0.34.0), T = météo de test (réelle/pluie/neige/tempête, `meteo.mode_test`, prioritaire sur les réponses réseau).
 - Gouttes/flocons sur l'écran : `ecran_meteo.gd` (ColorRect dans l'interface, créé en premier pour rester sous les textes) + `ecran_meteo.gdshader` (lit l'écran, caché par temps sec). Réglé par `ambiance.gd` (section 9). Éclairs = 2e lumière (Lune) + ciel éclairci.
 - Mesure de Thierry en ville à Lannion (0.33.0, brouillard) : 33 i/s ; 3D à 75 % → 43 (la carte graphique est limitée par le nombre de pixels), sans maisons → 35, sans ombres → 34. 1,18 M triangles, 500 appels de dessin.
+- 2e mesure (0.34.0, soleil, 75 %) : 44-46 i/s ; sans herbe +5, sans SSAO +5, brume volumétrique et lueur ≈ 0. 0.35.0 : herbe à 5 brins (au lieu de 7, plus larges), SSAO en qualité basse à demi-taille (`monde._ready`, `environment_set_ssao_quality`).
 - Budget de performance accepté par Thierry : moyenne 50-55 i/s, creux à 35-40 i/s sur son portable.
 - Cible visuelle : Road to Vostok (réaliste, désaturé, brumeux). Effets actifs : AgX, SSAO, brume volumétrique, ombres douces (`light_angular_distance`).
 - Le dossier `.godot/` est un cache : jamais dans le dépôt.

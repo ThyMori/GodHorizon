@@ -63,6 +63,9 @@ func _notification(quoi: int) -> void:
 func _ready() -> void:
 	_arbres.preparer()                                   # formes d'arbres
 	_herbe.preparer()                                    # grille d'herbe
+	# Ombres de contact (SSAO) en qualité basse, calculées sur une image deux fois plus petite :
+	# mesure de Thierry en ville, le SSAO coûtait 5 i/s en qualité moyenne.
+	RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_LOW, true, 0.5, 2, 50.0, 300.0)
 	_joueur.global_position = Vector3(0.0, 400.0, 0.0)   # en attendant le sol : au-dessus de Lannion
 	_joueur.set_physics_process(false)                   # immobile tant que le sol n'existe pas
 	WorkerThreadPool.add_task(_preparer_textures)        # photos lues à part : le jeu démarre sans attendre
