@@ -88,7 +88,7 @@ func _texte_meteo() -> String:
 	var monde := get_parent()
 	var temps = monde.get_node("Temps")
 	var m = monde.get_node("Meteo")
-	var t: String = _position(monde) + " · " + temps.heure_locale_texte()
+	var t: String = _position(monde) + " · " + temps.heure_locale_texte() + " · " + temps.heure_tu_texte()   # heure du lieu et temps universel
 	if temps.decalage_heures != 0:                                   # heure de test
 		t += " (test %+d h)" % temps.decalage_heures
 	t += " · %d °C" % roundi(m.temperature)

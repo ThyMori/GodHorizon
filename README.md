@@ -109,7 +109,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - Touche **H** (test) : avance d'une heure ; **Maj + H** recule. Le décalage s'affiche en bas à gauche.
 - Météo réelle d'Open-Meteo (gratuit, sans compte), relue toutes les 15 minutes : nuages dessinés dans le ciel selon la couverture, pluie ou neige autour du joueur, brouillard, vent dans l'herbe, les arbres et l'eau, houle réelle (hauteur, période, direction) mesurée au large de Trébeurden.
 - Sans réseau, une météo simulée par défaut s'applique (signalée à l'écran).
-- Ligne météo en bas à gauche : heure, température, vent, nuages, pluie, houle.
+- Ligne météo en bas à gauche : heure locale du lieu avec son fuseau (« 4 h 19 (UTC+1) », donné par Open-Meteo, heure d'été comprise ; « ≈ » estimé par la longitude en attendant), temps universel (TU), température, vent, nuages, pluie, houle (0.25.2).
 
 ### 0.5.1 : retouches météo et herbe
 - Ciel couvert : plus d'étoiles ni de soleil visibles à travers, aube grise à peine teintée au lieu de brune.

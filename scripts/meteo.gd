@@ -99,8 +99,14 @@ func _forcer() -> void:
 			houle_provenance = 280.0
 
 
+## Fuseau horaire du lieu (heure d'été comprise), donné par Open-Meteo : écart avec le temps universel.
+var fuseau_secondes := 0
+var fuseau_connu := false    # faux tant qu'Open-Meteo n'a pas répondu pour ce lieu (on estime alors par la longitude)
+
+
 ## Le monde a changé de lieu (téléportation) : redemande tout de suite la météo.
 func changer_lieu() -> void:
+	fuseau_connu = false                                  # l'ancien fuseau ne vaut plus ici
 	_demander()
 
 
@@ -112,7 +118,7 @@ func _demander() -> void:
 	_requete_temps.cancel_request()       # annule une demande encore en cours
 	_requete_temps.request("https://api.open-meteo.com/v1/forecast?" + lieu
 		+ "&current=temperature_2m,cloud_cover,precipitation,snowfall,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility"
-		+ "&wind_speed_unit=ms&timezone=GMT")
+		+ "&wind_speed_unit=ms&timezone=auto")              # auto : la réponse donne le fuseau horaire du lieu
 	var mer := lieu                                       # ailleurs : la mer la plus proche du lieu
 	if o.distance_to(Vector2(ASTRO.LATITUDE, ASTRO.LONGITUDE)) < 0.3:   # autour de Lannion
 		mer = "latitude=%.2f&longitude=%.2f" % [LATITUDE_MER, LONGITUDE_MER]
@@ -141,6 +147,11 @@ func _temps_recu(resultat: int, code: int, _entetes: PackedStringArray, corps: P
 	var c := _lire(resultat, code, corps)
 	if c.is_empty():
 		return                                                        # on garde les valeurs actuelles
+	var json = JSON.parse_string(corps.get_string_from_utf8())       # réponse entière : on y lit le fuseau horaire
+	var ecart = json.get("utc_offset_seconds")
+	if typeof(ecart) == TYPE_FLOAT or typeof(ecart) == TYPE_INT:
+		fuseau_secondes = clampi(int(ecart), -14 * 3600, 14 * 3600)  # de UTC−12 à UTC+14 sur Terre
+		fuseau_connu = true
 	temps_reel = true
 	temperature = _nombre(c, "temperature_2m", temperature)
 	nuages = clampf(_nombre(c, "cloud_cover", nuages * 100.0) / 100.0, 0.0, 1.0)

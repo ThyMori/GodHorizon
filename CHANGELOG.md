@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.25.2] - 2026-12-04
+
+- Heure locale du lieu (vrai fuseau horaire) et temps universel affichés
+
 ## [0.25.1] - 2026-12-04
 
 - Le climat suit le joueur (transitions douces), arbres et maisons selon le climat de leur morceau
