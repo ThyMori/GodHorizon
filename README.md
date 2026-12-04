@@ -186,6 +186,9 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - Le jeu garde ta position réelle (latitude, longitude), ta direction et le nom du lieu toutes les 10 secondes et à la fermeture (`user://sauvegarde.cfg`). Au lancement suivant, tu repars de là. Pour revenir à Lannion : carte (M).
 - Dépannage : pour repartir de Lannion d'office, supprime `sauvegarde.cfg` dans `%APPDATA%\Godot\app_userdata\GodHorizon\`.
 
+### 0.17.0 : vrais enregistrements
+- Les fichiers rangés dans `sons/` (liste et sources libres dans `sons/LISEZMOI.md`) remplacent les sons calculés, un par un. Ce qui manque reste calculé.
+
 ## Données
 - `donnees/relief.bin` : relief mondial de secours (ETOPO, NOAA, domaine public), voir `donnees/RELIEF-LICENCE.txt`.
 - Tuiles d'altitude : Terrain Tiles sur AWS (SRTM, GMTED, ETOPO1, EU-DEM…), téléchargées pendant le jeu.

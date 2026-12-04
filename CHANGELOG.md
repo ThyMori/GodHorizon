@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.17.0] - 2026-12-04
+
+- Vrais enregistrements dans sons/ à la place des sons calculés
+
 ## [0.16.0] - 2026-12-04
 
 - Reprise au dernier endroit visité

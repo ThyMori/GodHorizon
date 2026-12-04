@@ -4,7 +4,8 @@
 # - rivière quand une eau qui coule est proche ;
 # - oiseaux le jour (plus nombreux près des arbres), chouette la nuit, placés autour du joueur ;
 # - pas selon le sol (herbe, route, sable, eau) et brasse à la nage.
-# Les sons eux-mêmes sont fabriqués par calcul (synthese_sons.gd), sans aucun fichier.
+# Vrais enregistrements : tout fichier rangé dans le dossier sons/ (voir sons/LISEZMOI.md) remplace
+# le son fabriqué par calcul (synthese_sons.gd), qui reste là pour tout ce qui manque.
 # Touche V : couper ou remettre le son.
 extends Node
 
@@ -25,6 +26,7 @@ var coupe := false
 @onready var _joueur = _monde.get_node("Joueur")
 
 var _sons := {}                    # nom → son (ou tableau de variantes), vide tant que le calcul n'est pas fini
+var _reels := {}                   # noms des sons venus de vrais enregistrements (dossier sons/)
 var _fonds := {}                   # nom → lecteur en boucle (vent, ressac, pluie, rivière)
 var _ponctuels: Array[AudioStreamPlayer3D] = []   # lecteurs placés dans le monde (oiseaux, chouette)
 var _lecteur_pas := AudioStreamPlayer.new()       # pas et brasse
@@ -72,6 +74,7 @@ func _fabriquer() -> void:
 # (Fil principal) Les sons sont prêts : on crée les lecteurs en boucle.
 func _sons_prets(sons: Dictionary) -> void:
 	_sons = sons
+	_charger_enregistrements()                             # les vrais sons remplacent les sons calculés
 	for nom in ["vent", "ressac", "pluie", "riviere"]:
 		var l := AudioStreamPlayer.new()
 		l.stream = sons[nom]
@@ -86,6 +89,49 @@ func _sons_prets(sons: Dictionary) -> void:
 		p.attenuation_filter_cutoff_hz = 6000.0            # un peu étouffé au loin
 		add_child(p)
 		_ponctuels.append(p)
+
+
+# Cherche les vrais enregistrements dans res://sons/ (.ogg conseillé, .wav ou .mp3 acceptés).
+# Bruits de fond : vent, ressac, pluie, riviere (joués en boucle).
+# Sons courts : tonnerre_1, tonnerre_2…, oiseau_1…, chouette_1…, pas_herbe_1…, pas_dur_1…,
+# pas_sable_1…, pas_eau_1…, nage_1… (jusqu'à 8 variantes chacun).
+func _charger_enregistrements() -> void:
+	for nom in ["vent", "ressac", "pluie", "riviere"]:
+		var son := _fichier("res://sons/" + nom)
+		if son != null:
+			_en_boucle(son)
+			_sons[nom] = son
+			_reels[nom] = true
+	var courts := {"tonnerre": "tonnerre", "oiseaux": "oiseau", "chouette": "chouette", "pas_herbe": "pas_herbe",
+		"pas_dur": "pas_dur", "pas_sable": "pas_sable", "pas_eau": "pas_eau", "nage": "nage"}
+	for nom in courts:
+		var liste := []
+		for i in range(1, 9):                              # variantes 1 à 8
+			var son := _fichier("res://sons/%s_%d" % [courts[nom], i])
+			if son != null:
+				liste.append(son)
+		if not liste.is_empty():
+			_sons[nom] = liste
+			_reels[nom] = true
+
+
+# Charge un son s'il existe, quelle que soit son extension ; sinon null.
+func _fichier(chemin: String) -> AudioStream:
+	for ext in [".ogg", ".wav", ".mp3"]:
+		if ResourceLoader.exists(chemin + ext):
+			return load(chemin + ext) as AudioStream
+	return null
+
+
+# Fait tourner un enregistrement en boucle, quel que soit son format.
+func _en_boucle(son: AudioStream) -> void:
+	if son is AudioStreamWAV:
+		var w := son as AudioStreamWAV
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_begin = 0
+		w.loop_end = int(w.get_length() * w.mix_rate)      # boucle sur tout le son
+	elif "loop" in son:
+		son.set("loop", true)                              # .ogg et .mp3
 
 
 func _process(delta: float) -> void:
@@ -139,7 +185,10 @@ func _regler_fonds(delta: float) -> void:
 	var vent: float = _ambiance.force_vent
 	var force_vent := clampf(vent / 18.0, 0.0, 1.0)
 	_regler("vent", 0.08 + 0.6 * pow(force_vent, 0.8), delta)
-	_fonds["vent"].pitch_scale = 0.75 + 0.6 * force_vent
+	if _reels.has("vent"):
+		_fonds["vent"].pitch_scale = 0.9 + 0.25 * force_vent   # vrai vent : juste un peu plus aigu quand il force
+	else:
+		_fonds["vent"].pitch_scale = 0.75 + 0.6 * force_vent
 	# Ressac : au rythme de la vraie houle. Chaque vague monte, se brise, puis se retire.
 	var periode: float = maxf(_meteo.houle_periode, 4.0)
 	_phase_vague = fmod(_phase_vague + delta / periode, 1.0)
@@ -147,8 +196,11 @@ func _regler_fonds(delta: float) -> void:
 	var montee := smoothstep(0.7, 1.0, _phase_vague) * 0.4 # la vague suivante qui arrive
 	var proche := clampf(1.0 - _distance_mer / 250.0, 0.0, 1.0)
 	var houle := clampf(0.3 + _meteo.houle_hauteur / 3.0, 0.3, 1.0)
-	_regler("ressac", proche * proche * houle * (0.35 + 0.65 * maxf(brise, montee)), delta * 4.0)
-	_fonds["ressac"].pitch_scale = 0.8 + 0.25 * brise      # plus clair au moment où la vague se brise
+	if _reels.has("ressac"):                               # vrai enregistrement : ses vagues sont déjà dedans
+		_regler("ressac", proche * proche * houle, delta)
+	else:
+		_regler("ressac", proche * proche * houle * (0.35 + 0.65 * maxf(brise, montee)), delta * 4.0)
+		_fonds["ressac"].pitch_scale = 0.8 + 0.25 * brise  # plus clair au moment où la vague se brise
 	# Pluie (pas la neige, qui tombe sans bruit).
 	var pluie: float = 0.0 if _meteo.neige else _meteo.pluie
 	_regler("pluie", clampf(pluie * 1.5, 0.0, 0.9), delta)
