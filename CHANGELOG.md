@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.29.1] - 2026-12-04
+
+- Personnage : animations retrouvées (noms raccourcis par Godot), tête revenue en 3e personne
+
 ## [0.29.0] - 2026-12-04
 
 - Personnage réaliste : corps humain texturé habillé

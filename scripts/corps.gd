@@ -104,10 +104,25 @@ func _choisir_animation() -> void:
 		else:
 			nom = "Sprint_Loop"                        # course du jeu (9 m/s)
 			cadence = v / VITESSE_SPRINT
-	if nom != _actuelle and _anim.has_animation(nom):
-		_anim.play(nom, 0.25)                          # passage en douceur (0,25 s)
+	if nom != _actuelle:
+		var reel := _nom_reel(nom)
+		if reel != "":
+			_anim.get_animation(reel).loop_mode = Animation.LOOP_LINEAR   # toutes ces animations tournent en boucle
+			_anim.play(reel, 0.25)                     # passage en douceur (0,25 s)
 		_actuelle = nom
 	_anim.speed_scale = clampf(cadence, 0.5, 2.0)
+
+
+# Nom de l'animation dans le lecteur. À l'import, Godot retire le suffixe « _Loop » des noms
+# (et met ces animations en boucle) : « Walk_Loop » devient « Walk ». On accepte les deux formes.
+func _nom_reel(nom: String) -> String:
+	if _anim.has_animation(nom):
+		return nom
+	var court := nom.trim_suffix("_Loop")                  # nom sans le suffixe
+	for existant in _anim.get_animation_list():
+		if existant.to_lower() == court.to_lower():
+			return existant                                # même nom, à la casse près
+	return ""                                              # animation absente : on garde la pose
 
 
 # 3e personne : caméra 3,2 m derrière et 0,5 m à droite de la tête, avancée si un mur est entre les deux.

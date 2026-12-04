@@ -14,5 +14,8 @@ func _process_modification() -> void:
 		return
 	if _os < 0:
 		_os = squelette.find_bone("Head")              # trouvé une fois pour toutes
-	if _os >= 0 and cachee:
-		squelette.set_bone_pose_scale(_os, Vector3(0.001, 0.001, 0.001))   # tête réduite à un point
+	if _os < 0:
+		return
+	# Les animations ne touchent pas à l'échelle des os : il faut donc aussi rendre sa taille
+	# à la tête quand on passe en 3e personne, sinon elle resterait réduite.
+	squelette.set_bone_pose_scale(_os, Vector3(0.001, 0.001, 0.001) if cachee else Vector3.ONE)
