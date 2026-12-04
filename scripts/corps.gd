@@ -6,6 +6,7 @@ extends Node3D
 
 const MODELE := "res://modeles/personnage/personnage.gltf"
 const CACHER_TETE := preload("res://scripts/cacher_tete.gd")
+const BRAS_VUE := preload("res://scripts/bras_vue.gd")
 const HABITS := preload("res://shaders/personnage.gdshader")
 # Couleurs (sRGB) des habits et des cheveux (la peau vient des textures du modèle).
 const CHEVEUX := Color(0.23, 0.13, 0.11)
@@ -22,6 +23,8 @@ var troisieme := false
 
 var _anim: AnimationPlayer                     # lecteur des animations du modèle
 var _tete_cachee                               # modificateur qui cache la tête (1re personne)
+var _bras                                      # modificateur qui montre les mains devant soi (1re personne)
+var _pas := 0.0                                # avancement du balancement des mains en marchant
 var _actuelle := ""                            # animation en cours
 @onready var _joueur: CharacterBody3D = get_parent()
 @onready var _tete: Node3D = _joueur.get_node("Tete")
@@ -46,6 +49,10 @@ func _ready() -> void:
 	if not squelettes.is_empty():
 		_tete_cachee = CACHER_TETE.new()
 		squelettes[0].add_child(_tete_cachee)          # passe après l'animation, à chaque image
+		_bras = BRAS_VUE.new()
+		_bras.regler(_joueur, _tete)
+		_bras.influence = 0.0                          # monte en douceur dès la 1re image
+		squelettes[0].add_child(_bras)                 # mains devant soi, après l'animation
 	for mi in modele.find_children("*", "MeshInstance3D", true, false):
 		_habiller(mi as MeshInstance3D)                    # peau texturée, habits peints
 	var touche := InputEventKey.new()
@@ -66,8 +73,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func _appliquer_vue() -> void:
 	if _tete_cachee != null:
 		_tete_cachee.cachee = not troisieme
-	# 1re personne : corps un peu en arrière de la caméra (on ne voit pas l'intérieur du cou).
-	position.z = 0.0 if troisieme else 0.2
+	# 1re personne : corps un peu en arrière de la caméra (on ne voit pas l'intérieur du cou),
+	# assez près pour que les bras atteignent le bas de l'écran.
+	position.z = 0.0 if troisieme else 0.1
 	if not troisieme:
 		_camera.position = Vector3.ZERO                # caméra dans les yeux
 
@@ -81,6 +89,21 @@ func _process(delta: float) -> void:
 	# Assis dans l'eVTOL : le corps remonte sur le siège (la pose assise est plus basse).
 	var assis: bool = _evtol != null and _evtol.pilote
 	position.y = move_toward(position.y, 0.4 if assis else 0.0, delta * 2.0)
+	_regler_bras(delta, assis)
+
+
+# Mains devant soi : seulement à pied ou immobile en 1re personne (pas en nageant ni aux commandes,
+# où l'animation montre déjà les bras). Passage en douceur (un quart de seconde) et léger balancement.
+func _regler_bras(delta: float, assis: bool) -> void:
+	if _bras == null:
+		return
+	var voulu := 0.0 if troisieme or assis or _joueur.nage else 1.0
+	_bras.influence = move_toward(_bras.influence, voulu, delta * 4.0)
+	_bras.active = _bras.influence > 0.0                  # éteint : ne coûte rien
+	var v := Vector2(_joueur.velocity.x, _joueur.velocity.z).length()   # vitesse au sol (m/s)
+	_pas += delta * minf(v, 9.0) * 1.3                     # avance au rythme des pas
+	var force := clampf(v / 4.5, 0.0, 1.0)                 # rien à l'arrêt, plein en marchant
+	_bras.balancement = Vector3(cos(_pas) * 0.012, -absf(sin(_pas)) * 0.015, 0.0) * force
 
 
 # Choisit l'animation d'après l'état du joueur et règle sa vitesse sur la vitesse réelle.

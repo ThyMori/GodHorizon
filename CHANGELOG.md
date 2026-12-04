@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.30.0] - 2026-12-04
+
+- Mains visibles en 1re personne, regard libre avec Alt
+
 ## [0.29.1] - 2026-12-04
 
 - Personnage : animations retrouvées (noms raccourcis par Godot), tête revenue en 3e personne

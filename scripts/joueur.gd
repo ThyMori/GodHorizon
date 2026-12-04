@@ -49,6 +49,7 @@ func _creer_touches() -> void:
 	_ajouter("tourner_droite", KEY_RIGHT)  # flèche droite
 	_ajouter("lever_tete", KEY_UP)         # flèche haut : regarder vers le haut
 	_ajouter("baisser_tete", KEY_DOWN)     # flèche bas
+	_ajouter("regard_libre", KEY_ALT)      # Alt maintenu : regarder autour sans tourner le corps
 
 
 # Crée la commande si besoin et lui ajoute une touche.
@@ -71,8 +72,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 # Tourne le corps (gauche-droite) et la tête (haut-bas).
+# Alt maintenu (regard libre, comme dans Skyrim) : seule la tête tourne, jusqu'à 100° de chaque côté.
 func _regarder(lacet: float, tangage: float) -> void:
-	rotate_y(lacet)                                                  # tout le corps pivote
+	if Input.is_action_pressed("regard_libre"):
+		_tete.rotation.y = clampf(_tete.rotation.y + lacet, -1.75, 1.75)   # la tête tourne, le corps garde son cap
+	else:
+		rotate_y(lacet)                                              # tout le corps pivote
 	_tete.rotation.x = clampf(_tete.rotation.x + tangage, -1.4, 1.4) # la tête bascule, sans se retourner
 
 
@@ -90,6 +95,10 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= _gravite * delta          # la pesanteur fait tomber
 	if Input.is_action_just_pressed("sauter") and is_on_floor() and not nage:
 		velocity.y = force_saut                 # saut, seulement les pieds au sol
+
+	# Alt relâché : la tête revient doucement dans l'axe du corps (environ un quart de seconde).
+	if not Input.is_action_pressed("regard_libre"):
+		_tete.rotation.y = lerp_angle(_tete.rotation.y, 0.0, 1.0 - exp(-12.0 * delta))
 
 	# Rotation au clavier avec les flèches.
 	var lacet := Input.get_axis("tourner_droite", "tourner_gauche") * vitesse_fleches * delta
