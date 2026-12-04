@@ -15,6 +15,7 @@ const TERRAIN_REEL := preload("res://scripts/terrain_reel.gd")   # passage latit
 const ADRESSE := "https://overpass-api.de/api/interpreter"       # service public de lecture d'OpenStreetMap
 const DOSSIER := "user://occupation/"                              # cache sur le disque
 const VERSION_CACHE := "v6"                                        # change si le format des fichiers change
+const GRILLE_RELIEF := 32                                          # mailles par côté pour la mer tirée du relief
 const CASE_LAT := 0.03                     # hauteur d'une case en degrés (environ 3,3 km)
 const CASE_LON := 0.045                    # largeur d'une case en degrés (environ 3,3 km en Bretagne)
 const PAS := 2.0                           # mètres entre deux points de la carte d'occupation
@@ -69,6 +70,7 @@ var _origine := Vector2.ZERO                # coin nord-ouest de la carte (x, z 
 var _centre := Vector2(INF, INF)            # centre voulu de la carte
 var _incluses := {}                         # cases déjà présentes dans la carte dessinée
 var _a_redessiner := false                  # une case est arrivée ou le joueur s'est éloigné
+var _revoir_relief := 0.0                   # secondes avant de redessiner (tuile de relief attendue)
 var _dessin_en_cours := false
 var _version := 0                           # augmente à chaque téléportation (dessins périmés ignorés)
 
@@ -124,6 +126,10 @@ func suivre(p: Vector3, delta: float) -> void:
 	for k in voulues:
 		_demander(k)
 	_telecharger(delta)
+	if _revoir_relief > 0.0:                                   # une tuile de relief était attendue
+		_revoir_relief -= delta
+		if _revoir_relief <= 0.0:
+			_a_redessiner = true                               # on redessine avec la tuile arrivée
 	if _a_redessiner and not _dessin_en_cours:
 		_a_redessiner = false
 		_dessiner()
@@ -218,33 +224,58 @@ func matieres_vagues() -> Array:
 	return liste
 
 
-# Vrai si une case sans aucune mer d'après OpenStreetMap est pourtant en mer : 9 points du relief réel
-# (tuiles au large, sinon relief de secours), au moins 6 au niveau de la mer ou dessous, et soit une vraie
-# profondeur (moins de -5 m), soit le « 0 pile » que les tuiles donnent à la mer.
-func _mer_probable(k: Vector2i, formes: Array) -> bool:
+# Case sans aucune mer d'après OpenStreetMap (pas de trait de côte, mais quelques formes : banc, rocher,
+# chemin…) : OpenStreetMap ne dit pas où est la mer. On la déduit du relief réel (tuiles zoom 13) sur une
+# grille de 32 × 32 (environ 100 m) : là où le relief est au niveau de la mer ou dessous, c'est la mer.
+# Seulement si la case a beaucoup de « 0 pile » (la mer dans les tuiles) ou de vraies profondeurs (moins
+# de -8 m), pour ne pas noyer les polders. Renvoie les bandes de mer (polygones en lat/lon) à dessiner.
+# Si une tuile n'est pas encore là, on redessinera la carte dans 2 s (avant 0.42.2 : la mer apparaissait
+# et disparaissait selon les tuiles chargées).
+func _mer_relief(k: Vector2i, formes: Array) -> Array:
 	for f: Array in formes:
 		if f[0] == MER:
-			return false                                       # la côte est connue dans cette case
-	var bas := 0
-	var zero := 0
-	var mini := INF
-	for j in 3:
-		for i in 3:
-			var lat := (k.x + (j + 0.5) / 3.0) * CASE_LAT
-			var lon := (k.y + (i + 0.5) / 3.0) * CASE_LON
-			var h: float = _tuiles.altitude(10, lat, lon)
-			if is_nan(h):
+			return []                                          # la côte est connue dans cette case
+	var n := GRILLE_RELIEF
+	var dlat := CASE_LAT / n                                   # hauteur d'une maille (degrés)
+	var dlon := CASE_LON / n                                   # largeur d'une maille (degrés)
+	var basses := PackedByteArray()                            # 1 = maille au niveau de la mer ou dessous
+	basses.resize(n * n)
+	var signes := 0                                            # mailles qui montrent la mer (0 pile ou profond)
+	for j in n:
+		for i in n:
+			var lat := k.x * CASE_LAT + (j + 0.5) * dlat       # centre de la maille
+			var lon := k.y * CASE_LON + (i + 0.5) * dlon
+			var etat: int = _tuiles.etat_point(13, lat, lon)   # demande la tuile si elle manque (0 en route, 1 prête, 2 échouée)
+			var h := NAN
+			if etat == 1:                                      # PRETE dans tuiles.gd
 				h = _tuiles.altitude(13, lat, lon)
-			if is_nan(h) and _terrain.terrain != null and _terrain.terrain.relief != null and _terrain.terrain.relief.largeur > 0:
-				h = _terrain.terrain.relief.altitude(lat, lon)
+			elif etat == 2:                                    # ECHOUEE : pas de tuile fine
+				h = _tuiles.altitude(10, lat, lon)            # la tuile au large à la place
 			if is_nan(h):
-				return false                                   # rien de connu : on laisse la terre
-			if h <= 0.5:
-				bas += 1
-			if absf(h) <= 0.05:
-				zero += 1
-			mini = minf(mini, h)
-	return bas >= 6 and (mini <= -5.0 or zero >= 6)
+				_revoir_relief = 2.0                           # tuile en route : on redessinera
+				return []
+			if h <= 0.2:
+				basses[j * n + i] = 1
+			if absf(h) <= 0.05 or h <= -8.0:
+				signes += 1
+	if signes * 4 < n * n:
+		return []                                              # pas assez de signes de mer : on laisse la terre
+	var bandes := []
+	for j in n:                                                # une bande par suite de mailles basses sur une ligne
+		var i := 0
+		while i < n:
+			if basses[j * n + i] == 0:
+				i += 1
+				continue
+			var debut := i
+			while i < n and basses[j * n + i] == 1:
+				i += 1
+			var sud := k.x * CASE_LAT + j * dlat
+			var ouest := k.y * CASE_LON + debut * dlon
+			var est := k.y * CASE_LON + i * dlon
+			# Un peu plus haute que la maille : pas de fente entre deux lignes.
+			bandes.append(PackedVector2Array([Vector2(sud + dlat * 1.02, ouest), Vector2(sud + dlat * 1.02, est), Vector2(sud, est), Vector2(sud, ouest)]))
+	return bandes
 
 
 # Cases qui touchent le rectangle (coin nord-ouest a, coin sud-est b), en mètres.
@@ -369,6 +400,8 @@ func _lire_osm(texte: String, k: Vector2i):
 	var json = JSON.parse_string(texte)
 	if typeof(json) != TYPE_DICTIONARY or not json.has("elements"):
 		return null
+	if str(json.get("remark", "")).contains("error"):          # Overpass a manqué de temps ou de mémoire :
+		return null                                            # réponse incomplète, on réessaiera (pas gardée)
 	var formes := []
 	var cotes := []                                            # morceaux du trait de côte
 	for el in json["elements"]:
@@ -914,11 +947,10 @@ func _dessiner() -> void:
 		for i in 4:
 			coins[i] = Vector2(coins[i].x * CASE_LAT, coins[i].y * CASE_LON)
 		_polygone(_en_points(coins, origine), PRAIRIE, 0)
-		# Case sans trait de côte mais avec quelques formes (banc de sable, récif, bouée…) : OpenStreetMap ne
-		# dit pas si c'est la terre ou la mer. Si le relief réel y est au niveau de la mer ou dessous, c'est la mer
-		# (avant 0.42.1, elle devenait une prairie : fond de baie à sec, sans eau).
-		if _mer_probable(k, _cases[k]):
-			_polygone(_en_points(coins, origine), MER, 0)
+		# Case sans trait de côte mais avec quelques formes (banc de sable, récif, chemin…) : la mer vient
+		# du relief réel, maille par maille (avant 0.42.1 : prairie, fond de baie à sec, sans eau).
+		for bande: PackedVector2Array in _mer_relief(k, _cases[k]):
+			_polygone(_en_points(bande, origine), MER, 0)
 		for f in _cases[k]:
 			var pts: PackedVector2Array = f[3]
 			var marque := "%d_%d_%s" % [f[4], f[0], str(pts[0])]

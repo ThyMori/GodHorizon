@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.42.2] - 2026-12-04
+
+- Mer devant Ploumanac'h : case sans trait de côte reconstruite depuis le relief, plus de mer qui apparaît et disparaît
+
 ## [0.42.1] - 2026-12-04
 
 - Baies à sec et pointes sur l'estran corrigées, estuaires reprofilés
