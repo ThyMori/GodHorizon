@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.42.3] - 2026-12-04
+
+- Mer de retour devant Ploumanac'h : le fond de prairie de la carte du sol ne passe plus par-dessus la mer
+
 ## [0.42.2] - 2026-12-04
 
 - Mer devant Ploumanac'h : case sans trait de côte reconstruite depuis le relief, plus de mer qui apparaît et disparaît

@@ -60,7 +60,11 @@ const LARGEUR_TROTTOIR := 1.8              # largeur d'un trottoir
 const INCONNU := 255
 
 # Ordre de dessin : un numéro plus grand passe par-dessus (une route traverse une forêt).
-const PRIORITES := {MER: 0, VILLE: 1, CHAMP: 2, PRAIRIE: 3, PARC: 3, BROUSSAILLES: 4, FORET: 5, FORET_RESINEUX: 5,
+# Chaque genre a son propre niveau : à niveau égal, Godot ne garde pas l'ordre d'ajout (avant 0.42.3, le fond
+# de prairie des cases passait souvent par-dessus la mer, qui disparaissait selon la position de la carte).
+const NIVEAU_FOND := -3                    # fond de prairie de chaque case (là où OpenStreetMap ne dit rien)
+const NIVEAU_ILE := -1                     # île entière dans une case de mer
+const PRIORITES := {MER: -2, VILLE: 1, CHAMP: 2, PRAIRIE: 3, PARC: 3, BROUSSAILLES: 4, FORET: 5, FORET_RESINEUX: 5,
 	ZONE_HUMIDE: 6, ROCHE: 6, SABLE: 6, EAU: 7, HAIE: 8, TROTTOIR: 9, CHEMIN: 10, BATI: 11, ROUTE: 12}
 
 ## Carte d'occupation actuelle, ou null. Rouge = numéro du sol ; pour les rivières tracées en ligne,
@@ -946,11 +950,11 @@ func _dessiner() -> void:
 		var coins := PackedVector2Array([Vector2(k.x + 1, k.y), Vector2(k.x + 1, k.y + 1), Vector2(k.x, k.y + 1), Vector2(k.x, k.y)])
 		for i in 4:
 			coins[i] = Vector2(coins[i].x * CASE_LAT, coins[i].y * CASE_LON)
-		_polygone(_en_points(coins, origine), PRAIRIE, 0)
+		_polygone(_en_points(coins, origine), PRAIRIE, NIVEAU_FOND)   # sous la mer, toujours
 		# Case sans trait de côte mais avec quelques formes (banc de sable, récif, chemin…) : la mer vient
 		# du relief réel, maille par maille (avant 0.42.1 : prairie, fond de baie à sec, sans eau).
 		for bande: PackedVector2Array in _mer_relief(k, _cases[k]):
-			_polygone(_en_points(bande, origine), MER, 0)
+			_polygone(_en_points(bande, origine), MER, PRIORITES[MER])
 		for f in _cases[k]:
 			var pts: PackedVector2Array = f[3]
 			var marque := "%d_%d_%s" % [f[4], f[0], str(pts[0])]
@@ -972,7 +976,7 @@ func _dessiner() -> void:
 					ecran.remove_at(ecran.size() - 1)         # le dernier point répète le premier
 				if sol == MER and Geometry2D.triangulate_polygon(ecran).is_empty():
 					ecran = _en_points(coins, origine)        # mer trop compliquée à dessiner : toute la case
-				_polygone(ecran, sol, 0 if f[2] < 0.0 else PRIORITES[sol])   # -1 : île, au niveau du fond
+				_polygone(ecran, sol, NIVEAU_ILE if f[2] < 0.0 else PRIORITES[sol])   # largeur -1 : île, juste au-dessus de la mer
 				if (sol == CHAMP or sol == PRAIRIE) and f[2] >= 0.0:   # bocage : une haie autour des champs et des prés (pas des îles)
 					var tour := ecran.duplicate()
 					tour.append(ecran[0])
