@@ -52,6 +52,7 @@ ssao_intensity = 2.5
 glow_enabled = true
 glow_intensity = 0.6
 glow_bloom = 0.04
+glow_hdr_luminance_cap = 4.0
 fog_enabled = true
 fog_light_color = Color(0.74, 0.77, 0.79, 1)
 fog_density = 0.0004

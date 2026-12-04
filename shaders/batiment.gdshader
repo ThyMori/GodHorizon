@@ -124,7 +124,7 @@ void fragment() {
 				float petit_bois = bande(dx, -0.03, 0.03);
 				verre = mix(verre, vec3(0.92, 0.92, 0.90), petit_bois);
 				vec3 remplissage = verre;
-				float lisse = 0.08;
+				float lisse = 0.22;                          // vitre : reflet du soleil étalé (un point minuscule et éblouissant coûtait cher)
 				if (porte) {
 					remplissage = vec3(0.22, 0.15, 0.10);   // porte en bois
 					lisse = 0.7;
@@ -140,7 +140,7 @@ void fragment() {
 					float lames = 0.88 + 0.12 * step(0.5, fract(y / 0.055));
 					vec3 couleur_roulant = mix(vec3(0.88, 0.87, 0.84), vec3(0.62, 0.60, 0.56), step(0.7, fract(teinte.a * 9.1)));
 					remplissage = mix(verre, couleur_roulant * lames, tablier);
-					lisse = mix(0.08, 0.6, tablier);
+					lisse = mix(0.22, 0.6, tablier);
 					float coffre = bande(dx, -demi - 0.05, demi + 0.05) * bande(y, haut + 0.08, haut + 0.3) * ici;
 					c = mix(c, couleur_roulant, coffre);
 				}

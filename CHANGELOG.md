@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.27.1] - 2026-12-04
+
+- Reflet du soleil dans les vitres adouci (chute d'images par seconde), lueur plafonnée
+
 ## [0.27.0] - 2026-12-04
 
 - Le personnage a un corps animé (mannequin CC0), vue 1re ou 3e personne (touche F)
