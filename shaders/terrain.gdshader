@@ -65,6 +65,8 @@ vec3 couleur_surface(int cl, vec3 herbe, vec3 roche, float g_fin, float g_moyen,
 	} else if (cl == SOL_CHAMP) {
 		vec3 terre = mix(vec3(0.30, 0.23, 0.16), vec3(0.40, 0.32, 0.22), g_fin);   // terre labourée
 		return mix(terre, couleur_herbe * 0.9, smoothstep(0.4, 0.7, g_large));    // ou culture d'hiver, par champs
+	} else if (cl == SOL_BATI) {
+		return vec3(0.30, 0.29, 0.28);                                         // dalle sous un bâtiment
 	} else if (cl == SOL_VILLE) {
 		return mix(vec3(0.36, 0.35, 0.34), couleur_herbe, smoothstep(0.55, 0.75, g_moyen) * 0.6);  // bitume, cours, jardins
 	} else if (cl == SOL_PARC) {

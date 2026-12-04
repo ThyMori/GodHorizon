@@ -13,7 +13,7 @@ extends Node
 const TERRAIN_REEL := preload("res://scripts/terrain_reel.gd")   # passage latitude / longitude ↔ mètres
 const ADRESSE := "https://overpass-api.de/api/interpreter"       # service public de lecture d'OpenStreetMap
 const DOSSIER := "user://occupation/"                              # cache sur le disque
-const VERSION_CACHE := "v3"                                        # change si le format des fichiers change
+const VERSION_CACHE := "v4"                                        # change si le format des fichiers change
 const CASE_LAT := 0.03                     # hauteur d'une case en degrés (environ 3,3 km)
 const CASE_LON := 0.045                    # largeur d'une case en degrés (environ 3,3 km en Bretagne)
 const PAS := 2.0                           # mètres entre deux points de la carte d'occupation
@@ -36,11 +36,12 @@ const HAIE := 11
 const CHEMIN := 12
 const ROUTE := 13
 const MER := 14                            # mer, du bon côté du trait de côte
+const BATI := 15                           # emprise d'un bâtiment (la hauteur est rangée à la place de la largeur)
 const INCONNU := 255
 
 # Ordre de dessin : un numéro plus grand passe par-dessus (une route traverse une forêt).
 const PRIORITES := {MER: 0, VILLE: 1, CHAMP: 2, PRAIRIE: 3, PARC: 3, BROUSSAILLES: 4, FORET: 5, FORET_RESINEUX: 5,
-	ZONE_HUMIDE: 6, ROCHE: 6, SABLE: 6, EAU: 7, HAIE: 8, CHEMIN: 9, ROUTE: 10}
+	ZONE_HUMIDE: 6, ROCHE: 6, SABLE: 6, EAU: 7, HAIE: 8, CHEMIN: 9, BATI: 9, ROUTE: 10}
 
 ## Carte d'occupation actuelle, ou null. Rouge = numéro du sol ; pour les rivières tracées en ligne,
 ## vert et bleu = sens du courant (128 = immobile), d'après le sens de tracé dans OpenStreetMap (vers l'aval).
@@ -53,6 +54,7 @@ var _dessin_en_cours := false
 var _version := 0                           # augmente à chaque téléportation (dessins périmés ignorés)
 
 var _cases := {}                            # Vector2i → Array de formes, ou false si introuvable
+var _batis := {}                            # Vector2i → bâtiments de la case (extraits une fois des formes)
 var _en_preparation := {}                   # cases en cours de lecture ou d'analyse (dans un fil à part)
 var _a_telecharger: Array[Vector2i] = []    # cases en attente de téléchargement
 var _echecs := {}                           # Vector2i → nombre d'échecs
@@ -68,7 +70,7 @@ var _vue := SubViewport.new()               # vue cachée où l'on dessine la ca
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(DOSSIER)             # crée le dossier de cache si besoin
-	_requete.timeout = 60.0                                    # Overpass peut être lent
+	_requete.timeout = 180.0                                   # Overpass peut être lent (villes : beaucoup de bâtiments)
 	_requete.use_threads = true                                # ne fige pas le jeu pendant la réception
 	add_child(_requete)
 	_requete.request_completed.connect(_recue)
@@ -237,13 +239,13 @@ func _telecharger(delta: float) -> void:
 func _requete_osm(k: Vector2i) -> String:
 	var b := "(%.5f,%.5f,%.5f,%.5f)" % [k.x * CASE_LAT, k.y * CASE_LON, (k.x + 1) * CASE_LAT, (k.y + 1) * CASE_LON]  # sud, ouest, nord, est
 	var naturel := "[natural~\"^(wood|scrub|heath|grassland|water|wetland|beach|sand|bare_rock|scree)$\"]"
-	return "[out:json][timeout:90];(" \
+	return "[out:json][timeout:180];(" \
 		+ "way[landuse]" + b + ";relation[landuse]" + b + ";" \
 		+ "way" + naturel + b + ";relation" + naturel + b + ";" \
 		+ "way[leisure~\"^(park|garden|golf_course|pitch|playground)$\"]" + b + ";" \
 		+ "way[waterway~\"^(river|stream|canal|riverbank)$\"]" + b + ";" \
 		+ "way[highway]" + b + ";way[barrier=hedge]" + b + ";" \
-		+ "way[natural=coastline]" + b + ";" \
+		+ "way[natural=coastline]" + b + ";way[building]" + b + ";" \
 		+ ");out geom;"
 
 
@@ -585,6 +587,11 @@ func _anneaux(morceaux: Array) -> Array:
 
 # Règle de classement d'un objet OSM selon ses étiquettes : [sol, ligne ?, largeur en mètres], ou [] à ignorer.
 func _classer(tags: Dictionary) -> Array:
+	if tags.has("building"):
+		var genre := str(tags["building"])
+		if genre in ["no", "roof", "carport", "ruins", "construction", "collapsed"]:
+			return []                                          # pas de murs (auvent, ruine, chantier)
+		return [BATI, false, _hauteur_batiment(tags, genre)]
 	if tags.has("highway"):
 		if str(tags.get("tunnel", "no")) != "no" or str(tags.get("area", "no")) == "yes":
 			return []                                          # sous terre, ou place piétonne
@@ -647,6 +654,54 @@ func _classer(tags: Dictionary) -> Array:
 	if str(tags.get("leisure", "")) in ["park", "garden", "golf_course", "pitch", "playground"]:
 		return [PARC, false, 0.0]
 	return []
+
+
+# Hauteur totale d'un bâtiment (m) : notée dans OpenStreetMap, sinon d'après les étages, sinon selon son genre.
+func _hauteur_batiment(tags: Dictionary, genre: String) -> float:
+	var h := str(tags.get("height", "")).to_float()        # « 12 » ou « 12 m »
+	if h > 0.0:
+		return clampf(h, 2.5, 300.0)
+	var niveaux := str(tags.get("building:levels", "")).to_float()
+	if niveaux > 0.0:
+		return niveaux * 3.0 + 2.0                         # 3 m par étage, plus le toit
+	match genre:
+		"garage", "garages", "shed", "hut", "kiosk", "greenhouse", "cabin", "toilets":
+			return 3.0                                     # petites constructions
+		"apartments", "hotel", "hospital", "dormitory":
+			return 13.0                                    # immeuble de 4 étages
+		"church", "cathedral", "chapel":
+			return 14.0
+		"industrial", "warehouse", "retail", "commercial", "supermarket", "office", "school", "farm_auxiliary", "barn":
+			return 8.0
+	return 7.0                                             # maison avec étage sous les combles
+
+
+## Bâtiments dont le premier point est dans le rectangle (mètres) : [[contour (x, z), hauteur, numéro], …].
+func batiments_dans(x0: float, z0: float, x1: float, z1: float) -> Array:
+	var liste := []
+	var vus := {}                                              # un bâtiment peut être dans deux cases
+	for k in _cases_couvrant(Vector2(x0, z0), Vector2(x1, z1)):
+		if not (_cases.get(k) is Array):
+			continue
+		if not _batis.has(k):                                  # première fois : on trie les formes
+			var b := []
+			for f in _cases[k]:
+				if f[0] == BATI:
+					b.append(f)
+			_batis[k] = b
+		for f in _batis[k]:
+			if vus.has(f[4]):
+				continue
+			var pts: PackedVector2Array = f[3]
+			var debut: Vector2 = TERRAIN_REEL.xz(pts[0].x, pts[0].y)
+			if debut.x < x0 or debut.x >= x1 or debut.y < z0 or debut.y >= z1:
+				continue                                       # appartient à un autre morceau
+			vus[f[4]] = true
+			var contour := PackedVector2Array()
+			for ll in pts:
+				contour.append(TERRAIN_REEL.xz(ll.x, ll.y))    # latitude, longitude → mètres
+			liste.append([contour, f[2], f[4]])
+	return liste
 
 
 # Dessine la carte d'occupation autour du centre voulu, avec toutes les cases déjà connues.

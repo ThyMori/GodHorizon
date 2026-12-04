@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.18.0] - 2026-12-04
+
+- Bâtiments réels d'OpenStreetMap
+
 ## [0.17.0] - 2026-12-04
 
 - Vrais enregistrements dans sons/ à la place des sons calculés

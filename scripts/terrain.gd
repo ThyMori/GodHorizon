@@ -20,6 +20,7 @@ const PAS_LOIN := 250.0         # mètres entre deux points de la nappe lointain
 const RAYON_TROU := 2000.0      # la nappe lointaine ne se dessine pas sous les morceaux proches
 const OCC := preload("res://scripts/occupation.gd")   # numéros des sols (EAU)
 const EAU_DOUCE := preload("res://shaders/eau_douce.gdshader")
+const BATIMENTS := preload("res://scripts/batiments.gd")   # murs et toits d'après OpenStreetMap
 const PROFONDEUR_LIT := 2.0     # le lit d'une rivière ou d'un lac est creusé de 2 m
 const PROFONDEUR_BERGE := 0.8   # les berges (à moins de quelques mètres de l'eau) de 0,8 m
 
@@ -44,6 +45,7 @@ var _lointain := MeshInstance3D.new()
 var _centre_lointain := Vector2(INF, INF)
 var _matiere_eau := ShaderMaterial.new()   # surface des rivières et lacs
 var _compteur := 0              # images écoulées (pour vérifier l'eau de temps en temps)
+var _batisseur = BATIMENTS.new()   # fabrique les bâtiments d'un morceau
 
 @onready var _tuiles = get_parent().get_node("Tuiles")
 @onready var _vegetation = get_parent().get_node("Arbres")
@@ -282,6 +284,20 @@ func _construire(k: Vector2i, n: int) -> void:
 			surface.mesh = eau
 			surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # l'eau ne fait pas d'ombre
 			noeud.add_child(surface)
+	if eau_connue and n >= 33:                             # bâtiments jusqu'à environ 900 m
+		var liste: Array = _occupation.batiments_dans(x0, z0, x0 + TAILLE, z0 + TAILLE)
+		var bati: ArrayMesh = _batisseur.construire(liste, hauteur, TERRAIN_REEL.origine.x) if not liste.is_empty() else null
+		if bati != null:
+			var maisons := MeshInstance3D.new()
+			maisons.mesh = bati
+			maisons.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if n == 65 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if n == 65:                                    # près du joueur : on ne traverse pas les murs
+				var corps_bati := StaticBody3D.new()
+				var forme_bati := CollisionShape3D.new()
+				forme_bati.shape = bati.create_trimesh_shape()
+				corps_bati.add_child(forme_bati)
+				maisons.add_child(corps_bati)
+			noeud.add_child(maisons)
 	add_child(noeud)
 	if _morceaux.has(k):                                   # remplace l'ancienne version
 		_morceaux[k]["noeud"].queue_free()

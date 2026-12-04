@@ -189,6 +189,13 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 ### 0.17.0 : vrais enregistrements
 - Les fichiers rangés dans `sons/` (liste et sources libres dans `sons/LISEZMOI.md`) remplacent les sons calculés, un par un. Ce qui manque reste calculé.
 
+### 0.18.0 : bâtiments réels
+- Les bâtiments d'OpenStreetMap apparaissent jusqu'à environ 900 m : murs posés sur le relief réel, toit à deux pentes pour les maisons rectangulaires, plat pour les grands bâtiments et les formes compliquées.
+- Hauteur notée dans OpenStreetMap, sinon 3 m par étage, sinon selon le genre (maison 7 m, garage 3 m, immeuble 13 m, église 14 m, hangar 8 m).
+- Murs blanchis, granit ou crépi beige ; ardoise au nord de 46° N, tuiles rouges au sud.
+- Collisions sur les bâtiments proches (moins de 400 m environ). Pas d'arbres ni d'herbe dans les maisons.
+- Les données OpenStreetMap sont téléchargées à nouveau une fois (bâtiments en plus).
+
 ## Données
 - `donnees/relief.bin` : relief mondial de secours (ETOPO, NOAA, domaine public), voir `donnees/RELIEF-LICENCE.txt`.
 - Tuiles d'altitude : Terrain Tiles sur AWS (SRTM, GMTED, ETOPO1, EU-DEM…), téléchargées pendant le jeu.
