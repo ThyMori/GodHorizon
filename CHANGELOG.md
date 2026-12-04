@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.26.2] - 2026-12-04
+
+- Dessous des toits fermé partout, portes au niveau du sol, trottoirs droits (marches de la carte effacées), rives en bois dans le Sud
+
 ## [0.26.1] - 2026-12-04
 
 - Correctif : erreur de lecture du script d'ambiance (type de la fonte de la neige)

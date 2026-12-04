@@ -189,11 +189,14 @@ func _batiment(contour: PackedVector2Array, hauteur: float, numero: int, hauteur
 		var q1 := Vector3(q.x, corniche, q.y)
 		var pied := mur * 0.85                             # bas des murs plus sombre (salissures, ombre)
 		pied.a = mur.a
-		var dims := Vector2(corniche - haut, longueur)     # hauteur et longueur du mur, pour le shader
-		var u_p0 := Vector2(0.0, base - haut)
-		var u_q0 := Vector2(longueur, base - haut)
-		var u_p1 := Vector2(0.0, corniche - haut)
-		var u_q1 := Vector2(longueur, corniche - haut)
+		# Sol au pied de ce mur (moyenne de ses deux bouts) : portes et fenêtres comptées depuis là,
+		# pour qu'une porte ne flotte pas au-dessus d'un terrain en pente.
+		var sol_mur := minf((float(hauteur_sol.call(p.x, p.y)) + float(hauteur_sol.call(q.x, q.y))) * 0.5, haut)
+		var dims := Vector2(corniche - sol_mur, longueur)  # hauteur et longueur du mur, pour le shader
+		var u_p0 := Vector2(0.0, base - sol_mur)
+		var u_q0 := Vector2(longueur, base - sol_mur)
+		var u_p1 := Vector2(0.0, corniche - sol_mur)
+		var u_q1 := Vector2(longueur, corniche - sol_mur)
 		_triangle(q1, p1, p0, dehors, mur, mur, pied, u_q1, u_p1, u_p0, dims)
 		_triangle(q1, p0, q0, dehors, mur, pied, pied, u_q1, u_p0, u_q0, dims)
 	if en_pente:
@@ -277,24 +280,23 @@ func _toit_en_pente(r: PackedVector2Array, corniche: float, faitage: float, toit
 	var bandeau := Color(0.88, 0.87, 0.84) if _region != 0 else Color(0.80, 0.80, 0.78)
 	var lames := bandeau if mur.a > 0.3 else Color(0.46, 0.33, 0.22)   # 3 maisons sur 10 : lambris en bois
 	lames.a = 1.0
+	if _region == 2 and fmod(mur.a * 7.0, 1.0) < 0.5:
+		bandeau = Color(0.36, 0.22, 0.15)                  # Sud-Ouest, Pays basque : rives en bois lasuré brun-rouge
+		lames = bandeau
 	var bas := y - 0.18                                    # dessous des planches de rive
+	# Plafond sous tout le toit, d'un bord à l'autre : le caisson des débords, et rien d'ouvert
+	# au-dessus des murs, même quand la maison n'est pas un vrai rectangle (L, décrochés).
+	var sens := le_long_toit                               # lames dans le sens de la gouttière
+	var e := []
+	for v in p:
+		e.append(Vector3(v.x, bas, v.y))
+	_triangle(e[0], e[1], e[2], Vector3.DOWN, lames, lames, lames, o, o, o, sens)
+	_triangle(e[0], e[2], e[3], Vector3.DOWN, lames, lames, lames, o, o, o, sens)
+	# Planches de rive le long des gouttières (bandeau de 18 cm sous le bord du toit).
 	var cotes := [[0, 1], [1, 2], [2, 3], [3, 0]] if croupe else [[0, 1], [2, 3]]
 	for paire in cotes:
 		var i: int = paire[0]
 		var j: int = paire[1]
-		var sens := (p[j] - p[i]).normalized()             # direction de la gouttière (sens des lames)
-		var dedans_i := r[i]                               # coin du mur sous le coin du toit
-		var dedans_j := r[j]
-		if not croupe:                                     # pignons : le caisson va jusqu'au bout du débord
-			dedans_i = p[i] + (r[i] - p[i]).project(Vector2(-sens.y, sens.x))
-			dedans_j = p[j] + (r[j] - p[j]).project(Vector2(-sens.y, sens.x))
-		var e_i := Vector3(p[i].x, bas, p[i].y)
-		var e_j := Vector3(p[j].x, bas, p[j].y)
-		var d_i := Vector3(dedans_i.x, bas, dedans_i.y)
-		var d_j := Vector3(dedans_j.x, bas, dedans_j.y)
-		_triangle(e_i, e_j, d_j, Vector3.DOWN, lames, lames, lames, o, o, o, sens)
-		_triangle(e_i, d_j, d_i, Vector3.DOWN, lames, lames, lames, o, o, o, sens)
-		# Planche de rive le long de la gouttière (bandeau clair de 18 cm sous le bord du toit).
 		var dehors := Vector3((p[i] + p[j]).x * 0.5 - centre.x, 0.0, (p[i] + p[j]).y * 0.5 - centre.y)
 		_quad(c[i], c[j], c[j] + Vector3(0.0, -0.18, 0.0), c[i] + Vector3(0.0, -0.18, 0.0), dehors.normalized(), bandeau)
 	# Cheminée sur le faîtage, en briques ou enduite comme les murs.

@@ -172,13 +172,19 @@ void fragment() {
 	vec4 parts_ligne = vec4(0.0);                                     // poids des 4 points (lignes)
 	ivec4 sols_ligne = ivec4(0);
 	lire_quatre(p.xz + bruit_bord * 1.5, sols_ligne, parts_ligne);
-	// Rues et trottoirs : lus au point exact, sans décalage au hasard (bords droits, pas sinueux).
-	vec4 parts_rue = vec4(0.0);                                       // poids des 4 points (rues)
-	ivec4 sols_rue = ivec4(0);
-	lire_quatre(p.xz, sols_rue, parts_rue);
-	// Part de route, de chemin et d'eau ici (0 à 1), avec un bord net mais sans escalier.
-	float poids_route = poids_de(SOL_ROUTE, sols_rue, parts_rue);
-	float poids_trottoir = poids_de(SOL_TROTTOIR, sols_rue, parts_rue);
+	// Rues et trottoirs : sans décalage au hasard, et moyennés sur 4 lectures écartées d'un mètre :
+	// la carte est faite de cases de 2 m, une rue en biais y fait des marches d'escalier ; la moyenne
+	// les efface et laisse des bords droits.
+	float poids_route = 0.0;
+	float poids_trottoir = 0.0;
+	for (int i = 0; i < 4; i++) {
+		vec2 ecart = vec2(float(i % 2) - 0.5, float(i / 2) - 0.5) * 2.0;   // (±1 m, ±1 m)
+		vec4 parts_rue = vec4(0.0);                                   // poids des 4 points (rues)
+		ivec4 sols_rue = ivec4(0);
+		lire_quatre(p.xz + ecart, sols_rue, parts_rue);
+		poids_route += 0.25 * poids_de(SOL_ROUTE, sols_rue, parts_rue);
+		poids_trottoir += 0.25 * poids_de(SOL_TROTTOIR, sols_rue, parts_rue);
+	}
 	float part_route = smoothstep(0.3, 0.7, poids_route);
 	float part_trottoir = smoothstep(0.3, 0.7, poids_trottoir + poids_route);   // trottoir jusqu'au bord de la rue
 	float part_chemin = smoothstep(0.3, 0.7, poids_de(SOL_CHEMIN, sols_ligne, parts_ligne));
