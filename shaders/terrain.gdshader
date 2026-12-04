@@ -114,7 +114,10 @@ void fragment() {
 	ivec4 sols_ligne = ivec4(0);
 	lire_quatre(p.xz + bruit_bord * 1.5, sols_ligne, parts_ligne);
 	// Part de route, de chemin et d'eau ici (0 à 1), avec un bord net mais sans escalier.
-	float part_route = smoothstep(0.3, 0.7, poids_de(SOL_ROUTE, sols_ligne, parts_ligne));
+	float poids_route = poids_de(SOL_ROUTE, sols_ligne, parts_ligne);
+	float poids_trottoir = poids_de(SOL_TROTTOIR, sols_ligne, parts_ligne);
+	float part_route = smoothstep(0.3, 0.7, poids_route);
+	float part_trottoir = smoothstep(0.3, 0.7, poids_trottoir + poids_route);   // trottoir jusqu'au bord de la rue
 	float part_chemin = smoothstep(0.3, 0.7, poids_de(SOL_CHEMIN, sols_ligne, parts_ligne));
 	float part_eau = smoothstep(0.3, 0.7, poids_de(SOL_EAU, sols_ligne, parts_ligne));
 	// Couleur des surfaces : mélange des couleurs des 4 points (les lignes y comptent comme de l'herbe).
@@ -139,10 +142,19 @@ void fragment() {
 	// Routes, chemins et eau recouvrent tout (ni sable ni roche par-dessus), avec des bords fondus.
 	vec3 bitume = mix(vec3(0.15, 0.15, 0.16), vec3(0.22, 0.22, 0.23), g_fin);
 	vec3 terre_battue = mix(vec3(0.30, 0.25, 0.18), vec3(0.40, 0.34, 0.25), g_fin);
+	vec3 beton = mix(vec3(0.33, 0.32, 0.30), vec3(0.41, 0.40, 0.38), g_fin);   // trottoir (enrobé clair ou dalles)
 	c = mix(c, terre_battue, part_chemin);
+	c = mix(c, beton, part_trottoir);
 	c = mix(c, bitume, part_route);
+	// Bordure de trottoir : liseré clair là où la rue touche le trottoir, et caniveau sombre côté rue.
+	float pres_trottoir = step(0.12, poids_trottoir);
+	float bordure = (1.0 - smoothstep(0.0, 0.07, abs(poids_route - 0.42))) * pres_trottoir;
+	float caniveau = (1.0 - smoothstep(0.0, 0.07, abs(poids_route - 0.56))) * pres_trottoir;
+	c = mix(c, vec3(0.62, 0.61, 0.58), bordure);
+	c *= 1.0 - 0.3 * caniveau;
 	c = mix(c, vec3(0.04, 0.07, 0.08), part_eau);                              // eau sombre qui reflète le ciel
-	rugosite = mix(rugosite, 0.75, part_route);
+	rugosite = mix(rugosite, 0.75, max(part_route, part_trottoir));
+	bosses = mix(bosses, 0.05, part_trottoir);
 	bosses = mix(bosses, 0.2, part_chemin);
 	bosses = mix(bosses, 0.05, part_route);
 	bool eau = part_eau > 0.5;

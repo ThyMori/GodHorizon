@@ -14,6 +14,8 @@ const OCC := preload("res://scripts/occupation.gd")       # numéros des sols
 
 ## Volume général (1 = normal).
 @export var volume_general := 1.0
+## Volume des pas (0 = muets). Baissé en 0.21.0 : Thierry les trouvait pénibles.
+@export var volume_pas := 0.15
 
 ## Vrai quand le son est coupé (touche V), lu par l'interface.
 var coupe := false
@@ -266,15 +268,18 @@ func _tonnerre(delta: float) -> void:
 			_lecteur_tonnerre.play()
 
 
-# Un pas tous les 0,8 m au sol (1,6 m à la nage), avec le bruit du sol sous les pieds.
+# Un pas tous les 1,5 m au sol (2,4 m en courant, 2 m à la nage), avec le bruit du sol sous les pieds.
 func _pas(p: Vector3) -> void:
+	if not _joueur.is_physics_processing():
+		_dernier_pas = Vector3.INF                         # assis dans l'eVTOL ou en chargement : pas de pas
+		return
 	var nage: bool = _joueur.nage
 	var au_sol: bool = _joueur.is_on_floor()
 	if not au_sol and not nage:
 		return                                             # en l'air : pas de pas
 	if _dernier_pas == Vector3.INF:
 		_dernier_pas = p
-	var foulee := 1.6 if nage else (1.1 if Input.is_action_pressed("courir") else 0.8)
+	var foulee := 2.0 if nage else (2.4 if Input.is_action_pressed("courir") else 1.5)   # ~3 pas par seconde (on marche vite : 4,5 m/s)
 	var parcouru := Vector2(p.x - _dernier_pas.x, p.z - _dernier_pas.z).length()
 	if parcouru < foulee:
 		return
@@ -283,7 +288,7 @@ func _pas(p: Vector3) -> void:
 	var liste: Array = _sons[nom]
 	_lecteur_pas.stream = liste[randi() % liste.size()]
 	_lecteur_pas.pitch_scale = randf_range(0.9, 1.1)
-	_lecteur_pas.volume_db = linear_to_db(0.35 * volume_general)
+	_lecteur_pas.volume_db = linear_to_db(volume_pas * volume_general)   # discrets : on les devine plus qu'on ne les entend
 	_lecteur_pas.play()
 
 
@@ -292,7 +297,7 @@ func _sol_sous_les_pieds(p: Vector3) -> String:
 	if _terrain.niveau_eau(p.x, p.z) > p.y + 0.05:
 		return "pas_eau"                                   # on marche dans l'eau
 	var cl: int = _occupation.classe(p.x, p.z)
-	if cl == OCC.ROUTE or cl == OCC.VILLE:
+	if cl == OCC.ROUTE or cl == OCC.VILLE or cl == OCC.TROTTOIR:
 		return "pas_dur"
 	if cl == OCC.CHEMIN or cl == OCC.ROCHE:
 		return "pas_gravier"                               # chemin de terre, cailloux : ça crisse

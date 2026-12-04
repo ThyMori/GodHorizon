@@ -13,7 +13,7 @@ extends Node
 const TERRAIN_REEL := preload("res://scripts/terrain_reel.gd")   # passage latitude / longitude ↔ mètres
 const ADRESSE := "https://overpass-api.de/api/interpreter"       # service public de lecture d'OpenStreetMap
 const DOSSIER := "user://occupation/"                              # cache sur le disque
-const VERSION_CACHE := "v4"                                        # change si le format des fichiers change
+const VERSION_CACHE := "v5"                                        # change si le format des fichiers change
 const CASE_LAT := 0.03                     # hauteur d'une case en degrés (environ 3,3 km)
 const CASE_LON := 0.045                    # largeur d'une case en degrés (environ 3,3 km en Bretagne)
 const PAS := 2.0                           # mètres entre deux points de la carte d'occupation
@@ -37,11 +37,16 @@ const CHEMIN := 12
 const ROUTE := 13
 const MER := 14                            # mer, du bon côté du trait de côte
 const BATI := 15                           # emprise d'un bâtiment (la hauteur est rangée à la place de la largeur)
+const TROTTOIR := 16                       # trottoir le long des rues de quartier (dessiné sous la rue)
+const MURET := 17                          # mur bas (jardin, soutènement) : en 3D seulement, pas sur la carte
+const CLOTURE := 18                        # clôture : en 3D seulement, pas sur la carte
+const LARGEUR_RUE := 5.5                   # largeur des rues de quartier (avec trottoirs de chaque côté)
+const LARGEUR_TROTTOIR := 1.8              # largeur d'un trottoir
 const INCONNU := 255
 
 # Ordre de dessin : un numéro plus grand passe par-dessus (une route traverse une forêt).
 const PRIORITES := {MER: 0, VILLE: 1, CHAMP: 2, PRAIRIE: 3, PARC: 3, BROUSSAILLES: 4, FORET: 5, FORET_RESINEUX: 5,
-	ZONE_HUMIDE: 6, ROCHE: 6, SABLE: 6, EAU: 7, HAIE: 8, CHEMIN: 9, BATI: 9, ROUTE: 10}
+	ZONE_HUMIDE: 6, ROCHE: 6, SABLE: 6, EAU: 7, HAIE: 8, TROTTOIR: 9, CHEMIN: 10, BATI: 11, ROUTE: 12}
 
 ## Carte d'occupation actuelle, ou null. Rouge = numéro du sol ; pour les rivières tracées en ligne,
 ## vert et bleu = sens du courant (128 = immobile), d'après le sens de tracé dans OpenStreetMap (vers l'aval).
@@ -244,7 +249,7 @@ func _requete_osm(k: Vector2i) -> String:
 		+ "way" + naturel + b + ";relation" + naturel + b + ";" \
 		+ "way[leisure~\"^(park|garden|golf_course|pitch|playground)$\"]" + b + ";" \
 		+ "way[waterway~\"^(river|stream|canal|riverbank)$\"]" + b + ";" \
-		+ "way[highway]" + b + ";way[barrier=hedge]" + b + ";" \
+		+ "way[highway]" + b + ";way[barrier~\"^(hedge|wall|fence|retaining_wall)$\"]" + b + ";" \
 		+ "way[natural=coastline]" + b + ";way[building]" + b + ";" \
 		+ ");out geom;"
 
@@ -600,8 +605,10 @@ func _classer(tags: Dictionary) -> Array:
 				return [ROUTE, true, 10.0]
 			"secondary", "tertiary", "secondary_link", "tertiary_link":
 				return [ROUTE, true, 7.0]
-			"unclassified", "residential", "living_street", "road":
-				return [ROUTE, true, 5.0]
+			"residential", "living_street":
+				return [ROUTE, true, LARGEUR_RUE]                  # rue de quartier : trottoirs de chaque côté
+			"unclassified", "road":
+				return [ROUTE, true, 5.0]                          # petite route de campagne, sans trottoir
 			"track":
 				return [CHEMIN, true, 3.0]
 			"path", "bridleway":
@@ -618,8 +625,14 @@ func _classer(tags: Dictionary) -> Array:
 		if indiquee > 0.0:
 			largeur = indiquee
 		return [EAU, true, largeur] if largeur > 0.0 else []
-	if str(tags.get("barrier", "")) == "hedge":
+	var barriere := str(tags.get("barrier", ""))
+	if barriere == "hedge":
 		return [HAIE, true, 3.0]
+	if barriere in ["wall", "retaining_wall", "fence"]:
+		var h := str(tags.get("height", "")).to_float()        # hauteur notée dans OpenStreetMap, sinon habituelle
+		if h <= 0.0:
+			h = 1.0 if barriere == "retaining_wall" else 1.2
+		return [CLOTURE if barriere == "fence" else MURET, true, clampf(h, 0.4, 3.0)]
 	var resineux := str(tags.get("leaf_type", "")) == "needleleaved"   # forêt de conifères ?
 	match str(tags.get("natural", "")):
 		"wood":
@@ -686,8 +699,8 @@ func batiments_dans(x0: float, z0: float, x1: float, z1: float) -> Array:
 		if not _batis.has(k):                                  # première fois : on trie les formes
 			var b := []
 			for f in _cases[k]:
-				if f[0] == BATI:
-					b.append(f)
+				if f[0] == BATI or f[0] == MURET or f[0] == CLOTURE:
+					b.append(f)                                # bâtiments, murets, clôtures
 			_batis[k] = b
 		for f in _batis[k]:
 			if vus.has(f[4]):
@@ -700,7 +713,7 @@ func batiments_dans(x0: float, z0: float, x1: float, z1: float) -> Array:
 			var contour := PackedVector2Array()
 			for ll in pts:
 				contour.append(TERRAIN_REEL.xz(ll.x, ll.y))    # latitude, longitude → mètres
-			liste.append([contour, f[2], f[4]])
+			liste.append([contour, f[2], f[4], f[0]])          # contour, hauteur, numéro OSM, genre
 	return liste
 
 
@@ -717,7 +730,7 @@ func _dessiner() -> void:
 	fond.z_index = -10
 	_vue.add_child(fond)
 	var rivieres := Rivieres.new()                             # rivières en ligne, avec le sens du courant
-	rivieres.z_index = 11
+	rivieres.z_index = 13                                      # au-dessus des routes
 	_vue.add_child(rivieres)
 	var incluses := {}
 	var vus := {}                                              # objets déjà dessinés (présents dans deux cases)
@@ -742,8 +755,12 @@ func _dessiner() -> void:
 			var sol: int = f[0]
 			if f[1] and sol == EAU:                            # rivière : le sens de tracé donne le courant
 				rivieres.ajouter(ecran, maxf(1.5, f[2] / PAS))
+			elif sol == MURET or sol == CLOTURE:
+				continue                                       # murets et clôtures : en 3D seulement (batiments.gd)
 			elif f[1]:                                         # ligne : route, chemin, haie
 				_ligne(ecran, sol, maxf(1.2, f[2] / PAS), PRIORITES[sol])
+				if sol == ROUTE and f[2] == LARGEUR_RUE:       # rue de quartier : trottoirs dessous, qui dépassent
+					_ligne(ecran, TROTTOIR, (f[2] + 2.0 * LARGEUR_TROTTOIR) / PAS, PRIORITES[TROTTOIR])
 			else:                                              # surface
 				if ecran[0] == ecran[ecran.size() - 1]:
 					ecran.remove_at(ecran.size() - 1)         # le dernier point répète le premier

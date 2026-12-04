@@ -11,6 +11,7 @@ const PENTE_TOIT := 0.84             # pente des toits (tangente de 40°)
 const FAITAGE_MAX := 6.0             # hauteur maximale d'un toit en pente (m)
 const DEBORD := 0.35                 # le toit dépasse des murs de 35 cm
 const SHADER := preload("res://shaders/batiment.gdshader")
+const OCC := preload("res://scripts/occupation.gd")    # genres : bâtiment, muret, clôture
 
 # Couleurs des murs selon la région, et des toits.
 const MURS_BRETAGNE := [Color(0.86, 0.85, 0.80), Color(0.60, 0.58, 0.55), Color(0.70, 0.67, 0.62)]   # chaux, granit
@@ -46,7 +47,13 @@ func construire(liste: Array, hauteur_sol: Callable, latitude: float, longitude:
 	else:
 		_region = 1                                        # Bassin parisien, Centre, Nord : tuiles plates
 	for b in liste:
-		_batiment(b[0], b[1], b[2], hauteur_sol)
+		var genre: int = b[3] if b.size() > 3 else OCC.BATI
+		if genre == OCC.MURET:
+			_muret(b[0], b[1], b[2], hauteur_sol)
+		elif genre == OCC.CLOTURE:
+			_cloture(b[0], b[1], b[2], hauteur_sol)
+		else:
+			_batiment(b[0], b[1], b[2], hauteur_sol)
 	if _sommets.is_empty():
 		return null
 	var tableaux := []
@@ -255,3 +262,69 @@ func _triangle(a: Vector3, b: Vector3, c: Vector3, vers: Vector3, ca: Color, cb:
 	_couleurs.append_array(PackedColorArray([ca, cb, cc]))
 	_uv.append_array(PackedVector2Array([ua, ub, uc]))
 	_uv2.append_array(PackedVector2Array([dims, dims, dims]))
+
+
+# ---------- Murets et clôtures (OpenStreetMap barrier=wall, retaining_wall, fence) ----------
+
+# Quadrilatère a-b-c-d (dans l'ordre du tour), face visible vers « vers », couleur unie, sans fenêtres.
+func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, vers: Vector3, couleur: Color) -> void:
+	_triangle(a, b, c, vers, couleur, couleur, couleur, SANS_FENETRE, SANS_FENETRE, SANS_FENETRE, Vector2.ZERO)
+	_triangle(a, c, d, vers, couleur, couleur, couleur, SANS_FENETRE, SANS_FENETRE, SANS_FENETRE, Vector2.ZERO)
+
+
+# Pavé allongé de « a » à « b » (au sol, en x, z), de bas en haut, d'épaisseur e. Sans dessous.
+# bas_a, bas_b : altitude du bas à chaque bout ; h : hauteur au-dessus du bas.
+func _pave(a: Vector2, b: Vector2, bas_a: float, bas_b: float, h: float, e: float, couleur: Color, bouts: bool) -> void:
+	var dir := (b - a).normalized()
+	var cote := Vector2(-dir.y, dir.x) * e * 0.5             # demi-épaisseur, à gauche de la ligne
+	var gauche := Vector3(cote.x, 0.0, cote.y).normalized()
+	var a1 := Vector3(a.x + cote.x, bas_a, a.y + cote.y)       # coins du bas, côté gauche puis droit
+	var b1 := Vector3(b.x + cote.x, bas_b, b.y + cote.y)
+	var a2 := Vector3(a.x - cote.x, bas_a, a.y - cote.y)
+	var b2 := Vector3(b.x - cote.x, bas_b, b.y - cote.y)
+	var haut := Vector3(0.0, h, 0.0)
+	_quad(a1, b1, b1 + haut, a1 + haut, gauche, couleur)       # face gauche
+	_quad(a2, b2, b2 + haut, a2 + haut, -gauche, couleur)      # face droite
+	_quad(a1 + haut, b1 + haut, b2 + haut, a2 + haut, Vector3.UP, couleur.lightened(0.08))   # dessus, un peu plus clair
+	if bouts:                                                  # extrémités (poteaux, fin de mur)
+		var avant := Vector3(dir.x, 0.0, dir.y)
+		_quad(b1, b2, b2 + haut, b1 + haut, avant, couleur)
+		_quad(a1, a2, a2 + haut, a1 + haut, -avant, couleur)
+
+
+# Muret : pierre ou crépi selon la région, posé sur le sol (enterré de 30 cm pour suivre les pentes).
+func _muret(ligne: PackedVector2Array, hauteur: float, numero: int, hauteur_sol: Callable) -> void:
+	var teintes := [Color(0.55, 0.53, 0.50), Color(0.62, 0.58, 0.52)] if _region == 0 else [Color(0.78, 0.74, 0.66), Color(0.70, 0.66, 0.60), Color(0.82, 0.80, 0.76)]
+	var couleur: Color = teintes[absi(numero) % teintes.size()]
+	for i in range(1, ligne.size()):
+		var a := ligne[i - 1]
+		var b := ligne[i]
+		if a.distance_to(b) < 0.05:
+			continue
+		var sa: float = hauteur_sol.call(a.x, a.y)
+		var sb: float = hauteur_sol.call(b.x, b.y)
+		_pave(a, b, sa - 0.3, sb - 0.3, hauteur + 0.3, 0.22, couleur, i == 1 or i == ligne.size() - 1)
+
+
+# Clôture : poteaux tous les 2,5 m et deux lisses horizontales (bois gris ou grillage vert).
+func _cloture(ligne: PackedVector2Array, hauteur: float, numero: int, hauteur_sol: Callable) -> void:
+	var couleur := Color(0.42, 0.37, 0.31) if absi(numero) % 2 == 0 else Color(0.22, 0.30, 0.22)
+	var reste := 0.0                                           # distance jusqu'au prochain poteau
+	for i in range(1, ligne.size()):
+		var a := ligne[i - 1]
+		var b := ligne[i]
+		var longueur := a.distance_to(b)
+		if longueur < 0.05:
+			continue
+		var dir := (b - a) / longueur
+		var sa: float = hauteur_sol.call(a.x, a.y)
+		var sb: float = hauteur_sol.call(b.x, b.y)
+		for lisse in [0.35, hauteur - 0.12]:                  # lisse du bas et lisse du haut
+			_pave(a, b, sa + lisse, sb + lisse, 0.08, 0.04, couleur, false)
+		var d := reste
+		while d < longueur:                                    # poteaux le long du segment
+			var p := a + dir * d
+			var sol: float = hauteur_sol.call(p.x, p.y)
+			_pave(p - dir * 0.045, p + dir * 0.045, sol - 0.2, sol - 0.2, hauteur + 0.25, 0.09, couleur.darkened(0.15), true)
+			d += 2.5
+		reste = d - longueur

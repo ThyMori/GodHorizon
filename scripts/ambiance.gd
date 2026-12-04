@@ -5,6 +5,7 @@ extends Node
 
 const ASTRO := preload("res://scripts/astro.gd")   # formules du soleil et couleurs du ciel
 const TERRAIN_REEL := preload("res://scripts/terrain_reel.gd")  # lieu où se trouve le monde (origine)
+const SAISONS := preload("res://scripts/saisons.gd")   # feuilles et herbe selon la date
 
 @onready var _monde: Node3D = get_parent()
 @onready var _temps = _monde.get_node("Temps")                     # horloge (heure réelle + test)
@@ -46,6 +47,8 @@ var _attente_eclair := 5.0   # secondes avant le prochain éclair (pendant un or
 var _eau_ecran := 0.0        # eau sur l'objectif de la caméra (0 à 1)
 var _neige_ecran := 0.0      # flocons sur l'objectif (0 à 1)
 var _ecran_meteo             # gouttes et flocons sur l'écran (créés par l'interface, cherchés au premier passage)
+var _attente_saison := 0.0   # secondes avant de recalculer la saison
+var _herbe_base := {}        # couleurs d'herbe d'origine (été), avant la teinte de la saison
 
 func _process(delta: float) -> void:
 	# 1. Le soleil à sa vraie place.
@@ -96,8 +99,9 @@ func _process(delta: float) -> void:
 
 	# 5. Brume : plus dense par temps couvert, pluie ou brouillard ; couleur de l'horizon.
 	_env.fog_light_color = horizon
-	_env.fog_density = 0.0004 + _nuages * 0.0006 + _pluie * 0.002 + _brouillard * 0.012
-	_env.volumetric_fog_density = 0.006 + _pluie * 0.01 + _brouillard * 0.04
+	# Brume allégée en 0.21.0 (Thierry trouvait le ciel trop voilé) : on voit loin par temps sec.
+	_env.fog_density = 0.00015 + _nuages * 0.00025 + _pluie * 0.0015 + _brouillard * 0.012
+	_env.volumetric_fog_density = 0.002 + _pluie * 0.008 + _brouillard * 0.04
 	_env.tonemap_exposure = lerpf(2.6, 1.25, jour)                     # l'œil s'habitue un peu à la nuit
 
 	# 6. Vent : herbe, arbres, rides de l'eau, mer du vent.
@@ -142,6 +146,41 @@ func _process(delta: float) -> void:
 	if _ecran_meteo == null:
 		_ecran_meteo = _monde.get_node("Interface").ecran_meteo        # l'interface est prête après nous
 	_ecran_meteo.regler(_eau_ecran, _neige_ecran)
+
+	# 10. Saisons : feuilles des arbres et couleur de l'herbe (recalculées toutes les 10 secondes).
+	_attente_saison -= delta
+	if _attente_saison <= 0.0:
+		_attente_saison = 10.0
+		_saisons()
+
+
+# Applique la saison du jour (date réelle, décalage de test compris) aux arbres, au sol et à l'herbe.
+func _saisons() -> void:
+	var etat: Dictionary = SAISONS.etat(_temps.maintenant(), TERRAIN_REEL.origine.x)
+	_arbres.regler_saison(etat)                                        # feuilles, automne, printemps
+	var terne: float = etat["herbe_terne"]                             # herbe d'hiver, moins verte
+	var terrain = _monde.get_node("Terrain")
+	for m in [terrain.materiau, terrain.materiau_lointain]:
+		_teinter(m, "couleur_herbe", Color(0.23, 0.37, 0.12), Color(0.30, 0.33, 0.18), terne * 0.6)
+	_teinter(_herbe, "couleur_pointe", Color(0.42, 0.55, 0.18), Color(0.44, 0.46, 0.26), terne * 0.6)
+	_teinter(_herbe, "couleur_base", Color(0.17, 0.27, 0.08), Color(0.20, 0.24, 0.11), terne * 0.5)
+
+
+# Mélange une couleur d'un shader (gardée à sa valeur d'origine) vers une autre, d'une part donnée.
+# « defaut » : la valeur écrite dans le shader, quand la scène ne la change pas.
+func _teinter(m: ShaderMaterial, nom: String, defaut: Color, vers: Color, part: float) -> void:
+	if m == null:
+		return
+	var cle := str(m.get_instance_id()) + nom                         # une couleur d'origine par matière et par nom
+	if not _herbe_base.has(cle):
+		_herbe_base[cle] = m.get_shader_parameter(nom)                 # couleur d'été, lue une seule fois
+	var base = _herbe_base[cle]
+	if base == null:
+		base = defaut                                                  # pas réglée dans la scène : valeur du shader
+	if base is Vector3:                                                # couleur rangée en vecteur dans le shader
+		base = Color(base.x, base.y, base.z)
+	if base is Color:
+		m.set_shader_parameter(nom, (base as Color).lerp(vers, part))
 
 
 # Facteur des rafales (1 = vent moyen) : le vent forcit par moments jusqu'à la vitesse des rafales.

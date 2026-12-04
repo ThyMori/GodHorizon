@@ -206,6 +206,15 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - Couleurs régionales : Bretagne (ardoise, chaux, granit), Bassin parisien et Nord (tuiles plates brunes, crépi clair, un peu d'ardoise), Sud (tuiles canal orangées, crépi ocre).
 - Quartiers : le sol devient des jardins (pelouse, cours gravillonnées), avec plus d'arbres.
 
+### 0.21.0 : eVTOL, saisons, arbres, trottoirs, murets
+- **eVTOL monoplace** (`evtol.gd`), posé à côté du joueur à chaque arrivée. **E** pour monter ou descendre (à moins de 4,5 m). En vol : Z Q S D penchent l'engin (il avance du côté où il penche), Espace monte, C descend, la souris tourne, Maj penche plus. Physique simple : la poussée tient l'altitude, l'inclinaison donne l'accélération, l'air freine. Vitesses d'un vrai monoplace (Jetson One) : ~100 km/h, ~125 km/h avec Maj, montée 6 m/s. Sans pilote en l'air, il se pose seul. Bourdonnement des moteurs calculé.
+- **Saisons** (`saisons.gd`, réglées par `ambiance.gd`) : feuilles jeunes au printemps, jaunes et rousses à l'automne (chaque arbre à son rythme), ramilles nues l'hiver, herbe plus terne l'hiver. Suivent la vraie date et la latitude (hémisphère sud inversé).
+- **Arbres** : feuillage bosselé (plus de boules lisses), branches, deux formes de feuillus (rond, élancé), ombre sous le houppier.
+- **Ciel moins voilé** : brume nettement allégée par temps sec, nuages en relief même par ciel couvert.
+- **Pas** plus discrets et moins fréquents.
+- **Trottoirs et bordures** le long des rues de quartier (`highway=residential|living_street`), dessinés au sol : aucun coût de géométrie.
+- **Murets et clôtures** d'OpenStreetMap (`barrier=wall|retaining_wall|fence`), en 3D jusqu'à ~900 m, dans le même maillage que les bâtiments ; on s'y cogne près du joueur. Cache OSM `v5` (tout est retéléchargé une fois).
+
 ## Données
 - `donnees/relief.bin` : relief mondial de secours (ETOPO, NOAA, domaine public), voir `donnees/RELIEF-LICENCE.txt`.
 - Tuiles d'altitude : Terrain Tiles sur AWS (SRTM, GMTED, ETOPO1, EU-DEM…), téléchargées pendant le jeu.

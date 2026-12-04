@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.21.0] - 2026-12-04
+
+- eVTOL monoplace, saisons, meilleurs arbres, ciel moins voilé, pas discrets, trottoirs, murets et clôtures
+
 ## [0.20.0] - 2026-12-04
 
 - Toits en pente, fenêtres et volets, couleurs régionales, jardins

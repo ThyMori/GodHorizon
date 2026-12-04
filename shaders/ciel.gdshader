@@ -39,7 +39,10 @@ void sky() {
 		float seuil = 1.0 - couverture;                  // plus la couverture est forte, plus il y a de nuages
 		densite = smoothstep(seuil - 0.2, seuil + 0.2, n) * smoothstep(0.0, 0.12, h);
 		densite = max(densite, smoothstep(0.6, 0.95, couverture) * smoothstep(0.0, 0.12, h)); // ciel couvert : voile uni
-		vec3 nuage = couleur_nuages * mix(0.85, 1.2, cote_soleil) * mix(1.0, 0.6, couverture); // plus sombre si couvert
+		vec3 nuage = couleur_nuages * mix(0.85, 1.2, cote_soleil) * mix(1.0, 0.72, couverture); // plus sombre si couvert
+		// Relief des nuages : bosses claires et creux sombres, même par ciel couvert (plus de voile gris uni).
+		float relief = texture(bruit_nuages, uv * 1.6 + decalage_nuages * 0.5).r * 0.6 + texture(bruit_nuages, uv * 5.3 - 0.17).r * 0.4;
+		nuage *= mix(0.72, 1.18, smoothstep(0.25, 0.8, relief));
 		ciel = mix(ciel, nuage, densite);
 	}
 

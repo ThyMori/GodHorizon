@@ -2,7 +2,7 @@
 # météo du moment, version et images par seconde (en bas à gauche).
 extends CanvasLayer
 
-const AIDE := "Z Q S D : marcher · Maj : courir · Espace : sauter\nSouris ou flèches : regarder · F11 : plein écran · Échap : libérer la souris\nH : avancer d'une heure (test) · Maj + H : reculer d'une heure · M : carte (téléportation) · T : météo de test · F3 : mesures"
+const AIDE := "Z Q S D : marcher · Maj : courir · Espace : sauter\nSouris ou flèches : regarder · F11 : plein écran · Échap : libérer la souris\nH : avancer d'une heure (test) · Maj + H : reculer d'une heure · M : carte (téléportation) · T : météo de test · F3 : mesures\nE : monter dans l'eVTOL ou en descendre · en vol : Z Q S D pencher, Espace monter, C descendre, souris tourner"
 const ASTRO := preload("res://scripts/astro.gd")   # noms des directions
 const BOUSSOLE := preload("res://scripts/boussole.gd")  # bandeau de boussole
 const ESSAIS := preload("res://scripts/essais_rendu.gd")   # touches 1 à 7 : couper les effets
@@ -110,6 +110,9 @@ func _texte_meteo() -> String:
 	t += " · " + monde.get_node("Occupation").etat_texte(j.x, j.z)   # forêts et champs réels ou non
 	if monde.get_node("Joueur").nage:
 		t += " · à la nage"                                          # le joueur nage
+	var evtol = monde.get_node_or_null("Evtol")
+	if evtol != null and evtol.texte() != "":
+		t = evtol.texte() + " · " + t                                # en tête : « E : monter » ou vitesse et hauteur
 	var son = monde.get_node_or_null("Son")
 	if son != null and son.coupe:
 		t += " · son coupé (V)"                                      # rappel : le son est coupé

@@ -74,6 +74,7 @@ func placer_joueur() -> void:
 	_joueur.velocity = Vector3.ZERO                      # aucune vitesse résiduelle
 	_joueur.rotation.y = _regard_garde                   # regarde vers le nord (-z), ou comme à la dernière partie
 	_regard_garde = 0.0                                  # après une téléportation : vers le nord
+	$Evtol.poser_pres_du_joueur()                        # l'eVTOL attend à quelques mètres
 
 
 # Cherche, en cercles de plus en plus grands autour de l'origine, un point au-dessus de la mer.
@@ -94,6 +95,7 @@ func _point_a_terre() -> Vector2:
 ## Le nouveau lieu devient l'origine x = 0, z = 0 : tout est reconstruit autour de lui.
 func teleporter(lat: float, lon: float, nom: String) -> void:
 	nom_lieu = nom
+	$Evtol.abandonner()                                  # téléporté en vol : on quitte l'eVTOL
 	TERRAIN_REEL.origine = Vector2(lat, lon)             # nouveau point zéro du monde
 	_terrain.vider()                                     # l'ancien sol disparaît
 	_occupation.vider()                                  # l'ancienne carte des forêts et champs aussi
@@ -107,7 +109,8 @@ func teleporter(lat: float, lon: float, nom: String) -> void:
 
 ## Fige le joueur pendant que la carte est ouverte (et le libère à sa fermeture).
 func mettre_en_pause(pause: bool) -> void:
-	_joueur.set_physics_process(not pause and not en_chargement)
+	_joueur.set_physics_process(not pause and not en_chargement and not $Evtol.pilote)   # assis : l'eVTOL le porte
+	$Evtol.set_physics_process(not pause)                # l'eVTOL se fige aussi
 
 
 func _process(delta: float) -> void:
@@ -120,6 +123,7 @@ func _process(delta: float) -> void:
 		en_chargement = false
 		placer_joueur()
 		_joueur.set_physics_process(not get_node("Interface").carte_ouverte())
+		$Evtol.set_physics_process(not get_node("Interface").carte_ouverte())
 	# L'océan suit le joueur, par sauts d'une case pour que les vagues ne « glissent » pas.
 	_ocean.global_position = Vector3(snappedf(p.x, PAS_OCEAN), 0.0, snappedf(p.z, PAS_OCEAN))
 	_ocean_lointain.global_position = _ocean.global_position  # la mer lointaine suit aussi
