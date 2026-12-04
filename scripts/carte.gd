@@ -9,9 +9,10 @@ const COMMUNES := preload("res://scripts/communes.gd")         # toutes les comm
 const GEOLOCALISATION := preload("res://scripts/geolocalisation.gd")   # position réelle approximative
 const TERRAIN_REEL := preload("res://scripts/terrain_reel.gd") # passage mètres ↔ latitude / longitude
 const SHADER_CARTE := preload("res://shaders/carte.gdshader")  # couleurs du relief
+const HYDRO := preload("res://scripts/hydro_carte.gd")         # rivières et lacs (Natural Earth)
 const ZOOM_MIN := 3.0             # vue la plus large (l'Europe)
 const ZOOM_MAX := 13.0            # vue la plus proche (environ 15 m par point)
-const AIDE := "Carte · molette : zoom · glisser : déplacer · clic : y aller · P : ma position réelle · M ou Échap : fermer"
+const AIDE := "Carte · molette : zoom · glisser : déplacer · clic : choisir où aller (2e clic ou Entrée : y aller) · P : ma position réelle · M ou Échap : fermer"
 const MAX_NOMS := 250             # noms affichés au plus (lisibilité et vitesse)
 
 var _centre := Vector2(0.5, 0.5)  # centre de la vue, en coordonnées de carte (0 à 1 sur tout le monde)
@@ -24,6 +25,9 @@ var _souris := Vector2.ZERO       # position de la souris sur l'écran
 var _message := ""                # message d'erreur (ex. « c'est la mer »)
 var _communes := COMMUNES.new()   # communes, lues au premier affichage
 var _geo := GEOLOCALISATION.new() # position réelle d'après la connexion Internet
+var _hydro := HYDRO.new()         # rivières et lacs, chargés à la première ouverture
+var _hydro_lance := false         # chargement des rivières déjà demandé ?
+var _choix := []                  # téléportation en attente de confirmation : [latitude, longitude, nom], vide sinon
 var _etiquettes := []             # noms dessinés à l'image précédente : [nom, latitude, longitude, position à l'écran]
 
 @onready var _monde = get_parent().get_parent()    # interface → monde
@@ -89,6 +93,10 @@ func ouvrir() -> void:
 	_centre = vers_carte(ll.x, ll.y)                # centrée sur le joueur
 	_zoom = 8.0                                     # environ la Bretagne
 	_message = ""
+	_choix = []                                     # aucune téléportation en attente
+	if not _hydro_lance:
+		_hydro_lance = true
+		WorkerThreadPool.add_task(_hydro.charger)  # rivières et lacs lus à part (≈ 1 s)
 	if not _communes.pret:
 		_communes.charger()                         # première ouverture : lecture des communes
 	_geo.demander()                                 # position réelle (une fois par partie)
@@ -119,9 +127,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		_centre = vers_carte(_geo.position.x, _geo.position.y)
 		_zoom = maxf(_zoom, 10.0)
 		get_viewport().set_input_as_handled()
-	elif visible and event.physical_keycode == KEY_ESCAPE:   # Échap ferme la carte
-		fermer()
+	elif visible and event.physical_keycode == KEY_ESCAPE:   # Échap : annule le choix, sinon ferme la carte
+		if not _choix.is_empty():
+			_choix = []
+			_message = ""
+		else:
+			fermer()
 		get_viewport().set_input_as_handled()       # le joueur ne reçoit pas cet Échap
+	elif visible and (event.physical_keycode == KEY_ENTER or event.physical_keycode == KEY_KP_ENTER) and not _choix.is_empty():
+		_partir()                                   # Entrée confirme la téléportation
+		get_viewport().set_input_as_handled()
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -190,8 +205,20 @@ func _cliquer(e: Vector2) -> void:
 			_message = "C'est la mer : choisis un point à terre."
 			return
 		nom = _texte_lat_lon(ll)                    # pas de nom : on affiche les coordonnées
+	# Deuxième clic sur le même point : confirmation. Sinon, on propose ce point et on attend.
+	if not _choix.is_empty() and _ecran(vers_carte(_choix[0], _choix[1])).distance_to(_ecran(cible)) < 14.0:
+		_partir()
+		return
+	_choix = [ll.x, ll.y, nom]
+	_message = "Aller à " + nom + " ? Clique encore dessus ou appuie sur Entrée · Échap : annuler"
+
+
+# Téléportation vers le point choisi (après confirmation).
+func _partir() -> void:
+	var c := _choix
+	_choix = []
 	fermer()
-	_monde.teleporter(ll.x, ll.y, nom)
+	_monde.teleporter(c[0], c[1], c[2])
 
 
 # « 48,7312° N 3,4598° O »
@@ -279,6 +306,11 @@ func _ecrire(texte: String, pos: Vector2, taille: int, couleur: Color) -> void:
 # Communes, lieux, joueur, position réelle, aide et coordonnées sous la souris.
 func _dessiner_calque() -> void:
 	_etiquettes = []
+	# Rivières et lacs, sous les noms : dessinés en coordonnées de carte grâce à une transformation.
+	var echelle := _largeur_monde()                 # pixels par unité de carte
+	_calque.draw_set_transform(size * 0.5 - _centre * echelle, 0.0, Vector2(echelle, echelle))
+	_hydro.dessiner(_calque, Rect2(_point(Vector2.ZERO), size / echelle), _zoom, echelle)
+	_calque.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)   # retour aux pixels pour le reste
 	var occupes: Array[Rect2] = []                  # places déjà prises par un nom (pas de chevauchement)
 	var police := get_theme_default_font()
 	# Position réelle approximative (bleu), en premier pour qu'aucun nom ne la cache.
@@ -314,6 +346,11 @@ func _dessiner_calque() -> void:
 	var fleche := PackedVector2Array([j + devant * 12.0, j - devant * 7.0 + cote * 7.0, j - devant * 3.0, j - devant * 7.0 - cote * 7.0])
 	_calque.draw_colored_polygon(fleche, Color(0.9, 0.2, 0.15))
 	_calque.draw_polyline(fleche + PackedVector2Array([fleche[0]]), Color.BLACK, 1.5)
+	# Point choisi, en attente de confirmation : une cible jaune.
+	if not _choix.is_empty():
+		var c := _ecran(vers_carte(_choix[0], _choix[1]))
+		_calque.draw_arc(c, 11.0, 0.0, TAU, 24, Color(1.0, 0.85, 0.2), 3.0)
+		_calque.draw_circle(c, 3.5, Color(1.0, 0.85, 0.2))
 	# Textes : aide en haut, coordonnées sous la souris, message éventuel.
 	_ecrire(AIDE, Vector2(16, 30), 18, Color.WHITE)
 	var sous_souris := depuis_carte(_point(_souris))
@@ -322,6 +359,6 @@ func _dessiner_calque() -> void:
 	if not is_nan(h):
 		texte += " · %d m" % roundi(h) if h > 0.0 else " · mer"
 	_ecrire(texte, Vector2(16, 56), 15, Color(0.9, 0.9, 0.9))
-	_ecrire("Relief : Terrain Tiles (AWS) · Sol : © contributeurs OpenStreetMap · Communes : IGN, INSEE (Licence ouverte) · Position : ipwho.is", Vector2(16, size.y - 80), 13, Color(0.85, 0.85, 0.85))   # attributions obligatoires
+	_ecrire("Relief : Terrain Tiles (AWS) · Sol : © contributeurs OpenStreetMap · Rivières : Natural Earth · Communes : IGN, INSEE (Licence ouverte) · Position : ipwho.is", Vector2(16, size.y - 80), 13, Color(0.85, 0.85, 0.85))   # attributions obligatoires
 	if _message != "":
 		_ecrire(_message, Vector2(16, 82), 17, Color(1.0, 0.6, 0.3))

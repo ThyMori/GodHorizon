@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.28.0] - 2026-12-04
+
+- Rivières et lacs sur la carte, téléportation à confirmer, arrivée plus rapide
+
 ## [0.27.2] - 2026-12-04
 
 - Construction du terrain étalée sur plusieurs images (fin des chutes d'i/s en marchant), cause des pannes météo affichée

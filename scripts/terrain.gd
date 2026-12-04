@@ -251,7 +251,9 @@ func _lieu_morceau(k: Vector2i) -> Vector2:
 ## celle-ci : un morceau se construit sur plusieurs images au lieu d'en bloquer une seule
 ## (chute d'images par seconde quand on arrive dans un nouveau morceau). À appeler avec « await ».
 func souffler() -> void:
-	if Time.get_ticks_usec() - _debut_tranche > TRANCHE:
+	# Au chargement (morceaux autour du joueur pas encore prêts, écran d'attente) : 30 ms par image,
+	# pour arriver vite ; ensuite TRANCHE, pour que le jeu reste fluide.
+	if Time.get_ticks_usec() - _debut_tranche > (TRANCHE if pret else 30000):
 		await get_tree().process_frame                 # reprise à l'image suivante
 		_debut_tranche = Time.get_ticks_usec()
 
