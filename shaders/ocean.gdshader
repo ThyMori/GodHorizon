@@ -4,6 +4,9 @@
 // - près des côtes (carte des hauteurs du terrain) : les vagues grandissent un peu puis meurent sur
 //   la plage, et déferlent là où l'eau devient trop peu profonde pour elles (écume des brisants) ;
 // - au large : moutons d'écume sur les crêtes qui se resserrent, selon la force du vent ;
+// - l'écume est une dentelle (filaments qui s'épaississent en nappe trouée quand elle est forte) ;
+// - tempête : traînées d'écume dans le sens du vent, crêtes blanches, et de temps en temps
+//   une vague scélérate (un groupe de vagues bien plus hautes qui traverse la mer) ;
 // - l'écume et les rides dérivent avec le courant réel ; la mer monte et descend avec la marée
 //   (le nœud est posé à la hauteur de la marée par monde.gd).
 shader_type spatial;
@@ -32,6 +35,13 @@ uniform vec4 vague_e = vec4(0.9, -0.45, 0.07, 17.9);
 uniform float hauteur_vagues = 1.0;
 // Moutons d'écume au large (0 = vent faible, 1 = vent fort), réglé par ambiance.gd.
 uniform float ecume_vent = 0.0;
+// Traînées d'écume dans le sens du vent (0 = aucune, 1 = tempête), et direction où va le vent (x, z).
+uniform float trainees = 0.0;
+uniform vec2 direction_vent = vec2(1.0, 0.0);
+// Vague scélérate : direction où elle va (x, z), raideur (0 = aucune), longueur d'onde (m),
+// et centre du groupe de vagues dans le monde (x, z), déplacé par ambiance.gd.
+uniform vec4 scelerate = vec4(1.0, 0.0, 0.0, 200.0);
+uniform vec2 centre_scelerate = vec2(0.0, 0.0);
 // Chemin parcouru par le courant depuis le début (m) : l'écume et les rides dérivent avec lui.
 uniform vec2 derive_courant = vec2(0.0);
 // Taille des « trains de vagues » : zones où la houle est plus forte, d'autres plus calmes.
@@ -44,8 +54,10 @@ uniform float echelle_rides = 0.08;
 uniform sampler2D carte_rides : filter_linear_mipmap, repeat_enable;
 // Image de bruit pour dessiner l'écume (taches, filaments), fabriquée par Godot dans la scène.
 uniform sampler2D texture_ecume : filter_linear_mipmap, repeat_enable;
+// Image de cellules (bruit cellulaire, bords des cellules clairs) : la dentelle de l'écume.
+uniform sampler2D texture_dentelle : filter_linear_mipmap, repeat_enable;
 // Distance (en mètres) à laquelle la houle s'est complètement aplatie.
-uniform float distance_fondu_vagues = 400.0;
+uniform float distance_fondu_vagues = 470.0;
 // Rayon (en mètres) du trou au centre : sert à la mer lointaine, qui ne
 // doit pas se dessiner sous la mer proche. 0 = pas de trou.
 uniform float rayon_trou = 0.0;
@@ -74,8 +86,8 @@ varying float calme;
 varying float pli;
 // Déferlement (0 à 1) : eau trop peu profonde pour la hauteur des vagues.
 varying float deferle;
-// Position dans la houle principale (1 = sur la crête, -1 = dans le creux).
-varying float crete;
+// Position dans la houle principale : (cosinus, sinus) de sa phase (sinus = 1 sur la crête).
+varying vec2 phase_houle;
 // 1 là où la mer a le droit de se montrer (côté mer du trait de côte), 0 côté terre, en fondu.
 varying float permise;
 
@@ -146,7 +158,8 @@ float train(vec2 p, vec2 dir, float decalage) {
 
 // Calcule le déplacement d'un point par une vague de Gerstner, et cumule les deux directions
 // de la pente pour en déduire la normale. « m » affaiblit la vague (loin, eau douce, plage).
-vec3 gerstner(vec4 vague, float m, vec2 p, inout vec3 tangente, inout vec3 binormale) {
+// « q » : part du mouvement en avant (1 = crêtes pointues de Gerstner, moins = vague plus ronde).
+vec3 gerstner(vec4 vague, float m, float q, vec2 p, inout vec3 tangente, inout vec3 binormale) {
 	float k = 2.0 * PI / vague.w;              // nombre d'onde : combien de vagues par mètre
 	float c = sqrt(9.8 / k);                   // vitesse de la vague en eau profonde (physique réelle)
 	vec2 d = normalize(vague.xy);              // direction de la vague, ramenée à une longueur de 1
@@ -154,11 +167,11 @@ vec3 gerstner(vec4 vague, float m, vec2 p, inout vec3 tangente, inout vec3 binor
 	float s = vague.z * m;                     // raideur de la vague
 	float a = s / k;                           // hauteur (amplitude) déduite de la raideur
 	// Pente le long de l'axe x (dérivée du déplacement).
-	tangente += vec3(-d.x * d.x * s * sin(f), d.x * s * cos(f), -d.x * d.y * s * sin(f));
+	tangente += vec3(-d.x * d.x * q * s * sin(f), d.x * s * cos(f), -d.x * d.y * q * s * sin(f));
 	// Pente le long de l'axe z.
-	binormale += vec3(-d.x * d.y * s * sin(f), d.y * s * cos(f), -d.y * d.y * s * sin(f));
+	binormale += vec3(-d.x * d.y * q * s * sin(f), d.y * s * cos(f), -d.y * d.y * q * s * sin(f));
 	// Déplacement : l'eau avance vers la crête et monte, ce qui pointe les crêtes.
-	return vec3(d.x * a * cos(f), a * sin(f), d.y * a * cos(f));
+	return vec3(d.x * q * a * cos(f), a * sin(f), d.y * q * a * cos(f));
 }
 
 void vertex() {
@@ -167,7 +180,7 @@ void vertex() {
 	vec3 b = vec3(0.0, 0.0, 1.0);                    // pente le long de z, au départ à plat
 	float d = distance(p.xz, CAMERA_POSITION_WORLD.xz); // distance horizontale à la caméra
 	// 1 près de la caméra, 0 au loin : la houle s'aplatit avec la distance (bord invisible).
-	float att = 1.0 - smoothstep(distance_fondu_vagues * 0.4, distance_fondu_vagues, d);
+	float att = 1.0 - smoothstep(distance_fondu_vagues * 0.6, distance_fondu_vagues, d);
 	calme = part_eau_douce(p.xz);                    // rivière ou lac ici : pas de vagues
 	att *= 1.0 - calme;                              // la houle disparaît au-dessus de l'eau douce
 	permise = part_permise(p.xz);
@@ -179,11 +192,21 @@ void vertex() {
 	deferle = (1.0 - smoothstep(0.9 * h, 1.8 * h, profondeur)) * smoothstep(0.05, 0.4, profondeur) * (1.0 - calme);
 	float m = att * fond;
 	// Chaque vague est affaiblie (m) et varie d'un endroit à l'autre (train).
-	vec3 dep = gerstner(vague_a, m * train(p.xz, vague_a.xy, 0.0), p.xz, t, b);    // houle principale
-	dep += gerstner(vague_b, m * train(p.xz, vague_b.xy, 1.7), p.xz, t, b);        // deuxième houle
-	dep += gerstner(vague_c, m * train(p.xz, vague_c.xy, 3.1), p.xz, t, b);        // mer du vent
-	dep += gerstner(vague_d, m * train(p.xz, vague_d.xy, 4.4), p.xz, t, b);        // vagues de travers
-	dep += gerstner(vague_e, m * train(p.xz, vague_e.xy, 5.9), p.xz, t, b);        // clapot
+	vec3 dep = gerstner(vague_a, m * train(p.xz, vague_a.xy, 0.0), 1.0, p.xz, t, b);    // houle principale
+	dep += gerstner(vague_b, m * train(p.xz, vague_b.xy, 1.7), 1.0, p.xz, t, b);        // deuxième houle
+	dep += gerstner(vague_c, m * train(p.xz, vague_c.xy, 3.1), 1.0, p.xz, t, b);        // mer du vent
+	dep += gerstner(vague_d, m * train(p.xz, vague_d.xy, 4.4), 1.0, p.xz, t, b);        // vagues de travers
+	dep += gerstner(vague_e, m * train(p.xz, vague_e.xy, 5.9), 1.0, p.xz, t, b);        // clapot
+	// Vague scélérate : un groupe de deux ou trois vagues énormes, limité dans l'espace (forme en cloche,
+	// plus large que long), qui avance avec la houle. Moins pointue (q = 0,5) pour ne pas se retourner.
+	if (scelerate.z > 0.0) {
+		vec2 ds = normalize(scelerate.xy);
+		vec2 r = p.xz - centre_scelerate;                       // position par rapport au centre du groupe
+		float long_ = dot(r, ds) / scelerate.w;                 // en longueurs d'onde, dans le sens de la marche
+		float large = dot(r, vec2(-ds.y, ds.x)) / (3.0 * scelerate.w);   // en travers (trois fois plus large)
+		float enveloppe = exp(-long_ * long_ - large * large);
+		dep += gerstner(scelerate, m * enveloppe, 0.5, p.xz, t, b);
+	}
 	hauteur_vague = dep.y;                           // hauteur au-dessus du niveau moyen (crêtes plus claires)
 	// Au-dessus de l'eau douce, la mer reste au plus au niveau 0, cachée sous la rivière
 	// (à marée haute, c'est la rivière qui monte, eau_douce.gdshader).
@@ -195,7 +218,8 @@ void vertex() {
 	pli = t.x * b.z - t.z * b.x;                     // surface resserrée (< 1) ou étirée (> 1)
 	// Position dans la houle principale : sert à faire courir l'écume des brisants avec les vagues.
 	float ka = 2.0 * PI / vague_a.w;
-	crete = sin(ka * (dot(normalize(vague_a.xy), p.xz) - sqrt(9.8 / ka) * TIME));
+	float fa = ka * (dot(normalize(vague_a.xy), p.xz) - sqrt(9.8 / ka) * TIME);
+	phase_houle = vec2(cos(fa), sin(fa));
 }
 
 void fragment() {
@@ -236,22 +260,34 @@ void fragment() {
 	couleur = mix(couleur, couleur_crete, smoothstep(0.3, 2.0, hauteur_vague) * t); // crêtes plus claires au large
 
 	// ---------- Écume ----------
-	// Motif : deux couches de bruit qui dérivent avec le courant ; plus l'écume est forte, plus le
-	// motif est couvert (taches éparses, puis filaments, puis nappe blanche).
-	float proche = 1.0 - smoothstep(150.0, 600.0, distance_vue);   // au loin, une teinte moyenne suffit
-	float motif = texture(texture_ecume, ici * 0.09).r * 0.6 + texture(texture_ecume, ici * 0.23 + TIME * vec2(0.006, -0.004)).r * 0.4;
-	motif = mix(0.5, motif, proche);
-	// Moutons au large : là où la surface se resserre sur les crêtes, si le vent est assez fort.
-	float moutons = (1.0 - smoothstep(0.25, 0.75, pli)) * ecume_vent;
-	// Brisants : l'écume naît sur la crête qui déferle et reste derrière elle, puis s'étale.
-	float brisants = deferle * (0.35 + 0.65 * smoothstep(-0.2, 0.9, crete));
-	// Rivage : là où l'eau est mince (le bord respire doucement).
-	float rivage = (1.0 - smoothstep(0.0, largeur_ecume, epaisseur)) * (1.0 - calme) * (0.6 + 0.4 * sin(TIME * 1.5 + p.x * 0.7 + p.y * 0.5));
-	float force = clamp(max(max(moutons, brisants), rivage), 0.0, 1.0);
-	float ecume = smoothstep(1.0 - force, 1.0 - force + 0.25, motif) * force * 1.3;
-	ecume = clamp(max(ecume, rivage * 0.5), 0.0, 1.0);
+	// Dentelle : deux couches de cellules (filaments clairs sur leurs bords) qui dérivent avec le courant,
+	// et des taches de bruit pour les nappes. Au loin, une teinte moyenne suffit (sinon ça scintille).
+	float proche = 1.0 - smoothstep(150.0, 700.0, distance_vue);
+	float dent = max(texture(texture_dentelle, ici * 0.045 + TIME * vec2(0.004, -0.003)).r,
+		texture(texture_dentelle, ici * 0.11 - TIME * vec2(0.006, 0.002)).r * 0.92);
+	float taches = texture(texture_ecume, ici * 0.05).r * 0.6 + texture(texture_ecume, ici * 0.17 + TIME * vec2(0.006, -0.004)).r * 0.4;
+	// Moutons au large : là où la surface se resserre sur les crêtes, et sur le haut des crêtes par vent fort.
+	float moutons = (1.0 - smoothstep(0.2, 0.7, pli)) * ecume_vent;
+	moutons = max(moutons, ecume_vent * ecume_vent * smoothstep(0.35, 1.0, hauteur_vague / max(hauteur_vagues * 0.5, 0.3)) * 0.8);
+	// Brisants : l'écume naît sur la crête qui déferle et s'efface derrière elle (la vague avance, l'écume reste).
+	float derriere = mod(1.5707963 - atan(phase_houle.y, phase_houle.x), 6.2831853) / 6.2831853;   // 0 sur la crête, puis grandit
+	float brisants = deferle * (0.2 + 0.8 * exp(-derriere * 5.0));
+	// Rivage : une frange d'écume qui monte et redescend avec chaque vague (le jet de rive).
+	float jet = largeur_ecume * (0.35 + 0.8 * (0.5 + 0.5 * phase_houle.y));
+	float rivage = (1.0 - smoothstep(jet * 0.4, jet, epaisseur)) * (1.0 - calme) * 0.85;
+	// Tempête : longues traînées d'écume couchées par le vent.
+	vec2 sens = normalize(direction_vent + vec2(0.0001));
+	vec2 stries_uv = vec2(dot(ici, sens) * 0.004 - TIME * 0.02, dot(ici, vec2(-sens.y, sens.x)) * 0.05);
+	float stries = trainees * smoothstep(0.55, 0.78, texture(texture_ecume, stries_uv).r);
+	float force = clamp(max(max(moutons, brisants), max(rivage, stries)), 0.0, 1.0);
+	// Faible : seulement les filaments. Forte : nappe blanche percée de trous.
+	float fils = smoothstep(1.0 - 0.45 * force, 1.07 - 0.45 * force, dent) * min(force * 2.5, 1.0);
+	float nappe = smoothstep(1.0 - force, 1.2 - force, taches * 0.65 + dent * 0.35);
+	float ecume = clamp(max(fils, nappe), 0.0, 1.0);
+	ecume = mix(force * 0.45, ecume, proche) * 0.95;            // au loin : teinte moyenne
+	vec3 blanc = couleur_ecume * (0.82 + 0.18 * taches);         // écume un peu inégale (épaisseur, ombre)
 
-	ALBEDO = mix(couleur, couleur_ecume, ecume);               // couleur finale de l'eau
+	ALBEDO = mix(couleur, blanc, ecume);               // couleur finale de l'eau
 	// Rivage adouci : la mer s'efface quand il reste moins de 60 cm d'eau à la verticale. Sans cela, au loin,
 	// la mer plate coupait le sol en grands zigzags (les triangles du terrain lointain font 8 à 16 m).
 	vec3 fond_monde = (INV_VIEW_MATRIX * vec4(fond.xyz, 1.0)).xyz;      // fond dans le monde

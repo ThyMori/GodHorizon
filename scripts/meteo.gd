@@ -39,6 +39,7 @@ var laisse := 0.0
 ## Vrai quand la mer monte.
 var maree_montante := true
 var maree_reelle := false     # vrai quand le niveau de la mer vient d'Open-Meteo
+var mer_essayee := false      # vrai dès qu'Open-Meteo Marine a répondu (ou échoué) pour ce lieu
 var _maree_temps := PackedFloat64Array()    # instants (temps unix) des niveaux connus, heure par heure
 var _maree_niveaux := PackedFloat32Array()  # niveaux de la mer (m) à ces instants
 var _mer_simple := false      # vrai : demande marine réduite (houle seule), si la complète est refusée
@@ -47,6 +48,9 @@ var rafales := 8.0            # vitesse des rafales, en mètres par seconde
 var orage := false            # vrai s'il y a de l'orage (éclairs)
 ## Météo de test (touche T) : 0 = réelle, 1 = pluie, 2 = neige, 3 = tempête.
 var mode_test := 0
+## Houle grossie pour essayer (touche G) : 1 = mer réelle.
+var facteur_houle := 1.0
+const FACTEURS_HOULE: Array[float] = [1.0, 1.5, 2.5, 4.0]
 ## Secondes restantes pendant lesquelles le ciel change vite (après la touche T).
 var transition_rapide := 0.0
 const NOMS_TEST := ["réelle", "pluie", "neige", "tempête"]   # noms des météos de test
@@ -86,7 +90,13 @@ func _process(delta: float) -> void:
 
 
 # T : passe à la météo de test suivante (réelle → pluie → neige → tempête → réelle).
+# G : grossit la houle (×1 → ×1,5 → ×2,5 → ×4 → ×1) ; Maj + G : dans l'autre sens.
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_G:
+		var i := FACTEURS_HOULE.find(facteur_houle)
+		i = (i + (FACTEURS_HOULE.size() - 1 if event.shift_pressed else 1)) % FACTEURS_HOULE.size()
+		facteur_houle = FACTEURS_HOULE[i]
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_T:
 		mode_test = (mode_test + 1) % NOMS_TEST.size()
 		transition_rapide = 5.0                       # le ciel change en quelques secondes au lieu de 20
@@ -122,21 +132,21 @@ func _forcer() -> void:
 			pluie = 0.9
 			neige = false
 			brouillard = 0.15
-			vent_vitesse = 20.0
-			rafales = 32.0
+			vent_vitesse = 24.0                       # force 9 à 10 : traînées d'écume, crêtes blanches
+			rafales = 34.0
 			vent_provenance = 250.0
 			orage = true
 			temperature = 9.0
-			houle_hauteur = 5.5
-			houle_periode = 11.0
+			houle_hauteur = 7.0                       # grosse houle d'ouest (tempête d'hiver en Atlantique)
+			houle_periode = 13.0
 			houle_provenance = 280.0
-			houle2_hauteur = 1.5
-			houle2_periode = 8.0
+			houle2_hauteur = 2.0
+			houle2_periode = 9.0
 			houle2_provenance = 240.0
-			vagues_vent_hauteur = 3.0
-			vagues_vent_periode = 6.5
+			vagues_vent_hauteur = 4.0
+			vagues_vent_periode = 7.5
 			vagues_vent_provenance = 250.0
-			vagues_hauteur = 6.5
+			vagues_hauteur = 8.5
 
 
 ## Fuseau horaire du lieu (heure d'été comprise), donné par Open-Meteo : écart avec le temps universel.
@@ -150,6 +160,7 @@ func changer_lieu() -> void:
 	_maree_temps = PackedFloat64Array()                  # la marée d'ailleurs ne vaut plus ici
 	_maree_niveaux = PackedFloat32Array()
 	maree_reelle = false
+	mer_essayee = false
 	niveau_mer = 0.0
 	laisse = 0.0
 	_demander()
@@ -185,6 +196,16 @@ func _demander_mer(mer: String) -> void:
 
 
 var _lieu_mer := ""           # coordonnées de la dernière demande marine (pour la redemander en plus simple)
+
+
+## Marée haute du lieu (m) : le plus haut niveau de la série reçue (trois jours), NAN sans série.
+func haute_mer() -> float:
+	if _maree_niveaux.size() < 4:
+		return NAN
+	var haut := -INF
+	for v in _maree_niveaux:
+		haut = maxf(haut, v)
+	return haut
 
 
 ## Niveau de la mer (m) à un instant (temps unix), d'après la série heure par heure d'Open-Meteo,
@@ -316,6 +337,7 @@ func _temps_recu(resultat: int, code: int, _entetes: PackedStringArray, corps: P
 
 
 func _mer_recue(resultat: int, code: int, _entetes: PackedStringArray, corps: PackedByteArray) -> void:
+	mer_essayee = true                                        # réponse ou échec : le terrain n'attend plus
 	var c := _lire(resultat, code, corps)
 	if c.is_empty():
 		erreur_mer = ("réseau, code %d" % resultat) if resultat != HTTPRequest.RESULT_SUCCESS else ("Open-Meteo Marine répond %d" % code)

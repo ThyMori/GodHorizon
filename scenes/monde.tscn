@@ -1,4 +1,4 @@
-[gd_scene load_steps=42 format=3]
+[gd_scene load_steps=44 format=3]
 
 [ext_resource type="Script" path="res://scripts/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://scripts/terrain.gd" id="2_terrain"]
@@ -91,17 +91,33 @@ height = 512
 seamless = true
 noise = SubResource("Bruit_ecume")
 
+[sub_resource type="FastNoiseLite" id="Bruit_dentelle"]
+noise_type = 2
+frequency = 0.035
+fractal_octaves = 2
+cellular_return_type = 6
+domain_warp_enabled = true
+domain_warp_amplitude = 18.0
+
+[sub_resource type="NoiseTexture2D" id="Texture_dentelle"]
+width = 512
+height = 512
+seamless = true
+noise = SubResource("Bruit_dentelle")
+
 [sub_resource type="ShaderMaterial" id="Ocean_materiau"]
 render_priority = 0
 shader = ExtResource("5_ocean")
 shader_parameter/carte_rides = SubResource("Carte_rides")
 shader_parameter/texture_ecume = SubResource("Texture_ecume")
+shader_parameter/texture_dentelle = SubResource("Texture_dentelle")
 
 [sub_resource type="ShaderMaterial" id="Ocean_lointain_materiau"]
 render_priority = 0
 shader = ExtResource("5_ocean")
 shader_parameter/carte_rides = SubResource("Carte_rides")
 shader_parameter/texture_ecume = SubResource("Texture_ecume")
+shader_parameter/texture_dentelle = SubResource("Texture_dentelle")
 shader_parameter/rayon_trou = 490.0
 
 [sub_resource type="PlaneMesh" id="Ocean_maillage"]
@@ -187,7 +203,7 @@ script = ExtResource("14_precipitations")
 
 [node name="Ocean" type="MeshInstance3D" parent="."]
 cast_shadow = 0
-extra_cull_margin = 10.0
+extra_cull_margin = 30.0
 mesh = SubResource("Ocean_maillage")
 
 [node name="OceanLointain" type="MeshInstance3D" parent="."]

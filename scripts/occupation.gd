@@ -10,6 +10,7 @@
 # Jamais de plantage réseau : une case introuvable reste « inconnue » et l'ancien sol inventé la remplace.
 extends Node
 
+const RIVAGE := preload("res://scripts/cote.gd")   # forme des côtes (plages, rochers)
 const TERRAIN_REEL := preload("res://scripts/terrain_reel.gd")   # passage latitude / longitude ↔ mètres
 const ADRESSE := "https://overpass-api.de/api/interpreter"       # service public de lecture d'OpenStreetMap
 const DOSSIER := "user://occupation/"                              # cache sur le disque
@@ -83,6 +84,9 @@ var _en_cours := Vector2i.ZERO              # case en cours de téléchargement
 var _occupe := false
 var _pause := 0.0                           # secondes d'attente avant la prochaine demande
 var _vue := SubViewport.new()               # vue cachée où l'on dessine la carte d'occupation
+## Forme des côtes : plages en pente douce, côtes rocheuses (cote.gd), utilisée par terrain.hauteur.
+var rivage = RIVAGE.new()
+var _calcul_rivage := []                    # résultat du calcul fait à part, avant publication
 
 @onready var _terrain = get_parent().get_node("Terrain")
 @onready var _herbe: GeometryInstance3D = get_parent().get_node("Herbe")
@@ -128,6 +132,7 @@ func suivre(p: Vector3, delta: float) -> void:
 func vider() -> void:
 	_version += 1
 	image = null
+	rivage.vider()                                             # nouvelle origine : distances à refaire
 	_incluses.clear()
 	_centre = Vector2(INF, INF)
 	for m in _materiaux():
@@ -899,6 +904,16 @@ func _dessiner() -> void:
 		return
 	var img := _vue.get_texture().get_image()                  # récupère le dessin
 	img.convert(Image.FORMAT_RGB8)                             # sol + sens du courant (pour le terrain)
+	# Forme des côtes (distance au trait de côte, genre de rivage) : calculée à part, puis publiée en même
+	# temps que la carte, pour que le terrain ne voie jamais l'une sans l'autre.
+	var tache := WorkerThreadPool.add_task(func(): _calcul_rivage = RIVAGE.preparer(img, origine, COTE, PAS))
+	while not WorkerThreadPool.is_task_completed(tache):
+		await get_tree().process_frame                         # le jeu continue pendant le calcul
+	WorkerThreadPool.wait_for_task_completion(tache)
+	if version != _version:                                    # téléportation pendant le calcul : périmé
+		_dessin_en_cours = false
+		return
+	rivage.publier(_calcul_rivage)
 	image = img
 	_origine = origine
 	_incluses = incluses

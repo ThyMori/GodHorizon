@@ -2,7 +2,7 @@
 # météo du moment, version et images par seconde (en bas à gauche).
 extends CanvasLayer
 
-const AIDE := "Z Q S D : marcher · Maj : sprint · Espace : sauter · F : vue 1re / 3e personne · L : lampe torche\nSouris ou flèches : regarder · Alt maintenu : regarder autour · F11 : plein écran · Échap : libérer la souris\nH : avancer d'une heure (test) · Maj + H : reculer d'une heure · M : carte (téléportation) · T : météo de test · F3 : mesures\nE : monter dans l'eVTOL ou en descendre · en vol : Z Q S D pencher, Espace monter, C descendre, souris tourner"
+const AIDE := "Z Q S D : marcher · Maj : sprint · Espace : sauter · F : vue 1re / 3e personne · L : lampe torche\nSouris ou flèches : regarder · Alt maintenu : regarder autour · F11 : plein écran · Échap : libérer la souris\nH : avancer d'une heure (test) · Maj + H : reculer d'une heure · M : carte (téléportation) · T : météo de test · G : grossir la houle · F3 : mesures\nE : monter dans l'eVTOL ou en descendre · en vol : Z Q S D pencher, Espace monter, C descendre, souris tourner"
 const ASTRO := preload("res://scripts/astro.gd")   # noms des directions
 const BOUSSOLE := preload("res://scripts/boussole.gd")  # bandeau de boussole
 const ESSAIS := preload("res://scripts/essais_rendu.gd")   # touches 1 à 9 : couper les effets
@@ -116,7 +116,7 @@ func _texte_meteo() -> String:
 	t += " · " + _texte_lune(amb.part_lune, amb.lune_croissante)       # phase de la vraie Lune
 	if not amb.climat.is_empty():
 		t += " · climat " + amb.climat["nom"] + " (" + amb.climat["code"] + ")"   # climat de Köppen du lieu
-	t += (" · mer %.1f m, %d s" % [m.vagues_hauteur, roundi(m.houle_periode)]).replace(".", ",")   # hauteur des vagues, période de la houle
+	t += (" · mer %.1f m, %d s" % [m.vagues_hauteur * m.facteur_houle, roundi(m.houle_periode * pow(m.facteur_houle, 0.35))]).replace(".", ",")   # hauteur des vagues, période de la houle
 	if not is_nan(m.temperature_mer):
 		t += " · eau %d °C" % roundi(m.temperature_mer)               # température de la mer
 	if m.maree_reelle:
@@ -136,6 +136,8 @@ func _texte_meteo() -> String:
 		t += " · son coupé (V)"                                      # rappel : le son est coupé
 	if m.mode_test != 0:
 		t += " · MÉTÉO DE TEST : " + m.NOMS_TEST[m.mode_test] + " (T)"
+	if m.facteur_houle != 1.0:
+		t += (" · HOULE ×%.1f (G)" % m.facteur_houle).replace(".", ",")
 	return t
 
 

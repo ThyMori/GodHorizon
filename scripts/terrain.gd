@@ -26,7 +26,7 @@ const MOBILIER := preload("res://scripts/mobilier.gd")   # voitures garées, ban
 const TROUPEAUX := preload("res://scripts/troupeaux.gd")   # vaches, moutons, chevaux dans les prés
 const PROFONDEUR_LIT := 2.0     # le lit d'une rivière ou d'un lac est creusé de 2 m
 const PROFONDEUR_BERGE := 0.8   # les berges (à moins de quelques mètres de l'eau) de 0,8 m
-const HAUT_RIVAGE := 0.3        # la terre ferme (d'après OpenStreetMap) ne descend jamais sous 30 cm
+const ATTENTE_SOL := 25000      # un morceau proche attend son sol réel et la marée 25 s au plus (ms)
 const LIMITE_ESTUAIRE := 3.0    # une rivière plus basse que 3 m monte avec la marée (estuaire)
 
 ## Matière du sol des morceaux proches (shaders/terrain.gdshader).
@@ -63,6 +63,7 @@ var _en_cours := false          # un morceau est en construction (étalée sur p
 var _k_en_cours := Vector2i(1 << 30, 0)   # ce morceau-là
 var _plantation := false        # des arbres sont en train d'être plantés (étalé aussi)
 var _generation := 0            # augmente à chaque téléportation : ce qui était commencé est jeté
+var _debut_attente := 0         # moment (ms) où l'on a commencé à attendre le sol réel (départ, téléportation)
 
 @onready var _tuiles = get_parent().get_node("Tuiles")
 @onready var _vegetation = get_parent().get_node("Arbres")
@@ -70,6 +71,7 @@ var _generation := 0            # augmente à chaque téléportation : ce qui é
 @onready var _occupation = get_parent().get_node("Occupation")   # sol réel (forêts, champs…)
 @onready var _eclairage = get_parent().get_node("Eclairage")     # lumières de la nuit (lampadaires)
 @onready var _faune = get_parent().get_node("Faune")             # oiseaux, et troupeaux pour le son
+@onready var _meteo = get_parent().get_node("Meteo")             # marée haute du lieu (forme des côtes)
 
 
 func _ready() -> void:
@@ -84,8 +86,9 @@ func _ready() -> void:
 
 
 ## Altitude du sol (mètres) en un point, avec les tuiles fines.
+## Près de la mer, la forme des côtes (plages en pente douce, rochers, occupation.rivage) corrige le relief.
 func hauteur(x: float, z: float) -> float:
-	return terrain.hauteur(x, z, ZOOM_PROCHE)
+	return _occupation.rivage.profil(x, z, terrain.hauteur(x, z, ZOOM_PROCHE))
 
 
 ## Niveau de l'eau (mètres) en un point : la mer (avec la marée), ou une rivière ou un lac plus haut.
@@ -138,6 +141,7 @@ func vider() -> void:
 	_lointain.mesh = null                              # l'ancien horizon disparaît
 	_carte_a_jour = false                              # l'herbe attendra sa nouvelle carte
 	_generation += 1                                   # les constructions en cours seront jetées
+	_debut_attente = Time.get_ticks_msec()             # les morceaux proches attendent le sol du nouveau lieu
 	pret = false
 
 
@@ -236,6 +240,7 @@ func suivre(p: Vector3) -> void:
 	_compteur += 1
 	if _compteur % 30 == 0:                               # environ deux fois par seconde
 		_reprendre_eau()
+		_suivre_haute_mer()
 	if not _carte_a_jour:
 		_essayer_carte()
 	_suivre_lointain(p)
@@ -304,14 +309,44 @@ func _zone_prete(x0: float, z0: float, x1: float, z1: float, zoom: int) -> bool:
 
 # Construit le premier morceau de la file dont les tuiles sont prêtes. Renvoie false s'il n'y en a aucun.
 func _construire_un() -> bool:
+	_suivre_haute_mer()                                    # marée haute à jour avant de construire
 	for i in mini(_file.size(), 24):                       # on regarde les 24 plus proches
 		var k: Vector2i = _file[i]
 		var marge := 40.0
+		if not _sol_attendu(k):
+			continue                                       # sol réel ou marée encore attendus : on ne construit pas deux fois
 		if _zone_prete(k.x * TAILLE - marge, k.y * TAILLE - marge, (k.x + 1) * TAILLE + marge, (k.y + 1) * TAILLE + marge, ZOOM_PROCHE):
 			_file.remove_at(i)
 			_construire(k, _voulu[k])                      # coroutine : continue seule aux images suivantes
 			return true
 	return false
+
+
+# Un morceau proche (à 2 morceaux au plus) attend que le sol réel (OpenStreetMap, forme des côtes) et la
+# marée du lieu soient connus, pour être construit une seule fois avec eux : sinon il changeait de forme
+# sous les yeux quelques secondes plus tard. Au bout de ATTENTE_SOL, on construit quand même (hors ligne).
+func _sol_attendu(k: Vector2i) -> bool:
+	if _dist(k) > 2 or Time.get_ticks_msec() - _debut_attente > ATTENTE_SOL:
+		return true
+	if not _occupation.zone_prete(k.x * TAILLE - 16.0, k.y * TAILLE - 16.0, (k.x + 1) * TAILLE + 16.0, (k.y + 1) * TAILLE + 16.0):
+		return false
+	return _meteo.maree_reelle or _meteo.mer_essayee
+
+
+# Marée haute du lieu (plus haut niveau de la série d'Open-Meteo) : le trait de côte est posé à cette
+# hauteur. Quand elle change nettement (première réponse, téléportation), les morceaux sont refaits.
+func _suivre_haute_mer() -> void:
+	var haute: float = _meteo.haute_mer()
+	if is_nan(haute):
+		return
+	haute = clampf(haute, 0.3, 8.0)
+	if absf(haute - _occupation.rivage.haute_mer) < 0.3:
+		return
+	_occupation.rivage.haute_mer = haute
+	for k in _morceaux:
+		if not _file.has(k) and _voulu.has(k):
+			_file.append(k)                                # sera refait avec les nouvelles côtes
+	_file.sort_custom(func(a, b): return _dist(a) < _dist(b))
 
 
 # Latitude et longitude du milieu d'un morceau (style des maisons selon le climat de l'endroit).
@@ -354,7 +389,7 @@ func _construire(k: Vector2i, n: int) -> void:
 	h.resize(m * m)
 	for j in m:
 		for i in m:
-			h[j * m + i] = terrain.hauteur(x0 + (i - 1) * pas, z0 + (j - 1) * pas, ZOOM_PROCHE)
+			h[j * m + i] = hauteur(x0 + (i - 1) * pas, z0 + (j - 1) * pas)   # relief réel, côtes reprofilées
 		await souffler()                                   # une rangée, puis la main si l'image est pleine
 		if _perime(k, n, gen):
 			return
@@ -384,12 +419,6 @@ func _construire(k: Vector2i, n: int) -> void:
 			await souffler()
 		if _perime(k, n, gen):
 			return
-		# Terre ferme sous le niveau de la mer (relief des tuiles trop lissé près des côtes) : remontée à 30 cm.
-		# Sinon la mer, effacée côté terre du trait de côte, laissait des plaques de sable mouillé en escalier.
-		var terre: PackedByteArray = lu[3]
-		for idx in m * m:
-			if terre[idx] == 1 and etat_eau[idx] == 0 and h[idx] < HAUT_RIVAGE:
-				h[idx] = HAUT_RIVAGE
 		for idx in m * m:
 			if etat_eau[idx] == 2:
 				h[idx] -= PROFONDEUR_LIT

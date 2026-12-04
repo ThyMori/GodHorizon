@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.41.0] - 2026-12-04
+
+- Côtes et tempêtes : plages en pente douce, écume en dentelle, houle grossie (G), vagues scélérates
+
 ## [0.40.0] - 2026-12-04
 
 - Mer réaliste : vraies houles, mer du vent, écume, courants et marée

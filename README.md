@@ -319,6 +319,13 @@ Près des côtes, le relief des tuiles passe parfois sous le niveau de la mer c�
 - Ligne météo : hauteur et période de la mer, température de l'eau, marée (↑ montante, ↓ descendante), courant en nœuds.
 - Limite : la marée d'Open-Meteo est un modèle mondial, peu précis tout près de la côte (quelques dizaines de cm à 1 m d'écart possibles).
 
+### 0.41.0 : côtes et tempêtes
+- Plages en pente douce : le relief est refait près de la mer d'après la distance au trait de côte d'OpenStreetMap (limite des plus hautes mers, posée à la hauteur de la marée haute du lieu). Sable : estran à 2 %, haut de plage vers la dune. Rochers ou quais : pente plus forte, avec des blocs. Une falaise du relief réel reste une falaise. Plus de marches ni de trous au bord de l'eau.
+- Les morceaux près du joueur attendent le sol réel et la marée avant d'être construits (25 s au plus) : la côte ne change plus de forme sous les yeux.
+- Écume en dentelle : filaments qui s'épaississent en nappe trouée, brisants qui naissent sur la crête et s'effacent derrière, frange qui monte et descend avec chaque vague, traînées dans le sens du vent en tempête.
+- Touche G : houle grossie ×1,5, ×2,5, ×4 (Maj + G pour revenir). Tempête de test (T) plus forte.
+- Grosse mer (plus de 3 m) : vagues scélérates de temps en temps, un groupe de vagues deux fois plus hautes qui traverse la mer.
+
 ## Sources des données et des modèles
 - Personnage : Quaternius, Universal Base Characters et Universal Animation Library (CC0), voir `modeles/personnage/PROVENANCE.md`.
 - Rivières et lacs de la carte : Natural Earth (domaine public), préparés par `outils/preparer_hydro.py`.

@@ -134,7 +134,7 @@ vec3 couleur_surface(int cl, vec3 herbe, vec3 roche, float g_fin, float g_moyen,
 		return roche;                                                          // rochers, carrières
 	} else if (cl == SOL_MER) {
 		// Estran découvert à marée basse : sable mouillé, et rochers couverts d'algues brunes par endroits.
-		return mix(couleur_sable_mouille, mix(vec3(0.16, 0.14, 0.08), vec3(0.24, 0.20, 0.10), g_fin), smoothstep(0.5, 0.65, g_moyen));
+		return mix(couleur_sable_mouille, mix(vec3(0.16, 0.14, 0.08), vec3(0.24, 0.20, 0.10), g_fin), smoothstep(0.6, 0.72, g_moyen));
 	}
 	return herbe;                                                              // prairie, route, eau ou inconnu
 }

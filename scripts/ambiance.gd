@@ -37,6 +37,11 @@ var _vagues := []           # les 5 vagues appliquées : Vector4(direction x, di
 var courant := Vector2.ZERO
 var _derive := Vector2.ZERO  # chemin parcouru par le courant (m) : l'écume dérive avec lui
 var _maree_posee := INF      # dernier niveau de marée envoyé au terrain
+var _attente_scelerate := 45.0  # secondes avant la prochaine vague scélérate possible (grosse mer)
+var _scelerate_age := -1.0      # âge (s) de la vague scélérate en cours, -1 = aucune
+var _scelerate_duree := 0.0     # durée de sa traversée (s)
+var _scelerate := Vector4.ZERO  # direction x, direction z, raideur au plus fort, longueur d'onde
+var _scelerate_centre := Vector2.ZERO   # centre du groupe de vagues (x, z)
 
 
 ## Faux pour couper les ombres du soleil (essais de vitesse, touche 3).
@@ -269,18 +274,21 @@ func _saisons() -> void:
 # Longueur d'onde en eau profonde = g × période² / 2π ≈ 1,56 × période². Raideur = 2π × amplitude / longueur.
 func _regler_mer(delta: float, douceur: float, force: float) -> void:
 	var cibles: Array[Vector4] = []
-	var hh: float = _meteo.houle_hauteur
-	cibles.append(_vague(_meteo.houle_provenance, _meteo.houle_periode, hh * 0.5 * 0.8, 0.0, 1.0))
+	# Touche G (essai) : houle grossie ; une mer plus grosse a aussi des vagues plus longues.
+	var g: float = _meteo.facteur_houle
+	var gp := pow(g, 0.35)                                             # périodes allongées (×1,4 pour une houle ×2,5)
+	var hh: float = _meteo.houle_hauteur * g
+	cibles.append(_vague(_meteo.houle_provenance, _meteo.houle_periode * gp, hh * 0.5 * 0.8, 0.0, 1.0))
 	if _meteo.houle2_hauteur > 0.05:
-		cibles.append(_vague(_meteo.houle2_provenance, _meteo.houle2_periode, _meteo.houle2_hauteur * 0.5 * 0.8, 0.0, 1.0))
+		cibles.append(_vague(_meteo.houle2_provenance, _meteo.houle2_periode * gp, _meteo.houle2_hauteur * g * 0.5 * 0.8, 0.0, 1.0))
 	else:
-		cibles.append(_vague(_meteo.houle_provenance, _meteo.houle_periode, hh * 0.5 * 0.35, 28.0, 0.63))   # houle croisée
-	var hv: float = _meteo.vagues_vent_hauteur
-	var tv: float = _meteo.vagues_vent_periode
+		cibles.append(_vague(_meteo.houle_provenance, _meteo.houle_periode * gp, hh * 0.5 * 0.35, 28.0, 0.63))   # houle croisée
+	var hv: float = _meteo.vagues_vent_hauteur * g
+	var tv: float = _meteo.vagues_vent_periode * gp
 	var dv: float = _meteo.vagues_vent_provenance
 	if not _meteo.mer_reelle:                                          # pas de données : mer du vent tirée du vent local
-		hv = minf(0.02 * force * force, 6.0)
-		tv = 1.5 + 0.35 * force
+		hv = minf(0.02 * force * force, 6.0) * g
+		tv = (1.5 + 0.35 * force) * gp
 		dv = _meteo.vent_provenance
 	cibles.append(_vague(dv, tv, hv * 0.5 * 0.7, 0.0, 1.0))
 	cibles.append(_vague(dv, tv, hv * 0.5 * 0.4, -32.0, 0.71))
@@ -306,11 +314,16 @@ func _regler_mer(delta: float, douceur: float, force: float) -> void:
 	var vers_courant: Vector2 = ASTRO.vers_ou_ca_va(_meteo.courant_vers + 180.0) if _meteo.courant_vitesse > 0.01 else Vector2.ZERO
 	courant = courant.lerp(vers_courant * _meteo.courant_vitesse, douceur)
 	_derive += courant * delta
+	var hs: float = maxf(_meteo.vagues_hauteur * g, hh)                # hauteur significative de toute la mer
+	_vague_scelerate(delta, hs)
+	var vers_vent: Vector2 = ASTRO.vers_ou_ca_va(_meteo.vent_provenance)
 	for m: ShaderMaterial in [_ocean, _ocean_loin]:
 		var noms := ["vague_a", "vague_b", "vague_c", "vague_d", "vague_e"]
 		for i in 5:
 			m.set_shader_parameter(noms[i], _vagues[i])
-		m.set_shader_parameter("hauteur_vagues", maxf(_meteo.vagues_hauteur, hh))
+		m.set_shader_parameter("hauteur_vagues", hs)
+		m.set_shader_parameter("trainees", smoothstep(12.0, 22.0, force))   # traînées d'écume dès force 6 à 7
+		m.set_shader_parameter("direction_vent", vers_vent)
 		m.set_shader_parameter("ecume_vent", smoothstep(4.5, 12.0, force))   # moutons dès 4 à 5 m/s de vent
 		m.set_shader_parameter("derive_courant", _derive)
 		m.set_shader_parameter("force_rides", 0.12 + clampf(force / 10.0, 0.0, 1.0) * 0.4)
@@ -318,6 +331,41 @@ func _regler_mer(delta: float, douceur: float, force: float) -> void:
 	if absf(_meteo.niveau_mer - _maree_posee) > 0.005:
 		_maree_posee = _meteo.niveau_mer
 		_monde.get_node("Terrain").regler_maree(_meteo.niveau_mer, _meteo.laisse)
+
+
+# Vague scélérate (grosse mer seulement, Hs ≥ 3 m) : de temps en temps, un groupe de vagues deux fois
+# plus hautes que les autres part à 500 m du joueur, dans la houle principale, et le traverse à la vitesse
+# d'un groupe de vagues (la moitié de celle des crêtes : chaque crête y grandit puis s'efface).
+func _vague_scelerate(delta: float, hs: float) -> void:
+	var vue: Vector3 = _camera.global_position
+	if _scelerate_age < 0.0:
+		_attente_scelerate -= delta
+		if _attente_scelerate > 0.0 or _vagues.is_empty():
+			_scelerate.z = 0.0
+		else:
+			_attente_scelerate = randf_range(40.0, 110.0)              # prochaine occasion dans une à deux minutes
+			if hs >= 3.0:
+				var a: Vector4 = _vagues[0]                            # houle principale
+				var dir := Vector2(a.x, a.y).normalized()
+				var longueur := clampf(a.w * 1.2, 60.0, 400.0)
+				var amplitude := 1.1 * hs                              # crête à environ 2 Hs avec les autres vagues
+				_scelerate = Vector4(dir.x, dir.y, minf(TAU * amplitude / longueur, 0.4), longueur)
+				_scelerate_centre = Vector2(vue.x, vue.z) - dir * 500.0 + Vector2(-dir.y, dir.x) * randf_range(-80.0, 80.0)
+				_scelerate_age = 0.0
+				var groupe := 0.5 * sqrt(9.8 * longueur / TAU)       # vitesse du groupe (m/s)
+				_scelerate_duree = 1000.0 / groupe                     # temps pour traverser 1 km
+	if _scelerate_age >= 0.0:
+		_scelerate_age += delta
+		var dir := Vector2(_scelerate.x, _scelerate.y)
+		_scelerate_centre += dir * 0.5 * sqrt(9.8 * _scelerate.w / TAU) * delta
+		if _scelerate_age > _scelerate_duree:
+			_scelerate_age = -1.0                                      # passée : plus rien
+	var monte := 0.0
+	if _scelerate_age >= 0.0:
+		monte = smoothstep(0.0, 10.0, _scelerate_age) * (1.0 - smoothstep(_scelerate_duree - 10.0, _scelerate_duree, _scelerate_age))
+	for m: ShaderMaterial in [_ocean, _ocean_loin]:
+		m.set_shader_parameter("scelerate", Vector4(_scelerate.x, _scelerate.y, _scelerate.z * monte, _scelerate.w))
+		m.set_shader_parameter("centre_scelerate", _scelerate_centre)
 
 
 # Une vague : provenance (degrés, d'où elle vient), période (s), amplitude (m), écart d'angle (degrés)
