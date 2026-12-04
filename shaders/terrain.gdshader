@@ -162,7 +162,7 @@ void fragment() {
 	// Occupation réelle, lissée : on lit les 4 points de carte les plus proches et on mélange
 	// leurs couleurs selon la distance (comme une image agrandie en douceur), au lieu de prendre
 	// un seul point (bords en escalier de la 0.10.0). Les surfaces sont lues à un point un peu
-	// décalé au hasard pour que leurs bords serpentent ; les routes, chemins et l'eau presque au point exact.
+	// décalé au hasard pour que leurs bords serpentent ; chemins et eau presque au point exact ; rues et trottoirs au point exact.
 	vec2 bruit_bord = vec2(g_moyen, texture(grain, p.xz * 0.031).r) - 0.5;   // -0,5 à 0,5
 	vec4 parts_surface = vec4(0.0);                                   // poids des 4 points (surfaces)
 	ivec4 sols_surface = ivec4(0);
@@ -170,9 +170,13 @@ void fragment() {
 	vec4 parts_ligne = vec4(0.0);                                     // poids des 4 points (lignes)
 	ivec4 sols_ligne = ivec4(0);
 	lire_quatre(p.xz + bruit_bord * 1.5, sols_ligne, parts_ligne);
+	// Rues et trottoirs : lus au point exact, sans décalage au hasard (bords droits, pas sinueux).
+	vec4 parts_rue = vec4(0.0);                                       // poids des 4 points (rues)
+	ivec4 sols_rue = ivec4(0);
+	lire_quatre(p.xz, sols_rue, parts_rue);
 	// Part de route, de chemin et d'eau ici (0 à 1), avec un bord net mais sans escalier.
-	float poids_route = poids_de(SOL_ROUTE, sols_ligne, parts_ligne);
-	float poids_trottoir = poids_de(SOL_TROTTOIR, sols_ligne, parts_ligne);
+	float poids_route = poids_de(SOL_ROUTE, sols_rue, parts_rue);
+	float poids_trottoir = poids_de(SOL_TROTTOIR, sols_rue, parts_rue);
 	float part_route = smoothstep(0.3, 0.7, poids_route);
 	float part_trottoir = smoothstep(0.3, 0.7, poids_trottoir + poids_route);   // trottoir jusqu'au bord de la rue
 	float part_chemin = smoothstep(0.3, 0.7, poids_de(SOL_CHEMIN, sols_ligne, parts_ligne));

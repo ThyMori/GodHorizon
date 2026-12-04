@@ -147,8 +147,14 @@ void fragment() {
 			}
 		}
 	} else if (n.y < -0.3) {
-		// ---------- Dessous du débord de toit : planches dans l'ombre ----------
-		c = vec3(0.55, 0.50, 0.44);
+		// ---------- Sous-face du débord de toit : lames (bois ou PVC), couleur venue des sommets ----------
+		vec2 sens = normalize(dims + vec2(0.0001));                 // direction des lames (UV2), dans le plan
+		float travers_lames = dot(pos_monde.xz, vec2(-sens.y, sens.x));   // position en travers des lames (m)
+		float lame = travers_lames / 0.1;                           // lames de 10 cm
+		c *= 1.0 - 0.3 * bande(fract(lame), 0.0, 0.07);             // rainure entre deux lames
+		c *= 0.9 + 0.12 * hasard(vec2(floor(lame), 3.0));           // chaque lame un peu différente
+		c *= 0.9 + 0.1 * bruit(pos_monde.xz * vec2(4.0, 4.0) + sens * 20.0);   // veinage, salissures
+		rugosite = 0.8;
 	} else if (n.y < 0.97) {
 		// ---------- Toit en pente : tuiles ou ardoises ----------
 		float hauteur_rang = ardoise ? 0.13 : 0.22;        // écart vertical entre deux rangées
