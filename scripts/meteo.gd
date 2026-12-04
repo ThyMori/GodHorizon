@@ -38,6 +38,10 @@ var _attente := 0.0                       # secondes depuis la dernière demande
 var _simple := false                      # vrai : demande réduite (sans neige au sol ni fuseau), si la complète est refusée
 ## Dernier échec de la demande « temps » (affiché en bas de l'écran), "" si tout va bien.
 var erreur := ""
+## Dernier échec de la demande « mer », "" si tout va bien.
+var erreur_mer := ""
+## Instant (secondes depuis le lancement) de la dernière météo reçue, -1 tant que rien n'est arrivé.
+var derniere_reponse := -1.0
 
 
 func _ready() -> void:
@@ -172,6 +176,7 @@ func _temps_recu(resultat: int, code: int, _entetes: PackedStringArray, corps: P
 				_demander_temps.call_deferred()                       # juste après cette réponse
 		return                                                        # on garde les valeurs actuelles
 	erreur = ""
+	derniere_reponse = Time.get_ticks_msec() / 1000.0                 # pour dire depuis quand on n'a plus rien reçu
 	var json = JSON.parse_string(corps.get_string_from_utf8())       # réponse entière : on y lit le fuseau horaire
 	var ecart = json.get("utc_offset_seconds")
 	if typeof(ecart) == TYPE_FLOAT or typeof(ecart) == TYPE_INT:
@@ -200,7 +205,9 @@ func _temps_recu(resultat: int, code: int, _entetes: PackedStringArray, corps: P
 func _mer_recue(resultat: int, code: int, _entetes: PackedStringArray, corps: PackedByteArray) -> void:
 	var c := _lire(resultat, code, corps)
 	if c.is_empty():
+		erreur_mer = ("réseau, code %d" % resultat) if resultat != HTTPRequest.RESULT_SUCCESS else ("Open-Meteo Marine répond %d" % code)
 		return
+	erreur_mer = ""
 	mer_reelle = true
 	houle_hauteur = clampf(_nombre(c, "wave_height", houle_hauteur), 0.0, 12.0)
 	houle_provenance = _nombre(c, "wave_direction", houle_provenance)

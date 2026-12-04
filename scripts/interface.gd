@@ -8,6 +8,7 @@ const BOUSSOLE := preload("res://scripts/boussole.gd")  # bandeau de boussole
 const ESSAIS := preload("res://scripts/essais_rendu.gd")   # touches 1 à 9 : couper les effets
 const ECRAN_METEO := preload("res://scripts/ecran_meteo.gd")   # gouttes et flocons sur l'écran
 const CARTE := preload("res://scripts/carte.gd")   # carte et téléportation
+const VOYANT := preload("res://scripts/voyant.gd") # rond vert / orange / rouge : météo réelle ou non
 const AIDE_PAUSE := "Clique dans la fenêtre pour reprendre"
 
 var _aide: Label        # texte d'aide
@@ -19,6 +20,7 @@ var _essais: Node       # essais de vitesse (touches 1 à 9)
 ## Gouttes et flocons sur l'écran (réglés par ambiance.gd).
 var ecran_meteo: ColorRect
 var _mesures: Label     # mesures de performance (touche F3)
+var _voyant: Control    # rond d'état de la connexion, à gauche de la version
 var _temps := 0.0       # secondes écoulées depuis le lancement
 
 
@@ -29,6 +31,9 @@ func _ready() -> void:
 	_aide.position = Vector2(16, 12)   # en haut à gauche
 	_aide.text = AIDE
 	_version = _creer_etiquette(14)    # version en petit
+	_voyant = VOYANT.new()             # rond d'état de la météo réelle
+	_voyant.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_voyant)
 	_meteo_texte = _creer_etiquette(15)  # météo, juste au-dessus
 	_boussole = BOUSSOLE.new()         # boussole en haut au centre
 	_boussole.mouse_filter = Control.MOUSE_FILTER_IGNORE  # ne gêne pas la souris
@@ -59,9 +64,12 @@ func _creer_etiquette(taille: int) -> Label:
 func _process(delta: float) -> void:
 	_temps += delta
 	var version: String = ProjectSettings.get_setting("application/config/version")  # lue dans project.godot
-	_version.text = "v%s · %d i/s" % [version, Engine.get_frames_per_second()]
+	var etat := _etat_connexion()                        # [couleur, texte]
+	_voyant.couleur = etat[0]
+	_version.text = "v%s · %d i/s · %s" % [version, Engine.get_frames_per_second(), etat[1]]
 	var bas := get_viewport().get_visible_rect().size.y
-	_version.position = Vector2(16, bas - 30)            # toujours en bas
+	_voyant.position = Vector2(23, bas - 20)             # en bas à gauche, devant la version
+	_version.position = Vector2(36, bas - 30)            # toujours en bas
 	_meteo_texte.position = Vector2(16, bas - 54)        # juste au-dessus
 	_meteo_texte.text = _texte_meteo()
 	if _mesures.visible:
@@ -122,9 +130,27 @@ func _texte_meteo() -> String:
 		t += " · son coupé (V)"                                      # rappel : le son est coupé
 	if m.mode_test != 0:
 		t += " · MÉTÉO DE TEST : " + m.NOMS_TEST[m.mode_test] + " (T)"
-	if not m.temps_reel:
-		t += " · météo simulée (" + (m.erreur if m.erreur != "" else "en attente") + ")"   # cause affichée pour chercher la panne
 	return t
+
+
+# État de la connexion à la météo réelle : [couleur du rond, texte court à côté de la version].
+func _etat_connexion() -> Array:
+	var m = get_parent().get_node("Meteo")
+	var vert := Color(0.30, 0.85, 0.35)
+	var orange := Color(0.98, 0.65, 0.15)
+	var rouge := Color(0.92, 0.25, 0.22)
+	if m.mode_test != 0:
+		return [orange, "météo de test (T pour revenir à la réelle)"]
+	if not m.temps_reel:
+		if m.erreur == "":
+			return [Color(0.6, 0.6, 0.6), "météo : en attente de la première réponse"]
+		return [rouge, "météo simulée, pas de connexion (" + m.erreur + ")"]   # cause affichée pour chercher la panne
+	if m.erreur != "":
+		var minutes := roundi((Time.get_ticks_msec() / 1000.0 - m.derniere_reponse) / 60.0)
+		return [orange, "connexion perdue (%s), météo réelle d'il y a %d min" % [m.erreur, minutes]]
+	if not m.mer_reelle or m.erreur_mer != "":
+		return [orange, "météo réelle, mer simulée" + ((" (" + m.erreur_mer + ")") if m.erreur_mer != "" else "")]
+	return [vert, "météo réelle"]
 
 
 # Nom de la phase de la Lune : « pleine lune », « lune croissante 40 % »…

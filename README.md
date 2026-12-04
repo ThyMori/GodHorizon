@@ -305,6 +305,9 @@ Les maisons ne font plus neuves. Chacune est un peu usée (coulures, mousse au p
 - Troupeaux dans les prés : vaches (Pie Noir, Prim'Holstein, Normande), moutons (plutôt sur les pentes et en hauteur), chevaux.
 - Cris d'animaux : ajoute `mouette_1.ogg`, `corbeau_1.ogg`, `vache_1.ogg`, `mouton_1.ogg`, `cheval_1.ogg`… dans `sons/` (voir `sons/LISEZMOI.md`) ; sans fichier, ils restent muets.
 
+### 0.39.2 : voyant de connexion
+Un rond en bas à gauche dit d'où vient la météo : vert = météo et mer réelles ; orange = mer simulée, connexion perdue (avec l'âge de la dernière météo reçue) ou météo de test ; rouge = météo simulée, avec la cause ; gris = en attente de la première réponse.
+
 ## Sources des données et des modèles
 - Personnage : Quaternius, Universal Base Characters et Universal Animation Library (CC0), voir `modeles/personnage/PROVENANCE.md`.
 - Rivières et lacs de la carte : Natural Earth (domaine public), préparés par `outils/preparer_hydro.py`.

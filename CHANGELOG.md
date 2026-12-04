@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.39.2] - 2026-12-04
+
+- Voyant de connexion : météo réelle ou simulée
+
 ## [0.39.1] - 2026-12-04
 
 - Correctif : types des variables dans faune.gd et mobilier.gd (erreurs au chargement)
