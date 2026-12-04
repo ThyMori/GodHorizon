@@ -286,7 +286,7 @@ func _construire(k: Vector2i, n: int) -> void:
 			noeud.add_child(surface)
 	if eau_connue and n >= 33:                             # bâtiments jusqu'à environ 900 m
 		var liste: Array = _occupation.batiments_dans(x0, z0, x0 + TAILLE, z0 + TAILLE)
-		var bati: ArrayMesh = _batisseur.construire(liste, hauteur, TERRAIN_REEL.origine.x) if not liste.is_empty() else null
+		var bati: ArrayMesh = _batisseur.construire(liste, hauteur, TERRAIN_REEL.origine.x, TERRAIN_REEL.origine.y) if not liste.is_empty() else null
 		if bati != null:
 			var maisons := MeshInstance3D.new()
 			maisons.mesh = bati

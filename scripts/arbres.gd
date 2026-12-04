@@ -14,7 +14,7 @@ const FEUILLAGE := preload("res://shaders/feuillage.gdshader")  # shader des feu
 const OCC := preload("res://scripts/occupation.gd")              # numéros des sols
 # Chance qu'un emplacement essayé reçoive un arbre, selon le sol réel.
 const CHANCES := {OCC.FORET: 0.6, OCC.FORET_RESINEUX: 0.6, OCC.HAIE: 0.9, OCC.BROUSSAILLES: 0.08,
-	OCC.PRAIRIE: 0.012, OCC.PARC: 0.04, OCC.VILLE: 0.03, OCC.ZONE_HUMIDE: 0.05}
+	OCC.PRAIRIE: 0.012, OCC.PARC: 0.04, OCC.VILLE: 0.08, OCC.ZONE_HUMIDE: 0.05}
 
 var _matieres_feuilles: Array[ShaderMaterial] = []   # matières du feuillage, pour régler le vent
 var _bosquets := FastNoiseLite.new()                  # bruit qui dessine les zones boisées

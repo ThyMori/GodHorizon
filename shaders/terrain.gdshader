@@ -68,7 +68,11 @@ vec3 couleur_surface(int cl, vec3 herbe, vec3 roche, float g_fin, float g_moyen,
 	} else if (cl == SOL_BATI) {
 		return vec3(0.30, 0.29, 0.28);                                         // dalle sous un bâtiment
 	} else if (cl == SOL_VILLE) {
-		return mix(vec3(0.36, 0.35, 0.34), couleur_herbe, smoothstep(0.55, 0.75, g_moyen) * 0.6);  // bitume, cours, jardins
+		// Quartier : surtout des jardins (pelouse), avec des cours et allées gravillonnées par endroits
+		// (les rues et les maisons sont dessinées à part, d'après OpenStreetMap).
+		vec3 pelouse = mix(vec3(0.20, 0.33, 0.12), couleur_herbe, 0.4);
+		vec3 cour = mix(vec3(0.42, 0.40, 0.36), vec3(0.50, 0.47, 0.42), g_fin);
+		return mix(pelouse, cour, smoothstep(0.62, 0.72, g_moyen) * 0.8);
 	} else if (cl == SOL_PARC) {
 		return vec3(0.21, 0.38, 0.12);                                         // pelouse tondue
 	} else if (cl == SOL_ZONE_HUMIDE) {

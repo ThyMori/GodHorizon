@@ -200,6 +200,12 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - Le dossier `sons/` contient maintenant de vrais enregistrements libres (Ninja Adventure, CC0 ; Blip, Apache 2.0 ; détails dans `sons/PROVENANCE.md`) : vent, ressac, pluie, rivière, tonnerre, chouette, oiseaux, pas sur herbe, route, sable, gravier, eau, et brasse.
 - Mer : le rivage s'efface en douceur dans les 60 derniers centimètres d'eau (plus de zigzags au loin, comme à Arcachon).
 
+### 0.20.0 : villages plus vrais
+- Toits en pente sur presque toutes les maisons : posés sur le rectangle qui enveloppe le contour, à deux pentes ou à quatre pentes (en croupe), avec un petit débord.
+- Fenêtres à encadrement clair, volets (vert, bleu gris, blanc, bois, gris ou aucun selon la maison), portes au rez-de-chaussée, étage par étage (shader `batiment.gdshader`).
+- Couleurs régionales : Bretagne (ardoise, chaux, granit), Bassin parisien et Nord (tuiles plates brunes, crépi clair, un peu d'ardoise), Sud (tuiles canal orangées, crépi ocre).
+- Quartiers : le sol devient des jardins (pelouse, cours gravillonnées), avec plus d'arbres.
+
 ## Données
 - `donnees/relief.bin` : relief mondial de secours (ETOPO, NOAA, domaine public), voir `donnees/RELIEF-LICENCE.txt`.
 - Tuiles d'altitude : Terrain Tiles sur AWS (SRTM, GMTED, ETOPO1, EU-DEM…), téléchargées pendant le jeu.

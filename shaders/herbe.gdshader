@@ -86,7 +86,7 @@ void vertex() {
 	else if (cl == SOL_ZONE_HUMIDE) { grandeur = 1.5; }                           // roseaux, joncs
 	else if (cl == SOL_FORET || cl == SOL_FORET_RESINEUX) { densite = 0.3; grandeur = 0.8; }  // sous-bois clairsemé
 	else if (cl == SOL_CHAMP) { densite = 0.35; grandeur = 0.5; }                 // culture basse ou chaume
-	else if (cl == SOL_VILLE) { densite = 0.25; }                                 // quelques bords d'herbe
+	else if (cl == SOL_VILLE) { densite = 0.6; grandeur = 0.45; }                 // jardins : pelouse tondue                                 // quelques bords d'herbe
 	else if (cl == SOL_ROUTE || cl == SOL_CHEMIN || cl == SOL_EAU || cl == SOL_SABLE || cl == SOL_ROCHE || cl == SOL_BATI) { densite = 0.0; }
 	masque *= step(hasard(cellule + 91.3), densite) * grandeur;          // touffe gardée ou non, puis taille
 

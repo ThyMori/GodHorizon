@@ -1,33 +1,52 @@
 # Fabrique les bâtiments d'un morceau de terrain à partir de leurs contours OpenStreetMap :
-# des murs posés sur le sol réel, et un toit à deux pentes (maisons rectangulaires) ou plat
-# (grands bâtiments, formes compliquées). Couleurs au hasard (toujours les mêmes pour un bâtiment) :
-# murs blanchis, granit ou crépi beige ; ardoise au nord, tuiles rouges au sud.
+# des murs posés sur le sol réel, et un toit en pente posé sur le rectangle qui enveloppe la maison
+# (à deux pentes, ou à quatre pentes « en croupe » quand le contour n'est pas un vrai rectangle),
+# ou plat pour les grands bâtiments. Couleurs selon la région : ardoise et granit en Bretagne,
+# tuiles brunes et crépi clair dans le Bassin parisien, tuiles canal orangées dans le Sud.
+# Fenêtres, volets et portes sont dessinés par le shader (batiment.gdshader), étage par étage.
 # Tout le morceau tient dans un seul maillage (une seule demande de dessin à la carte graphique).
 extends RefCounted
 
 const PENTE_TOIT := 0.84             # pente des toits (tangente de 40°)
-const FAITAGE_MAX := 6.0             # hauteur maximale d'un toit à deux pentes (m)
+const FAITAGE_MAX := 6.0             # hauteur maximale d'un toit en pente (m)
+const DEBORD := 0.35                 # le toit dépasse des murs de 35 cm
+const SHADER := preload("res://shaders/batiment.gdshader")
 
-# Couleurs des murs (blanchi, granit, crépi beige, pierre grise) et des toits.
-const MURS := [Color(0.84, 0.82, 0.77), Color(0.60, 0.58, 0.55), Color(0.76, 0.70, 0.60), Color(0.68, 0.65, 0.60)]
+# Couleurs des murs selon la région, et des toits.
+const MURS_BRETAGNE := [Color(0.86, 0.85, 0.80), Color(0.60, 0.58, 0.55), Color(0.70, 0.67, 0.62)]   # chaux, granit
+const MURS_NORD := [Color(0.88, 0.85, 0.78), Color(0.84, 0.78, 0.68), Color(0.80, 0.76, 0.70), Color(0.90, 0.88, 0.84)]  # crépi clair, beige, pierre
+const MURS_SUD := [Color(0.90, 0.82, 0.66), Color(0.86, 0.72, 0.56), Color(0.92, 0.88, 0.80)]          # ocre, rosé, blanc
 const ARDOISE := Color(0.20, 0.21, 0.24)
-const TUILES := Color(0.60, 0.32, 0.22)
+const TUILES_PLATES := Color(0.48, 0.25, 0.18)       # tuiles plates brunes (Île-de-France, Centre)
+const TUILES_CANAL := Color(0.72, 0.40, 0.25)        # tuiles rondes orangées (Sud)
 const TOIT_PLAT := Color(0.33, 0.33, 0.34)
+const SANS_FENETRE := Vector2(-1.0, -1.0)            # coordonnées de toit : le shader ne dessine pas de fenêtres
 
 var _sommets := PackedVector3Array()
 var _normales := PackedVector3Array()
 var _couleurs := PackedColorArray()
-var _matiere: StandardMaterial3D = null
+var _uv := PackedVector2Array()       # sur les murs : (distance le long du mur, hauteur au-dessus du sol), en mètres
+var _uv2 := PackedVector2Array()      # sur les murs : (hauteur du mur, longueur du mur)
+var _matiere: ShaderMaterial = null
+var _region := 0                      # 0 = Bretagne, 1 = nord et centre, 2 = Sud
 
 
 ## Construit le maillage des bâtiments [[contour (x, z), hauteur, numéro OSM], …].
-## hauteur_sol(x, z) donne l'altitude du terrain ; latitude choisit ardoise ou tuiles. null si rien.
-func construire(liste: Array, hauteur_sol: Callable, latitude: float) -> ArrayMesh:
+## hauteur_sol(x, z) donne l'altitude du terrain ; latitude et longitude choisissent le style régional. null si rien.
+func construire(liste: Array, hauteur_sol: Callable, latitude: float, longitude: float) -> ArrayMesh:
 	_sommets = PackedVector3Array()
 	_normales = PackedVector3Array()
 	_couleurs = PackedColorArray()
+	_uv = PackedVector2Array()
+	_uv2 = PackedVector2Array()
+	if longitude < -1.3 and latitude > 47.0:
+		_region = 0                                        # Bretagne : ardoise et granit
+	elif latitude < 45.8 or (latitude < 46.6 and longitude > 2.5):
+		_region = 2                                        # Sud : tuiles canal
+	else:
+		_region = 1                                        # Bassin parisien, Centre, Nord : tuiles plates
 	for b in liste:
-		_batiment(b[0], b[1], b[2], hauteur_sol, latitude)
+		_batiment(b[0], b[1], b[2], hauteur_sol)
 	if _sommets.is_empty():
 		return null
 	var tableaux := []
@@ -35,24 +54,24 @@ func construire(liste: Array, hauteur_sol: Callable, latitude: float) -> ArrayMe
 	tableaux[Mesh.ARRAY_VERTEX] = _sommets
 	tableaux[Mesh.ARRAY_NORMAL] = _normales
 	tableaux[Mesh.ARRAY_COLOR] = _couleurs
+	tableaux[Mesh.ARRAY_TEX_UV] = _uv
+	tableaux[Mesh.ARRAY_TEX_UV2] = _uv2
 	var maillage := ArrayMesh.new()
 	maillage.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tableaux)
 	maillage.surface_set_material(0, _materiau())
 	return maillage
 
 
-# Matière commune : la couleur vient des sommets, aspect mat.
-func _materiau() -> StandardMaterial3D:
+# Matière commune : couleur des sommets, fenêtres et volets dessinés par le shader.
+func _materiau() -> ShaderMaterial:
 	if _matiere == null:
-		_matiere = StandardMaterial3D.new()
-		_matiere.vertex_color_use_as_albedo = true        # couleur rangée dans chaque sommet
-		_matiere.vertex_color_is_srgb = true              # couleurs choisies « à l'œil »
-		_matiere.roughness = 0.9                          # crépi, pierre et ardoise : mats
+		_matiere = ShaderMaterial.new()
+		_matiere.shader = SHADER
 	return _matiere
 
 
 # Un bâtiment : contour (x, z), hauteur totale (m), numéro OSM (pour des couleurs stables).
-func _batiment(contour: PackedVector2Array, hauteur: float, numero: int, hauteur_sol: Callable, latitude: float) -> void:
+func _batiment(contour: PackedVector2Array, hauteur: float, numero: int, hauteur_sol: Callable) -> void:
 	var pts := contour.duplicate()
 	if pts.size() > 1 and pts[0] == pts[pts.size() - 1]:
 		pts.remove_at(pts.size() - 1)                     # le dernier point répète le premier
@@ -68,6 +87,7 @@ func _batiment(contour: PackedVector2Array, hauteur: float, numero: int, hauteur
 		return                                             # moins de 4 m² : on ignore
 	if aire < 0.0:
 		pts.reverse()                                      # tous les contours dans le même sens
+	aire = absf(aire) * 0.5                                # aire réelle (m²)
 	var bas := INF                                         # sol le plus bas et le plus haut sous le bâtiment
 	var haut := -INF
 	for p in pts:
@@ -78,69 +98,127 @@ func _batiment(contour: PackedVector2Array, hauteur: float, numero: int, hauteur
 		return                                             # les pieds dans la mer : contour douteux
 	var hasard := RandomNumberGenerator.new()
 	hasard.seed = numero                                   # mêmes couleurs à chaque passage
-	var mur: Color = MURS[hasard.randi() % MURS.size()]
-	mur = mur * hasard.randf_range(0.92, 1.05)             # nuance propre à chaque maison
-	var toit: Color = TUILES if latitude < 46.0 else ARDOISE
+	var murs: Array = [MURS_BRETAGNE, MURS_NORD, MURS_SUD][_region]
+	var mur: Color = murs[hasard.randi() % murs.size()]
+	mur = mur * hasard.randf_range(0.93, 1.04)             # nuance propre à chaque maison
+	mur.a = hasard.randf()                                 # tirage rangé dans l'alpha : couleur des volets, fenêtres
+	var toit: Color = [ARDOISE, TUILES_PLATES, TUILES_CANAL][_region]
+	if _region == 1 and hasard.randf() < 0.2:
+		toit = ARDOISE                                     # quelques toits d'ardoise aussi dans le Nord
+	toit = toit * hasard.randf_range(0.85, 1.12)
+	toit.a = 1.0
 	var base := bas - 0.5                                  # enfoncé un peu dans le sol (pentes)
-	var deux_pentes := n == 4 and _rectangle(pts) and hauteur <= 14.0
-	var faitage := 0.0
-	var ordre := pts
-	if deux_pentes:
-		if (pts[1] - pts[0]).length() < (pts[2] - pts[1]).length():
-			ordre = PackedVector2Array([pts[1], pts[2], pts[3], pts[0]])   # le long côté en premier
-		var largeur := (ordre[2] - ordre[1]).length()
-		if largeur > 16.0:
-			deux_pentes = false                            # trop large : toit plat
-		else:
-			faitage = minf(0.5 * largeur * PENTE_TOIT, FAITAGE_MAX)
+	# Toit en pente posé sur le rectangle qui enveloppe le mieux la maison (si elle n'est pas trop large).
+	var boite := _rectangle_englobant(pts)                 # [4 coins, longueur, largeur]
+	var largeur: float = boite[2]
+	var remplissage := aire / maxf(boite[1] * largeur, 0.01)   # 1 = vrai rectangle
+	var en_pente := largeur <= 16.0 and hauteur <= 15.0 and remplissage > 0.7
+	var faitage := minf(0.5 * (largeur + 2.0 * DEBORD) * PENTE_TOIT, FAITAGE_MAX) if en_pente else 0.0
 	var corniche := haut + maxf(2.6, hauteur - faitage)    # haut des murs
-	# Murs : un rectangle par côté, normale vers l'extérieur.
+	# Murs : un rectangle par côté, normale vers l'extérieur ; coordonnées pour les fenêtres.
 	for i in n:
 		var p := pts[i]
 		var q := pts[(i + 1) % n]
-		var d := (q - p).normalized()
+		var longueur := (q - p).length()
+		var d := (q - p) / maxf(longueur, 0.001)
 		var dehors := Vector3(d.y, 0.0, -d.x)              # perpendiculaire vers l'extérieur
 		var p0 := Vector3(p.x, base, p.y)
 		var q0 := Vector3(q.x, base, q.y)
 		var p1 := Vector3(p.x, corniche, p.y)
 		var q1 := Vector3(q.x, corniche, q.y)
-		var pied := mur * 0.8                              # bas des murs plus sombre (salissures, ombre)
-		_triangle(q1, p1, p0, dehors, mur, mur, pied)
-		_triangle(q1, p0, q0, dehors, mur, pied, pied)
-	if deux_pentes:
-		_toit_deux_pentes(ordre, corniche, faitage, toit, mur)
+		var pied := mur * 0.85                             # bas des murs plus sombre (salissures, ombre)
+		pied.a = mur.a
+		var dims := Vector2(corniche - haut, longueur)     # hauteur et longueur du mur, pour le shader
+		var u_p0 := Vector2(0.0, base - haut)
+		var u_q0 := Vector2(longueur, base - haut)
+		var u_p1 := Vector2(0.0, corniche - haut)
+		var u_q1 := Vector2(longueur, corniche - haut)
+		_triangle(q1, p1, p0, dehors, mur, mur, pied, u_q1, u_p1, u_p0, dims)
+		_triangle(q1, p0, q0, dehors, mur, pied, pied, u_q1, u_p0, u_q0, dims)
+	if en_pente:
+		var coins: PackedVector2Array = boite[0]
+		var croupe := remplissage < 0.92 or hasard.randf() < 0.3   # contour irrégulier : toit à quatre pentes
+		_toit_en_pente(coins, corniche, faitage, toit, mur, croupe)
 	else:
 		_toit_plat(pts, corniche)
 
 
-# Vrai si les 4 coins sont à peu près droits.
-func _rectangle(pts: PackedVector2Array) -> bool:
-	for i in 4:
-		var a := (pts[(i + 1) % 4] - pts[i]).normalized()
-		var b := (pts[(i + 2) % 4] - pts[(i + 1) % 4]).normalized()
-		if absf(a.dot(b)) > 0.25:
-			return false                                   # angle trop loin de 90°
-	return true
+# Plus petit rectangle qui contient le contour, aligné sur l'un de ses côtés.
+# Renvoie [4 coins (long côté entre 0 et 1), longueur, largeur].
+func _rectangle_englobant(pts: PackedVector2Array) -> Array:
+	var meilleur := []
+	var meilleure_aire := INF
+	for i in pts.size():
+		var axe := (pts[(i + 1) % pts.size()] - pts[i]).normalized()   # direction d'un côté
+		if axe == Vector2.ZERO:
+			continue
+		var travers := Vector2(-axe.y, axe.x)
+		var a0 := INF
+		var a1 := -INF
+		var t0 := INF
+		var t1 := -INF
+		for p in pts:
+			a0 = minf(a0, p.dot(axe))                      # étendue le long du côté
+			a1 = maxf(a1, p.dot(axe))
+			t0 = minf(t0, p.dot(travers))                  # étendue en travers
+			t1 = maxf(t1, p.dot(travers))
+		var surface := (a1 - a0) * (t1 - t0)
+		if surface < meilleure_aire:
+			meilleure_aire = surface
+			var c0 := axe * a0 + travers * t0
+			var c1 := axe * a1 + travers * t0
+			var c2 := axe * a1 + travers * t1
+			var c3 := axe * a0 + travers * t1
+			if a1 - a0 >= t1 - t0:
+				meilleur = [PackedVector2Array([c0, c1, c2, c3]), a1 - a0, t1 - t0]
+			else:
+				meilleur = [PackedVector2Array([c1, c2, c3, c0]), t1 - t0, a1 - a0]
+	return meilleur
 
 
-# Toit à deux pentes : faîtage parallèle aux grands côtés (0-1 et 2-3), pignons sur les petits côtés.
-func _toit_deux_pentes(p: PackedVector2Array, corniche: float, faitage: float, toit: Color, mur: Color) -> void:
+# Toit en pente sur un rectangle (long côté entre les coins 0 et 1), un peu plus grand que les murs.
+# Deux pentes : pignons triangulaires sur les petits côtés. En croupe : quatre pentes, faîtage raccourci.
+func _toit_en_pente(r: PackedVector2Array, corniche: float, faitage: float, toit: Color, mur: Color, croupe: bool) -> void:
+	var centre := (r[0] + r[2]) * 0.5
+	var p := PackedVector2Array()
+	for v in r:
+		p.append(v + (v - centre).normalized() * DEBORD * 1.41)   # débord du toit tout autour
+	var y := corniche - 0.15                               # le toit s'appuie juste sous le haut des murs
 	var c := []
 	for v in p:
-		c.append(Vector3(v.x, corniche, v.y))              # coins en haut des murs
-	var m1 := (p[1] + p[2]) * 0.5                          # milieu d'un petit côté
-	var m0 := (p[3] + p[0]) * 0.5                          # milieu de l'autre
-	var r1 := Vector3(m1.x, corniche + faitage, m1.y)      # bouts du faîtage
-	var r0 := Vector3(m0.x, corniche + faitage, m0.y)
+		c.append(Vector3(v.x, y, v.y))
+	var m1 := (p[1] + p[2]) * 0.5                          # milieux des petits côtés
+	var m0 := (p[3] + p[0]) * 0.5
+	if croupe:                                             # faîtage raccourci d'une demi-largeur à chaque bout
+		var le_long := (m1 - m0).normalized()
+		var demi := (p[2] - p[1]).length() * 0.5
+		if (m1 - m0).length() > 2.0 * demi:
+			m1 -= le_long * demi
+			m0 += le_long * demi
+		else:
+			m1 = (m0 + m1) * 0.5                           # presque carré : toit en pyramide
+			m0 = m1
+	var r1 := Vector3(m1.x, y + faitage, m1.y)             # bouts du faîtage
+	var r0 := Vector3(m0.x, y + faitage, m0.y)
 	var clair := toit * 1.08                               # un pan un peu plus clair que l'autre
-	_triangle(c[0], c[1], r1, Vector3.UP, toit, toit, toit)
-	_triangle(c[0], r1, r0, Vector3.UP, toit, toit, toit)
-	_triangle(c[2], c[3], r0, Vector3.UP, clair, clair, clair)
-	_triangle(c[2], r0, r1, Vector3.UP, clair, clair, clair)
-	var d1 := (p[2] - p[1]).normalized()                   # pignons : triangles de mur
+	clair.a = 1.0
+	var o := SANS_FENETRE
+	_triangle(c[0], c[1], r1, Vector3.UP, toit, toit, toit, o, o, o, Vector2.ZERO)
+	_triangle(c[0], r1, r0, Vector3.UP, toit, toit, toit, o, o, o, Vector2.ZERO)
+	_triangle(c[2], c[3], r0, Vector3.UP, clair, clair, clair, o, o, o, Vector2.ZERO)
+	_triangle(c[2], r0, r1, Vector3.UP, clair, clair, clair, o, o, o, Vector2.ZERO)
+	var d1 := (p[2] - p[1]).normalized()
 	var d0 := (p[0] - p[3]).normalized()
-	_triangle(c[1], c[2], r1, Vector3(d1.y, 0.0, -d1.x), mur, mur, mur)
-	_triangle(c[3], c[0], r0, Vector3(d0.y, 0.0, -d0.x), mur, mur, mur)
+	var vers1 := Vector3(d1.y, 0.0, -d1.x)                 # vers l'extérieur des petits côtés
+	var vers0 := Vector3(d0.y, 0.0, -d0.x)
+	if croupe:                                             # croupes : petites pentes de toit aux bouts
+		_triangle(c[1], c[2], r1, Vector3.UP + vers1, toit, toit, toit, o, o, o, Vector2.ZERO)
+		_triangle(c[3], c[0], r0, Vector3.UP + vers0, toit, toit, toit, o, o, o, Vector2.ZERO)
+	else:                                                  # pignons : triangles de mur
+		var gris := mur
+		gris.a = mur.a
+		_triangle(c[1], c[2], r1, vers1, gris, gris, gris, o, o, o, Vector2.ZERO)
+		_triangle(c[3], c[0], r0, vers0, gris, gris, gris, o, o, o, Vector2.ZERO)
 
 
 # Toit plat (immeubles, hangars, formes compliquées) : le contour découpé en triangles.
@@ -151,12 +229,14 @@ func _toit_plat(pts: PackedVector2Array, corniche: float) -> void:
 		var b := pts[indices[i + 1]]
 		var c := pts[indices[i + 2]]
 		_triangle(Vector3(a.x, corniche, a.y), Vector3(b.x, corniche, b.y), Vector3(c.x, corniche, c.y),
-			Vector3.UP, TOIT_PLAT, TOIT_PLAT, TOIT_PLAT)
+			Vector3.UP, TOIT_PLAT, TOIT_PLAT, TOIT_PLAT, SANS_FENETRE, SANS_FENETRE, SANS_FENETRE, Vector2.ZERO)
 
 
 # Ajoute un triangle tourné pour que sa face visible regarde vers « vers » (Godot dessine la face
 # dont les sommets tournent dans le sens des aiguilles d'une montre vus de devant).
-func _triangle(a: Vector3, b: Vector3, c: Vector3, vers: Vector3, ca: Color, cb: Color, cc: Color) -> void:
+# ua, ub, uc : coordonnées de mur des sommets (fenêtres) ; dims : hauteur et longueur du mur.
+func _triangle(a: Vector3, b: Vector3, c: Vector3, vers: Vector3, ca: Color, cb: Color, cc: Color,
+		ua: Vector2, ub: Vector2, uc: Vector2, dims: Vector2) -> void:
 	var normale := -(b - a).cross(c - a)                   # normale de la face visible
 	if normale.dot(vers) < 0.0:                            # à l'envers : on échange deux sommets
 		var t := b
@@ -165,8 +245,13 @@ func _triangle(a: Vector3, b: Vector3, c: Vector3, vers: Vector3, ca: Color, cb:
 		var tc := cb
 		cb = cc
 		cc = tc
+		var tu := ub
+		ub = uc
+		uc = tu
 		normale = -normale
 	normale = normale.normalized()
 	_sommets.append_array(PackedVector3Array([a, b, c]))
 	_normales.append_array(PackedVector3Array([normale, normale, normale]))
 	_couleurs.append_array(PackedColorArray([ca, cb, cc]))
+	_uv.append_array(PackedVector2Array([ua, ub, uc]))
+	_uv2.append_array(PackedVector2Array([dims, dims, dims]))
