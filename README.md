@@ -144,6 +144,9 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - La ligne du bas indique « sol réel », « sol réel en chargement » ou « sol inventé (OpenStreetMap injoignable) ». Sans données, l'ancien sol inventé revient.
 - Limites connues : les rivières et lacs sont peints sur le relief (pas encore de vraie surface d'eau ni de berges creusées) ; pas de bâtiments.
 
+### 0.10.1 : bords plus doux
+- Carte du sol deux fois plus fine (un point tous les 2 m) et couleurs fondues entre les points : routes, chemins, rivières et limites de champs ne font plus d'escaliers.
+
 ## Données
 - `donnees/relief.bin` : relief mondial de secours (ETOPO, NOAA, domaine public), voir `donnees/RELIEF-LICENCE.txt`.
 - Tuiles d'altitude : Terrain Tiles sur AWS (SRTM, GMTED, ETOPO1, EU-DEM…), téléchargées pendant le jeu.

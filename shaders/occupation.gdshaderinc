@@ -24,14 +24,15 @@ const int SOL_CHEMIN = 12;
 const int SOL_ROUTE = 13;
 const int SOL_INCONNU = 255;
 
-// Numéro du sol en un point du monde (x, z), ou SOL_INCONNU hors de la carte.
-int classe_sol(vec2 p) {
-	if (!occupation_prete) {
-		return SOL_INCONNU;
-	}
-	ivec2 c = ivec2(floor((p - origine_occupation) / pas_occupation));   // point de la carte
-	if (c.x < 0 || c.y < 0 || c.x >= cote_occupation || c.y >= cote_occupation) {
-		return SOL_INCONNU;                                               // hors de la carte
+// Numéro du sol d'un point de la carte (colonne, ligne), ou SOL_INCONNU hors de la carte.
+int classe_point(ivec2 c) {
+	if (!occupation_prete || c.x < 0 || c.y < 0 || c.x >= cote_occupation || c.y >= cote_occupation) {
+		return SOL_INCONNU;                                               // pas de carte, ou hors de la carte
 	}
 	return int(texelFetch(carte_occupation, c, 0).r * 255.0 + 0.5);
+}
+
+// Numéro du sol en un point du monde (x, z), ou SOL_INCONNU hors de la carte.
+int classe_sol(vec2 p) {
+	return classe_point(ivec2(floor((p - origine_occupation) / pas_occupation)));
 }

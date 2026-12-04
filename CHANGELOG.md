@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.10.1] - 2026-12-04
+
+- Sol réel plus doux : carte deux fois plus fine (2 m) et couleurs fondues entre les points (plus d'escaliers sur les routes et les champs).
+
 ## [0.10.0] - 2026-12-04
 
 - Sol réel d'OpenStreetMap : forêts, champs, prés, landes, villes, routes, chemins, haies, rivières et lacs ; arbres dans les vraies forêts et le bocage, herbe selon le sol.

@@ -41,6 +41,46 @@ float triplan(sampler2D tex, vec3 p, vec3 n, float echelle) {
 		+ texture(tex, p.xy * echelle).r * w.z;       // vue de face (z)
 }
 
+// Lit les 4 points de carte autour de p : leurs numéros de sol et leurs poids (somme = 1).
+void lire_quatre(vec2 p, out ivec4 sols, out vec4 parts) {
+	vec2 q = (p - origine_occupation) / pas_occupation - 0.5;   // position entre les centres des points
+	ivec2 i = ivec2(floor(q));
+	vec2 f = q - floor(q);                                        // 0 à 1 entre deux points
+	sols = ivec4(classe_point(i), classe_point(i + ivec2(1, 0)), classe_point(i + ivec2(0, 1)), classe_point(i + ivec2(1, 1)));
+	parts = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
+}
+
+// Somme des poids des points qui portent ce sol.
+float poids_de(int sol, ivec4 sols, vec4 parts) {
+	return (sols.x == sol ? parts.x : 0.0) + (sols.y == sol ? parts.y : 0.0)
+		+ (sols.z == sol ? parts.z : 0.0) + (sols.w == sol ? parts.w : 0.0);
+}
+
+// Couleur du dessus d'un sol (avant le sable des plages et la roche des pentes).
+vec3 couleur_surface(int cl, vec3 herbe, vec3 roche, float g_fin, float g_moyen, float g_large) {
+	if (cl == SOL_FORET || cl == SOL_FORET_RESINEUX) {
+		return mix(vec3(0.12, 0.11, 0.06), vec3(0.24, 0.21, 0.11), g_moyen);  // litière de feuilles et d'aiguilles
+	} else if (cl == SOL_BROUSSAILLES) {
+		return mix(vec3(0.26, 0.24, 0.12), vec3(0.36, 0.29, 0.18), g_moyen);  // lande : ajoncs et bruyère
+	} else if (cl == SOL_CHAMP) {
+		vec3 terre = mix(vec3(0.30, 0.23, 0.16), vec3(0.40, 0.32, 0.22), g_fin);   // terre labourée
+		return mix(terre, couleur_herbe * 0.9, smoothstep(0.4, 0.7, g_large));    // ou culture d'hiver, par champs
+	} else if (cl == SOL_VILLE) {
+		return mix(vec3(0.36, 0.35, 0.34), couleur_herbe, smoothstep(0.55, 0.75, g_moyen) * 0.6);  // bitume, cours, jardins
+	} else if (cl == SOL_PARC) {
+		return vec3(0.21, 0.38, 0.12);                                         // pelouse tondue
+	} else if (cl == SOL_ZONE_HUMIDE) {
+		return mix(vec3(0.18, 0.20, 0.10), vec3(0.12, 0.14, 0.10), g_moyen);  // marais
+	} else if (cl == SOL_HAIE) {
+		return couleur_herbe * 0.6;                                            // pied de haie, à l'ombre
+	} else if (cl == SOL_SABLE) {
+		return couleur_sable;                                                  // plage ou dune au-dessus de la mer
+	} else if (cl == SOL_ROCHE) {
+		return roche;                                                          // rochers, carrières
+	}
+	return herbe;                                                              // prairie, route, eau ou inconnu
+}
+
 void fragment() {
 	vec3 p = position_monde;
 	if (rayon_trou > 0.0 && distance(p.xz, CAMERA_POSITION_WORLD.xz) < rayon_trou) {
@@ -56,33 +96,27 @@ void fragment() {
 	vec3 herbe = mix(couleur_herbe, couleur_herbe_seche, smoothstep(0.35, 0.7, g_large));  // plaques d'herbe sèche
 	vec3 roche = mix(couleur_roche_sombre, couleur_roche, smoothstep(0.2, 0.8, g_moyen));  // veines dans la roche
 
-	// Occupation réelle : les lignes (routes, chemins, eau) sont lues au point exact,
-	// les surfaces à un point un peu décalé au hasard pour que leurs bords ne soient pas en escalier.
-	int ligne = classe_sol(p.xz);
-	vec2 decale = (vec2(g_moyen, texture(grain, p.xz * 0.031).r) - 0.5) * 8.0;
-	int surface = classe_sol(p.xz + decale);
-	int cl = (ligne == SOL_ROUTE || ligne == SOL_CHEMIN || ligne == SOL_EAU) ? ligne : surface;
-	if (cl == SOL_FORET || cl == SOL_FORET_RESINEUX) {
-		herbe = mix(vec3(0.12, 0.11, 0.06), vec3(0.24, 0.21, 0.11), g_moyen);  // litière de feuilles et d'aiguilles
-	} else if (cl == SOL_BROUSSAILLES) {
-		herbe = mix(vec3(0.26, 0.24, 0.12), vec3(0.36, 0.29, 0.18), g_moyen);  // lande : ajoncs et bruyère
-	} else if (cl == SOL_CHAMP) {
-		vec3 terre = mix(vec3(0.30, 0.23, 0.16), vec3(0.40, 0.32, 0.22), g_fin);   // terre labourée
-		herbe = mix(terre, couleur_herbe * 0.9, smoothstep(0.4, 0.7, g_large));   // ou culture d'hiver, par champs
-	} else if (cl == SOL_VILLE) {
-		herbe = mix(vec3(0.36, 0.35, 0.34), couleur_herbe, smoothstep(0.55, 0.75, g_moyen) * 0.6);  // bitume, cours, jardins
-	} else if (cl == SOL_PARC) {
-		herbe = vec3(0.21, 0.38, 0.12);                                         // pelouse tondue
-	} else if (cl == SOL_ZONE_HUMIDE) {
-		herbe = mix(vec3(0.18, 0.20, 0.10), vec3(0.12, 0.14, 0.10), g_moyen);  // marais
-	} else if (cl == SOL_HAIE) {
-		herbe = couleur_herbe * 0.6;                                            // pied de haie, à l'ombre
-	} else if (cl == SOL_SABLE) {
-		herbe = couleur_sable;                                                  // plage ou dune au-dessus de la mer
-	} else if (cl == SOL_ROCHE) {
-		herbe = roche;                                                          // rochers, carrières
+	// Occupation réelle, lissée : on lit les 4 points de carte les plus proches et on mélange
+	// leurs couleurs selon la distance (comme une image agrandie en douceur), au lieu de prendre
+	// un seul point (bords en escalier de la 0.10.0). Les surfaces sont lues à un point un peu
+	// décalé au hasard pour que leurs bords serpentent ; les routes, chemins et l'eau presque au point exact.
+	vec2 bruit_bord = vec2(g_moyen, texture(grain, p.xz * 0.031).r) - 0.5;   // -0,5 à 0,5
+	vec4 parts_surface = vec4(0.0);                                   // poids des 4 points (surfaces)
+	ivec4 sols_surface = ivec4(0);
+	lire_quatre(p.xz + bruit_bord * 6.0, sols_surface, parts_surface);
+	vec4 parts_ligne = vec4(0.0);                                     // poids des 4 points (lignes)
+	ivec4 sols_ligne = ivec4(0);
+	lire_quatre(p.xz + bruit_bord * 1.5, sols_ligne, parts_ligne);
+	// Part de route, de chemin et d'eau ici (0 à 1), avec un bord net mais sans escalier.
+	float part_route = smoothstep(0.3, 0.7, poids_de(SOL_ROUTE, sols_ligne, parts_ligne));
+	float part_chemin = smoothstep(0.3, 0.7, poids_de(SOL_CHEMIN, sols_ligne, parts_ligne));
+	float part_eau = smoothstep(0.3, 0.7, poids_de(SOL_EAU, sols_ligne, parts_ligne));
+	// Couleur des surfaces : mélange des couleurs des 4 points (les lignes y comptent comme de l'herbe).
+	vec3 dessus = vec3(0.0);
+	for (int i = 0; i < 4; i++) {
+		dessus += parts_surface[i] * couleur_surface(sols_surface[i], herbe, roche, g_fin, g_moyen, g_large);
 	}
-
+	herbe = dessus;
 	float limite_plage = hauteur_plage + (g_moyen - 0.5) * 3.0;                // limite sable/herbe irrégulière
 	float part_herbe = smoothstep(limite_plage - 0.8, limite_plage + 0.8, p.y);
 	vec3 c = mix(sable, herbe, part_herbe);                                    // sable puis herbe
@@ -95,24 +129,20 @@ void fragment() {
 
 	float rugosite = 0.92;                                                     // sol mat
 	float bosses = force_relief;
-	// Routes, chemins et eau recouvrent tout (ni sable ni roche par-dessus).
-	if (cl == SOL_ROUTE) {
-		c = mix(vec3(0.15, 0.15, 0.16), vec3(0.22, 0.22, 0.23), g_fin);        // bitume
-		rugosite = 0.75;
-		bosses = 0.05;
-	} else if (cl == SOL_CHEMIN) {
-		c = mix(vec3(0.30, 0.25, 0.18), vec3(0.40, 0.34, 0.25), g_fin);        // terre battue
-		bosses = 0.2;
-	}
-	bool eau = cl == SOL_EAU;
 	c *= 0.8 + 0.4 * g_fin;                                                    // grain : variations de clarté
-	if (eau) {
-		c = vec3(0.04, 0.07, 0.08);                                            // eau sombre qui reflète le ciel
-		rugosite = 0.06;
-	}
+	// Routes, chemins et eau recouvrent tout (ni sable ni roche par-dessus), avec des bords fondus.
+	vec3 bitume = mix(vec3(0.15, 0.15, 0.16), vec3(0.22, 0.22, 0.23), g_fin);
+	vec3 terre_battue = mix(vec3(0.30, 0.25, 0.18), vec3(0.40, 0.34, 0.25), g_fin);
+	c = mix(c, terre_battue, part_chemin);
+	c = mix(c, bitume, part_route);
+	c = mix(c, vec3(0.04, 0.07, 0.08), part_eau);                              // eau sombre qui reflète le ciel
+	rugosite = mix(rugosite, 0.75, part_route);
+	bosses = mix(bosses, 0.2, part_chemin);
+	bosses = mix(bosses, 0.05, part_route);
+	bool eau = part_eau > 0.5;
 	ALBEDO = c;
 	float mouille = (1.0 - smoothstep(0.0, 0.6, p.y)) * (1.0 - part_herbe);    // sable au ras de l'eau
-	ROUGHNESS = eau ? rugosite : mix(rugosite, 0.45, mouille);                 // le sable mouillé brille un peu
+	ROUGHNESS = mix(mix(rugosite, 0.45, mouille), 0.06, part_eau);            // le sable mouillé et l'eau brillent
 
 	vec2 r = texture(relief_fin, p.xz * 0.15).rg * 2.0 - 1.0;                  // petites bosses (motif de 6,7 m)
 	if (eau) {

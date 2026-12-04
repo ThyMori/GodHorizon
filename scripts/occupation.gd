@@ -3,7 +3,7 @@
 # 1. Le monde est découpé en « cases » d'environ 3 km. Pour chaque case, on demande une fois
 #    les données au service Overpass (gratuit, sans compte), puis on les garde sur le disque
 #    (user://occupation) : une zone déjà visitée remarche hors ligne.
-# 2. Autour du joueur, on dessine une « carte d'occupation » de 4 km × 4 km (un point tous les 4 m),
+# 2. Autour du joueur, on dessine une « carte d'occupation » de 4 km × 4 km (un point tous les 2 m),
 #    où chaque point porte un numéro de sol (forêt, champ…). Le dessin est fait par la carte
 #    graphique dans une vue cachée (SubViewport), ce qui est très rapide.
 # 3. Cette carte est envoyée aux shaders du sol et de l'herbe, et sert à planter les arbres.
@@ -16,8 +16,8 @@ const DOSSIER := "user://occupation/"                              # cache sur l
 const VERSION_CACHE := "v1"                                        # change si le format des fichiers change
 const CASE_LAT := 0.03                     # hauteur d'une case en degrés (environ 3,3 km)
 const CASE_LON := 0.045                    # largeur d'une case en degrés (environ 3,3 km en Bretagne)
-const PAS := 4.0                           # mètres entre deux points de la carte d'occupation
-const COTE := 1024                         # points par côté (1024 × 4 m = 4 km)
+const PAS := 2.0                           # mètres entre deux points de la carte d'occupation
+const COTE := 2048                         # points par côté (2048 × 2 m = 4 km)
 const SAUT := 1024.0                       # la carte est recentrée par sauts de 1 km
 
 # Numéros des sols (les mêmes que dans shaders/occupation.gdshaderinc).
@@ -453,7 +453,7 @@ func _dessiner() -> void:
 				if sol == CHAMP or sol == PRAIRIE:             # bocage : une haie autour des champs et des prés
 					var tour := ecran.duplicate()
 					tour.append(ecran[0])
-					_ligne(tour, HAIE, 1.0, PRIORITES[HAIE])
+					_ligne(tour, HAIE, 1.5, PRIORITES[HAIE])   # haie de 3 m
 	_vue.render_target_update_mode = SubViewport.UPDATE_ONCE  # la carte graphique dessine une fois
 	await RenderingServer.frame_post_draw                      # attend la fin du dessin
 	if version != _version:                                    # téléportation pendant le dessin : périmé
