@@ -294,6 +294,12 @@ Les maisons ne font plus neuves. Chacune est un peu usée (coulures, mousse au p
 - Fenêtres allumées la nuit, plus nombreuses le soir qu'au milieu de la nuit (heure locale). Les vitraux des églises s'éclairent le soir.
 - L : lampe torche.
 
+### 0.38.0 : mobilier urbain
+- Rues de quartier : voitures garées le long du trottoir, poubelles, bancs. Dans les vieux centres, moins de voitures et quelques charrettes et tonneaux. Près des zones commerciales, voitures abandonnées (rouillées, brûlées, sans roues, de travers), bancs cassés, poubelles renversées.
+- Routes de campagne : poteaux électriques en bois et leurs fils.
+- Panneaux routiers au bout des routes en ville.
+- On ne traverse plus les voitures ni les bancs. Touche 0 (essai) : sans mobilier ni lampadaires.
+
 ## Sources des données et des modèles
 - Personnage : Quaternius, Universal Base Characters et Universal Animation Library (CC0), voir `modeles/personnage/PROVENANCE.md`.
 - Rivières et lacs de la carte : Natural Earth (domaine public), préparés par `outils/preparer_hydro.py`.

@@ -22,6 +22,7 @@ const OCC := preload("res://scripts/occupation.gd")   # numéros des sols (EAU)
 const EAU_DOUCE := preload("res://shaders/eau_douce.gdshader")
 const BATIMENTS := preload("res://scripts/batiments.gd")   # murs et toits d'après OpenStreetMap
 const LAMPADAIRES := preload("res://scripts/lampadaires.gd")   # lampadaires le long des rues
+const MOBILIER := preload("res://scripts/mobilier.gd")   # voitures garées, bancs, poteaux, panneaux…
 const PROFONDEUR_LIT := 2.0     # le lit d'une rivière ou d'un lac est creusé de 2 m
 const PROFONDEUR_BERGE := 0.8   # les berges (à moins de quelques mètres de l'eau) de 0,8 m
 
@@ -49,6 +50,8 @@ var _matiere_eau := ShaderMaterial.new()   # surface des rivières et lacs
 var _compteur := 0              # images écoulées (pour vérifier l'eau de temps en temps)
 var _batisseur = BATIMENTS.new()   # fabrique les bâtiments d'un morceau
 var _poseur_lampes = LAMPADAIRES.new()   # fabrique les lampadaires d'un morceau
+var _poseur_mobilier = MOBILIER.new()    # fabrique le mobilier urbain d'un morceau
+var mobilier_visible := true    # faux pendant un essai de vitesse sans mobilier (touche 0)
 const TRANCHE := 5000           # temps de construction (µs) au plus par image, terrain et arbres ensemble
 var _debut_tranche := 0         # début du temps de construction de l'image en cours (µs)
 var _en_cours := false          # un morceau est en construction (étalée sur plusieurs images)
@@ -161,6 +164,16 @@ func montrer_batiments(oui: bool) -> void:
 		var maisons: Node = _morceaux[k]["noeud"].get_node_or_null("Maisons")
 		if maisons != null:
 			maisons.visible = oui
+
+
+## Montre ou cache tout le mobilier urbain et les lampadaires (essai de vitesse, touche 0).
+func montrer_mobilier(oui: bool) -> void:
+	mobilier_visible = oui
+	for k in _morceaux:
+		for nom in ["Mobilier", "Lampadaires"]:
+			var objets: Node = _morceaux[k]["noeud"].get_node_or_null(nom)
+			if objets != null:
+				objets.visible = oui
 
 
 ## Résumé pour les mesures (F3) : morceaux construits, en attente, arbres.
@@ -425,9 +438,29 @@ func _construire(k: Vector2i, n: int) -> void:
 			if poteaux != null:
 				var lampes := MeshInstance3D.new()
 				lampes.name = "Lampadaires"
+				lampes.visible = mobilier_visible
 				lampes.mesh = poteaux
 				lampes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if n == 65 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				noeud.add_child(lampes)
+			# Mobilier urbain : voitures garées, poubelles, bancs, charrettes, poteaux électriques, panneaux.
+			var objets: ArrayMesh = await _poseur_mobilier.construire(rues, autour, x0, z0, TAILLE, hauteur, _occupation.classe, self)
+			if _perime(k, n, gen):
+				noeud.free()
+				return
+			if objets != null:
+				var mobilier := MeshInstance3D.new()
+				mobilier.name = "Mobilier"                 # retrouvé par montrer_mobilier
+				mobilier.visible = mobilier_visible
+				mobilier.mesh = objets
+				mobilier.visibility_range_end = 450.0      # petits objets : inutile de les dessiner de plus loin
+				mobilier.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if n == 65 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				if n == 65:                                # près du joueur : on bute contre les voitures et les bancs
+					var corps_objets := StaticBody3D.new()
+					var forme_objets := CollisionShape3D.new()
+					forme_objets.shape = objets.create_trimesh_shape()
+					corps_objets.add_child(forme_objets)
+					mobilier.add_child(corps_objets)
+				noeud.add_child(mobilier)
 	if _perime(k, n, gen):
 		noeud.free()
 		return

@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.38.0] - 2026-12-04
+
+- Mobilier urbain : voitures garées, bancs, poubelles, poteaux, panneaux
+
 ## [0.37.0] - 2026-12-04
 
 - Éclairage de nuit : lampadaires, fenêtres allumées, lampe torche

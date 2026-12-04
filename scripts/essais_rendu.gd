@@ -1,11 +1,11 @@
-# Essais de vitesse (avec F3 affiché) : les touches 1 à 9 coupent ou remettent chaque effet coûteux,
+# Essais de vitesse (avec F3 affiché) : les touches 1 à 9 et 0 coupent ou remettent chaque effet coûteux,
 # pour voir lequel fait baisser les images par seconde. Outil de test, rien n'est enregistré.
 extends Node
 
-# Nom affiché de chaque essai, dans l'ordre des touches 1 à 9.
-const NOMS := ["SSAO", "brume volumétrique", "ombres", "mer", "herbe", "arbres", "lueur", "maisons", "3D à 75 %"]
+# Nom affiché de chaque essai, dans l'ordre des touches 1 à 9, puis 0.
+const NOMS := ["SSAO", "brume volumétrique", "ombres", "mer", "herbe", "arbres", "lueur", "maisons", "3D à 75 %", "mobilier"]
 
-var actifs := [true, true, true, true, true, true, true, true, true]   # état de chaque effet (vrai = allumé)
+var actifs := [true, true, true, true, true, true, true, true, true, true]   # état de chaque effet (vrai = allumé)
 
 @onready var _monde = get_parent().get_parent()             # interface → monde
 
@@ -18,6 +18,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	var i: int = event.physical_keycode - KEY_1             # touche 1 → 0, touche 2 → 1…
+	if event.physical_keycode == KEY_0:
+		i = 9                                                # touche 0 : dixième essai
 	if i < 0 or i >= NOMS.size():
 		return
 	actifs[i] = not actifs[i]                                # on inverse l'effet
@@ -45,6 +47,7 @@ func _appliquer(i: int, oui: bool) -> void:
 			var vue := get_viewport()
 			vue.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if oui else Viewport.SCALING_3D_MODE_BILINEAR
 			vue.scaling_3d_scale = 0.75 if oui else 1.0
+		9: _monde.get_node("Terrain").montrer_mobilier(oui)   # voitures, bancs, poteaux, lampadaires
 
 
 ## Ligne pour l'écran F3 : « 1 SSAO oui · 2 brume volumétrique non · … ».
@@ -52,4 +55,4 @@ func texte() -> String:
 	var morceaux: Array[String] = []
 	for i in NOMS.size():
 		morceaux.append("%d %s %s" % [i + 1, NOMS[i], "oui" if actifs[i] else "NON"])
-	return "Essais (touches 1 à 9) : " + " · ".join(morceaux)
+	return "Essais (touches 1 à 9 et 0) : " + " · ".join(morceaux)

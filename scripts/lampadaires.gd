@@ -9,6 +9,7 @@
 extends RefCounted
 
 const OCC := preload("res://scripts/occupation.gd")   # numéros des sols, largeur des rues
+const FORMES := preload("res://scripts/formes.gd")    # pavés et troncs de cône
 const ECART_RUE := 28.0            # mètres entre deux lampadaires d'une rue (alternés d'un côté à l'autre)
 const ECART_ROUTE := 34.0          # sur les grands axes
 const GRIS := Color(0.34, 0.35, 0.36)       # mât moderne en acier peint
@@ -21,8 +22,8 @@ const LUMIERE_LANTERNE := Color(1.0, 0.62, 0.30)    # lanterne : jaune orangé, 
 ## 1 ou 2 = clignote (deux groupes, au rythme réglé par eclairage.gd). Les lampes éteintes n'y sont pas.
 var lumieres := []
 
-var _metal := SurfaceTool.new()    # mâts, crosses, toits des lanternes
-var _verre := SurfaceTool.new()    # lampes (brillent la nuit)
+var _metal = FORMES.new()          # mâts, crosses, toits des lanternes
+var _verre = FORMES.new()          # lampes (brillent la nuit)
 var _t := Transform3D.IDENTITY     # placement du lampadaire en cours (pied au sol, penché ou non)
 
 
@@ -33,10 +34,8 @@ var _t := Transform3D.IDENTITY     # placement du lampadaire en cours (pied au s
 func construire(rues: Array, reperes: Array, x0: float, z0: float, taille: float, hauteur_sol: Callable,
 		classe: Callable, matiere_metal: Material, matiere_lampe: Material, pilote = null) -> ArrayMesh:
 	lumieres = []
-	_metal.clear()
-	_verre.clear()
-	_metal.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_verre.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_metal.commencer()
+	_verre.commencer()
 	var nombre := 0
 	for r in rues:
 		nombre += _le_long(r[0], r[1], r[2], reperes, x0, z0, taille, hauteur_sol, classe)
@@ -45,10 +44,8 @@ func construire(rues: Array, reperes: Array, x0: float, z0: float, taille: float
 	if nombre == 0:
 		return null
 	var maillage := ArrayMesh.new()
-	_metal.set_material(matiere_metal)
-	_metal.commit(maillage)                                # surface 0 : métal
-	_verre.set_material(matiere_lampe)
-	_verre.commit(maillage)                                # surface 1 : lampes
+	_metal.ajouter_a(maillage, matiere_metal)              # surface 0 : métal
+	_verre.ajouter_a(maillage, matiere_lampe)              # surface 1 : lampes
 	return maillage
 
 
@@ -88,15 +85,15 @@ func _le_long(trace: PackedVector2Array, largeur: float, numero: int, reperes: A
 				var derriere: int = classe.call(pied.x - vers_rue.x * 8.0, pied.y - vers_rue.y * 8.0)
 				if not (ici in [OCC.VILLE, OCC.TROTTOIR, OCC.PARC] or derriere in [OCC.VILLE, OCC.BATI]):
 					continue
-			_poser(pied, vers_rue, largeur, tirage, _quartier(pied, reperes), hasard, hauteur_sol)
+			_poser(pied, vers_rue, largeur, tirage, quartier(pied, reperes), hasard, hauteur_sol)
 			poses += 1
 		parcouru += longueur
 	return poses
 
 
-# Quartier d'un point : [proximité d'un vieux centre, proximité d'une zone commerciale] (0 à 1),
-# avec les mêmes distances que le vieillissement des maisons (batiments._vieillir).
-func _quartier(p: Vector2, reperes: Array) -> Vector2:
+## Quartier d'un point : [proximité d'un vieux centre, proximité d'une zone commerciale] (0 à 1),
+## avec les mêmes distances que le vieillissement des maisons (batiments._vieillir). Sert aussi à mobilier.gd.
+static func quartier(p: Vector2, reperes: Array) -> Vector2:
 	var q := Vector2.ZERO
 	for r in reperes:
 		var d: float = p.distance_to(r[0])
@@ -133,86 +130,39 @@ func _poser(pied: Vector2, vers_rue: Vector2, largeur: float, tirage: float, qua
 
 # Lampadaire moderne : mât conique, crosse vers la rue, tête plate avec la lampe dessous.
 func _moderne(haut: float, teinte: Color, etat: int) -> void:
-	_cylindre(_metal, Vector3(0, 0, 0), Vector3(0, haut, 0), 0.10, 0.06, 8, teinte)   # mât (enfoncé de 30 cm)
+	_cyl(_metal, Vector3(0, 0, 0), Vector3(0, haut, 0), 0.10, 0.06, 8, teinte)   # mât (enfoncé de 30 cm)
 	var bout := Vector3(0, haut + 0.25, 1.5)                # bout de la crosse, au-dessus de la chaussée
-	_cylindre(_metal, Vector3(0, haut - 0.05, 0), bout, 0.05, 0.04, 6, teinte)        # crosse qui monte un peu
-	_pave(_metal, bout + Vector3(0, 0, 0.25), Vector3(0.16, 0.06, 0.38), teinte)      # tête
+	_cyl(_metal, Vector3(0, haut - 0.05, 0), bout, 0.05, 0.04, 6, teinte)        # crosse qui monte un peu
+	_pav(_metal, bout + Vector3(0, 0, 0.25), Vector3(0.16, 0.06, 0.38), teinte)      # tête
 	var lampe := bout + Vector3(0, -0.075, 0.25)
 	var mode: float = [1.0, 0.66, 0.33][etat] if etat >= 0 else 0.0   # alpha : fixe, groupe 1, groupe 2, éteint
 	var c := LUMIERE_RUE
 	c.a = mode
-	_pave(_verre, lampe, Vector3(0.12, 0.018, 0.32), c)    # vitre sous la tête
+	_pav(_verre, lampe, Vector3(0.12, 0.018, 0.32), c)    # vitre sous la tête
 	if etat >= 0:
 		lumieres.append([_t * (lampe + Vector3(0, -0.25, 0)), LUMIERE_RUE, etat])
 
 
 # Lanterne à l'ancienne : socle, mât fin, lanterne vitrée évasée vers le haut, chapeau pointu.
 func _lanterne() -> void:
-	_cylindre(_metal, Vector3(0, 0, 0), Vector3(0, 0.9, 0), 0.17, 0.12, 8, NOIR)     # socle (dont 30 cm sous terre)
-	_cylindre(_metal, Vector3(0, 0.9, 0), Vector3(0, 3.6, 0), 0.06, 0.045, 8, NOIR)   # mât
-	_cylindre(_metal, Vector3(0, 3.6, 0), Vector3(0, 3.7, 0), 0.16, 0.16, 4, NOIR)    # support de la lanterne
+	_cyl(_metal, Vector3(0, 0, 0), Vector3(0, 0.9, 0), 0.17, 0.12, 8, NOIR)     # socle (dont 30 cm sous terre)
+	_cyl(_metal, Vector3(0, 0.9, 0), Vector3(0, 3.6, 0), 0.06, 0.045, 8, NOIR)   # mât
+	_cyl(_metal, Vector3(0, 3.6, 0), Vector3(0, 3.7, 0), 0.16, 0.16, 4, NOIR)    # support de la lanterne
 	var c := LUMIERE_LANTERNE
 	c.a = 1.0
-	_cylindre(_verre, Vector3(0, 3.7, 0), Vector3(0, 4.2, 0), 0.13, 0.2, 4, c)        # vitres
-	_cylindre(_metal, Vector3(0, 4.2, 0), Vector3(0, 4.48, 0), 0.26, 0.0, 4, NOIR)    # chapeau
-	_cylindre(_metal, Vector3(0, 4.45, 0), Vector3(0, 4.6, 0), 0.02, 0.02, 4, NOIR)   # pointe
+	_cyl(_verre, Vector3(0, 3.7, 0), Vector3(0, 4.2, 0), 0.13, 0.2, 4, c)        # vitres
+	_cyl(_metal, Vector3(0, 4.2, 0), Vector3(0, 4.48, 0), 0.26, 0.0, 4, NOIR)    # chapeau
+	_cyl(_metal, Vector3(0, 4.45, 0), Vector3(0, 4.6, 0), 0.02, 0.02, 4, NOIR)   # pointe
 	lumieres.append([_t * Vector3(0, 3.95, 0), LUMIERE_LANTERNE, 0])
 
 
-# Tronc de cône de a à b (rayons r0 en a et r1 en b), à « cotes » faces, avec un couvercle en haut.
-func _cylindre(st: SurfaceTool, a: Vector3, b: Vector3, r0: float, r1: float, cotes: int, couleur: Color) -> void:
-	var axe := (b - a).normalized()
-	var u := axe.cross(Vector3.FORWARD if absf(axe.z) < 0.9 else Vector3.RIGHT).normalized()   # perpendiculaire à l'axe
-	var v := axe.cross(u)
-	var decale := PI / cotes                                # faces tournées pour qu'un carré soit bien droit
-	for i in cotes:
-		var t0 := TAU * i / cotes + decale
-		var t1 := TAU * (i + 1) / cotes + decale
-		var d0 := u * cos(t0) + v * sin(t0)                 # direction d'un bord de la face
-		var d1 := u * cos(t1) + v * sin(t1)
-		var n := (d0 + d1).normalized()                     # normale de la face (faces plates)
-		_triangle(st, a + d0 * r0, b + d0 * r1, b + d1 * r1, n, couleur)
-		_triangle(st, a + d0 * r0, b + d1 * r1, a + d1 * r0, n, couleur)
-		if r1 > 0.0:
-			_triangle(st, b, b + d1 * r1, b + d0 * r1, axe, couleur)   # couvercle
-		if r0 > 0.0 and st == _verre:
-			_triangle(st, a, a + d0 * r0, a + d1 * r0, -axe, couleur)  # fond de la lanterne (vu d'en dessous)
+# Tronc de cône placé au lampadaire en cours (le verre a un fond : la lanterne est vue d'en dessous).
+func _cyl(f, a: Vector3, b: Vector3, r0: float, r1: float, cotes: int, couleur: Color) -> void:
+	f.t = _t
+	f.cylindre(a, b, r0, r1, cotes, couleur, f == _verre)
 
 
-# Pavé centré en c, de demi-côtés d (dans le repère du lampadaire).
-func _pave(st: SurfaceTool, c: Vector3, d: Vector3, couleur: Color) -> void:
-	for axe in 3:
-		for signe in [-1.0, 1.0]:
-			var n := Vector3.ZERO
-			n[axe] = signe                                  # normale de cette face
-			var u := Vector3.ZERO
-			u[(axe + 1) % 3] = d[(axe + 1) % 3]
-			var v := Vector3.ZERO
-			v[(axe + 2) % 3] = d[(axe + 2) % 3]
-			var centre := c + n * d[axe]
-			var p0 := centre - u - v
-			var p1 := centre + u - v
-			var p2 := centre + u + v
-			var p3 := centre - u + v
-			if signe > 0.0:
-				_triangle(st, p0, p2, p1, n, couleur)
-				_triangle(st, p0, p3, p2, n, couleur)
-			else:
-				_triangle(st, p0, p1, p2, n, couleur)
-				_triangle(st, p0, p2, p3, n, couleur)
-
-
-# Un triangle placé par _t, tourné vers sa normale n (l'ordre des sommets est corrigé si besoin).
-func _triangle(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3, couleur: Color) -> void:
-	var nm := (_t.basis * n).normalized()                   # normale dans le monde
-	var pa := _t * a
-	var pb := _t * b
-	var pc := _t * c
-	if (pb - pa).cross(pc - pa).dot(nm) > 0.0:
-		var e := pb                                         # Godot dessine les faces dans le sens des aiguilles d'une montre
-		pb = pc
-		pc = e
-	for p in [pa, pb, pc]:
-		st.set_color(couleur)
-		st.set_normal(nm)
-		st.add_vertex(p)
+# Pavé placé au lampadaire en cours.
+func _pav(f, c: Vector3, d: Vector3, couleur: Color) -> void:
+	f.t = _t
+	f.pave(c, d, couleur)
