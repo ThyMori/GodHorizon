@@ -219,6 +219,12 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - **Étoiles** : les 9 096 étoiles du catalogue de Yale (toutes celles visibles à l'œil nu), à leur vraie place selon l'heure, la date et le lieu, avec leur éclat et leur couleur (Bételgeuse orangée, Rigel bleutée). L'étoile polaire est au nord, à la hauteur de la latitude. Elles scintillent un peu, pâlissent à l'horizon et se cachent derrière les nuages. Carte dessinée au lancement (`etoiles.gd`, `donnees/etoiles.bin`), tournée par le shader du ciel.
 - **Lune** : vraie position (formules de Meeus, ~0,2°, parallaxe comprise), disque éclairé par le Soleil : la phase et le sens du croissant sont justes. Visible pâle en plein jour. Clair de lune selon la phase et la hauteur. Phase affichée en bas (« lune décroissante 30 % »).
 
+### 0.23.0 : arbres variés, forêts denses, façades et toits
+- **Arbres** : quatre formes de feuillus (rond, élancé, étalé, petit) faites de branches et de touffes, plus le sapin ; chaque arbre a sa hauteur (0,55 à 1,6 fois), sa largeur et une légère inclinaison. L'hiver, le feuillage des arbres proches se replie et laisse voir les branches (plus de taches découpées, moins coûteux) ; de loin, une forêt nue est une masse gris-brun.
+- **Forêts plus denses** (environ un arbre pour 120 m² dans les bois OpenStreetMap). Au-delà de 300 m, chaque morceau montre des arbres simplifiés (quelques dizaines de triangles, sans ombre) : réglage `distance_detail` du nœud Arbres.
+- **Façades** : volets roulants (coffre, tablier plus ou moins baissé ; majorité en Île-de-France), portes de garage sectionnelles, vitres qui reflètent le ciel avec un petit bois et parfois un rideau, grain du crépi, taches, soubassement, ombre sous le débord, descentes de gouttière.
+- **Toits** : rangées de tuiles (bombées, décalées) ou d'ardoises, chaque tuile un peu différente, coulures de mousse ; débord de 50 cm avec dessous visible, planches de rive, cheminées (6 maisons sur 10).
+
 ## Données
 - `donnees/relief.bin` : relief mondial de secours (ETOPO, NOAA, domaine public), voir `donnees/RELIEF-LICENCE.txt`.
 - Tuiles d'altitude : Terrain Tiles sur AWS (SRTM, GMTED, ETOPO1, EU-DEM…), téléchargées pendant le jeu.

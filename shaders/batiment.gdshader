@@ -1,14 +1,21 @@
 // Murs et toits des bâtiments (scripts/batiments.gd). La couleur vient des sommets.
 // Sur les murs, UV = (distance le long du mur, hauteur au-dessus du sol) en mètres, et
 // UV2 = (hauteur du mur, longueur du mur) : le shader y dessine, étage par étage (3 m),
-// des fenêtres à encadrement clair et des volets, et une porte au rez-de-chaussée.
+// des fenêtres à deux battants qui reflètent le ciel, des volets battants ou roulants,
+// une porte ou une porte de garage au rez-de-chaussée, une descente de gouttière.
+// Partout : grain du crépi, soubassement plus sombre, ombre sous le débord du toit.
+// Toits en pente : rangées de tuiles ou d'ardoises, tuiles un peu différentes, coulures.
 // L'alpha de la couleur est un tirage propre au bâtiment : couleur des volets, fenêtres absentes…
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
+uniform float part_roulants = 0.5;   // part des maisons à volets roulants (selon la région, batiments.gd)
+
 varying vec2 mur;      // position sur le mur (m), ou (-1, -1) sur un toit
 varying vec2 dims;     // hauteur et longueur du mur (m)
 varying vec4 teinte;   // couleur du mur ou du toit, et tirage du bâtiment
+varying vec3 pos_monde;     // position dans le monde (grain, rangées de tuiles)
+varying vec3 normale_monde; // orientation de la face dans le monde
 
 // Couleurs de volets courantes en France : vert sapin, bleu gris, blanc, bois brun, gris clair.
 const vec3 VOLETS[5] = vec3[5](vec3(0.18, 0.30, 0.22), vec3(0.36, 0.45, 0.52), vec3(0.85, 0.85, 0.82),
@@ -18,6 +25,8 @@ void vertex() {
 	mur = UV;
 	dims = UV2;
 	teinte = COLOR;
+	pos_monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	normale_monde = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
 // 1 entre a et b, 0 ailleurs, avec un bord adouci d'environ un pixel (pas de scintillement au loin).
@@ -31,42 +40,124 @@ float hasard(vec2 p) {
 	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
 }
 
+// Bruit doux en 2D (grain du crépi, salissures).
+float bruit(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hasard(i), hasard(i + vec2(1, 0)), f.x), mix(hasard(i + vec2(0, 1)), hasard(i + vec2(1, 1)), f.x), f.y);
+}
+
 void fragment() {
 	vec3 c = teinte.rgb;                                   // couleur du mur ou du toit (sRGB, convertie à la fin)
 	float rugosite = 0.9;                                  // crépi, pierre, tuiles : mats
 	float brillance = 0.3;
-	if (mur.x >= 0.0 && dims.x > 2.2) {                    // un mur assez haut pour des fenêtres
-		float etage = floor(mur.y / 3.0);                  // numéro de l'étage (0 = rez-de-chaussée)
-		float y = mur.y - etage * 3.0;                     // hauteur dans l'étage (0 à 3 m)
-		float pas = 2.6 + 0.8 * fract(teinte.a * 7.0);     // écart entre fenêtres, propre au bâtiment
-		float nb = floor((dims.y - 0.8) / pas);            // fenêtres qui tiennent sur ce mur
-		float sous_corniche = step((etage + 1.0) * 3.0 - 0.4, dims.x + 0.01);   // étage entier sous le toit
-		if (nb >= 1.0 && mur.y > 0.0 && sous_corniche > 0.5) {
-			float x = mur.x - (dims.y - nb * pas) * 0.5;   // fenêtres centrées sur le mur
-			float col = floor(x / pas);                    // numéro de la fenêtre
-			float dx = x - (col + 0.5) * pas;              // écart au milieu de la fenêtre (m)
-			float ici = step(0.0, col) * step(col, nb - 1.0);
-			float tirage = hasard(vec2(col + dims.y * 3.1, etage + teinte.a * 17.0));
-			ici *= step(0.12, tirage);                     // quelques fenêtres absentes (pas de grille parfaite)
-			bool porte = etage < 0.5 && tirage > 0.9 && dims.y > 4.0;   // une porte de temps en temps en bas
-			float bas = porte ? 0.0 : 0.95;                // la porte part du sol
-			float haut = porte ? 2.15 : 2.3;
-			float demi = porte ? 0.5 : 0.55;
-			float vitre = bande(dx, -demi, demi) * bande(y, bas, haut) * ici;
-			float cadre = bande(dx, -demi - 0.08, demi + 0.08) * bande(y, bas - 0.08, haut + 0.08) * ici;
-			float numero_volet = floor(fract(teinte.a * 3.7) * 6.0);   // 5 = pas de volets
-			float volet = (bande(dx, -demi - 0.48, -demi - 0.1) + bande(dx, demi + 0.1, demi + 0.48))
-				* bande(y, bas, haut) * ici * (porte ? 0.0 : 1.0) * step(numero_volet, 4.5);
-			vec3 couleur_volet = VOLETS[int(clamp(numero_volet, 0.0, 4.0))];
-			c = mix(c, vec3(0.92, 0.92, 0.90), cadre);    // encadrement clair
-			c = mix(c, couleur_volet, volet);              // volets ouverts de chaque côté
-			vec3 verre = porte ? vec3(0.22, 0.15, 0.10) : vec3(0.06, 0.08, 0.10);   // porte en bois ou vitre sombre
-			c = mix(c, verre, vitre);
-			rugosite = mix(rugosite, porte ? 0.7 : 0.08, vitre);   // la vitre brille (reflète le ciel)
-			brillance = mix(brillance, 0.6, vitre);
+	vec3 n = normale_monde;
+	vec3 travers = normalize(cross(n, vec3(0.0, 1.0, 0.0)) + vec3(0.0001));   // horizontale le long de la face
+	vec2 plan = vec2(dot(pos_monde, travers), pos_monde.y); // position sur la face (m), même pour les pignons
+
+	if (abs(n.y) < 0.3) {
+		// ---------- Murs ----------
+		// Grain du crépi et taches d'humidité, partout (pignons compris).
+		float grain = bruit(plan * 9.0) * 0.5 + bruit(plan * 31.0) * 0.5;
+		float taches = bruit(plan * 0.6 + teinte.a * 13.0);
+		c *= 0.93 + 0.1 * grain;
+		c *= 1.0 - 0.08 * smoothstep(0.55, 0.85, taches);
+		if (mur.x >= 0.0) {
+			float soubassement = 1.0 - smoothstep(0.35, 0.45, mur.y);   // bande du bas (enduit plus sombre)
+			c *= 1.0 - 0.18 * soubassement;
+			// Ombre sous le débord du toit, et gouttière tout en haut.
+			float sous_toit = smoothstep(dims.x - 0.6, dims.x - 0.05, mur.y);
+			c *= 1.0 - 0.3 * sous_toit;
+			// Descente de gouttière à un bout du mur (une maison sur deux).
+			float descente = bande(mur.x, 0.18, 0.28) * step(0.5, fract(teinte.a * 11.0)) * step(4.0, dims.y);
+			c = mix(c, vec3(0.55, 0.55, 0.53), descente);
 		}
-		float soubassement = 1.0 - smoothstep(0.0, 0.5, mur.y);   // bas du mur un peu plus sombre
-		c *= 1.0 - 0.15 * soubassement;
+		if (mur.x >= 0.0 && dims.x > 2.2) {                // un mur assez haut pour des fenêtres
+			float etage = floor(mur.y / 3.0);              // numéro de l'étage (0 = rez-de-chaussée)
+			float y = mur.y - etage * 3.0;                 // hauteur dans l'étage (0 à 3 m)
+			float pas = 2.6 + 0.8 * fract(teinte.a * 7.0); // écart entre fenêtres, propre au bâtiment
+			float nb = floor((dims.y - 0.8) / pas);        // fenêtres qui tiennent sur ce mur
+			float sous_corniche = step((etage + 1.0) * 3.0 - 0.4, dims.x + 0.01);   // étage entier sous le toit
+			if (nb >= 1.0 && mur.y > 0.0 && sous_corniche > 0.5) {
+				float x = mur.x - (dims.y - nb * pas) * 0.5;   // fenêtres centrées sur le mur
+				float col = floor(x / pas);                // numéro de la fenêtre
+				float dx = x - (col + 0.5) * pas;          // écart au milieu de la fenêtre (m)
+				float ici = step(0.0, col) * step(col, nb - 1.0);
+				float tirage = hasard(vec2(col + dims.y * 3.1, etage + teinte.a * 17.0));
+				ici *= step(0.12, tirage);                 // quelques fenêtres absentes (pas de grille parfaite)
+				bool rdc = etage < 0.5;
+				bool garage = rdc && tirage > 0.82 && tirage <= 0.9 && dims.x < 8.0 && pas > 2.7;   // maison : porte de garage
+				bool porte = rdc && tirage > 0.9 && dims.y > 4.0;   // une porte de temps en temps en bas
+				float bas = (porte || garage) ? 0.0 : 0.95;    // les portes partent du sol
+				float haut = porte ? 2.15 : (garage ? 2.05 : 2.3);
+				float demi = porte ? 0.5 : (garage ? 1.2 : 0.55);
+				float ouverture = bande(dx, -demi, demi) * bande(y, bas, haut) * ici;
+				float cadre = bande(dx, -demi - 0.08, demi + 0.08) * bande(y, bas - 0.08, haut + 0.08) * ici;
+				bool roulants = fract(teinte.a * 5.3) < part_roulants;   // cette maison a des volets roulants
+				float numero_volet = floor(fract(teinte.a * 3.7) * 6.0);   // 5 = pas de volets
+				float battants = (bande(dx, -demi - 0.48, -demi - 0.1) + bande(dx, demi + 0.1, demi + 0.48))
+					* bande(y, bas, haut) * ici * ((porte || garage || roulants) ? 0.0 : 1.0) * step(numero_volet, 4.5);
+				vec3 couleur_volet = VOLETS[int(clamp(numero_volet, 0.0, 4.0))];
+				c = mix(c, vec3(0.92, 0.92, 0.90), cadre);  // encadrement clair
+				c = mix(c, couleur_volet, battants);        // volets ouverts de chaque côté
+				// Vitre : reflet du ciel plus clair en haut, petit bois au milieu (deux battants), parfois un rideau.
+				vec3 verre = mix(vec3(0.05, 0.06, 0.07), vec3(0.30, 0.33, 0.37), smoothstep(bas, haut, y) * 0.7);
+				float rideau = step(0.55, hasard(vec2(col * 1.7, etage + teinte.a * 5.0))) * (1.0 - smoothstep(bas + 0.9, bas + 1.0, y));
+				verre = mix(verre, vec3(0.62, 0.60, 0.55), rideau * 0.7);
+				float petit_bois = bande(dx, -0.03, 0.03);
+				verre = mix(verre, vec3(0.92, 0.92, 0.90), petit_bois);
+				vec3 remplissage = verre;
+				float lisse = 0.08;
+				if (porte) {
+					remplissage = vec3(0.22, 0.15, 0.10);   // porte en bois
+					lisse = 0.7;
+				} else if (garage) {
+					// Porte de garage sectionnelle : blanc cassé, rainures tous les 50 cm.
+					float rainure = 1.0 - 0.25 * bande(fract(y / 0.5), 0.0, 0.06);
+					remplissage = vec3(0.86, 0.85, 0.80) * rainure;
+					lisse = 0.6;
+				} else if (roulants) {
+					// Volet roulant : coffre au-dessus, tablier plus ou moins descendu, lames horizontales.
+					float descendu = pow(hasard(vec2(col + 3.3, etage * 2.1 + teinte.a)), 1.5) * 0.9;
+					float tablier = step(haut - descendu * (haut - bas), y);
+					float lames = 0.88 + 0.12 * step(0.5, fract(y / 0.055));
+					vec3 couleur_roulant = mix(vec3(0.88, 0.87, 0.84), vec3(0.62, 0.60, 0.56), step(0.7, fract(teinte.a * 9.1)));
+					remplissage = mix(verre, couleur_roulant * lames, tablier);
+					lisse = mix(0.08, 0.6, tablier);
+					float coffre = bande(dx, -demi - 0.05, demi + 0.05) * bande(y, haut + 0.08, haut + 0.3) * ici;
+					c = mix(c, couleur_roulant, coffre);
+				}
+				c = mix(c, remplissage, ouverture);
+				rugosite = mix(rugosite, lisse, ouverture);   // la vitre brille (reflète le ciel)
+				brillance = mix(brillance, 0.6, ouverture);
+			}
+		}
+	} else if (n.y < -0.3) {
+		// ---------- Dessous du débord de toit : planches dans l'ombre ----------
+		c = vec3(0.55, 0.50, 0.44);
+	} else if (n.y < 0.97) {
+		// ---------- Toit en pente : tuiles ou ardoises ----------
+		bool ardoise = teinte.b > teinte.r;                // l'ardoise est bleu-gris, les tuiles rouges ou brunes
+		float hauteur_rang = ardoise ? 0.13 : 0.22;        // écart vertical entre deux rangées
+		float largeur_tuile = ardoise ? 0.3 : 0.24;
+		float rang = plan.y / hauteur_rang;
+		float decale = mod(floor(rang), 2.0) * 0.5;        // joints décalés d'une rangée à l'autre
+		float le_long = plan.x / largeur_tuile + decale;
+		float f = fract(rang);
+		c *= 0.72 + 0.28 * smoothstep(0.0, 0.3, f);        // ombre du bas de chaque rangée (recouvrement)
+		if (ardoise) {
+			c *= 1.0 - 0.15 * bande(fract(le_long), 0.0, 0.04);   // joints entre ardoises
+		} else {
+			c *= 0.86 + 0.14 * sin(fract(le_long) * 3.1416);     // tuile bombée
+		}
+		c *= 0.88 + 0.24 * hasard(vec2(floor(le_long), floor(rang)));   // chaque tuile un peu différente
+		float coulures = bruit(vec2(plan.x * 2.0, plan.y * 0.15) + teinte.a * 7.0);   // mousse et salissures en coulures
+		c *= 1.0 - 0.18 * smoothstep(0.5, 0.85, coulures);
+		rugosite = ardoise ? 0.55 : 0.8;                   // l'ardoise brille un peu sous la pluie
+	} else {
+		// ---------- Toit plat : gravillons ou membrane ----------
+		c *= 0.85 + 0.2 * bruit(pos_monde.xz * 6.0);
 	}
 	ALBEDO = pow(clamp(c, 0.0, 1.0), vec3(2.2));            // couleurs choisies « à l'œil » (sRGB) → linéaires
 	ROUGHNESS = rugosite;

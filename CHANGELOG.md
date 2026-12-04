@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.23.0] - 2026-12-04
+
+- Arbres variés, forêts denses avec arbres simplifiés au loin, hiver sans taches, façades et toits détaillés
+
 ## [0.22.0] - 2026-12-04
 
 - Vraie Lune (position, phase) et vraies étoiles (catalogue de Yale)

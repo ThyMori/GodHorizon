@@ -9,7 +9,7 @@ extends RefCounted
 
 const PENTE_TOIT := 0.84             # pente des toits (tangente de 40°)
 const FAITAGE_MAX := 6.0             # hauteur maximale d'un toit en pente (m)
-const DEBORD := 0.35                 # le toit dépasse des murs de 35 cm
+const DEBORD := 0.5                  # le toit dépasse des murs de 50 cm
 const SHADER := preload("res://shaders/batiment.gdshader")
 const OCC := preload("res://scripts/occupation.gd")    # genres : bâtiment, muret, clôture
 
@@ -28,7 +28,7 @@ var _normales := PackedVector3Array()
 var _couleurs := PackedColorArray()
 var _uv := PackedVector2Array()       # sur les murs : (distance le long du mur, hauteur au-dessus du sol), en mètres
 var _uv2 := PackedVector2Array()      # sur les murs : (hauteur du mur, longueur du mur)
-var _matiere: ShaderMaterial = null
+var _matieres := {}                   # une matière par région (part de volets roulants différente)
 var _region := 0                      # 0 = Bretagne, 1 = nord et centre, 2 = Sud
 
 
@@ -71,10 +71,13 @@ func construire(liste: Array, hauteur_sol: Callable, latitude: float, longitude:
 
 # Matière commune : couleur des sommets, fenêtres et volets dessinés par le shader.
 func _materiau() -> ShaderMaterial:
-	if _matiere == null:
-		_matiere = ShaderMaterial.new()
-		_matiere.shader = SHADER
-	return _matiere
+	if not _matieres.has(_region):
+		var m := ShaderMaterial.new()
+		m.shader = SHADER
+		# Volets roulants : la majorité en Île-de-France et dans le Nord, moins en Bretagne et dans le Sud.
+		m.set_shader_parameter("part_roulants", [0.35, 0.65, 0.4][_region])
+		_matieres[_region] = m
+	return _matieres[_region]
 
 
 # Un bâtiment : contour (x, z), hauteur totale (m), numéro OSM (pour des couleurs stables).
@@ -145,7 +148,8 @@ func _batiment(contour: PackedVector2Array, hauteur: float, numero: int, hauteur
 	if en_pente:
 		var coins: PackedVector2Array = boite[0]
 		var croupe := remplissage < 0.92 or hasard.randf() < 0.3   # contour irrégulier : toit à quatre pentes
-		_toit_en_pente(coins, corniche, faitage, toit, mur, croupe)
+		var cheminee := hasard.randf_range(0.15, 0.85) if hasard.randf() < 0.6 else -1.0   # 6 maisons sur 10
+		_toit_en_pente(coins, corniche, faitage, toit, mur, croupe, cheminee)
 	else:
 		_toit_plat(pts, corniche)
 
@@ -185,7 +189,8 @@ func _rectangle_englobant(pts: PackedVector2Array) -> Array:
 
 # Toit en pente sur un rectangle (long côté entre les coins 0 et 1), un peu plus grand que les murs.
 # Deux pentes : pignons triangulaires sur les petits côtés. En croupe : quatre pentes, faîtage raccourci.
-func _toit_en_pente(r: PackedVector2Array, corniche: float, faitage: float, toit: Color, mur: Color, croupe: bool) -> void:
+# cheminee : position de la cheminée le long du faîtage (0 à 1), ou -1 sans cheminée.
+func _toit_en_pente(r: PackedVector2Array, corniche: float, faitage: float, toit: Color, mur: Color, croupe: bool, cheminee: float) -> void:
 	var centre := (r[0] + r[2]) * 0.5
 	var p := PackedVector2Array()
 	for v in r:
@@ -214,6 +219,30 @@ func _toit_en_pente(r: PackedVector2Array, corniche: float, faitage: float, toit
 	_triangle(c[0], r1, r0, Vector3.UP, toit, toit, toit, o, o, o, Vector2.ZERO)
 	_triangle(c[2], c[3], r0, Vector3.UP, clair, clair, clair, o, o, o, Vector2.ZERO)
 	_triangle(c[2], r0, r1, Vector3.UP, clair, clair, clair, o, o, o, Vector2.ZERO)
+	# Dessous du débord (on ne voit plus le ciel à travers le toit en levant la tête).
+	_triangle(c[0], c[1], r1, Vector3.DOWN, toit, toit, toit, o, o, o, Vector2.ZERO)
+	_triangle(c[0], r1, r0, Vector3.DOWN, toit, toit, toit, o, o, o, Vector2.ZERO)
+	_triangle(c[2], c[3], r0, Vector3.DOWN, toit, toit, toit, o, o, o, Vector2.ZERO)
+	_triangle(c[2], r0, r1, Vector3.DOWN, toit, toit, toit, o, o, o, Vector2.ZERO)
+	# Planches de rive le long des gouttières (bandeau clair de 18 cm sous le bord du toit).
+	var bandeau := Color(0.88, 0.87, 0.84) if _region != 0 else Color(0.80, 0.80, 0.78)
+	var bas_rive := Vector3(0.0, -0.18, 0.0)
+	var centre3 := Vector3(centre.x, y, centre.y)
+	for paire in [[0, 1], [2, 3]]:
+		var a3: Vector3 = c[paire[0]]
+		var b3: Vector3 = c[paire[1]]
+		var dehors := ((a3 + b3) * 0.5 - centre3)
+		dehors.y = 0.0
+		_quad(a3, b3, b3 + bas_rive, a3 + bas_rive, dehors.normalized(), bandeau)
+	# Cheminée sur le faîtage, en briques ou enduite comme les murs.
+	if cheminee >= 0.0:
+		var pied := r0.lerp(r1, cheminee)
+		var le_long := Vector2(r1.x - r0.x, r1.z - r0.z).normalized()
+		if le_long == Vector2.ZERO:
+			le_long = Vector2(1.0, 0.0)                      # toit en pyramide : faîtage réduit à un point
+		var p2 := Vector2(pied.x, pied.z)
+		var brique := Color(0.52, 0.30, 0.22) if int(cheminee * 100.0) % 2 == 0 else mur
+		_pave(p2 - le_long * 0.3, p2 + le_long * 0.3, pied.y - 1.2, pied.y - 1.2, 2.1, 0.55, brique, true)
 	var d1 := (p[2] - p[1]).normalized()
 	var d0 := (p[0] - p[3]).normalized()
 	var vers1 := Vector3(d1.y, 0.0, -d1.x)                 # vers l'extérieur des petits côtés
