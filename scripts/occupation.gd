@@ -165,9 +165,15 @@ func etat_texte(x: float, z: float) -> String:
 	return "sol réel" if classe(x, z) != INCONNU else "sol réel en chargement"
 
 
-# Les trois matières qui lisent la carte d'occupation (sol proche, sol lointain, herbe).
+# Les matières qui lisent la carte d'occupation : sol proche, sol lointain, herbe, et les deux mers
+# (qui s'effacent au-dessus des rivières et des lacs).
 func _materiaux() -> Array:
-	return [_terrain.materiau, _terrain.materiau_lointain, _herbe.material_override]
+	var liste := [_terrain.materiau, _terrain.materiau_lointain, _herbe.material_override]
+	for nom in ["Ocean", "OceanLointain"]:                     # les deux mers, si elles existent
+		var mer := get_parent().get_node_or_null(nom) as MeshInstance3D
+		if mer != null and mer.mesh != null and mer.mesh.surface_get_material(0) != null:
+			liste.append(mer.mesh.surface_get_material(0))     # matière de la mer (dans son maillage)
+	return liste
 
 
 # Cases qui touchent le rectangle (coin nord-ouest a, coin sud-est b), en mètres.

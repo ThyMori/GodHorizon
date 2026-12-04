@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.12.1] - 2026-12-04
+
+- Petits cours d'eau sans plaques flottantes, courant visible sur les grandes rivières, la mer ne remonte plus dans les rivières
+
 ## [0.12.0] - 2026-12-04
 
 - Eau qui coule et sans plaques inclinées, chaussées aplanies et chemins sans bouts isolés, toutes les communes de France sur la carte, position réelle approximative (touche P).

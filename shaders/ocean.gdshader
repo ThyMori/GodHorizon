@@ -47,6 +47,11 @@ uniform float rayon_trou = 0.0;
 uniform sampler2D texture_profondeur : hint_depth_texture, filter_linear_mipmap;
 
 // Position du point dans le monde, transmise du calcul des sommets au calcul des pixels.
+// Carte d'occupation du sol (rivières et lacs), fournie par scripts/occupation.gd.
+#include "res://shaders/occupation.gdshaderinc"
+// Distance jusqu'où la mer s'efface au-dessus de l'eau douce (le sol n'y est creusé qu'à moins d'1 km).
+uniform float distance_eau_douce = 900.0;
+
 varying vec3 position_monde;
 // Orientation de la surface (normale) dans le monde, transmise de même.
 varying vec3 normale_monde;
@@ -118,6 +123,16 @@ void fragment() {
 	// Mer lointaine : on n'y dessine rien là où la mer proche est déjà présente.
 	if (rayon_trou > 0.0 && distance(p, CAMERA_POSITION_WORLD.xz) < rayon_trou) {
 		discard;                                        // abandonne ce pixel
+	}
+	// Rivières et lacs proches (et leurs berges) : la mer ne remonte pas dans leur lit, l'eau douce y est
+	// dessinée par terrain.gd. Sans cela, le Léguer à Lannion (près du niveau 0) devenait de la mer.
+	if (distance(p, CAMERA_POSITION_WORLD.xz) < distance_eau_douce) {
+		for (int k = 0; k < 5; k++) {                     // le point, puis 4 voisins à 8 m
+			vec2 o = k == 0 ? vec2(0.0) : vec2(k == 1 ? 8.0 : (k == 2 ? -8.0 : 0.0), k == 3 ? 8.0 : (k == 4 ? -8.0 : 0.0));
+			if (classe_sol(p + o) == SOL_EAU) {
+				discard;                                // eau douce ici ou tout près : pas de mer
+			}
+		}
 	}
 	// Deux couches de rides qui dérivent dans des sens différents : jamais le même motif.
 	vec2 uv1 = p * echelle_rides + TIME * vec2(0.012, 0.007);

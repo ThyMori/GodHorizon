@@ -259,7 +259,7 @@ func _construire(k: Vector2i, n: int) -> void:
 		corps.add_child(forme)
 		noeud.add_child(corps)
 	if eau_connue:
-		var eau := _surface_eau(x0, z0, pas, n, m, brut, etat_eau, flux)
+		var eau := _surface_eau(x0, z0, pas, n, m, brut, h, etat_eau, flux)
 		if eau != null:
 			var surface := MeshInstance3D.new()
 			surface.mesh = eau
@@ -312,12 +312,16 @@ func _lire_sols(x0: float, z0: float, pas: float, m: int) -> Array:
 
 
 # Surface d'eau d'un morceau. Chaque point dans l'eau prend le niveau le plus bas du relief d'origine
-# dans un carré de 5 × 5 points autour (30 cm dessous) : l'eau est plate par paliers doux et descend
-# avec la vallée. Les cases qui touchent l'eau sont toutes couvertes, leurs coins secs prenant le niveau
-# de l'eau voisine : le sol plus haut recouvre l'eau et dessine seul le rivage (plus de plaques inclinées).
-# Près de la mer (niveau sous 0,5 m) : rien, la mer s'en charge. null s'il n'y a pas d'eau.
+# dans le carré de 3 × 3 points autour (30 cm dessous) : l'eau suit la vallée en douceur, et deux morceaux
+# voisins trouvent le même niveau sur leur bord (la jupe leur donne les mêmes voisins).
+# Les cases qui touchent l'eau sont toutes couvertes. Leurs coins secs restent toujours 30 cm SOUS le sol
+# déjà creusé : le sol recouvre l'eau et dessine seul le rivage, et l'eau ne flotte jamais au-dessus du sol.
+# Près de la mer, l'eau ne descend pas sous -0,2 m (la mer, elle, s'efface au-dessus des rivières).
+# null s'il n'y a pas d'eau.
 func _surface_eau(x0: float, z0: float, pas: float, n: int, m: int, brut: PackedFloat32Array,
-		etat: PackedByteArray, flux: PackedVector2Array) -> ArrayMesh:
+		sol: PackedFloat32Array, etat: PackedByteArray, flux: PackedVector2Array) -> ArrayMesh:
+	if not etat.has(2):
+		return null                                        # aucun point dans l'eau : rien à faire
 	var niveaux := PackedFloat32Array()
 	niveaux.resize(m * m)
 	niveaux.fill(INF)                                      # INF = pas de niveau
@@ -327,15 +331,33 @@ func _surface_eau(x0: float, z0: float, pas: float, n: int, m: int, brut: Packed
 			if etat[idx] != 2:
 				continue
 			var mini := brut[idx]
-			for dj in range(-2, 3):                        # le plus bas des points d'eau voisins (5 × 5)
-				for di in range(-2, 3):
+			for dj in range(-1, 2):                        # le plus bas des points d'eau voisins (3 × 3)
+				for di in range(-1, 2):
 					var jj := clampi(j + dj, 0, m - 1)
 					var ii := clampi(i + di, 0, m - 1)
 					if etat[jj * m + ii] == 2:
 						mini = minf(mini, brut[jj * m + ii])
-			niveaux[idx] = mini - 0.3
+			niveaux[idx] = maxf(mini - 0.3, -0.2)          # 30 cm sous le relief, jamais bien sous la mer
+	# Sens du courant étendu à toute la largeur de l'eau : OpenStreetMap ne le donne que le long
+	# du tracé central de la rivière. Chaque passe gagne un point de grille vers les rives (8 au plus).
+	var courant := flux.duplicate()
+	for passe in 8:
+		var suivant := courant.duplicate()                 # on lit l'état d'avant la passe
+		var change := false                                # vrai si un point a reçu un sens
+		for j in range(1, m - 1):
+			for i in range(1, m - 1):
+				var idx := j * m + i
+				if etat[idx] != 2 or courant[idx] != Vector2.ZERO:
+					continue                               # point sec, ou sens déjà connu
+				var s := courant[idx - 1] + courant[idx + 1] + courant[idx - m] + courant[idx + m]
+				if s.length() > 0.01:                      # un voisin connaît le sens : on le reprend
+					suivant[idx] = s.normalized()
+					change = true
+		courant = suivant
+		if not change:
+			break                                          # plus rien à étendre
 	var niveaux_tous := niveaux.duplicate()                # 2. points secs ou berges qui touchent l'eau
-	var sens := flux.duplicate()
+	var sens := courant.duplicate()
 	for j in range(1, m - 1):
 		for i in range(1, m - 1):
 			var idx := j * m + i
@@ -346,7 +368,9 @@ func _surface_eau(x0: float, z0: float, pas: float, n: int, m: int, brut: Packed
 					var voisin: int = idx + dj * m + di
 					if niveaux[voisin] < niveaux_tous[idx]:
 						niveaux_tous[idx] = niveaux[voisin]    # niveau de l'eau voisine la plus basse
-						sens[idx] = flux[voisin]
+						sens[idx] = courant[voisin]
+			if niveaux_tous[idx] != INF:                   # coin sec : toujours 30 cm sous le sol creusé
+				niveaux_tous[idx] = maxf(minf(niveaux_tous[idx], sol[idx] - 0.3), -0.2)
 	var sommets := PackedVector3Array()
 	var couleurs := PackedColorArray()                     # sens du courant, rangé dans la couleur des sommets
 	for v in n - 1:                                        # 3. cases qui touchent l'eau
@@ -359,8 +383,6 @@ func _surface_eau(x0: float, z0: float, pas: float, n: int, m: int, brut: Packed
 				continue                                   # pas d'eau dans cette case
 			if niveaux_tous[a] == INF or niveaux_tous[b] == INF or niveaux_tous[c] == INF or niveaux_tous[d] == INF:
 				continue
-			if maxf(maxf(niveaux_tous[a], niveaux_tous[b]), maxf(niveaux_tous[c], niveaux_tous[d])) < 0.5:
-				continue                                   # au niveau de la mer : la mer recouvre déjà
 			var coins := [a, b, c, b, d, c]                # même sens de rotation que le sol
 			var places := [Vector2(u, v), Vector2(u + 1, v), Vector2(u, v + 1), Vector2(u + 1, v), Vector2(u + 1, v + 1), Vector2(u, v + 1)]
 			for t in 6:
