@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.33.0] - 2026-12-04
+
+- Essais de vitesse : maisons (8) et résolution réduite (9)
+
 ## [0.32.0] - 2026-12-04
 
 - Marche réaliste par défaut, Maj = sprint d'Usain Bolt

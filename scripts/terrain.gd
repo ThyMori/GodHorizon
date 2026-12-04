@@ -33,6 +33,7 @@ const PROFONDEUR_BERGE := 0.8   # les berges (à moins de quelques mètres de l'
 
 var terrain                     # calcul des altitudes (terrain_reel.gd)
 var arbres_visibles := true     # faux pendant un essai de vitesse sans arbres
+var batiments_visibles := true  # faux pendant un essai de vitesse sans maisons
 var pret := false               # vrai quand les 9 morceaux autour du joueur sont construits
 var _morceaux := {}             # Vector2i → {"noeud", "res", "hauteurs"}
 var _voulu := {}                # Vector2i → points par côté voulus
@@ -126,6 +127,15 @@ func montrer_arbres(oui: bool) -> void:
 	arbres_visibles = oui
 	for k in _arbres:
 		_arbres[k].visible = oui
+
+
+## Montre ou cache toutes les maisons (essai de vitesse, touche 8).
+func montrer_batiments(oui: bool) -> void:
+	batiments_visibles = oui
+	for k in _morceaux:
+		var maisons: Node = _morceaux[k]["noeud"].get_node_or_null("Maisons")
+		if maisons != null:
+			maisons.visible = oui
 
 
 ## Résumé pour les mesures (F3) : morceaux construits, en attente, arbres.
@@ -358,6 +368,8 @@ func _construire(k: Vector2i, n: int) -> void:
 			return
 		if bati != null:
 			var maisons := MeshInstance3D.new()
+			maisons.name = "Maisons"                       # retrouvé par montrer_batiments
+			maisons.visible = batiments_visibles           # suit l'essai de vitesse en cours
 			maisons.mesh = bati
 			maisons.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if n == 65 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if n == 65:                                    # près du joueur : on ne traverse pas les murs

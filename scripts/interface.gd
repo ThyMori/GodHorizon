@@ -5,7 +5,7 @@ extends CanvasLayer
 const AIDE := "Z Q S D : marcher · Maj : sprint · Espace : sauter · F : vue 1re / 3e personne\nSouris ou flèches : regarder · Alt maintenu : regarder autour · F11 : plein écran · Échap : libérer la souris\nH : avancer d'une heure (test) · Maj + H : reculer d'une heure · M : carte (téléportation) · T : météo de test · F3 : mesures\nE : monter dans l'eVTOL ou en descendre · en vol : Z Q S D pencher, Espace monter, C descendre, souris tourner"
 const ASTRO := preload("res://scripts/astro.gd")   # noms des directions
 const BOUSSOLE := preload("res://scripts/boussole.gd")  # bandeau de boussole
-const ESSAIS := preload("res://scripts/essais_rendu.gd")   # touches 1 à 7 : couper les effets
+const ESSAIS := preload("res://scripts/essais_rendu.gd")   # touches 1 à 9 : couper les effets
 const ECRAN_METEO := preload("res://scripts/ecran_meteo.gd")   # gouttes et flocons sur l'écran
 const CARTE := preload("res://scripts/carte.gd")   # carte et téléportation
 const AIDE_PAUSE := "Clique dans la fenêtre pour reprendre"
@@ -15,7 +15,7 @@ var _version: Label     # texte de version
 var _meteo_texte: Label # ligne météo, au-dessus de la version
 var _boussole: Control  # boussole en haut au centre
 var _carte: Control     # carte (touche M)
-var _essais: Node       # essais de vitesse (touches 1 à 7)
+var _essais: Node       # essais de vitesse (touches 1 à 9)
 ## Gouttes et flocons sur l'écran (réglés par ambiance.gd).
 var ecran_meteo: ColorRect
 var _mesures: Label     # mesures de performance (touche F3)
