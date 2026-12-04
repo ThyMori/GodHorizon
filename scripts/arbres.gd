@@ -104,8 +104,8 @@ func planter_morceau(k: Vector2i, taille: float, hauteur: Callable, sol: Callabl
 	for i in _formes.size():
 		places.append([])
 	var centre := Vector3((k.x + 0.5) * taille, 0.0, (k.y + 0.5) * taille)   # milieu du morceau
-	var lieu: Vector2 = TERRAIN_REEL.origine
-	var biome := CLIMAT.biome(lieu.x, lieu.y)       # climat du lieu
+	var lieu: Vector2 = TERRAIN_REEL.lat_lon(centre.x, centre.z)   # latitude, longitude du milieu du morceau
+	var biome := CLIMAT.biome(lieu.x, lieu.y)       # climat de ce morceau (change quand on voyage)
 	var densite: float = biome["densite"]          # désert : très peu d'arbres ; tropiques : davantage
 	var limite: float = biome["limite_arbres"]     # altitude où les arbres s'arrêtent
 	for i in essais:

@@ -17,8 +17,7 @@ const OCEAN := 32
 # -1 = en France : style choisi par batiments.gd selon la région.
 const STYLE_FRANCE := -1
 
-static var _lieu := Vector2(INF, INF)   # dernier lieu demandé (latitude, longitude)
-static var _dernier := {}               # biome de ce lieu (gardé : la carte n'est lue qu'une fois par lieu)
+static var _memoire := {}   # biomes déjà calculés, par case de 0,02° (environ 2 km) : la carte n'est lue qu'une fois par case
 
 
 ## Numéro de zone (1 à 32) au point (latitude, longitude), lu dans la carte. 0 si la carte manque.
@@ -79,12 +78,13 @@ static func limite_neige(latitude: float) -> float:
 
 ## Biome du lieu : dictionnaire de réglages pour les arbres, l'herbe, la neige et les maisons.
 static func biome(latitude: float, longitude: float) -> Dictionary:
-	var lieu := Vector2(latitude, longitude)
-	if lieu.distance_to(_lieu) < 0.01 and not _dernier.is_empty():
-		return _dernier                                        # même lieu (à 1 km près) : déjà calculé
+	var case := Vector2i(roundi(latitude * 50.0), roundi(longitude * 50.0))   # case de 0,02°
+	if _memoire.has(case):
+		return _memoire[case]                                  # déjà calculé
 	var b := biome_de_zone(zone_terre(latitude, longitude), latitude, longitude)
-	_lieu = lieu
-	_dernier = b
+	if _memoire.size() > 400:
+		_memoire.clear()                                       # on oublie les cases lointaines (mémoire bornée)
+	_memoire[case] = b
 	return b
 
 

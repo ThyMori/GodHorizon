@@ -237,6 +237,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - Rues et trottoirs suivent la carte au point exact : bords droits (les chemins de terre restent sinueux).
 
 ### 0.25.0 : biomes du monde
+- Depuis 0.25.1, le climat **suit le joueur** : herbe, neige et feuillages changent en douceur (une trentaine de secondes) quand on passe d'un climat à l'autre ; chaque morceau de 256 m plante ses arbres et bâtit ses maisons selon son propre climat.
 - Le climat du lieu vient de la **carte de Köppen-Geiger** (Rubel et al. 2016, 3 km, `donnees/climat.bin`). Il s'affiche dans la ligne du bas (« climat tempéré océanique (Cfb) »).
 - **Arbres** : plus ou moins nombreux (désert, steppe, toundra, tropiques), part de sapins (taïga, montagne, Méditerranée), **palmiers** (tropiques, oasis, côtes chaudes), arbres toujours verts sous les tropiques et en Méditerranée, plus aucun arbre au-dessus de la **limite des arbres** (selon la latitude : ~1 800 m en Bretagne, ~4 000 m dans l'Himalaya).
 - **Herbe** : couleur du climat (vert profond, vert-gris, paille…), jaunie l'été dans les climats à été sec, rare dans les déserts ; alpages jusqu'à 300 m au-dessus des arbres, roche au-dessus.

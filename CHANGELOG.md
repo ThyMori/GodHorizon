@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.25.1] - 2026-12-04
+
+- Le climat suit le joueur (transitions douces), arbres et maisons selon le climat de leur morceau
+
 ## [0.25.0] - 2026-12-04
 
 - Biomes du monde : climat de Köppen (arbres, palmiers, herbe, neige, limite des arbres, maisons hors de France)

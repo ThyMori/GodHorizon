@@ -61,6 +61,8 @@ var _ecran_meteo             # gouttes et flocons sur l'écran (créés par l'in
 var _attente_saison := 0.0   # secondes avant de recalculer la saison
 var _herbe_base := {}        # couleurs d'herbe d'origine (été), avant la teinte de la saison
 var climat := {}             # biome du lieu (climat.gd), lu par l'interface
+var _lisse := {}             # valeurs du climat et de la saison appliquées, qui rejoignent doucement les cibles
+var _sauter := true          # vrai : appliquer les cibles d'un coup (démarrage, téléportation)
 
 func _ready() -> void:
 	WorkerThreadPool.add_task(_dessiner_etoiles)                      # carte des étoiles dessinée à part (≈ 1 s)
@@ -200,44 +202,66 @@ func _process(delta: float) -> void:
 	# 10. Saisons : feuilles des arbres et couleur de l'herbe (recalculées toutes les 10 secondes).
 	_attente_saison -= delta
 	if _attente_saison <= 0.0:
-		_attente_saison = 10.0
+		_attente_saison = 1.0                                          # chaque seconde : le climat suit le joueur
 		_saisons()
 
 
-# Applique la saison du jour (date réelle, décalage de test compris) et le climat du lieu
-# aux arbres, au sol et à l'herbe : couleurs, neige, limite des arbres.
+# Applique la saison du jour (date réelle, décalage de test compris) et le climat de l'endroit où
+# se trouve le joueur aux arbres, au sol et à l'herbe : couleurs, neige, limite des arbres.
+# Appelée chaque seconde ; les valeurs glissent vers leur cible en une trentaine de secondes,
+# pour que le passage d'un climat à l'autre en marchant (ou en volant) se fasse en douceur.
 func _saisons() -> void:
-	var lieu: Vector2 = TERRAIN_REEL.origine                           # latitude, longitude du monde
-	climat = CLIMAT.biome(lieu.x, lieu.y)                              # biome du lieu (calculé une fois par lieu)
+	var p := _camera.global_position
+	var lieu: Vector2 = TERRAIN_REEL.lat_lon(p.x, p.z)                 # latitude, longitude du joueur
+	climat = CLIMAT.biome(lieu.x, lieu.y)                              # climat ici (case de 2 km)
 	var etat: Dictionary = SAISONS.etat(_temps.maintenant(), lieu.x, climat)
-	_arbres.regler_saison(etat)                                        # feuilles, automne, printemps
-	_arbres.regler_climat(climat)                                      # teinte des feuillages
-	var terne: float = etat["herbe_terne"]                             # herbe d'hiver (ou d'été sec), moins verte
-	# Facteurs de couleur du climat par rapport à la Bretagne (1 en Bretagne : réglages inchangés).
-	var vert := _rapport(climat["herbe"], HERBE_REFERENCE)
-	var sec := _rapport(climat["herbe_seche"], HERBE_SECHE_REFERENCE)
-	var sec_vert := Color(0.30, 0.33, 0.18) * sec                     # couleur terne, dans les teintes du climat
-	# Neige : neiges éternelles, qui descendent l'hiver selon le climat (partout en pays froid).
 	var descente: float = climat["descente_neige"] * smoothstep(climat["seuil_hiver"], climat["seuil_hiver"] + 0.15, etat["hiver"])
-	var altitude_neige: float = climat["limite_neige"] - descente
-	var limite: float = climat["limite_arbres"]
+	var feuilles: Color = climat["feuilles"]
+	# Cibles : nombres et couleurs que le paysage doit atteindre ici.
+	var cibles := {
+		"feuilles": etat["feuilles"], "automne": etat["automne"], "printemps": etat["printemps"],
+		"terne": etat["herbe_terne"],                                  # herbe d'hiver (ou d'été sec), moins verte
+		"vert": _rapport(climat["herbe"], HERBE_REFERENCE),            # teinte du climat par rapport à la Bretagne
+		"sec": _rapport(climat["herbe_seche"], HERBE_SECHE_REFERENCE),
+		"teinte_feuilles": feuilles,
+		"altitude_neige": climat["limite_neige"] - descente,           # neiges éternelles, plus bas l'hiver
+		"limite": climat["limite_arbres"],
+		"densite": climat["densite"],
+	}
+	for cle in cibles:
+		if _sauter or not _lisse.has(cle):
+			_lisse[cle] = cibles[cle]                                  # d'un coup
+		elif cibles[cle] is Color:
+			_lisse[cle] = (_lisse[cle] as Color).lerp(cibles[cle], 0.08)   # environ 30 s pour changer de climat
+		else:
+			_lisse[cle] = lerpf(_lisse[cle], cibles[cle], 0.08)
+	_sauter = false
+	var l := _lisse
+	_arbres.regler_saison({"feuilles": l["feuilles"], "automne": l["automne"], "printemps": l["printemps"]})
+	_arbres.regler_climat({"feuilles": l["teinte_feuilles"]})          # teinte des feuillages
+	var terne: float = l["terne"]
+	var vert: Color = l["vert"]
+	var sec: Color = l["sec"]
+	var sec_vert := Color(0.30, 0.33, 0.18) * sec                     # couleur terne, dans les teintes du climat
+	var limite: float = l["limite"]
 	var terrain = _monde.get_node("Terrain")
 	for m in [terrain.materiau, terrain.materiau_lointain]:
 		_teinter(m, "couleur_herbe", Color(0.23, 0.37, 0.12), sec_vert, terne * 0.6, vert)
 		_teinter(m, "couleur_herbe_seche", HERBE_SECHE_REFERENCE, sec_vert, 0.0, sec)
 		if m != null:
-			m.set_shader_parameter("altitude_neige", altitude_neige)
+			m.set_shader_parameter("altitude_neige", l["altitude_neige"])
 			m.set_shader_parameter("altitude_roche", maxf(limite + 300.0, 600.0))   # roche au-dessus des alpages
 	_teinter(_herbe, "couleur_pointe", Color(0.42, 0.55, 0.18), Color(0.44, 0.46, 0.26) * sec, terne * 0.6, vert)
 	_teinter(_herbe, "couleur_base", Color(0.17, 0.27, 0.08), Color(0.20, 0.24, 0.11) * sec, terne * 0.5, vert)
-	_herbe.set_shader_parameter("altitude_neige", altitude_neige)
+	_herbe.set_shader_parameter("altitude_neige", l["altitude_neige"])
 	_herbe.set_shader_parameter("altitude_max", limite + 300.0)        # alpages jusqu'à 300 m au-dessus des arbres
-	_herbe.set_shader_parameter("densite_climat", clampf(climat["densite"] * 1.5, 0.08, 1.0))   # désert : herbe rare
+	_herbe.set_shader_parameter("densite_climat", clampf(l["densite"] * 1.5, 0.08, 1.0))   # désert : herbe rare
 
 
 ## Recalcule tout de suite la saison et le climat (après une téléportation).
 func rafraichir_saison() -> void:
 	_attente_saison = 0.0
+	_sauter = true                                                     # nouveau lieu : pas de transition
 
 
 # Rapport couleur par couleur (a / b) : facteur qui transforme la couleur b en a.

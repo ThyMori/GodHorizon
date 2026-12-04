@@ -222,6 +222,11 @@ func _construire_un() -> bool:
 
 # Fabrique le maillage d'un morceau : n × n points, plus une « jupe » qui descend de 20 m sur
 # les bords pour cacher les fentes entre morceaux de finesses différentes.
+# Latitude et longitude du milieu d'un morceau (style des maisons selon le climat de l'endroit).
+func _lieu_morceau(k: Vector2i) -> Vector2:
+	return TERRAIN_REEL.lat_lon((k.x + 0.5) * TAILLE, (k.y + 0.5) * TAILLE)
+
+
 func _construire(k: Vector2i, n: int) -> void:
 	var m := n + 2                                         # points par côté avec la jupe
 	var pas := TAILLE / (n - 1)                            # mètres entre deux points
@@ -291,7 +296,7 @@ func _construire(k: Vector2i, n: int) -> void:
 			noeud.add_child(surface)
 	if eau_connue and n >= 33:                             # bâtiments jusqu'à environ 900 m
 		var liste: Array = _occupation.batiments_dans(x0, z0, x0 + TAILLE, z0 + TAILLE)
-		var bati: ArrayMesh = _batisseur.construire(liste, hauteur, TERRAIN_REEL.origine.x, TERRAIN_REEL.origine.y) if not liste.is_empty() else null
+		var bati: ArrayMesh = _batisseur.construire(liste, hauteur, _lieu_morceau(k).x, _lieu_morceau(k).y) if not liste.is_empty() else null
 		if bati != null:
 			var maisons := MeshInstance3D.new()
 			maisons.mesh = bati
