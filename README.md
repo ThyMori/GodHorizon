@@ -24,6 +24,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | Espace | sauter (dans l'eau : se hisser) |
 | Souris ou flèches | regarder |
 | F11 | plein écran ou fenêtre |
+| V | couper ou remettre le son |
 | Échap | libérer la souris (un clic la reprend) |
 | H / Maj + H | avancer / reculer d'une heure (outil de test) |
 
@@ -171,6 +172,15 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 ### 0.14.0 : vraie côte
 - La mer n'apparaît plus que du côté mer du trait de côte d'OpenStreetMap : un creux sous le niveau 0 à l'intérieur des terres (polder, carrière, lit de rivière) reste à sec. Valable dans les 2 km autour du joueur (la carte du sol) ; au-delà, comme avant.
 - Les données OpenStreetMap sont téléchargées à nouveau une fois (nouveau format).
+
+### 0.15.0 : le son
+- Tous les sons sont fabriqués par calcul au démarrage (`synthese_sons.gd`), sans aucun fichier.
+- Vent selon la force réelle et les rafales, pluie (la neige est silencieuse), tonnerre après chaque éclair avec un retard au hasard (éclair plus ou moins loin).
+- Ressac quand la mer est à moins de 250 m, au rythme de la vraie houle (période et hauteur Open-Meteo).
+- Rivière qui coule à moins de 60 m.
+- Oiseaux le jour (plus nombreux près des forêts, haies et parcs, muets sous la pluie, le vent fort et au bord de la mer), chouette la nuit près des arbres.
+- Pas selon le sol (herbe, route et ville, sable/chemin/roche, eau peu profonde) et brasse à la nage.
+- Touche V : couper ou remettre le son.
 
 ## Données
 - `donnees/relief.bin` : relief mondial de secours (ETOPO, NOAA, domaine public), voir `donnees/RELIEF-LICENCE.txt`.

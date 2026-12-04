@@ -110,6 +110,9 @@ func _texte_meteo() -> String:
 	t += " · " + monde.get_node("Occupation").etat_texte(j.x, j.z)   # forêts et champs réels ou non
 	if monde.get_node("Joueur").nage:
 		t += " · à la nage"                                          # le joueur nage
+	var son = monde.get_node_or_null("Son")
+	if son != null and son.coupe:
+		t += " · son coupé (V)"                                      # rappel : le son est coupé
 	if m.mode_test != 0:
 		t += " · MÉTÉO DE TEST : " + m.NOMS_TEST[m.mode_test] + " (T)"
 	if not m.temps_reel:

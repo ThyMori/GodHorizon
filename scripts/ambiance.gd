@@ -34,6 +34,13 @@ var _raideur_houle := 0.3    # facteur de raideur des grandes vagues
 ## Faux pour couper les ombres du soleil (essais de vitesse, touche 3).
 var ombres_autorisees := true
 
+## Émis à chaque éclair (le son du tonnerre suit, avec un retard selon la distance).
+signal eclair_tombe
+## Hauteur du soleil en degrés (négative la nuit), lue par le son (oiseaux le jour).
+var hauteur_soleil := 0.0
+## Force du vent avec les rafales, en m/s, lue par le son.
+var force_vent := 0.0
+
 var _eclair := 0.0           # éclat de l'éclair en cours (1 = au plus fort, 0 = rien)
 var _attente_eclair := 5.0   # secondes avant le prochain éclair (pendant un orage)
 var _eau_ecran := 0.0        # eau sur l'objectif de la caméra (0 à 1)
@@ -45,6 +52,7 @@ func _process(delta: float) -> void:
 	var hj: Dictionary = ASTRO.heure_et_jour(_temps.maintenant(), TERRAIN_REEL.origine.y)
 	var vers_soleil: Vector3 = ASTRO.direction_soleil(TERRAIN_REEL.origine.x, hj["jour"], hj["heures"])
 	var hauteur := rad_to_deg(asin(vers_soleil.y))                     # hauteur en degrés
+	hauteur_soleil = hauteur                                           # gardée pour le son
 	_soleil.basis = Basis.looking_at(-vers_soleil, Vector3.UP)         # la lumière va du soleil vers le sol
 
 	# 2. La météo, adoucie (environ 20 secondes pour passer d'un état à l'autre).
@@ -94,6 +102,7 @@ func _process(delta: float) -> void:
 
 	# 6. Vent : herbe, arbres, rides de l'eau, mer du vent.
 	var force := _vent.length() * _rafale()                            # vitesse en m/s, avec les rafales
+	force_vent = force                                                 # gardée pour le son
 	var direction := _vent.normalized() if force > 0.1 else Vector2(1, 0)
 	_herbe.set_shader_parameter("force_vent", clampf(force / 6.0, 0.15, 2.5))
 	_herbe.set_shader_parameter("direction_vent", direction)
@@ -152,6 +161,7 @@ func _eclairs(delta: float) -> float:
 		_attente_eclair -= delta
 		if _attente_eclair <= 0.0:                                     # c'est l'heure d'un éclair
 			_eclair = 1.0
+			eclair_tombe.emit()                                        # prévient le son (tonnerre)
 			_attente_eclair = randf_range(4.0, 15.0)                   # le suivant arrive au hasard
 	var t := Time.get_ticks_msec() / 1000.0
 	return _eclair * (0.6 + 0.4 * sin(t * 47.0))                       # scintille pendant qu'il s'éteint

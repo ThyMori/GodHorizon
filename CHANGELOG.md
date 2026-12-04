@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.15.0] - 2026-12-04
+
+- Le son : vent, ressac, pluie, tonnerre, rivière, oiseaux, pas, fabriqués par calcul
+
 ## [0.14.0] - 2026-12-04
 
 - Vraie côte : la mer seulement du côté mer du trait de côte

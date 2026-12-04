@@ -1,9 +1,10 @@
-[gd_scene load_steps=35 format=3]
+[gd_scene load_steps=36 format=3]
 
 [ext_resource type="Script" path="res://scripts/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://scripts/terrain.gd" id="2_terrain"]
 [ext_resource type="Script" path="res://scripts/tuiles.gd" id="15_tuiles"]
 [ext_resource type="Script" path="res://scripts/occupation.gd" id="16_occupation"]
+[ext_resource type="Script" path="res://scripts/son.gd" id="17_son"]
 [ext_resource type="Script" path="res://scripts/joueur.gd" id="3_joueur"]
 [ext_resource type="Script" path="res://scripts/interface.gd" id="4_interface"]
 [ext_resource type="Shader" path="res://shaders/ocean.gdshader" id="5_ocean"]
@@ -214,3 +215,6 @@ script = ExtResource("13_ambiance")
 
 [node name="Interface" type="CanvasLayer" parent="."]
 script = ExtResource("4_interface")
+
+[node name="Son" type="Node" parent="."]
+script = ExtResource("17_son")
