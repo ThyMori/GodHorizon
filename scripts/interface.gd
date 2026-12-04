@@ -2,10 +2,11 @@
 # météo du moment, version et images par seconde (en bas à gauche).
 extends CanvasLayer
 
-const AIDE := "Z Q S D : marcher · Maj : courir · Espace : sauter\nSouris ou flèches : regarder · F11 : plein écran · Échap : libérer la souris\nH : avancer d'une heure (test) · Maj + H : reculer d'une heure · M : carte (téléportation) · F3 : mesures"
+const AIDE := "Z Q S D : marcher · Maj : courir · Espace : sauter\nSouris ou flèches : regarder · F11 : plein écran · Échap : libérer la souris\nH : avancer d'une heure (test) · Maj + H : reculer d'une heure · M : carte (téléportation) · T : météo de test · F3 : mesures"
 const ASTRO := preload("res://scripts/astro.gd")   # noms des directions
 const BOUSSOLE := preload("res://scripts/boussole.gd")  # bandeau de boussole
 const ESSAIS := preload("res://scripts/essais_rendu.gd")   # touches 1 à 7 : couper les effets
+const ECRAN_METEO := preload("res://scripts/ecran_meteo.gd")   # gouttes et flocons sur l'écran
 const CARTE := preload("res://scripts/carte.gd")   # carte et téléportation
 const AIDE_PAUSE := "Clique dans la fenêtre pour reprendre"
 
@@ -15,11 +16,15 @@ var _meteo_texte: Label # ligne météo, au-dessus de la version
 var _boussole: Control  # boussole en haut au centre
 var _carte: Control     # carte (touche M)
 var _essais: Node       # essais de vitesse (touches 1 à 7)
+## Gouttes et flocons sur l'écran (réglés par ambiance.gd).
+var ecran_meteo: ColorRect
 var _mesures: Label     # mesures de performance (touche F3)
 var _temps := 0.0       # secondes écoulées depuis le lancement
 
 
 func _ready() -> void:
+	ecran_meteo = ECRAN_METEO.new()    # en premier : les textes restent par-dessus les gouttes
+	add_child(ecran_meteo)
 	_aide = _creer_etiquette(18)       # aide en taille 18
 	_aide.position = Vector2(16, 12)   # en haut à gauche
 	_aide.text = AIDE
@@ -93,10 +98,16 @@ func _texte_meteo() -> String:
 	t += " · nuages %d %%" % roundi(m.nuages * 100.0)
 	if m.pluie > 0.02:
 		t += " · neige" if m.neige else " · pluie"
+	if m.orage:
+		t += " · orage"
+	if m.rafales > m.vent_vitesse + 3.0:                             # rafales nettement plus fortes que le vent moyen
+		t += " · rafales %d m/s" % roundi(m.rafales)
 	if m.brouillard > 0.3:
 		t += " · brouillard"
 	t += (" · houle %.1f m" % m.houle_hauteur).replace(".", ",")
 	t += " · " + _source_relief(monde)
+	if m.mode_test != 0:
+		t += " · MÉTÉO DE TEST : " + m.NOMS_TEST[m.mode_test] + " (T)"
 	if not m.temps_reel:
 		t += " · météo simulée (réseau absent ou en attente)"
 	return t

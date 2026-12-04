@@ -34,6 +34,12 @@ var _raideur_houle := 0.3    # facteur de raideur des grandes vagues
 ## Faux pour couper les ombres du soleil (essais de vitesse, touche 3).
 var ombres_autorisees := true
 
+var _eclair := 0.0           # éclat de l'éclair en cours (1 = au plus fort, 0 = rien)
+var _attente_eclair := 5.0   # secondes avant le prochain éclair (pendant un orage)
+var _eau_ecran := 0.0        # eau sur l'objectif de la caméra (0 à 1)
+var _neige_ecran := 0.0      # flocons sur l'objectif (0 à 1)
+var _ecran_meteo             # gouttes et flocons sur l'écran (créés par l'interface, cherchés au premier passage)
+
 func _process(delta: float) -> void:
 	# 1. Le soleil à sa vraie place.
 	var hj: Dictionary = ASTRO.heure_et_jour(_temps.maintenant(), TERRAIN_REEL.origine.y)
@@ -42,7 +48,7 @@ func _process(delta: float) -> void:
 	_soleil.basis = Basis.looking_at(-vers_soleil, Vector3.UP)         # la lumière va du soleil vers le sol
 
 	# 2. La météo, adoucie (environ 20 secondes pour passer d'un état à l'autre).
-	var douceur := clampf(delta * 0.05, 0.0, 1.0)
+	var douceur := clampf(delta * (0.6 if _meteo.transition_rapide > 0.0 else 0.05), 0.0, 1.0)  # rapide après la touche T
 	if _nuages < 0.0:                                                  # premier passage : valeurs directes
 		_nuages = _meteo.nuages
 		douceur = 1.0
@@ -57,8 +63,12 @@ func _process(delta: float) -> void:
 	var jour := smoothstep(-12.0, 6.0, hauteur)                        # 0 = nuit noire, 1 = jour
 	# Gris d'un ciel couvert à cette heure (la nuit, un gris-bleu sombre mais pas noir).
 	var gris := Color(0.58, 0.6, 0.63).lerp(Color(0.09, 0.1, 0.14), 1.0 - jour) * lerpf(0.35, 1.0, jour)
+	gris *= 1.0 - 0.4 * _pluie                                         # forte pluie : ciel plus sombre
+	var eclat := _eclairs(delta)                                       # éclair d'orage (0 à 1)
 	var zenith: Color = (c["zenith"] as Color).lerp(gris * 0.9, _nuages * 0.9)
 	var horizon: Color = (c["horizon"] as Color).lerp(gris, _nuages * 0.9)  # couvert : l'aube reste grise, à peine teintée
+	zenith = zenith.lerp(Color(0.8, 0.84, 1.0), eclat * 0.7)           # l'éclair illumine le ciel
+	horizon = horizon.lerp(Color(0.85, 0.88, 1.0), eclat * 0.7)
 	_ciel.set_shader_parameter("couleur_zenith", zenith)
 	_ciel.set_shader_parameter("couleur_horizon", horizon)
 	_ciel.set_shader_parameter("couverture", _nuages)
@@ -74,6 +84,7 @@ func _process(delta: float) -> void:
 	_soleil.light_energy = c["intensite"] / 3.5 * 1.5 * (1.0 - 0.75 * _nuages)
 	_soleil.shadow_enabled = hauteur > -2.0 and ombres_autorisees                           # pas d'ombres du soleil la nuit
 	_lune.light_energy = 0.22 * (1.0 - jour) * (1.0 - 0.5 * _nuages)   # assez pour deviner le paysage
+	_lune.light_energy += 2.5 * eclat                                  # l'éclair éclaire le paysage d'en haut
 
 	# 5. Brume : plus dense par temps couvert, pluie ou brouillard ; couleur de l'horizon.
 	_env.fog_light_color = horizon
@@ -82,7 +93,7 @@ func _process(delta: float) -> void:
 	_env.tonemap_exposure = lerpf(2.6, 1.25, jour)                     # l'œil s'habitue un peu à la nuit
 
 	# 6. Vent : herbe, arbres, rides de l'eau, mer du vent.
-	var force := _vent.length()                                        # vitesse en m/s
+	var force := _vent.length() * _rafale()                            # vitesse en m/s, avec les rafales
 	var direction := _vent.normalized() if force > 0.1 else Vector2(1, 0)
 	_herbe.set_shader_parameter("force_vent", clampf(force / 6.0, 0.15, 2.5))
 	_herbe.set_shader_parameter("direction_vent", direction)
@@ -108,3 +119,39 @@ func _process(delta: float) -> void:
 
 	# 8. Pluie ou neige autour de la caméra.
 	_precipitations.regler(_pluie, _meteo.neige, _vent, _camera.global_position)
+
+	# 9. Gouttes ou flocons sur l'écran : plus nombreux quand on regarde vers le ciel ou face au vent.
+	var pousse := _vent * (0.3 if _meteo.neige else 0.08)              # même inclinaison que les gouttes qui tombent
+	var vient_de := Vector3(-pousse.x, 1.0, -pousse.y).normalized()     # d'où arrivent la pluie ou la neige
+	var face := clampf(-_camera.global_transform.basis.z.dot(vient_de), 0.0, 1.0)   # 1 = on regarde droit dedans
+	var cible := _pluie * (0.25 + 0.75 * face)                         # ce que l'écran devrait recevoir
+	var cible_eau := 0.0 if _meteo.neige else cible
+	var cible_neige := cible if _meteo.neige else 0.0
+	# L'eau arrive en quelques secondes et sèche lentement (environ 12 secondes).
+	_eau_ecran = move_toward(_eau_ecran, cible_eau, delta * (0.4 if cible_eau > _eau_ecran else 0.08))
+	_neige_ecran = move_toward(_neige_ecran, cible_neige, delta * (0.3 if cible_neige > _neige_ecran else 0.06))
+	if _ecran_meteo == null:
+		_ecran_meteo = _monde.get_node("Interface").ecran_meteo        # l'interface est prête après nous
+	_ecran_meteo.regler(_eau_ecran, _neige_ecran)
+
+
+# Facteur des rafales (1 = vent moyen) : le vent forcit par moments jusqu'à la vitesse des rafales.
+func _rafale() -> float:
+	if _meteo.vent_vitesse < 0.5:
+		return 1.0
+	var t := Time.get_ticks_msec() / 1000.0
+	var houle_vent := (sin(t * 0.9) + sin(t * 0.37 + 1.3) + sin(t * 2.3 + 4.0)) / 3.0   # -1 à 1, irrégulier
+	var part := smoothstep(0.1, 0.8, houle_vent)                       # rafale seulement par moments
+	return lerpf(1.0, _meteo.rafales / _meteo.vent_vitesse, part)
+
+
+# Éclairs pendant un orage : renvoie l'éclat du moment (0 à 1), avec un scintillement.
+func _eclairs(delta: float) -> float:
+	_eclair = maxf(0.0, _eclair - delta * 3.0)                         # l'éclair s'éteint en un tiers de seconde
+	if _meteo.orage:
+		_attente_eclair -= delta
+		if _attente_eclair <= 0.0:                                     # c'est l'heure d'un éclair
+			_eclair = 1.0
+			_attente_eclair = randf_range(4.0, 15.0)                   # le suivant arrive au hasard
+	var t := Time.get_ticks_msec() / 1000.0
+	return _eclair * (0.6 + 0.4 * sin(t * 47.0))                       # scintille pendant qu'il s'éteint

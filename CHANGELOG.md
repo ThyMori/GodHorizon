@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.9.0] - 2026-12-04
+
+- Pluie, neige et tempête : météo de test (touche T), gouttes et flocons sur l'écran, rafales, éclairs, ciel plus sombre sous la pluie.
+
 ## [0.8.4] - 2026-12-04
 
 - Vitesse : ombres sur 2 cascades et 150 m, seuls les morceaux proches projettent des ombres ; mer proche de 1 km au lieu de 1,6 km.

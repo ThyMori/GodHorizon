@@ -21,6 +21,13 @@ var temperature := 10.0       # en degrés Celsius
 var houle_hauteur := 1.0      # hauteur significative de la houle, en mètres
 var houle_provenance := 285.0 # d'où vient la houle, en degrés
 var houle_periode := 8.0      # temps entre deux vagues, en secondes
+var rafales := 8.0            # vitesse des rafales, en mètres par seconde
+var orage := false            # vrai s'il y a de l'orage (éclairs)
+## Météo de test (touche T) : 0 = réelle, 1 = pluie, 2 = neige, 3 = tempête.
+var mode_test := 0
+## Secondes restantes pendant lesquelles le ciel change vite (après la touche T).
+var transition_rapide := 0.0
+const NOMS_TEST := ["réelle", "pluie", "neige", "tempête"]   # noms des météos de test
 var temps_reel := false       # vrai dès que le temps vient vraiment d'Open-Meteo
 var mer_reelle := false       # vrai dès que la houle vient vraiment d'Open-Meteo
 
@@ -39,9 +46,57 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	transition_rapide = maxf(0.0, transition_rapide - delta)   # le changement rapide s'arrête après quelques secondes
 	_attente += delta
 	if _attente >= INTERVALLE:            # toutes les 15 minutes
 		_demander()
+
+
+# T : passe à la météo de test suivante (réelle → pluie → neige → tempête → réelle).
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_T:
+		mode_test = (mode_test + 1) % NOMS_TEST.size()
+		transition_rapide = 5.0                       # le ciel change en quelques secondes au lieu de 20
+		if mode_test == 0:
+			_demander()                               # retour à la météo réelle : on la redemande
+		else:
+			_forcer()
+
+
+# Remplace la météo réelle par celle du mode de test.
+func _forcer() -> void:
+	match mode_test:
+		1:                                            # pluie franche
+			nuages = 1.0
+			pluie = 0.65
+			neige = false
+			brouillard = 0.1
+			vent_vitesse = 7.0
+			rafales = 12.0
+			orage = false
+			temperature = 11.0
+		2:                                            # chute de neige
+			nuages = 1.0
+			pluie = 0.6
+			neige = true
+			brouillard = 0.25
+			vent_vitesse = 4.0
+			rafales = 7.0
+			orage = false
+			temperature = -1.0
+		3:                                            # tempête d'ouest avec orage
+			nuages = 1.0
+			pluie = 0.9
+			neige = false
+			brouillard = 0.15
+			vent_vitesse = 20.0
+			rafales = 32.0
+			vent_provenance = 250.0
+			orage = true
+			temperature = 9.0
+			houle_hauteur = 5.5
+			houle_periode = 11.0
+			houle_provenance = 280.0
 
 
 ## Le monde a changé de lieu (téléportation) : redemande tout de suite la météo.
@@ -56,7 +111,7 @@ func _demander() -> void:
 	var lieu := "latitude=%.2f&longitude=%.2f" % [o.x, o.y]
 	_requete_temps.cancel_request()       # annule une demande encore en cours
 	_requete_temps.request("https://api.open-meteo.com/v1/forecast?" + lieu
-		+ "&current=temperature_2m,cloud_cover,precipitation,snowfall,weather_code,wind_speed_10m,wind_direction_10m,visibility"
+		+ "&current=temperature_2m,cloud_cover,precipitation,snowfall,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility"
 		+ "&wind_speed_unit=ms&timezone=GMT")
 	var mer := lieu                                       # ailleurs : la mer la plus proche du lieu
 	if o.distance_to(Vector2(ASTRO.LATITUDE, ASTRO.LONGITUDE)) < 0.3:   # autour de Lannion
@@ -99,6 +154,10 @@ func _temps_recu(resultat: int, code: int, _entetes: PackedStringArray, corps: P
 		brouillard = maxf(brouillard, 0.7)
 	vent_vitesse = clampf(_nombre(c, "wind_speed_10m", vent_vitesse), 0.0, 40.0)
 	vent_provenance = _nombre(c, "wind_direction_10m", vent_provenance)
+	rafales = clampf(_nombre(c, "wind_gusts_10m", vent_vitesse), vent_vitesse, 60.0)   # jamais moins que le vent moyen
+	orage = codemeteo >= 95                                            # codes 95 à 99 : orage
+	if mode_test != 0:
+		_forcer()                                                      # la météo de test reste prioritaire
 
 
 func _mer_recue(resultat: int, code: int, _entetes: PackedStringArray, corps: PackedByteArray) -> void:
@@ -109,3 +168,5 @@ func _mer_recue(resultat: int, code: int, _entetes: PackedStringArray, corps: Pa
 	houle_hauteur = clampf(_nombre(c, "wave_height", houle_hauteur), 0.0, 12.0)
 	houle_provenance = _nombre(c, "wave_direction", houle_provenance)
 	houle_periode = clampf(_nombre(c, "wave_period", houle_periode), 2.0, 20.0)
+	if mode_test == 3:
+		_forcer()                                                      # la houle de tempête reste prioritaire

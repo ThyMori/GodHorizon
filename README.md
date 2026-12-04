@@ -57,6 +57,8 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `scripts/carte.gd` | carte (touche M) et téléportation |
 | `scripts/villes.gd` | liste des villes et lieux de la carte |
 | `shaders/carte.gdshader` | couleurs et ombrage du relief de la carte |
+| `scripts/ecran_meteo.gd` | gouttes et flocons sur l'écran |
+| `shaders/ecran_meteo.gdshader` | dessin des gouttes (effet loupe) et des flocons |
 | `scripts/bump-version.mjs` | incrémente la version (project.godot + CHANGELOG) |
 
 ## Fonctions
@@ -124,6 +126,13 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - Molette : zoom (de l'Europe à environ 15 m par point). Glisser : déplacer. Une flèche rouge montre où tu es et où tu regardes.
 - Clic sur une ville ou n'importe où à terre : téléportation. Le lieu devient le nouveau centre du monde : le relief, le soleil et la météo sont ceux du lieu. Un clic en pleine mer est refusé ; si la ville est au bord de l'eau, tu es posé sur la terre la plus proche.
 - La carte utilise les mêmes tuiles que le terrain : la première ouverture d'une zone demande Internet, ensuite elle est gardée sur le disque.
+
+### 0.9.0 : pluie, neige, tempête et gouttes sur l'écran
+- Touche **T** : météo de test, dans l'ordre réelle → pluie → neige → tempête → réelle. Le ciel change en quelques secondes. La ligne du bas affiche « MÉTÉO DE TEST ».
+- Gouttes sur l'objectif : elles apparaissent, font loupe, certaines glissent, puis sèchent en une douzaine de secondes. Plus nombreuses en regardant vers le ciel ou face au vent. Flocons qui fondent sur l'écran quand il neige.
+- Tempête : vent d'ouest à 20 m/s avec rafales à 32 m/s (herbe et arbres secoués par à-coups), forte pluie inclinée, ciel sombre, houle de 5,5 m, éclairs toutes les 4 à 15 secondes.
+- Météo réelle : les rafales et l'orage viennent aussi d'Open-Meteo (affichés sur la ligne du bas).
+- Pas encore de son (ni pluie ni tonnerre).
 
 ## Données
 - `donnees/relief.bin` : relief mondial de secours (ETOPO, NOAA, domaine public), voir `donnees/RELIEF-LICENCE.txt`.
