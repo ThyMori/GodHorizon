@@ -18,6 +18,7 @@ var brouillard := 0.0         # 0 = clair, 1 = brouillard épais
 var vent_vitesse := 6.0       # vitesse du vent, en mètres par seconde
 var vent_provenance := 270.0  # d'où vient le vent, en degrés (270 = ouest)
 var temperature := 10.0       # en degrés Celsius
+var epaisseur_neige := 0.0    # neige au sol mesurée (m), donnée par Open-Meteo (0 tant qu'on ne sait pas)
 var houle_hauteur := 1.0      # hauteur significative de la houle, en mètres
 var houle_provenance := 285.0 # d'où vient la houle, en degrés
 var houle_periode := 8.0      # temps entre deux vagues, en secondes
@@ -117,7 +118,7 @@ func _demander() -> void:
 	var lieu := "latitude=%.2f&longitude=%.2f" % [o.x, o.y]
 	_requete_temps.cancel_request()       # annule une demande encore en cours
 	_requete_temps.request("https://api.open-meteo.com/v1/forecast?" + lieu
-		+ "&current=temperature_2m,cloud_cover,precipitation,snowfall,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility"
+		+ "&current=temperature_2m,cloud_cover,precipitation,snowfall,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility,snow_depth"
 		+ "&wind_speed_unit=ms&timezone=auto")              # auto : la réponse donne le fuseau horaire du lieu
 	var mer := lieu                                       # ailleurs : la mer la plus proche du lieu
 	if o.distance_to(Vector2(ASTRO.LATITUDE, ASTRO.LONGITUDE)) < 0.3:   # autour de Lannion
@@ -154,6 +155,7 @@ func _temps_recu(resultat: int, code: int, _entetes: PackedStringArray, corps: P
 		fuseau_connu = true
 	temps_reel = true
 	temperature = _nombre(c, "temperature_2m", temperature)
+	epaisseur_neige = clampf(_nombre(c, "snow_depth", 0.0), 0.0, 10.0)   # neige déjà au sol (m)
 	nuages = clampf(_nombre(c, "cloud_cover", nuages * 100.0) / 100.0, 0.0, 1.0)
 	var mm := _nombre(c, "precipitation", 0.0)                         # millimètres par heure
 	pluie = sqrt(clampf(mm / 8.0, 0.0, 1.0))                           # racine : la bruine se voit aussi

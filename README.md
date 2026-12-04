@@ -244,6 +244,11 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - **Neige au sol** : neiges éternelles selon la latitude, qui descendent l'hiver (vers 1 000 m dans les Alpes) ; partout en hiver dans les pays froids (Canada, Scandinavie, Russie).
 - **Maisons** hors de France : tropiques (pastels, tôle ou tuiles, toits peu pentus), désert (terre crue, toits-terrasses), Amérique du Nord (bardage clair, bardeaux gris), pays froids (bois rouge ou jaune, toits sombres). Moins de volets hors d'Europe.
 
+### 0.26.0 : la neige tient au sol
+- Quand il neige, le sol, l'herbe et les toits blanchissent par plaques qui s'étendent : tout est blanc après une dizaine de minutes de neige moyenne (plus vite sous une forte chute). Au-dessus de 1 °C la neige fond lentement (plus vite sous la pluie).
+- La neige réellement au sol (Open-Meteo, `snow_depth`) est prise en compte dès le lancement : 10 cm couvrent tout.
+- L'heure du bas d'écran : heure locale du lieu avec son fuseau, et temps universel (0.25.2).
+
 ## Données
 - Climats : carte de Köppen-Geiger (Rubel et al. 2016) via le paquet kgcpy (BSD), voir `donnees/CLIMAT-LICENCE.txt` ; recodée par `outils/preparer_climat.py`.
 - `donnees/relief.bin` : relief mondial de secours (ETOPO, NOAA, domaine public), voir `donnees/RELIEF-LICENCE.txt`.

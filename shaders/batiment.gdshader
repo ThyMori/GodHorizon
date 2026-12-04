@@ -11,6 +11,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 
 uniform float part_roulants = 0.5;   // part des maisons à volets roulants (selon la région, batiments.gd)
 uniform bool tuiles_canal = false;   // Sud : tuiles rondes ; ailleurs tuiles plates
+uniform float neige_tombee = 0.0;    // neige tombée pendant la partie (ambiance.gd) : toits blancs
 uniform float part_volets = 1.0;     // part des maisons à volets battants (peu hors d'Europe)
 // Photos de détail (scripts/textures.gd) : 0 crépi, 1 tuiles canal, 2 tuiles plates, 3 ardoise.
 uniform sampler2DArray textures_bati : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -182,6 +183,13 @@ void fragment() {
 	} else {
 		// ---------- Toit plat : gravillons ou membrane ----------
 		c *= 0.85 + 0.2 * bruit(pos_monde.xz * 6.0);
+	}
+	// Neige sur les toits (pas sur les murs ni dessous) : par plaques d'abord, puis partout.
+	if (n.y > 0.3 && neige_tombee > 0.0) {
+		float plaques = bruit(pos_monde.xz * 0.7) * 0.6 + 0.2;
+		float couvert = smoothstep(plaques - 0.15, plaques + 0.05, neige_tombee * 1.2) * smoothstep(0.3, 0.6, n.y);
+		c = mix(c, vec3(0.88, 0.90, 0.94), couvert);
+		rugosite = mix(rugosite, 0.6, couvert);
 	}
 	ALBEDO = pow(clamp(c, 0.0, 1.0), vec3(2.2));            // couleurs choisies « à l'œil » (sRGB) → linéaires
 	ROUGHNESS = rugosite;

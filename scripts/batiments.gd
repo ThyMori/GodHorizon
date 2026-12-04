@@ -44,6 +44,7 @@ var _uv := PackedVector2Array()       # sur les murs : (distance le long du mur,
 var _uv2 := PackedVector2Array()      # sur les murs : (hauteur du mur, longueur du mur)
 var _matieres := {}                   # une matière par région (part de volets roulants différente)
 var _photos: Texture2DArray = null    # photos de détail : crépi, tuiles canal, tuiles plates, ardoise
+var _neige := 0.0                     # neige tombée sur les toits (0 à 1)
 var _region := 0                      # style : 0 Bretagne, 1 nord et Europe, 2 Sud, 3 tropiques, 4 désert, 5 Amérique du Nord, 6 pays froids
 
 
@@ -87,6 +88,13 @@ func construire(liste: Array, hauteur_sol: Callable, latitude: float, longitude:
 	return maillage
 
 
+## Neige sur les toits (0 à 1), pour toutes les matières (et celles créées ensuite).
+func regler_neige(part: float) -> void:
+	_neige = part
+	for m in _matieres.values():
+		m.set_shader_parameter("neige_tombee", part)
+
+
 ## Reçoit les photos de détail et les donne aux matières déjà créées.
 func regler_textures(tableau: Texture2DArray) -> void:
 	_photos = tableau
@@ -110,6 +118,7 @@ func _materiau() -> ShaderMaterial:
 		m.set_shader_parameter("part_roulants", ROULANTS_STYLE[_region])
 		m.set_shader_parameter("part_volets", VOLETS_STYLE[_region])   # maisons qui ont des volets battants
 		m.set_shader_parameter("tuiles_canal", _region == 2 or _region == 4)   # Sud et désert : tuiles rondes
+		m.set_shader_parameter("neige_tombee", _neige)
 		_matieres[_region] = m
 		_poser_photos(m)
 	return _matieres[_region]

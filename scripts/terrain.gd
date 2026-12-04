@@ -106,6 +106,11 @@ func vider() -> void:
 
 ## Montre ou cache tous les arbres (essais de vitesse, touche 6).
 ## Photos de détail des murs et des toits (null : pas de photos, détail calculé).
+## Neige tombée sur les toits (0 à 1), transmise au bâtisseur.
+func regler_neige_bati(part: float) -> void:
+	_batisseur.regler_neige(part)
+
+
 func regler_textures_bati(tableau: Texture2DArray) -> void:
 	_batisseur.regler_textures(tableau)
 

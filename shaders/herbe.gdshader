@@ -15,6 +15,7 @@ uniform float rayon = 28.0;                // distance au-delà de laquelle l'he
 uniform float hauteur_plage = 2.5;         // comme le shader du sol : pas d'herbe sur le sable
 uniform float altitude_max = 900.0;        // pas d'herbe en haute montagne (limite des arbres + 300 m, ambiance.gd)
 uniform float altitude_neige = 100000.0;   // sol enneigé au-dessus (même règle que le sol, ambiance.gd)
+uniform float neige_tombee = 0.0;          // neige tombée pendant la partie (même règle que le sol)
 uniform float densite_climat = 1.0;        // part des touffes gardées selon le climat (désert : très peu)
 uniform vec3 couleur_base : source_color = vec3(0.17, 0.27, 0.08);   // pied des brins, proche du sol
 uniform vec3 couleur_pointe : source_color = vec3(0.42, 0.55, 0.18); // pointe des brins
@@ -77,7 +78,9 @@ void vertex() {
 	masque *= 1.0 - smoothstep(0.6, 0.8, pente);                         // pas sur la roche en pente
 	masque *= 1.0 - smoothstep(altitude_max - 10.0, altitude_max, sol);  // pas sur les sommets
 	// Pas d'herbe sous la neige (même limite irrégulière que le sol, voir terrain.gdshader).
-	float neige = smoothstep(altitude_neige - 30.0, altitude_neige + 30.0, sol + (g_moyen - 0.5) * 60.0) * (1.0 - smoothstep(1.0, 1.4, pente));
+	float neige = smoothstep(altitude_neige - 30.0, altitude_neige + 30.0, sol + (g_moyen - 0.5) * 60.0);
+	neige = max(neige, smoothstep(g_moyen - 0.1, g_moyen + 0.05, neige_tombee * 1.2));   // neige tombée, mêmes plaques que le sol
+	neige *= 1.0 - smoothstep(1.0, 1.4, pente);
 	masque *= 1.0 - step(0.3, neige);
 	masque *= 1.0 - smoothstep(rayon * 0.7, rayon, distance(base, CAMERA_POSITION_WORLD.xz)); // s'efface au loin
 	masque *= carte_prete ? 1.0 : 0.0;                                   // cachée tant que le sol n'est pas connu

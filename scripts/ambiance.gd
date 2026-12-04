@@ -63,6 +63,8 @@ var _herbe_base := {}        # couleurs d'herbe d'origine (été), avant la tein
 var climat := {}             # biome du lieu (climat.gd), lu par l'interface
 var _lisse := {}             # valeurs du climat et de la saison appliquées, qui rejoignent doucement les cibles
 var _sauter := true          # vrai : appliquer les cibles d'un coup (démarrage, téléportation)
+var neige_tombee := 0.0      # neige tombée au sol pendant la partie (0 = rien, 1 = tout blanc)
+var _couverture_posee := -1.0  # dernière couverture de neige envoyée aux shaders
 
 func _ready() -> void:
 	WorkerThreadPool.add_task(_dessiner_etoiles)                      # carte des étoiles dessinée à part (≈ 1 s)
@@ -184,6 +186,23 @@ func _process(delta: float) -> void:
 
 	# 8. Pluie ou neige autour de la caméra.
 	_precipitations.regler(_pluie, _meteo.neige, _vent, _camera.global_position)
+
+	# 8 bis. Neige qui tient au sol : elle s'accumule tant qu'il neige (tout blanc en une dizaine de
+	# minutes de neige moyenne) et fond au-dessus de 1 °C (plus vite s'il fait doux ou qu'il pleut).
+	if _meteo.neige and _pluie > 0.02:
+		neige_tombee = minf(neige_tombee + delta * _pluie / 300.0, 1.0)
+	elif _meteo.temperature > 1.0:
+		var fonte := (_meteo.temperature - 0.5) / 3600.0 * (3.0 if _pluie > 0.02 else 1.0)   # par seconde
+		neige_tombee = maxf(neige_tombee - delta * fonte, 0.0)
+	# Neige mesurée par Open-Meteo : 10 cm couvrent tout (on ne la fait pas fondre plus vite que la vraie).
+	var couverture := maxf(neige_tombee, clampf(_meteo.epaisseur_neige / 0.1, 0.0, 1.0))
+	if absf(couverture - _couverture_posee) > 0.005:
+		_couverture_posee = couverture
+		var terrain = _monde.get_node("Terrain")
+		for m in [terrain.materiau, terrain.materiau_lointain, _herbe]:
+			if m != null:
+				m.set_shader_parameter("neige_tombee", couverture)
+		terrain.regler_neige_bati(couverture)                           # toits blancs aussi
 
 	# 9. Gouttes ou flocons sur l'écran : plus nombreux quand on regarde vers le ciel ou face au vent.
 	var pousse := _vent * (0.3 if _meteo.neige else 0.08)              # même inclinaison que les gouttes qui tombent

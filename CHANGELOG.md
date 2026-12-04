@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.26.0] - 2026-12-04
+
+- La neige tient au sol : sol, herbe et toits blanchissent quand il neige, fonte au-dessus de 1 °C
+
 ## [0.25.2] - 2026-12-04
 
 - Heure locale du lieu (vrai fuseau horaire) et temps universel affichés
