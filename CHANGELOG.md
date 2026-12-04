@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.19.0] - 2026-12-04
+
+- Vraie banque de sons libres, rivage de la mer adouci
+
 ## [0.18.0] - 2026-12-04
 
 - Bâtiments réels d'OpenStreetMap

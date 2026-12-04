@@ -1,5 +1,7 @@
 # Vrais sons de GodHorizon
 
+Le dossier contient déjà une banque complète (voir `PROVENANCE.md`). Pour remplacer un son, garde le même nom.
+
 Chaque fichier rangé ici remplace le son fabriqué par calcul. Ce qui manque reste calculé.
 Format conseillé : **.ogg** (.wav et .mp3 marchent aussi). Godot importe les fichiers tout seul à l'ouverture.
 
@@ -21,7 +23,8 @@ Prends des enregistrements **sans voix ni musique**, et pour les bruits de fond,
 | `chouette_1.ogg`… | hulotte, la nuit | tawny owl, hulotte |
 | `pas_herbe_1.ogg`… | un seul pas chacun, dans l'herbe | footstep grass |
 | `pas_dur_1.ogg`… | un pas sur bitume ou pavé | footstep concrete |
-| `pas_sable_1.ogg`… | un pas sur sable, gravier ou terre | footstep gravel, sand |
+| `pas_sable_1.ogg`… | un pas sur le sable | footstep sand |
+| `pas_gravier_1.ogg`… | un pas sur un chemin de terre ou des cailloux | footstep gravel |
 | `pas_eau_1.ogg`… | un pas dans l'eau peu profonde | footstep water, splash |
 | `nage_1.ogg`… | un mouvement de brasse | swim stroke |
 

@@ -27,6 +27,7 @@ func tout() -> Dictionary:
 		"pas_herbe": _variantes(func(): return _pas(0.13, 900.0, 0.0, 0.5)),
 		"pas_dur": _variantes(func(): return _pas(0.07, 3500.0, 0.6, 0.6)),
 		"pas_sable": _variantes(func(): return _pas(0.16, 2500.0, 0.0, 0.45, 0.6)),
+		"pas_gravier": _variantes(func(): return _pas(0.16, 2500.0, 0.0, 0.45, 0.6)),
 		"pas_eau": _variantes(func(): return _eclaboussure(0.35)),
 		"nage": _variantes(func(): return _eclaboussure(0.7)),
 	}

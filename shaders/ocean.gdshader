@@ -180,7 +180,11 @@ void fragment() {
 	ecume *= 0.6 + 0.4 * sin(TIME * 1.5 + p.x * 0.7 + p.y * 0.5);        // l'écume respire doucement
 	ecume = clamp(ecume, 0.0, 1.0);                            // reste entre 0 et 1
 	ALBEDO = mix(couleur, couleur_ecume, ecume);               // couleur finale de l'eau
-	ALPHA = max(mix(0.45, 1.0, t), ecume);                     // transparente au bord, opaque au large
+	// Rivage adouci : la mer s'efface quand il reste moins de 60 cm d'eau à la verticale. Sans cela, au loin,
+	// la mer plate coupait le sol en grands zigzags (les triangles du terrain lointain font 8 à 16 m).
+	vec3 fond_monde = (INV_VIEW_MATRIX * vec4(fond.xyz, 1.0)).xyz;      // fond dans le monde
+	float bord = smoothstep(0.0, 0.6, position_monde.y - fond_monde.y); // 0 au rivage, 1 dès 60 cm d'eau
+	ALPHA = max(mix(0.45, 1.0, t), ecume) * bord;              // transparente au bord, opaque au large
 	ROUGHNESS = mix(0.06, 0.6, ecume);                         // eau brillante, écume mate
 	METALLIC = 0.0;                                            // l'eau n'est pas un métal
 	SPECULAR = 0.5;                                            // force des reflets (soleil, ciel)

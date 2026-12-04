@@ -103,7 +103,7 @@ func _charger_enregistrements() -> void:
 			_sons[nom] = son
 			_reels[nom] = true
 	var courts := {"tonnerre": "tonnerre", "oiseaux": "oiseau", "chouette": "chouette", "pas_herbe": "pas_herbe",
-		"pas_dur": "pas_dur", "pas_sable": "pas_sable", "pas_eau": "pas_eau", "nage": "nage"}
+		"pas_dur": "pas_dur", "pas_sable": "pas_sable", "pas_gravier": "pas_gravier", "pas_eau": "pas_eau", "nage": "nage"}
 	for nom in courts:
 		var liste := []
 		for i in range(1, 9):                              # variantes 1 à 8
@@ -246,6 +246,7 @@ func _oiseaux(delta: float, p: Vector3) -> void:
 	lecteur.pitch_scale = randf_range(0.85, 1.2)            # chaque oiseau a sa voix
 	lecteur.volume_db = linear_to_db(0.5 * volume_general)
 	lecteur.play()
+	_attente_oiseau = maxf(_attente_oiseau, lecteur.stream.get_length() * 0.7)   # long chant : pas de cacophonie
 
 
 # Un éclair vient de tomber : le tonnerre suivra (le son parcourt 340 m par seconde).
@@ -293,8 +294,10 @@ func _sol_sous_les_pieds(p: Vector3) -> String:
 	var cl: int = _occupation.classe(p.x, p.z)
 	if cl == OCC.ROUTE or cl == OCC.VILLE:
 		return "pas_dur"
-	if cl == OCC.SABLE or cl == OCC.CHEMIN or cl == OCC.ROCHE:
-		return "pas_sable"                                 # sable, terre battue, cailloux : ça crisse
+	if cl == OCC.CHEMIN or cl == OCC.ROCHE:
+		return "pas_gravier"                               # chemin de terre, cailloux : ça crisse
+	if cl == OCC.SABLE:
+		return "pas_sable"
 	if cl == OCC.INCONNU and p.y < 2.5:
 		return "pas_sable"                                 # plage sans données : comme le sol inventé
 	return "pas_herbe"

@@ -196,6 +196,10 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - Collisions sur les bâtiments proches (moins de 400 m environ). Pas d'arbres ni d'herbe dans les maisons.
 - Les données OpenStreetMap sont téléchargées à nouveau une fois (bâtiments en plus).
 
+### 0.19.0 : vraie banque de sons, rivage adouci
+- Le dossier `sons/` contient maintenant de vrais enregistrements libres (Ninja Adventure, CC0 ; Blip, Apache 2.0 ; détails dans `sons/PROVENANCE.md`) : vent, ressac, pluie, rivière, tonnerre, chouette, oiseaux, pas sur herbe, route, sable, gravier, eau, et brasse.
+- Mer : le rivage s'efface en douceur dans les 60 derniers centimètres d'eau (plus de zigzags au loin, comme à Arcachon).
+
 ## Données
 - `donnees/relief.bin` : relief mondial de secours (ETOPO, NOAA, domaine public), voir `donnees/RELIEF-LICENCE.txt`.
 - Tuiles d'altitude : Terrain Tiles sur AWS (SRTM, GMTED, ETOPO1, EU-DEM…), téléchargées pendant le jeu.
