@@ -32,13 +32,7 @@ var _origine := Vector2.ZERO       # coin nord-ouest (x, z en mètres)
 var _signee := PackedFloat32Array()   # distance au trait de côte (m) : positive à terre, négative en mer
 var _plage := PackedFloat32Array()    # genre du rivage le plus proche : 1 = plage, 0 = côte raide
 var _poids := PackedFloat32Array()    # 1 = profil appliqué, 0 = relief réel seul (sol inconnu, rivière, loin)
-var _rochers := FastNoiseLite.new()   # blocs de rochers sur l'estran des côtes raides
-
-
-func _init() -> void:
-	_rochers.seed = 4242
-	_rochers.frequency = 0.08                              # un bloc tous les 12 m environ
-	_rochers.fractal_octaves = 2
+var _estuaire := PackedFloat32Array() # 1 = rivière reliée à la mer (estuaire) : profil seulement si elle est basse
 
 
 ## Altitude corrigée en un point (x, z) dont le relief réel vaut « reel ». Hors de la carte : reel.
@@ -57,6 +51,8 @@ func profil(x: float, z: float, reel: float) -> float:
 	var poids := _bilineaire(_poids, a, fu, fv)
 	if poids <= 0.001:
 		return reel                                        # loin de la côte, ou sol inconnu : relief réel
+	# Rivière reliée à la mer : estuaire seulement là où le relief réel est bas (pas la rivière en amont).
+	poids *= 1.0 - _bilineaire(_estuaire, a, fu, fv) * smoothstep(2.0, 5.0, reel)
 	var d := _bilineaire(_signee, a, fu, fv)
 	var plage := _bilineaire(_plage, a, fu, fv)
 	return lerpf(reel, _forme(x, z, reel, d, plage), poids)
@@ -82,8 +78,6 @@ func _forme(x: float, z: float, reel: float, d: float, plage: float) -> float:
 	var e := -d                                            # distance en mer
 	var pente := lerpf(PENTE_ROCHE, PENTE_PLAGE, plage)
 	var estran := maxf(cote - e * pente, cote - 40.0)      # l'estran descend vers le large
-	# Côte raide : quelques blocs de rochers sur l'estran (pas sur le sable).
-	estran += (1.0 - plage) * 0.9 * _rochers.get_noise_2d(x, z) * smoothstep(2.0, 10.0, e) * (1.0 - smoothstep(60.0, 160.0, e))
 	# Plus loin : jamais moins profond que l'estran (bancs inventés par le relief lissé effacés)…
 	var h := lerpf(estran, minf(estran, reel), smoothstep(40.0, 140.0, e))
 	# … et au large, le fond réel.
@@ -105,7 +99,7 @@ static func preparer(img: Image, origine: Vector2, cote: int, pas: float) -> Arr
 			sol[j * n + i] = octets[((j * saut + saut / 2) * cote + i * saut + saut / 2) * 3]   # sol au milieu de la case
 	# 1. Côté mer (« bas ») : la mer, et les plages, rochers et vasières qui la touchent (l'estran),
 	#    trouvés de proche en proche à partir de la mer.
-	var genre := PackedByteArray()                         # 0 = terre, 1 = mer ou estran, 2 = inconnu ou eau douce
+	var genre := PackedByteArray()                         # 0 = terre, 1 = mer ou estran, 2 = inconnu ou eau douce, 3 = estuaire
 	genre.resize(n * n)
 	var file := PackedInt32Array()
 	for k in n * n:
@@ -130,6 +124,9 @@ static func preparer(img: Image, origine: Vector2, cote: int, pas: float) -> Arr
 			if genre[q] == 0 and (sol[q] == SOL_SABLE or sol[q] == SOL_ROCHE or sol[q] == SOL_ZONE_HUMIDE):
 				genre[q] = 1                               # estran relié à la mer
 				file.append(q)
+			elif genre[q] == 2 and sol[q] == SOL_EAU:
+				genre[q] = 3                               # rivière reliée à la mer (estuaire, chenal dans la baie)
+				file.append(q)
 	# 2. Points de départ : la terre qui touche le côté mer. Plage si elle touche du sable ou de la vase.
 	var dist := PackedFloat32Array()
 	dist.resize(n * n)
@@ -149,7 +146,7 @@ static func preparer(img: Image, origine: Vector2, cote: int, pas: float) -> Arr
 				if ii < 0 or jj < 0 or ii >= n or jj >= n:
 					continue
 				var q := jj * n + ii
-				if genre[q] == 1:
+				if genre[q] == 1 or genre[q] == 3:
 					touche = true
 					if sol[q] == SOL_SABLE or sol[q] == SOL_ZONE_HUMIDE:
 						sable = 1.0
@@ -185,24 +182,29 @@ static func preparer(img: Image, origine: Vector2, cote: int, pas: float) -> Arr
 	signee.resize(n * n)
 	var poids := PackedFloat32Array()
 	poids.resize(n * n)
+	var estuaire := PackedFloat32Array()
+	estuaire.resize(n * n)
 	var bord := PORTEE / PAS                               # près du bord de la carte, la côte peut être plus loin
 	for j in n:
 		for i in n:
 			var k := j * n + i
 			var d := dist[k]
-			signee[k] = clampf(d + PAS * 0.5 if genre[k] != 1 else -(d - PAS * 0.5), -PORTEE, PORTEE)
+			var en_mer := genre[k] == 1 or genre[k] == 3
+			signee[k] = clampf(-(d - PAS * 0.5) if en_mer else d + PAS * 0.5, -PORTEE, PORTEE)
+			estuaire[k] = 1.0 if genre[k] == 3 else 0.0
 			var marge := float(mini(mini(i, j), mini(n - 1 - i, n - 1 - j)))
 			poids[k] = 0.0 if genre[k] == 2 or d >= PORTEE else smoothstep(0.0, bord, marge)
 	# 5. Genre du rivage et poids adoucis (7 cases, environ 56 m) : pas de cassure entre plage et rochers.
 	plage = _flou(plage, n, 3)
 	poids = _flou(poids, n, 1)
+	estuaire = _flou(estuaire, n, 1)
 	# 6. Image pour la mer (distance et confiance côte à côte) : les vagues tournent vers le rivage.
 	var rg := PackedFloat32Array()
 	rg.resize(n * n * 2)
 	for k in n * n:
 		rg[k * 2] = signee[k]
 		rg[k * 2 + 1] = poids[k] if absf(signee[k]) < PORTEE - 1.0 else 0.0
-	return [n, origine, signee, plage, poids, rg]
+	return [n, origine, signee, plage, poids, rg, estuaire]
 
 
 # Un passage de la distance : le point k peut-il être plus proche de la côte en passant par q ?
@@ -243,6 +245,7 @@ func publier(r: Array, matieres: Array) -> void:
 	_signee = r[2]
 	_plage = r[3]
 	_poids = r[4]
+	_estuaire = r[6]
 	_n = r[0]
 	var rg: PackedFloat32Array = r[5]
 	var image := Image.create_from_data(_n, _n, false, Image.FORMAT_RGF, rg.to_byte_array())

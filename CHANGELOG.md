@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.42.1] - 2026-12-04
+
+- Baies à sec et pointes sur l'estran corrigées, estuaires reprofilés
+
 ## [0.42.0] - 2026-12-04
 
 - Vagues des côtes : réfraction, rouleaux, embruns, couleur de l'eau selon la région

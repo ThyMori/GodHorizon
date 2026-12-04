@@ -89,6 +89,7 @@ var rivage = RIVAGE.new()
 var _calcul_rivage := []                    # résultat du calcul fait à part, avant publication
 
 @onready var _terrain = get_parent().get_node("Terrain")
+@onready var _tuiles = get_parent().get_node("Tuiles")        # relief réel (pour les cases sans trait de côte)
 @onready var _herbe: GeometryInstance3D = get_parent().get_node("Herbe")
 
 
@@ -215,6 +216,35 @@ func matieres_vagues() -> Array:
 	if embruns != null and embruns.process_material is ShaderMaterial:
 		liste.append(embruns.process_material)
 	return liste
+
+
+# Vrai si une case sans aucune mer d'après OpenStreetMap est pourtant en mer : 9 points du relief réel
+# (tuiles au large, sinon relief de secours), au moins 6 au niveau de la mer ou dessous, et soit une vraie
+# profondeur (moins de -5 m), soit le « 0 pile » que les tuiles donnent à la mer.
+func _mer_probable(k: Vector2i, formes: Array) -> bool:
+	for f: Array in formes:
+		if f[0] == MER:
+			return false                                       # la côte est connue dans cette case
+	var bas := 0
+	var zero := 0
+	var mini := INF
+	for j in 3:
+		for i in 3:
+			var lat := (k.x + (j + 0.5) / 3.0) * CASE_LAT
+			var lon := (k.y + (i + 0.5) / 3.0) * CASE_LON
+			var h: float = _tuiles.altitude(10, lat, lon)
+			if is_nan(h):
+				h = _tuiles.altitude(13, lat, lon)
+			if is_nan(h) and _terrain.terrain != null and _terrain.terrain.relief != null and _terrain.terrain.relief.largeur > 0:
+				h = _terrain.terrain.relief.altitude(lat, lon)
+			if is_nan(h):
+				return false                                   # rien de connu : on laisse la terre
+			if h <= 0.5:
+				bas += 1
+			if absf(h) <= 0.05:
+				zero += 1
+			mini = minf(mini, h)
+	return bas >= 6 and (mini <= -5.0 or zero >= 6)
 
 
 # Cases qui touchent le rectangle (coin nord-ouest a, coin sud-est b), en mètres.
@@ -884,6 +914,11 @@ func _dessiner() -> void:
 		for i in 4:
 			coins[i] = Vector2(coins[i].x * CASE_LAT, coins[i].y * CASE_LON)
 		_polygone(_en_points(coins, origine), PRAIRIE, 0)
+		# Case sans trait de côte mais avec quelques formes (banc de sable, récif, bouée…) : OpenStreetMap ne
+		# dit pas si c'est la terre ou la mer. Si le relief réel y est au niveau de la mer ou dessous, c'est la mer
+		# (avant 0.42.1, elle devenait une prairie : fond de baie à sec, sans eau).
+		if _mer_probable(k, _cases[k]):
+			_polygone(_en_points(coins, origine), MER, 0)
 		for f in _cases[k]:
 			var pts: PackedVector2Array = f[3]
 			var marque := "%d_%d_%s" % [f[4], f[0], str(pts[0])]
