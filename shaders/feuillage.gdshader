@@ -16,6 +16,7 @@ uniform float feuilles = 1.0;                                  // 0 = arbre nu, 
 uniform float automne = 0.0;                                   // part de feuilles jaunies ou rousses
 uniform float printemps = 0.0;                                 // feuilles jeunes, vert clair
 uniform float bosses = 1.1;                                    // relief des touffes (m)
+uniform vec3 teinte_climat = vec3(1.0);                        // teinte du climat (arbres.regler_climat) : tropiques, Méditerranée…
 
 varying float hasard_arbre;   // nombre propre à chaque arbre (0 à 1)
 varying vec3 position_arbre;  // position du point par rapport au pied de l'arbre
@@ -64,7 +65,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = couleur;
+	vec3 c = couleur * teinte_climat;                                       // couleur de l'espèce, teintée par le climat
 	if (caduc) {
 		c = mix(c, vec3(0.34, 0.50, 0.13), printemps * 0.7);                // feuilles jeunes, vert tendre
 		// Automne : chaque arbre tourne à son rythme, du jaune au roux.

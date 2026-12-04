@@ -3,15 +3,16 @@
 # (à deux pentes, ou à quatre pentes « en croupe » quand le contour n'est pas un vrai rectangle),
 # ou plat pour les grands bâtiments. Couleurs selon la région : ardoise et granit en Bretagne,
 # tuiles brunes et crépi clair dans le Bassin parisien, tuiles canal orangées dans le Sud.
+# Hors de France, le style suit le climat (climat.gd) : tropical, désert, Amérique du Nord, pays froids.
 # Fenêtres, volets et portes sont dessinés par le shader (batiment.gdshader), étage par étage.
 # Tout le morceau tient dans un seul maillage (une seule demande de dessin à la carte graphique).
 extends RefCounted
 
-const PENTE_TOIT := 0.84             # pente des toits (tangente de 40°)
 const FAITAGE_MAX := 6.0             # hauteur maximale d'un toit en pente (m)
 const DEBORD := 0.5                  # le toit dépasse des murs de 50 cm
 const SHADER := preload("res://shaders/batiment.gdshader")
 const OCC := preload("res://scripts/occupation.gd")    # genres : bâtiment, muret, clôture
+const CLIMAT := preload("res://scripts/climat.gd")     # style des maisons selon le climat, hors de France
 
 # Couleurs des murs selon la région, et des toits.
 const MURS_BRETAGNE := [Color(0.86, 0.85, 0.80), Color(0.60, 0.58, 0.55), Color(0.70, 0.67, 0.62)]   # chaux, granit
@@ -20,6 +21,19 @@ const MURS_SUD := [Color(0.90, 0.82, 0.66), Color(0.86, 0.72, 0.56), Color(0.92,
 const ARDOISE := Color(0.20, 0.21, 0.24)
 const TUILES_PLATES := Color(0.48, 0.25, 0.18)       # tuiles plates brunes (Île-de-France, Centre)
 const TUILES_CANAL := Color(0.72, 0.40, 0.25)        # tuiles rondes orangées (Sud)
+const MURS_TROPIQUES := [Color(0.92, 0.90, 0.82), Color(0.88, 0.80, 0.60), Color(0.76, 0.86, 0.80), Color(0.92, 0.82, 0.76)]   # pastels
+const MURS_DESERT := [Color(0.80, 0.68, 0.50), Color(0.86, 0.76, 0.60), Color(0.74, 0.60, 0.44), Color(0.90, 0.86, 0.78)]     # terre crue, ocre
+const MURS_AMERIQUE := [Color(0.90, 0.90, 0.86), Color(0.80, 0.82, 0.80), Color(0.70, 0.75, 0.80), Color(0.86, 0.80, 0.66)]   # bardage clair
+const MURS_FROID := [Color(0.56, 0.17, 0.13), Color(0.86, 0.74, 0.42), Color(0.88, 0.88, 0.84), Color(0.55, 0.58, 0.55)]      # bois rouge de Falun, jaune, blanc
+const TOLE := Color(0.46, 0.48, 0.52)                # tôle ondulée grise (tropiques)
+const BARDEAUX := Color(0.27, 0.27, 0.29)            # bardeaux bitumés gris (Amérique du Nord)
+const TOIT_FROID := Color(0.20, 0.20, 0.23)          # tôle ou bardeaux sombres (pays froids)
+# Par style (voir climat.gd) : murs, toit, part de volets roulants, part de volets battants, pente du toit.
+const MURS_STYLE := [MURS_BRETAGNE, MURS_NORD, MURS_SUD, MURS_TROPIQUES, MURS_DESERT, MURS_AMERIQUE, MURS_FROID]
+const TOIT_STYLE := [ARDOISE, TUILES_PLATES, TUILES_CANAL, TOLE, TUILES_CANAL, BARDEAUX, TOIT_FROID]
+const ROULANTS_STYLE := [0.35, 0.65, 0.4, 0.1, 0.1, 0.0, 0.0]
+const VOLETS_STYLE := [1.0, 1.0, 1.0, 0.3, 0.4, 0.15, 0.1]
+const PENTE_STYLE := [0.84, 0.84, 0.55, 0.45, 0.4, 0.6, 0.84]
 const TOIT_PLAT := Color(0.33, 0.33, 0.34)
 const SANS_FENETRE := Vector2(-1.0, -1.0)            # coordonnées de toit : le shader ne dessine pas de fenêtres
 
@@ -30,7 +44,7 @@ var _uv := PackedVector2Array()       # sur les murs : (distance le long du mur,
 var _uv2 := PackedVector2Array()      # sur les murs : (hauteur du mur, longueur du mur)
 var _matieres := {}                   # une matière par région (part de volets roulants différente)
 var _photos: Texture2DArray = null    # photos de détail : crépi, tuiles canal, tuiles plates, ardoise
-var _region := 0                      # 0 = Bretagne, 1 = nord et centre, 2 = Sud
+var _region := 0                      # style : 0 Bretagne, 1 nord et Europe, 2 Sud, 3 tropiques, 4 désert, 5 Amérique du Nord, 6 pays froids
 
 
 ## Construit le maillage des bâtiments [[contour (x, z), hauteur, numéro OSM], …].
@@ -41,7 +55,10 @@ func construire(liste: Array, hauteur_sol: Callable, latitude: float, longitude:
 	_couleurs = PackedColorArray()
 	_uv = PackedVector2Array()
 	_uv2 = PackedVector2Array()
-	if longitude < -1.3 and latitude > 47.0:
+	var style: int = CLIMAT.biome(latitude, longitude)["style"]
+	if style != CLIMAT.STYLE_FRANCE:
+		_region = style                                    # hors de France : style du climat
+	elif longitude < -1.3 and latitude > 47.0:
 		_region = 0                                        # Bretagne : ardoise et granit
 	elif latitude < 45.8 or (latitude < 46.6 and longitude > 2.5):
 		_region = 2                                        # Sud : tuiles canal
@@ -90,8 +107,9 @@ func _materiau() -> ShaderMaterial:
 		var m := ShaderMaterial.new()
 		m.shader = SHADER
 		# Volets roulants : la majorité en Île-de-France et dans le Nord, moins en Bretagne et dans le Sud.
-		m.set_shader_parameter("part_roulants", [0.35, 0.65, 0.4][_region])
-		m.set_shader_parameter("tuiles_canal", _region == 2)       # Sud : tuiles rondes
+		m.set_shader_parameter("part_roulants", ROULANTS_STYLE[_region])
+		m.set_shader_parameter("part_volets", VOLETS_STYLE[_region])   # maisons qui ont des volets battants
+		m.set_shader_parameter("tuiles_canal", _region == 2 or _region == 4)   # Sud et désert : tuiles rondes
 		_matieres[_region] = m
 		_poser_photos(m)
 	return _matieres[_region]
@@ -125,13 +143,18 @@ func _batiment(contour: PackedVector2Array, hauteur: float, numero: int, hauteur
 		return                                             # les pieds dans la mer : contour douteux
 	var hasard := RandomNumberGenerator.new()
 	hasard.seed = numero                                   # mêmes couleurs à chaque passage
-	var murs: Array = [MURS_BRETAGNE, MURS_NORD, MURS_SUD][_region]
+	var murs: Array = MURS_STYLE[_region]
 	var mur: Color = murs[hasard.randi() % murs.size()]
 	mur = mur * hasard.randf_range(0.93, 1.04)             # nuance propre à chaque maison
 	mur.a = hasard.randf()                                 # tirage rangé dans l'alpha : couleur des volets, fenêtres
-	var toit: Color = [ARDOISE, TUILES_PLATES, TUILES_CANAL][_region]
-	if _region == 1 and hasard.randf() < 0.2:
+	var toit: Color = TOIT_STYLE[_region]
+	var tirage_toit := hasard.randf()
+	if _region == 1 and tirage_toit < 0.2:
 		toit = ARDOISE                                     # quelques toits d'ardoise aussi dans le Nord
+	elif _region == 3 and tirage_toit < 0.4:
+		toit = TUILES_CANAL                                # tropiques : tôle ou tuiles
+	elif _region == 6 and tirage_toit < 0.3:
+		toit = TUILES_PLATES                               # pays froids : quelques toits de tuiles rouges
 	toit = toit * hasard.randf_range(0.85, 1.12)
 	toit.a = 1.0
 	var base := bas - 0.5                                  # enfoncé un peu dans le sol (pentes)
@@ -140,7 +163,9 @@ func _batiment(contour: PackedVector2Array, hauteur: float, numero: int, hauteur
 	var largeur: float = boite[2]
 	var remplissage := aire / maxf(boite[1] * largeur, 0.01)   # 1 = vrai rectangle
 	var en_pente := largeur <= 16.0 and hauteur <= 15.0 and remplissage > 0.7
-	var faitage := minf(0.5 * (largeur + 2.0 * DEBORD) * PENTE_TOIT, FAITAGE_MAX) if en_pente else 0.0
+	if _region == 4 and tirage_toit < 0.8:
+		en_pente = false                                   # désert : surtout des toits-terrasses
+	var faitage := minf(0.5 * (largeur + 2.0 * DEBORD) * PENTE_STYLE[_region], FAITAGE_MAX) if en_pente else 0.0
 	var corniche := haut + maxf(2.6, hauteur - faitage)    # haut des murs
 	# Murs : un rectangle par côté, normale vers l'extérieur ; coordonnées pour les fenêtres.
 	for i in n:

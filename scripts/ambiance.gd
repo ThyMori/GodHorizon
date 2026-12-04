@@ -7,6 +7,10 @@ const ASTRO := preload("res://scripts/astro.gd")   # formules du soleil et coule
 const TERRAIN_REEL := preload("res://scripts/terrain_reel.gd")  # lieu où se trouve le monde (origine)
 const SAISONS := preload("res://scripts/saisons.gd")   # feuilles et herbe selon la date
 const ETOILES := preload("res://scripts/etoiles.gd")   # carte des vraies étoiles
+const CLIMAT := preload("res://scripts/climat.gd")     # climat du lieu (Köppen) : herbe, neige, arbres
+# Couleurs d'herbe de référence (climat tempéré océanique, la Bretagne) : les autres climats les multiplient.
+const HERBE_REFERENCE := Color(0.23, 0.37, 0.12)
+const HERBE_SECHE_REFERENCE := Color(0.44, 0.45, 0.21)
 
 @onready var _monde: Node3D = get_parent()
 @onready var _temps = _monde.get_node("Temps")                     # horloge (heure réelle + test)
@@ -56,6 +60,7 @@ var _neige_ecran := 0.0      # flocons sur l'objectif (0 à 1)
 var _ecran_meteo             # gouttes et flocons sur l'écran (créés par l'interface, cherchés au premier passage)
 var _attente_saison := 0.0   # secondes avant de recalculer la saison
 var _herbe_base := {}        # couleurs d'herbe d'origine (été), avant la teinte de la saison
+var climat := {}             # biome du lieu (climat.gd), lu par l'interface
 
 func _ready() -> void:
 	WorkerThreadPool.add_task(_dessiner_etoiles)                      # carte des étoiles dessinée à part (≈ 1 s)
@@ -199,21 +204,51 @@ func _process(delta: float) -> void:
 		_saisons()
 
 
-# Applique la saison du jour (date réelle, décalage de test compris) aux arbres, au sol et à l'herbe.
+# Applique la saison du jour (date réelle, décalage de test compris) et le climat du lieu
+# aux arbres, au sol et à l'herbe : couleurs, neige, limite des arbres.
 func _saisons() -> void:
-	var etat: Dictionary = SAISONS.etat(_temps.maintenant(), TERRAIN_REEL.origine.x)
+	var lieu: Vector2 = TERRAIN_REEL.origine                           # latitude, longitude du monde
+	climat = CLIMAT.biome(lieu.x, lieu.y)                              # biome du lieu (calculé une fois par lieu)
+	var etat: Dictionary = SAISONS.etat(_temps.maintenant(), lieu.x, climat)
 	_arbres.regler_saison(etat)                                        # feuilles, automne, printemps
-	var terne: float = etat["herbe_terne"]                             # herbe d'hiver, moins verte
+	_arbres.regler_climat(climat)                                      # teinte des feuillages
+	var terne: float = etat["herbe_terne"]                             # herbe d'hiver (ou d'été sec), moins verte
+	# Facteurs de couleur du climat par rapport à la Bretagne (1 en Bretagne : réglages inchangés).
+	var vert := _rapport(climat["herbe"], HERBE_REFERENCE)
+	var sec := _rapport(climat["herbe_seche"], HERBE_SECHE_REFERENCE)
+	var sec_vert := Color(0.30, 0.33, 0.18) * sec                     # couleur terne, dans les teintes du climat
+	# Neige : neiges éternelles, qui descendent l'hiver selon le climat (partout en pays froid).
+	var descente: float = climat["descente_neige"] * smoothstep(climat["seuil_hiver"], climat["seuil_hiver"] + 0.15, etat["hiver"])
+	var altitude_neige: float = climat["limite_neige"] - descente
+	var limite: float = climat["limite_arbres"]
 	var terrain = _monde.get_node("Terrain")
 	for m in [terrain.materiau, terrain.materiau_lointain]:
-		_teinter(m, "couleur_herbe", Color(0.23, 0.37, 0.12), Color(0.30, 0.33, 0.18), terne * 0.6)
-	_teinter(_herbe, "couleur_pointe", Color(0.42, 0.55, 0.18), Color(0.44, 0.46, 0.26), terne * 0.6)
-	_teinter(_herbe, "couleur_base", Color(0.17, 0.27, 0.08), Color(0.20, 0.24, 0.11), terne * 0.5)
+		_teinter(m, "couleur_herbe", Color(0.23, 0.37, 0.12), sec_vert, terne * 0.6, vert)
+		_teinter(m, "couleur_herbe_seche", HERBE_SECHE_REFERENCE, sec_vert, 0.0, sec)
+		if m != null:
+			m.set_shader_parameter("altitude_neige", altitude_neige)
+			m.set_shader_parameter("altitude_roche", maxf(limite + 300.0, 600.0))   # roche au-dessus des alpages
+	_teinter(_herbe, "couleur_pointe", Color(0.42, 0.55, 0.18), Color(0.44, 0.46, 0.26) * sec, terne * 0.6, vert)
+	_teinter(_herbe, "couleur_base", Color(0.17, 0.27, 0.08), Color(0.20, 0.24, 0.11) * sec, terne * 0.5, vert)
+	_herbe.set_shader_parameter("altitude_neige", altitude_neige)
+	_herbe.set_shader_parameter("altitude_max", limite + 300.0)        # alpages jusqu'à 300 m au-dessus des arbres
+	_herbe.set_shader_parameter("densite_climat", clampf(climat["densite"] * 1.5, 0.08, 1.0))   # désert : herbe rare
+
+
+## Recalcule tout de suite la saison et le climat (après une téléportation).
+func rafraichir_saison() -> void:
+	_attente_saison = 0.0
+
+
+# Rapport couleur par couleur (a / b) : facteur qui transforme la couleur b en a.
+func _rapport(a: Color, b: Color) -> Color:
+	return Color(a.r / b.r, a.g / b.g, a.b / b.b)
 
 
 # Mélange une couleur d'un shader (gardée à sa valeur d'origine) vers une autre, d'une part donnée.
 # « defaut » : la valeur écrite dans le shader, quand la scène ne la change pas.
-func _teinter(m: ShaderMaterial, nom: String, defaut: Color, vers: Color, part: float) -> void:
+# « facteur » : teinte du climat, qui multiplie la couleur d'origine.
+func _teinter(m: ShaderMaterial, nom: String, defaut: Color, vers: Color, part: float, facteur := Color(1, 1, 1)) -> void:
 	if m == null:
 		return
 	var cle := str(m.get_instance_id()) + nom                         # une couleur d'origine par matière et par nom
@@ -225,7 +260,7 @@ func _teinter(m: ShaderMaterial, nom: String, defaut: Color, vers: Color, part: 
 	if base is Vector3:                                                # couleur rangée en vecteur dans le shader
 		base = Color(base.x, base.y, base.z)
 	if base is Color:
-		m.set_shader_parameter(nom, (base as Color).lerp(vers, part))
+		m.set_shader_parameter(nom, ((base as Color) * facteur).lerp(vers, part))
 
 
 # Facteur des rafales (1 = vent moyen) : le vent forcit par moments jusqu'à la vitesse des rafales.

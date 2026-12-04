@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.25.0] - 2026-12-04
+
+- Biomes du monde : climat de Köppen (arbres, palmiers, herbe, neige, limite des arbres, maisons hors de France)
+
 ## [0.24.1] - 2026-12-04
 
 - Sous-face des toits (caisson en lames, rives de pignon, pignons à l'aplomb des murs) et trottoirs droits

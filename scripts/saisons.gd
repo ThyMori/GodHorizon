@@ -21,12 +21,24 @@ static func jour(unix: float, latitude: float) -> float:
 ## « feuilles » : 0 = arbres nus, 1 = feuillage complet.
 ## « automne » : part des feuilles jaunies ou rousses.
 ## « printemps » : feuilles jeunes, d'un vert clair.
-## « herbe_terne » : herbe d'hiver, moins verte.
-static func etat(unix: float, latitude: float) -> Dictionary:
+## « herbe_terne » : herbe moins verte (l'hiver, ou l'été sous un climat à été sec).
+## « hiver » : 1 à la mi-janvier (mi-juillet dans l'hémisphère sud), 0 six mois plus tard.
+## « climat » : biome de climat.gd (facultatif) : arbres toujours verts, été sec…
+static func etat(unix: float, latitude: float, climat: Dictionary = {}) -> Dictionary:
 	var j := jour(unix, latitude)
 	var d := (absf(latitude) - 47.0) * 1.5          # retard du printemps (et avance de l'automne) en jours
 	var feuilles := smoothstep(95.0 + d, 135.0 + d, j) * (1.0 - smoothstep(290.0 - d, 330.0 - d, j))
 	var automne := smoothstep(255.0 - d, 300.0 - d, j)                      # de mi-septembre à fin octobre
 	var printemps := smoothstep(95.0 + d, 120.0 + d, j) * (1.0 - smoothstep(140.0 + d, 175.0 + d, j))
 	var terne := maxf(1.0 - smoothstep(55.0 + d, 110.0 + d, j), smoothstep(305.0 - d, 350.0 - d, j))
-	return {"feuilles": feuilles, "automne": automne, "printemps": printemps, "herbe_terne": terne}
+	var hiver := 0.5 + 0.5 * cos((j - 20.0) / 365.25 * TAU)                 # froid le plus fort vers le 20 janvier
+	if not climat.get("caduc", true):
+		feuilles = 1.0                                                      # arbres toujours verts (tropiques, Méditerranée)
+		automne = 0.0
+		printemps = 0.0
+	if climat.get("ete_sec", false):
+		var ete := 0.5 + 0.5 * cos((j - 205.0) / 365.25 * TAU)              # sécheresse la plus forte fin juillet
+		terne = smoothstep(0.4, 0.9, ete)                                   # herbe grillée l'été, verte l'hiver
+	elif not climat.get("caduc", true):
+		terne *= 0.3                                                        # tropiques : presque pas d'hiver
+	return {"feuilles": feuilles, "automne": automne, "printemps": printemps, "herbe_terne": terne, "hiver": hiver}

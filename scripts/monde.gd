@@ -120,6 +120,7 @@ func teleporter(lat: float, lon: float, nom: String) -> void:
 	TERRAIN_REEL.origine = Vector2(lat, lon)             # nouveau point zéro du monde
 	_terrain.vider()                                     # l'ancien sol disparaît
 	_occupation.vider()                                  # l'ancienne carte des forêts et champs aussi
+	$Ambiance_meteo.rafraichir_saison()                 # climat du nouveau lieu : herbe, neige, feuillages
 	_herbe.oublier_carte()                               # herbe cachée jusqu'au nouveau sol
 	en_chargement = true                                 # on attend le sol avant de poser le joueur
 	_joueur.set_physics_process(false)                   # immobile en attendant

@@ -13,7 +13,9 @@ uniform bool carte_prete = false;          // faux tant que le terrain n'a pas f
 uniform float espacement = 0.5;            // écart entre deux touffes
 uniform float rayon = 28.0;                // distance au-delà de laquelle l'herbe disparaît
 uniform float hauteur_plage = 2.5;         // comme le shader du sol : pas d'herbe sur le sable
-uniform float altitude_max = 900.0;        // pas d'herbe en haute montagne
+uniform float altitude_max = 900.0;        // pas d'herbe en haute montagne (limite des arbres + 300 m, ambiance.gd)
+uniform float altitude_neige = 100000.0;   // sol enneigé au-dessus (même règle que le sol, ambiance.gd)
+uniform float densite_climat = 1.0;        // part des touffes gardées selon le climat (désert : très peu)
 uniform vec3 couleur_base : source_color = vec3(0.17, 0.27, 0.08);   // pied des brins, proche du sol
 uniform vec3 couleur_pointe : source_color = vec3(0.42, 0.55, 0.18); // pointe des brins
 uniform vec3 couleur_seche : source_color = vec3(0.56, 0.53, 0.26);  // pointes sèches, par plaques
@@ -74,6 +76,9 @@ void vertex() {
 	float masque = smoothstep(limite, limite + 1.0, sol);                // pas sur le sable
 	masque *= 1.0 - smoothstep(0.6, 0.8, pente);                         // pas sur la roche en pente
 	masque *= 1.0 - smoothstep(altitude_max - 10.0, altitude_max, sol);  // pas sur les sommets
+	// Pas d'herbe sous la neige (même limite irrégulière que le sol, voir terrain.gdshader).
+	float neige = smoothstep(altitude_neige - 30.0, altitude_neige + 30.0, sol + (g_moyen - 0.5) * 60.0) * (1.0 - smoothstep(1.0, 1.4, pente));
+	masque *= 1.0 - step(0.3, neige);
 	masque *= 1.0 - smoothstep(rayon * 0.7, rayon, distance(base, CAMERA_POSITION_WORLD.xz)); // s'efface au loin
 	masque *= carte_prete ? 1.0 : 0.0;                                   // cachée tant que le sol n'est pas connu
 
@@ -88,7 +93,7 @@ void vertex() {
 	else if (cl == SOL_CHAMP) { densite = 0.35; grandeur = 0.5; }                 // culture basse ou chaume
 	else if (cl == SOL_VILLE) { densite = 0.6; grandeur = 0.45; }                 // jardins : pelouse tondue                                 // quelques bords d'herbe
 	else if (cl == SOL_ROUTE || cl == SOL_CHEMIN || cl == SOL_EAU || cl == SOL_SABLE || cl == SOL_ROCHE || cl == SOL_BATI || cl == SOL_TROTTOIR) { densite = 0.0; }
-	masque *= step(hasard(cellule + 91.3), densite) * grandeur;          // touffe gardée ou non, puis taille
+	masque *= step(hasard(cellule + 91.3), densite * densite_climat) * grandeur;          // touffe gardée ou non, puis taille
 
 	float taille_touffe = masque * (0.6 + 0.8 * h4);              // hauteur variable, 0 = touffe cachée
 	local *= taille_touffe;

@@ -106,6 +106,8 @@ func _texte_meteo() -> String:
 		t += " · brouillard"
 	var amb = monde.get_node("Ambiance_meteo")
 	t += " · " + _texte_lune(amb.part_lune, amb.lune_croissante)       # phase de la vraie Lune
+	if not amb.climat.is_empty():
+		t += " · climat " + amb.climat["nom"] + " (" + amb.climat["code"] + ")"   # climat de Köppen du lieu
 	t += (" · houle %.1f m" % m.houle_hauteur).replace(".", ",")
 	t += " · " + _source_relief(monde)
 	var j: Vector3 = monde.get_node("Joueur").global_position

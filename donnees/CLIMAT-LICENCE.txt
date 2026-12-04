@@ -1,0 +1,8 @@
+donnees/climat.bin : carte mondiale des climats de Köppen-Geiger à 100 secondes d'arc (environ 3 km).
+
+Source : F. Rubel, K. Brugger, K. Haslinger, I. Auer (2016), « The climate of the European Alps:
+Shift of very high resolution Köppen-Geiger climate zones 1800–2100 », Meteorologische Zeitschrift,
+doi:10.1127/metz/2016/0816 ; données publiées sur http://koeppen-geiger.vu-wien.ac.at
+Image entière reprise du paquet Python kgcpy (github.com/cwru-sdle/kgcpy, licence BSD 3-Clause,
+fichier kgcpy/kmz_int_reshape.png), recodée en plages par outils/preparer_climat.py.
+Usage personnel, avec citation des auteurs.

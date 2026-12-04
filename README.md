@@ -44,6 +44,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `scripts/herbe.gd` | grille de touffes d'herbe qui suit le joueur |
 | `shaders/herbe.gdshader` | pose de l'herbe sur le sol, au hasard, au vent |
 | `scripts/astro.gd` | position du soleil, couleurs du ciel (logique pure) |
+| `scripts/climat.gd` | climat du lieu (carte de Köppen) et réglages du paysage qui en découlent (logique pure) |
 | `scripts/temps.gd` | heure réelle et décalage de test |
 | `scripts/meteo.gd` | météo réelle (Open-Meteo) ou simulée |
 | `scripts/ambiance.gd` | applique soleil et météo à toute la scène |
@@ -231,7 +232,19 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - Relief des photos (cartes de normales) sur le sol et les écorces. Les photos s'effacent entre 120 et 250 m (économie).
 - Chargées au lancement dans un fil à part (environ 2 s), compressées en mémoire vidéo (~25 Mo). Dossier `textures/` (non importé par Godot : `.gdignore`), provenance dans `textures/PROVENANCE.md`.
 
+### 0.24.1 : dessous des toits, trottoirs droits
+- Sous les débords : caisson horizontal en lames (PVC clair, ou bois sur 3 maisons sur 10), rives de pignon avec leur planche ; les pignons sont à l'aplomb des murs.
+- Rues et trottoirs suivent la carte au point exact : bords droits (les chemins de terre restent sinueux).
+
+### 0.25.0 : biomes du monde
+- Le climat du lieu vient de la **carte de Köppen-Geiger** (Rubel et al. 2016, 3 km, `donnees/climat.bin`). Il s'affiche dans la ligne du bas (« climat tempéré océanique (Cfb) »).
+- **Arbres** : plus ou moins nombreux (désert, steppe, toundra, tropiques), part de sapins (taïga, montagne, Méditerranée), **palmiers** (tropiques, oasis, côtes chaudes), arbres toujours verts sous les tropiques et en Méditerranée, plus aucun arbre au-dessus de la **limite des arbres** (selon la latitude : ~1 800 m en Bretagne, ~4 000 m dans l'Himalaya).
+- **Herbe** : couleur du climat (vert profond, vert-gris, paille…), jaunie l'été dans les climats à été sec, rare dans les déserts ; alpages jusqu'à 300 m au-dessus des arbres, roche au-dessus.
+- **Neige au sol** : neiges éternelles selon la latitude, qui descendent l'hiver (vers 1 000 m dans les Alpes) ; partout en hiver dans les pays froids (Canada, Scandinavie, Russie).
+- **Maisons** hors de France : tropiques (pastels, tôle ou tuiles, toits peu pentus), désert (terre crue, toits-terrasses), Amérique du Nord (bardage clair, bardeaux gris), pays froids (bois rouge ou jaune, toits sombres). Moins de volets hors d'Europe.
+
 ## Données
+- Climats : carte de Köppen-Geiger (Rubel et al. 2016) via le paquet kgcpy (BSD), voir `donnees/CLIMAT-LICENCE.txt` ; recodée par `outils/preparer_climat.py`.
 - `donnees/relief.bin` : relief mondial de secours (ETOPO, NOAA, domaine public), voir `donnees/RELIEF-LICENCE.txt`.
 - Tuiles d'altitude : Terrain Tiles sur AWS (SRTM, GMTED, ETOPO1, EU-DEM…), téléchargées pendant le jeu.
 - Météo : Open-Meteo (CC BY 4.0).

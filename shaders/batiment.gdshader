@@ -11,6 +11,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 
 uniform float part_roulants = 0.5;   // part des maisons à volets roulants (selon la région, batiments.gd)
 uniform bool tuiles_canal = false;   // Sud : tuiles rondes ; ailleurs tuiles plates
+uniform float part_volets = 1.0;     // part des maisons à volets battants (peu hors d'Europe)
 // Photos de détail (scripts/textures.gd) : 0 crépi, 1 tuiles canal, 2 tuiles plates, 3 ardoise.
 uniform sampler2DArray textures_bati : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool textures_pretes = false;
@@ -110,7 +111,8 @@ void fragment() {
 				bool roulants = fract(teinte.a * 5.3) < part_roulants;   // cette maison a des volets roulants
 				float numero_volet = floor(fract(teinte.a * 3.7) * 6.0);   // 5 = pas de volets
 				float battants = (bande(dx, -demi - 0.48, -demi - 0.1) + bande(dx, demi + 0.1, demi + 0.48))
-					* bande(y, bas, haut) * ici * ((porte || garage || roulants) ? 0.0 : 1.0) * step(numero_volet, 4.5);
+					* bande(y, bas, haut) * ici * ((porte || garage || roulants) ? 0.0 : 1.0) * step(numero_volet, 4.5)
+					* step(fract(teinte.a * 2.9), part_volets);   // hors d'Europe, peu de maisons à volets
 				vec3 couleur_volet = VOLETS[int(clamp(numero_volet, 0.0, 4.0))];
 				c = mix(c, vec3(0.92, 0.92, 0.90), cadre);  // encadrement clair
 				c = mix(c, couleur_volet, battants);        // volets ouverts de chaque côté

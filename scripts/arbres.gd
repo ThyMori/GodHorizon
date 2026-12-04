@@ -17,6 +17,9 @@ extends Node3D
 
 const FEUILLAGE := preload("res://shaders/feuillage.gdshader")  # shader des feuilles (couleur, vent, saisons)
 const OCC := preload("res://scripts/occupation.gd")              # numéros des sols
+const CLIMAT := preload("res://scripts/climat.gd")               # climat du lieu : densité, sapins, palmiers, limite des arbres
+const TERRAIN_REEL := preload("res://scripts/terrain_reel.gd")   # lieu du monde (latitude, longitude)
+const PALMIER := 5                                               # numéro de la forme du palmier
 # Chance qu'un emplacement essayé reçoive un arbre, selon le sol réel (900 essais : forêts denses,
 # environ un arbre pour 120 m² ; ailleurs la même quantité qu'avant).
 const CHANCES := {OCC.FORET: 0.6, OCC.FORET_RESINEUX: 0.6, OCC.HAIE: 0.5, OCC.BROUSSAILLES: 0.04,
@@ -34,7 +37,7 @@ const MODELES_FEUILLUS := [
 var _matieres_feuilles: Array[ShaderMaterial] = []   # matières du feuillage, pour régler le vent
 var _matieres_caduques: Array[ShaderMaterial] = []   # feuillages qui changent avec les saisons
 var _bosquets := FastNoiseLite.new()                  # bruit qui dessine les zones boisées
-var _formes: Array[ArrayMesh] = []                    # formes détaillées : 0 = sapin, 1 à 4 = feuillus
+var _formes: Array[ArrayMesh] = []                    # formes détaillées : 0 = sapin, 1 à 4 = feuillus, 5 = palmier
 var _formes_loin: Array[ArrayMesh] = []               # mêmes formes, simplifiées
 var _matieres_bois := []                              # [matière, conifère ?] : écorces à poser quand les photos arrivent
 
@@ -64,6 +67,13 @@ func regler_saison(etat: Dictionary) -> void:
 		m.set_shader_parameter("printemps", etat["printemps"])
 
 
+## Teinte des feuillages selon le climat (biome de climat.gd) : plus profonde aux tropiques, grise au sud.
+func regler_climat(biome: Dictionary) -> void:
+	var t: Color = biome.get("feuilles", Color(1, 1, 1))
+	for m in _matieres_feuilles:
+		m.set_shader_parameter("teinte_climat", Vector3(t.r, t.g, t.b))
+
+
 ## Règle le vent dans les feuillages : force (1 = vent moyen) et direction où il va.
 func regler_vent(force: float, direction: Vector2) -> void:
 	for m in _matieres_feuilles:
@@ -80,6 +90,8 @@ func preparer() -> void:
 	for i in MODELES_FEUILLUS.size():
 		_formes.append(_feuillu(MODELES_FEUILLUS[i], 100 + i, false))
 		_formes_loin.append(_feuillu(MODELES_FEUILLUS[i], 100 + i, true))
+	_formes.append(_palmier(false))                # 5 : palmier (tropiques, déserts, côtes chaudes)
+	_formes_loin.append(_palmier(true))
 
 
 ## Plante les arbres d'un morceau de terrain (k = numéro du morceau, taille en mètres).
@@ -92,19 +104,26 @@ func planter_morceau(k: Vector2i, taille: float, hauteur: Callable, sol: Callabl
 	for i in _formes.size():
 		places.append([])
 	var centre := Vector3((k.x + 0.5) * taille, 0.0, (k.y + 0.5) * taille)   # milieu du morceau
+	var lieu: Vector2 = TERRAIN_REEL.origine
+	var biome := CLIMAT.biome(lieu.x, lieu.y)       # climat du lieu
+	var densite: float = biome["densite"]          # désert : très peu d'arbres ; tropiques : davantage
+	var limite: float = biome["limite_arbres"]     # altitude où les arbres s'arrêtent
 	for i in essais:
 		var x := (k.x + hasard.randf()) * taille   # point au hasard dans le morceau
 		var z := (k.y + hasard.randf()) * taille
 		var cl: int = sol.call(x, z)               # sol réel à cet endroit
 		var tirage := hasard.randf()               # tiré dans tous les cas : mêmes arbres à chaque passage
 		if cl == OCC.INCONNU:                      # pas de données : bosquets inventés
-			var densite := _bosquets.get_noise_2d(x, z)  # -1 à 1 : forêt là où c'est haut
-			if (densite < 0.1 and tirage > 0.02) or tirage > 0.5:   # hors bosquet : quelques arbres isolés seulement
+			var bosquet := _bosquets.get_noise_2d(x, z)  # -1 à 1 : forêt là où c'est haut
+			if (bosquet < 0.1 and tirage > 0.02 * densite) or tirage > 0.5 * minf(densite, 1.0):   # hors bosquet : quelques arbres isolés seulement
 				continue
-		elif tirage > CHANCES.get(cl, 0.0):        # route, champ, eau… : pas d'arbre
+		elif cl == OCC.FORET or cl == OCC.FORET_RESINEUX:
+			if tirage > CHANCES[cl] * clampf(densite, 0.5, 1.0):   # vraie forêt : dense même en climat sec
+				continue
+		elif tirage > CHANCES.get(cl, 0.0) * densite:   # route, champ, eau… : pas d'arbre
 			continue
 		var h: float = hauteur.call(x, z)          # altitude du sol
-		if h < 4.0 or h > 700.0:                   # pas sur la plage ni en haute montagne
+		if h < 4.0 or h > limite + (tirage - 0.5) * 200.0:   # pas sur la plage ni au-dessus de la limite des arbres
 			continue
 		var pente := Vector2(hauteur.call(x + 2.0, z) - hauteur.call(x - 2.0, z),
 			hauteur.call(x, z + 2.0) - hauteur.call(x, z - 2.0)).length() / 4.0
@@ -120,15 +139,19 @@ func planter_morceau(k: Vector2i, taille: float, hauteur: Callable, sol: Callabl
 		base = Basis(penche.cross(Vector3.UP).normalized(), hasard.randf_range(0.0, 0.07)) * base   # tronc un peu penché (jusqu'à 4°)
 		base = base * Basis.from_scale(Vector3(largeur, grandeur, largeur))
 		var t := Transform3D(base, Vector3(x, h - 0.2, z) - centre)   # pied légèrement enfoncé, position dans le morceau
-		# Conifères dans les forêts de résineux ; ailleurs feuillus en plaine, sapins en altitude (80 à 250 m).
-		var part_sapins := smoothstep(80.0, 250.0, h)
+		# Conifères dans les forêts de résineux ; ailleurs selon le climat, et de plus en plus en montagne
+		# (les 900 derniers mètres sous la limite des arbres).
+		var part_sapins := maxf(biome["resineux"], smoothstep(limite - 900.0, limite - 300.0, h))
 		if cl == OCC.FORET_RESINEUX:
 			part_sapins = 0.9
 		elif cl == OCC.FORET or cl == OCC.HAIE:
 			part_sapins *= 0.3                                        # bois et haies bretons : surtout des feuillus
 		var espece := hasard.randf()
+		var palmier := hasard.randf() < float(biome["palmiers"]) and cl != OCC.FORET_RESINEUX
 		if espece < part_sapins:
 			places[0].append(t)
+		elif palmier:
+			places[PALMIER].append(t)
 		else:
 			var choix := hasard.randf()                               # rond 45 %, élancé 20 %, étalé 15 %, petit 20 %
 			var forme := 1 if choix < 0.45 else (2 if choix < 0.65 else (3 if choix < 0.8 else 4))
@@ -183,13 +206,14 @@ func _matiere_unie(couleur: Color, conifere: bool) -> StandardMaterial3D:
 
 
 # Matière du feuillage, avec la couleur de base de l'espèce (caduc : perd ses feuilles l'hiver).
-func _matiere_feuilles(couleur: Color, caduc: bool, lointain: bool) -> ShaderMaterial:
+# relief : bosses des touffes (m), -1 = valeur habituelle.
+func _matiere_feuilles(couleur: Color, caduc: bool, lointain: bool, relief := -1.0) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = FEUILLAGE
 	m.set_shader_parameter("couleur", couleur)
 	m.set_shader_parameter("caduc", caduc)
 	m.set_shader_parameter("lointain", lointain)
-	m.set_shader_parameter("bosses", 0.7 if lointain else 1.0)
+	m.set_shader_parameter("bosses", relief if relief >= 0.0 else (0.7 if lointain else 1.0))
 	_matieres_feuilles.append(m)                   # gardée pour régler le vent
 	if caduc:
 		_matieres_caduques.append(m)               # gardée pour régler les saisons
@@ -197,7 +221,7 @@ func _matiere_feuilles(couleur: Color, caduc: bool, lointain: bool) -> ShaderMat
 
 
 # Assemble un arbre en deux parties : le bois (partie 0) et le feuillage (partie 1).
-func _assembler(bois: Array, feuilles: Array, couleur_bois: Color, couleur_feuilles: Color, caduc: bool, lointain: bool) -> ArrayMesh:
+func _assembler(bois: Array, feuilles: Array, couleur_bois: Color, couleur_feuilles: Color, caduc: bool, lointain: bool, relief := -1.0) -> ArrayMesh:
 	var maillage := ArrayMesh.new()
 	var st := SurfaceTool.new()
 	for morceau in bois:                           # chaque morceau : [forme, position]
@@ -208,7 +232,7 @@ func _assembler(bois: Array, feuilles: Array, couleur_bois: Color, couleur_feuil
 		st.append_from(morceau[0], 0, morceau[1])
 	st.commit(maillage)                            # ajoute le feuillage
 	maillage.surface_set_material(0, _matiere_unie(couleur_bois, not caduc))   # les sapins ne sont pas caducs
-	maillage.surface_set_material(1, _matiere_feuilles(couleur_feuilles, caduc, lointain))
+	maillage.surface_set_material(1, _matiere_feuilles(couleur_feuilles, caduc, lointain, relief))
 	return maillage
 
 
@@ -256,6 +280,35 @@ func _sapin(lointain: bool) -> ArrayMesh:
 		var y := 2.2 + i * (2.6 if lointain else 1.8) + cone.height * 0.5   # hauteur du centre de l'étage
 		feuilles.append([cone, Transform3D(Basis(), Vector3(0.0, y, 0.0))])
 	return _assembler(bois, feuilles, Color(0.30, 0.22, 0.15), Color(0.13, 0.25, 0.12), false, lointain)
+
+
+# Palmier : stipe (tronc) courbé et élancé, couronne de palmes qui retombent.
+# Version lointaine : tronc plus simple, six palmes d'un seul tenant.
+func _palmier(lointain: bool) -> ArrayMesh:
+	var points := [Vector3.ZERO, Vector3(0.25, 3.0, 0.0), Vector3(0.65, 6.0, 0.0), Vector3(1.0, 8.5, 0.0)]   # stipe penché
+	var bois := []
+	for i in 3:
+		bois.append(_branche(points[i], points[i + 1], 0.24 - i * 0.03, 3 if lointain else 6))
+	var sommet: Vector3 = points[3]
+	var feuilles := [_touffe(0.45, sommet, 1.0, 6, 3)]        # cœur de la couronne
+	var nb := 6 if lointain else 9
+	for i in nb:
+		var cap := TAU * (i + 0.3 * sin(i * 2.7)) / nb       # palmes réparties tout autour
+		var tourne := Basis(Vector3.UP, cap)
+		var depart := sommet
+		var morceaux := [[1.6, -0.25], [1.5, 0.55]] if not lointain else [[2.6, 0.2]]   # [longueur, retombée (rad)]
+		for m in morceaux:
+			var longueur: float = m[0]
+			var penche := tourne * Basis(Vector3(0.0, 0.0, 1.0), -float(m[1]))   # la palme s'incline vers le bas
+			var milieu: Vector3 = depart + penche * Vector3(longueur * 0.5, 0.0, 0.0)
+			var sphere := SphereMesh.new()                     # foliole : ellipsoïde très aplati
+			sphere.radius = 1.0
+			sphere.height = 2.0
+			sphere.radial_segments = 6 if lointain else 8
+			sphere.rings = 3
+			feuilles.append([sphere, Transform3D(penche * Basis.from_scale(Vector3(longueur * 0.5, 0.06, 0.42)), milieu)])
+			depart = depart + penche * Vector3(longueur, 0.0, 0.0)
+	return _assembler(bois, feuilles, Color(0.45, 0.40, 0.32), Color(0.20, 0.34, 0.10), false, lointain, 0.05)   # palmes lisses (pas de touffes)
 
 
 # Feuillu fabriqué d'après un modèle (voir MODELES_FEUILLUS) : tronc, maîtresses branches,

@@ -15,7 +15,8 @@ uniform vec3 couleur_roche : source_color = vec3(0.47, 0.45, 0.42);        // ro
 uniform vec3 couleur_roche_sombre : source_color = vec3(0.23, 0.22, 0.21); // veines sombres de la roche
 uniform float hauteur_plage = 2.5;    // altitude (m) où le sable laisse place à l'herbe
 uniform float pente_roche = 0.30;     // raideur (0 = plat, 1 = vertical) où la roche apparaît
-uniform float altitude_roche = 85.0;  // altitude (m) des sommets rocheux
+uniform float altitude_roche = 85.0;  // altitude (m) des sommets rocheux (limite des arbres + 300 m, ambiance.gd)
+uniform float altitude_neige = 100000.0;   // au-dessus : sol enneigé (neiges éternelles, ou plus bas l'hiver selon le climat)
 uniform float force_relief = 0.45;    // force du petit relief (0 = sol lisse)
 uniform float rayon_trou = 0.0;       // nappe lointaine : rien n'est dessiné à moins de cette distance du joueur
 // Bruit gris (taches), fabriqué par Godot dans la scène.
@@ -243,6 +244,13 @@ void fragment() {
 	bosses = mix(bosses, 0.05, part_trottoir);
 	bosses = mix(bosses, 0.2, part_chemin);
 	bosses = mix(bosses, 0.05, part_route);
+	// Neige au-dessus de altitude_neige (limite irrégulière, même règle que l'herbe) : ni dans les
+	// pentes raides, ni sur l'eau ; les rues sont à moitié dégagées.
+	float neige = smoothstep(altitude_neige - 30.0, altitude_neige + 30.0, p.y + (g_moyen - 0.5) * 60.0) * (1.0 - smoothstep(0.3, 0.42, pente));
+	neige *= (1.0 - part_eau) * (1.0 - 0.5 * part_route);
+	c = mix(c, vec3(0.86, 0.88, 0.92) * (0.94 + 0.06 * g_fin), neige);       // blanc à peine bleuté
+	rugosite = mix(rugosite, 0.6, neige);
+	bosses = mix(bosses, 0.1, neige);
 	bool eau = part_eau > 0.5;
 	ALBEDO = c;
 	float mouille = (1.0 - smoothstep(0.0, 0.6, p.y)) * (1.0 - part_herbe);    // sable au ras de l'eau
