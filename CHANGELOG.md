@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.16.0] - 2026-12-04
+
+- Reprise au dernier endroit visité
+
 ## [0.15.1] - 2026-12-04
 
 - Correction : erreur de lecture du script du son

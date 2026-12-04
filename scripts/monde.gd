@@ -1,5 +1,6 @@
 # Chef d'orchestre de la scène : départ à Lannion, terrain, océan et herbe qui suivent le joueur,
-# téléportation (depuis la carte), plein écran (F11).
+# téléportation (depuis la carte), plein écran (F11), et reprise au dernier endroit visité
+# (position gardée toutes les 10 secondes et à la fermeture dans user://sauvegarde.cfg).
 extends Node3D
 
 const TERRAIN_REEL := preload("res://scripts/terrain_reel.gd")   # origine du monde (latitude, longitude)
@@ -20,6 +21,43 @@ var en_chargement := true
 ## Nom du lieu où l'on est arrivé (affiché pendant le chargement).
 var nom_lieu := "Lannion"
 
+const SAUVEGARDE := "user://sauvegarde.cfg"            # dernière position du joueur
+var _regard_garde := 0.0                               # direction du regard retrouvée au lancement
+var _attente_sauvegarde := 10.0                        # secondes avant la prochaine sauvegarde
+
+
+# Avant tout le reste (les enfants démarrent après) : on reprend le dernier endroit visité,
+# pour que le terrain, la météo et le soleil partent directement de là.
+func _enter_tree() -> void:
+	var f := ConfigFile.new()
+	if f.load(SAUVEGARDE) != OK:
+		return                                           # premier lancement : départ à Lannion
+	var lat: float = f.get_value("joueur", "latitude", TERRAIN_REEL.origine.x)
+	var lon: float = f.get_value("joueur", "longitude", TERRAIN_REEL.origine.y)
+	TERRAIN_REEL.origine = Vector2(lat, lon)             # le dernier endroit devient le point zéro
+	nom_lieu = f.get_value("joueur", "lieu", "dernière position")
+	_regard_garde = f.get_value("joueur", "regard", 0.0)
+
+
+# Garde la position réelle du joueur (latitude, longitude), sa direction et le nom du lieu.
+func _sauvegarder() -> void:
+	if en_chargement:
+		return                                           # pas encore posé : rien de nouveau à garder
+	var p := _joueur.global_position
+	var ll: Vector2 = TERRAIN_REEL.lat_lon(p.x, p.z)     # mètres → latitude, longitude
+	var f := ConfigFile.new()
+	f.set_value("joueur", "latitude", ll.x)
+	f.set_value("joueur", "longitude", ll.y)
+	f.set_value("joueur", "regard", _joueur.rotation.y)
+	f.set_value("joueur", "lieu", nom_lieu)
+	f.save(SAUVEGARDE)
+
+
+# Fermeture de la fenêtre : dernière sauvegarde.
+func _notification(quoi: int) -> void:
+	if quoi == NOTIFICATION_WM_CLOSE_REQUEST:
+		_sauvegarder()
+
 
 func _ready() -> void:
 	_arbres.preparer()                                   # formes d'arbres
@@ -34,7 +72,8 @@ func placer_joueur() -> void:
 	var p := _point_a_terre()                            # point de départ (x, z)
 	_joueur.global_position = Vector3(p.x, _terrain.hauteur(p.x, p.y) + 1.0, p.y)
 	_joueur.velocity = Vector3.ZERO                      # aucune vitesse résiduelle
-	_joueur.rotation.y = 0.0                             # regarde vers le nord (-z)
+	_joueur.rotation.y = _regard_garde                   # regarde vers le nord (-z), ou comme à la dernière partie
+	_regard_garde = 0.0                                  # après une téléportation : vers le nord
 
 
 # Cherche, en cercles de plus en plus grands autour de l'origine, un point au-dessus de la mer.
@@ -85,6 +124,10 @@ func _process(delta: float) -> void:
 	_ocean.global_position = Vector3(snappedf(p.x, PAS_OCEAN), 0.0, snappedf(p.z, PAS_OCEAN))
 	_ocean_lointain.global_position = _ocean.global_position  # la mer lointaine suit aussi
 	_herbe.suivre(p)                                     # l'herbe suit le joueur
+	_attente_sauvegarde -= delta
+	if _attente_sauvegarde <= 0.0:                       # toutes les 10 secondes : position gardée
+		_attente_sauvegarde = 10.0
+		_sauvegarder()
 	if not en_chargement and p.y < _terrain.hauteur(p.x, p.z) - 30.0:   # passé sous le sol
 		_joueur.global_position.y = _terrain.hauteur(p.x, p.z) + 1.0    # remis dessus
 
