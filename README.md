@@ -284,6 +284,11 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 - Écoles, mairies (avec drapeau en France), musées, gares, hôpitaux, grandes surfaces (bandeau de couleur) ont une enseigne avec leur nom.
 - Les données OpenStreetMap sont retéléchargées une fois (nouveau cache v6) : les zones déjà visitées se rechargent.
 
+### 0.36.0 : maisons vieillies
+Les maisons ne font plus neuves. Chacune est un peu usée (coulures, mousse au pied des murs et sur les toits, couleurs passées). Environ une sur deux reste « réelle », les autres prennent un style :
+- médiéval (colombages, rez-de-chaussée en pierre, petits carreaux, volets de bois), surtout à moins de 250 m d'une église, d'une mairie, d'un château ou d'un musée ;
+- post-apocalyptique (vitres cassées, fenêtres condamnées par des planches, suie, rouille, toits percés), surtout près des grandes surfaces et des grands bâtiments.
+
 ## Sources des données et des modèles
 - Personnage : Quaternius, Universal Base Characters et Universal Animation Library (CC0), voir `modeles/personnage/PROVENANCE.md`.
 - Rivières et lacs de la carte : Natural Earth (domaine public), préparés par `outils/preparer_hydro.py`.

@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.36.0] - 2026-12-04
+
+- Maisons vieillies : réel, médiéval et post-apo selon le quartier
+
 ## [0.35.0] - 2026-12-04
 
 - Monuments : églises, mosquées, châteaux, phares, châteaux d'eau, enseignes

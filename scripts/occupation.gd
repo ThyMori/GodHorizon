@@ -73,6 +73,7 @@ var _version := 0                           # augmente à chaque téléportation
 
 var _cases := {}                            # Vector2i → Array de formes, ou false si introuvable
 var _batis := {}                            # Vector2i → bâtiments de la case (extraits une fois des formes)
+var _reperes := {}                          # Vector2i → [latitude, longitude, 0 = vieux centre / 1 = zone commerciale]
 var _en_preparation := {}                   # cases en cours de lecture ou d'analyse (dans un fil à part)
 var _a_telecharger: Array[Vector2i] = []    # cases en attente de téléchargement
 var _echecs := {}                           # Vector2i → nombre d'échecs
@@ -733,6 +734,44 @@ func _hauteur_batiment(tags: Dictionary, genre: String) -> float:
 		"industrial", "warehouse", "retail", "commercial", "supermarket", "office", "school", "farm_auxiliary", "barn":
 			return 8.0
 	return 7.0                                             # maison avec étage sous les combles
+
+
+## Repères de quartier autour du rectangle (mètres) : [position (x, z), genre], genre 0 = vieux centre
+## (église, mairie, château, musée), 1 = zone commerciale ou industrielle (grande surface, bâtiment > 1 200 m²).
+## Sert à vieillir les maisons selon le quartier (batiments.gd).
+func reperes_dans(x0: float, z0: float, x1: float, z1: float) -> Array:
+	var liste := []
+	for k in _cases_couvrant(Vector2(x0, z0), Vector2(x1, z1)):
+		if not (_cases.get(k) is Array):
+			continue
+		if not _reperes.has(k):                                # première fois : on cherche les repères de la case
+			var r := []
+			for f in _cases[k]:
+				if f[0] != BATI or f.size() < 6:
+					continue
+				var pts: PackedVector2Array = f[3]
+				var genre := -1
+				if f[5] in [MONU_EGLISE, MONU_MAIRIE, MONU_CHATEAU, MONU_MUSEE]:
+					genre = 0
+				elif f[5] == MONU_COMMERCE or _aire_m2(pts) > 1200.0:
+					genre = 1
+				if genre >= 0:
+					r.append([pts[0].x, pts[0].y, genre])
+			_reperes[k] = r
+		for r in _reperes[k]:
+			liste.append([TERRAIN_REEL.xz(r[0], r[1]), r[2]])
+	return liste
+
+
+# Aire approchée (m²) d'un contour en (latitude, longitude).
+static func _aire_m2(pts: PackedVector2Array) -> float:
+	var a := 0.0
+	var kx := 111320.0 * cos(deg_to_rad(pts[0].x))            # mètres par degré de longitude ici
+	for i in pts.size():
+		var p := pts[i]
+		var q := pts[(i + 1) % pts.size()]
+		a += (p.y * kx) * (q.x * 111320.0) - (q.y * kx) * (p.x * 111320.0)
+	return absf(a) * 0.5
 
 
 ## Bâtiments dont le premier point est dans le rectangle (mètres) : [[contour (x, z), hauteur, numéro], …].

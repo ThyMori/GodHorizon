@@ -43,6 +43,9 @@ var _normales := PackedVector3Array()
 var _couleurs := PackedColorArray()
 var _uv := PackedVector2Array()       # sur les murs : (distance le long du mur, hauteur au-dessus du sol), en mètres
 var _uv2 := PackedVector2Array()      # sur les murs : (hauteur du mur, longueur du mur)
+var _age := PackedByteArray()         # par sommet (CUSTOM0 du shader) : médiéval, post-apo, usure, 0 (0 à 255)
+var _vieux := PackedByteArray([0, 0, 100, 0])   # valeurs du bâtiment en cours
+var _reperes := []                    # repères de quartier du morceau : [position (x, z), genre 0 vieux centre / 1 zone commerciale]
 var _matieres := {}                   # une matière par région (part de volets roulants différente)
 var _photos: Texture2DArray = null    # photos de détail : crépi, tuiles canal, tuiles plates, ardoise
 var _neige := 0.0                     # neige tombée sur les toits (0 à 1)
@@ -54,7 +57,10 @@ var _region := 0                      # style : 0 Bretagne, 1 nord et Europe, 2 
 ## Construit le maillage des bâtiments [[contour (x, z), hauteur, numéro OSM], …].
 ## hauteur_sol(x, z) donne l'altitude du terrain ; latitude et longitude choisissent le style régional. null si rien.
 ## « pilote » (le terrain) : si donné, on lui rend la main entre deux bâtiments (await pilote.souffler()).
-func construire(liste: Array, hauteur_sol: Callable, latitude: float, longitude: float, pilote = null) -> ArrayMesh:
+## « reperes » : vieux centres et zones commerciales autour (occupation.reperes_dans), pour le vieillissement.
+func construire(liste: Array, hauteur_sol: Callable, latitude: float, longitude: float, pilote = null, reperes := []) -> ArrayMesh:
+	_age = PackedByteArray()
+	_reperes = reperes
 	_sommets = PackedVector3Array()
 	_normales = PackedVector3Array()
 	_couleurs = PackedColorArray()
@@ -71,6 +77,7 @@ func construire(liste: Array, hauteur_sol: Callable, latitude: float, longitude:
 	else:
 		_region = 1                                        # Bassin parisien, Centre, Nord : tuiles plates
 	for b in liste:
+		_vieux = PackedByteArray([0, 0, 100, 0])           # murets, clôtures : un peu usés
 		var genre: int = b[3] if b.size() > 3 else OCC.BATI
 		if genre == OCC.MURET:
 			_muret(b[0], b[1], b[2], hauteur_sol)
@@ -89,8 +96,10 @@ func construire(liste: Array, hauteur_sol: Callable, latitude: float, longitude:
 	tableaux[Mesh.ARRAY_COLOR] = _couleurs
 	tableaux[Mesh.ARRAY_TEX_UV] = _uv
 	tableaux[Mesh.ARRAY_TEX_UV2] = _uv2
+	tableaux[Mesh.ARRAY_CUSTOM0] = _age                    # vieillissement, lu par le shader (CUSTOM0)
 	var maillage := ArrayMesh.new()
-	maillage.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tableaux)
+	maillage.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tableaux, [], {},
+		Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	maillage.surface_set_material(0, _materiau())
 	return maillage
 
@@ -174,6 +183,7 @@ func _batiment(contour: PackedVector2Array, hauteur: float, numero: int, hauteur
 	toit = toit * hasard.randf_range(0.85, 1.12)
 	toit.a = 1.0
 	var base := bas - 0.5                                  # enfoncé un peu dans le sol (pentes)
+	_vieillir(pts, hasard, monument)
 	# Toit en pente posé sur le rectangle qui enveloppe le mieux la maison (si elle n'est pas trop large).
 	var boite := _rectangle_englobant(pts)                 # [4 coins, longueur, largeur]
 	var largeur: float = boite[2]
@@ -219,6 +229,34 @@ func _batiment(contour: PackedVector2Array, hauteur: float, numero: int, hauteur
 		_toit_en_pente(coins, corniche, faitage, toit, mur, croupe, cheminee)
 	else:
 		_toit_plat(pts, corniche)
+
+
+# Vieillissement du bâtiment (choix de Thierry : 50 % réel, 25 % post-apocalyptique, 25 % médiéval,
+# un peu des trois partout et une dominante par quartier) : près d'une église, d'une mairie ou d'un
+# château, plus de maisons médiévales (colombages, petits carreaux) ; près des grandes surfaces et des
+# grands bâtiments, plus de maisons abandonnées (vitres cassées, planches, suie, toits percés).
+# Toutes sont usées (coulures, mousse). Valeurs rangées dans _vieux, dessinées par batiment.gdshader.
+func _vieillir(pts: PackedVector2Array, hasard: RandomNumberGenerator, monument: int) -> void:
+	var centre := Vector2.ZERO
+	for p in pts:
+		centre += p
+	centre /= pts.size()
+	var vieux_centre := 0.0                                # 1 au pied de l'église, 0 à plus de 260 m
+	var zone_commerciale := 0.0                            # 1 contre une grande surface, 0 à plus de 200 m
+	for r in _reperes:
+		var d: float = centre.distance_to(r[0])
+		if r[1] == 0:
+			vieux_centre = maxf(vieux_centre, 1.0 - smoothstep(60.0, 260.0, d))
+		else:
+			zone_commerciale = maxf(zone_commerciale, 1.0 - smoothstep(40.0, 200.0, d))
+	var p_medieval := 0.15 + 0.55 * vieux_centre           # loin de tout : 15 % médiéval, 15 % post-apo
+	var p_apo := 0.15 + 0.55 * zone_commerciale
+	var tirage := hasard.randf()
+	var medieval := tirage < p_medieval and monument == OCC.MONU_AUCUN
+	var apo := not medieval and tirage < p_medieval + p_apo
+	var usure := hasard.randf_range(0.35, 0.8) + (0.2 if apo else 0.0)
+	_vieux = PackedByteArray([255 if medieval else 0, int(hasard.randf_range(0.55, 1.0) * 255.0) if apo else 0,
+		int(clampf(usure, 0.0, 1.0) * 255.0), 0])
 
 
 # Plus petit rectangle qui contient le contour, aligné sur l'un de ses côtés.
@@ -403,6 +441,8 @@ func _triangle(a: Vector3, b: Vector3, c: Vector3, vers: Vector3, ca: Color, cb:
 	_couleurs.append_array(PackedColorArray([ca, cb, cc]))
 	_uv.append_array(PackedVector2Array([ua, ub, uc]))
 	_uv2.append_array(PackedVector2Array([dims, dims, dims]))
+	for i in 3:
+		_age.append_array(_vieux)                          # même vieillissement pour tout le bâtiment
 
 
 # ---------- Murets et clôtures (OpenStreetMap barrier=wall, retaining_wall, fence) ----------

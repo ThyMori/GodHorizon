@@ -379,7 +379,9 @@ func _construire(k: Vector2i, n: int) -> void:
 		var bati: ArrayMesh = null
 		var panneaux := []
 		if not liste.is_empty():
-			bati = await _batisseur.construire(liste, hauteur, _lieu_morceau(k).x, _lieu_morceau(k).y, self)
+			# Repères de quartier jusqu'à 300 m autour (vieux centres, zones commerciales) : vieillissement des maisons.
+			var reperes: Array = _occupation.reperes_dans(x0 - 300.0, z0 - 300.0, x0 + TAILLE + 300.0, z0 + TAILLE + 300.0)
+			bati = await _batisseur.construire(liste, hauteur, _lieu_morceau(k).x, _lieu_morceau(k).y, self, reperes)
 			panneaux = _batisseur.panneaux.duplicate()     # enseignes des monuments (mairie, école…)
 		if _perime(k, n, gen):
 			noeud.free()                                   # pas encore dans la scène : libéré tout de suite
