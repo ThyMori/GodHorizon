@@ -38,7 +38,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `base` | retour à Canéjan |
 | `position` | latitude, longitude et altitude du joueur |
 | `vol` | vol libre (on traverse tout ; Espace monte, Ctrl descend, Maj ×5) ; retaper pour arrêter |
-| `temps` | date et heure du jeu |
+| `temps` | date, heure locale du lieu du personnage, fuseau horaire et heure universelle (UTC) |
 | `temps +2` / `temps -1,5` | avancer / reculer l'heure (en heures) |
 | `temps 18:30` | aller jusqu'à cette heure (le lendemain si elle est passée) |
 | `vitesse 60` | le temps passe 60 fois plus vite (1 = réel) |
@@ -46,6 +46,8 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `vue 60` | distance de vue en km (3 à 200 ; 30 au départ) ; `vue` seule donne la distance actuelle |
 | `courbure` | Terre ronde ou plate au loin (pour comparer) |
 | `hors_ligne` | fait comme s'il n'y avait pas d'Internet (retaper pour revenir) |
+| `sauvegarde` | enregistre tout de suite (le jeu le fait seul toutes les 10 s et en quittant) |
+| `sauvegarde oublier` | efface la sauvegarde : le prochain lancement repart de Canéjan |
 | `effacer` | vide la console |
 
 ## Organisation
@@ -57,7 +59,8 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `scenes/monde.tscn` | la scène : temps, tuiles, sol, mer, soleil, ciel, joueur, interface |
 | `noyau/` | **le monde réel, sans affichage** |
 | `noyau/geo.gd` | latitude / longitude ↔ mètres du monde, base, lieux connus |
-| `noyau/temps.gd` | horloge du jeu : heure réelle, avancée ou accélérée pour tester |
+| `noyau/temps.gd` | horloge du jeu en temps universel (UTC) : heure réelle, avancée ou accélérée pour tester ; heure locale du lieu du personnage |
+| `noyau/fuseaux.gd` | vrais fuseaux horaires du monde, heure d'été comprise, sans Internet (`donnees/fuseaux.bin`) |
 | `noyau/tuiles.gd` | téléchargement et cache des tuiles d'altitude réelles (marche hors ligne) |
 | `noyau/altitude.gd` | altitude en tout point (tuiles réelles, sinon relief de secours) |
 | `noyau/relief.gd` | lecture du relief mondial de secours (`donnees/relief.bin`) |
@@ -69,6 +72,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `monde/mer.gdshader` | mer plate gris-bleu, abaissée par la courbure de la Terre |
 | `monde/grille.gdshader` | sol gris quadrillé (10 m et 100 m), pentes raides plus sombres |
 | `joueur/joueur.gd` | déplacements, regard, mode vol |
+| `persistance/sauvegarde.gd` | sauvegarde de la partie (`sauvegarde.cfg`) : lieu, regard, vol, distance de vue |
 | `interface/` | **ce qui s'affiche par-dessus** |
 | `interface/ecran.gd` | ligne du bas (date, heure, lieu, altitude, version, i/s) et message de chargement |
 | `interface/console.gd` | console ² ; chaque partie du jeu y ajoute ses commandes (`ajouter`) |
@@ -77,6 +81,13 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `scripts/bump-version.mjs` | change le numéro de version |
 
 ## Fonctions
+
+### Sauvegarde et heure réelle du lieu (1.2.0, fin du jalon J0)
+- **Le monde vit sans toi**, comme dans Sailaway : le jeu suit toujours le temps réel, compté en temps universel (UTC). Quand tu reviens, le temps s'est écoulé comme dans la réalité. Un temps de test (`temps`, `vitesse`) s'efface en quittant.
+- **L'heure affichée est celle du lieu où se trouve ton personnage**, pas celle de ton PC : personnage à New York = heure de New York. Vrais fuseaux horaires du monde (terre et mer), heure d'été et d'hiver comprises jusqu'en 2050, **sans Internet** (fichier `donnees/fuseaux.bin`, 480 Ko). En bas à gauche : heure locale, fuseau (« Europe/Paris (UTC+1) ») et heure UTC.
+- **Tu reprends là où tu étais** : lieu, direction du regard, vol et distance de vue sont enregistrés toutes les 10 s et en quittant (fichier `sauvegarde.cfg` dans `%APPDATA%\Godot\app_userdata\GodHorizon`). `base` te ramène toujours à Canéjan.
+- Le fichier a déjà une place réservée pour garder plus tard les changements du monde (constructions, objets posés).
+- La météo réelle viendra au jalon J2.
 
 ### Raccords sans fente (1.1.1)
 - Les fentes où l'on voyait le ciel entre le sol proche et l'horizon (surtout en montagne) sont bouchées : la grille de l'horizon (un point tous les 256, 512 ou 1024 m selon la distance de vue) est calée sur celle du sol proche, et les bords de la zone proche suivent exactement les lignes de l'horizon (« couture »).
@@ -88,18 +99,19 @@ Le code est rangé en couches qui ne se mélangent pas.
 - Au-delà du sol proche (1,8 km), un **horizon lointain** : une seule nappe de points jusqu'à la distance de vue (30 km au départ, commande `vue` de 3 à 200 km). Plus on voit loin, plus ses points sont espacés et ses tuiles grossières (zoom 10 à 30 km, 8 à 100 km) : le coût ne change pas (33 000 triangles, sans ombre).
 - La **courbure de la Terre** abaisse l'horizon et la mer au loin (280 m à 60 km) : du Mont Blanc, les sommets lointains passent sous l'horizon comme en vrai. Commande `courbure` pour comparer.
 - La brume commence à 30 % de la distance de vue et cache le bord.
-- Pas encore enregistré : la distance revient à 30 km à chaque lancement (les réglages viendront avec la sauvegarde).
+- Enregistrée depuis la 1.2.0.
 
 ### Base propre en greybox (1.0.0, jalon J0, étape 1)
 - Départ à Canéjan (Gironde) sur le relief réel (tuiles Terrarium au zoom 13, environ 12 m ; secours ETOPO 18 km + détail inventé hors ligne), en gris quadrillé jusqu'à environ 1,8 km.
 - Mer plate grise au niveau 0 (on passe dessous : la nage reviendra plus tard).
 - Joueur en capsule : marche 1,4 m/s, course 9 m/s, saut ; mode vol par la console.
 - Menu Échap avec pause, console ² avec téléportation, temps de test et mode hors ligne.
-- Heure locale estimée par la longitude (≈) en attendant la météo réelle (J2).
-- Pas encore de sauvegarde : chaque lancement repart de Canéjan (étape suivante).
+- Heure locale estimée par la longitude (≈) : vrais fuseaux depuis la 1.2.0.
+- Sauvegarde : depuis la 1.2.0.
 
 ## Sources des données et des modèles
 - Personnage : Quaternius, Universal Base Characters et Universal Animation Library (CC0), voir `modeles/personnage/PROVENANCE.md`.
+- Fuseaux horaires : carte « timezone-boundary-builder » d'Evan Siroky (ODbL, d'après OpenStreetMap) et base tz de l'IANA (domaine public), voir `donnees/FUSEAUX-LICENCE.txt` ; préparés par `outils/preparer_fuseaux.py`.
 - Rivières et lacs de la carte : Natural Earth (domaine public), préparés par `outils/preparer_hydro.py`.
 - Climats : carte de Köppen-Geiger (Rubel et al. 2016) via le paquet kgcpy (BSD), voir `donnees/CLIMAT-LICENCE.txt` ; recodée par `outils/preparer_climat.py`.
 - `donnees/relief.bin` : relief mondial de secours (ETOPO, NOAA, domaine public), voir `donnees/RELIEF-LICENCE.txt`.
@@ -116,6 +128,7 @@ Les autres données de `donnees/` (climat, étoiles, communes, rivières) ne ser
 
 - **`git pull` refuse car des fichiers sont modifiés** : Godot réécrit parfois des fichiers à l'ouverture (`.tscn`, fichiers `.uid`). Si tu n'as rien modifié toi-même : `git stash` puis `git pull`.
 - **Le chargement reste bloqué sur « Chargement du relief réel »** : les tuiles n'arrivent pas (pas d'Internet ?). Le relief de secours prend le relais après 15 secondes ; sinon, lance le jeu avec la version `_console.exe` de Godot et envoie-moi les messages.
+- **Repartir de zéro (à Canéjan)** : console ², `sauvegarde oublier`, puis quitte et relance le jeu. Ou supprime `sauvegarde.cfg` dans `%APPDATA%\Godot\app_userdata\GodHorizon`.
 - **Le jeu rame** : note les images par seconde affichées en bas à gauche et envoie-les-moi.
 
 ## Feuille de route : refonte en greybox (décidée le 2026-12-05)
@@ -137,7 +150,7 @@ Les autres données de `donnees/` (climat, étoiles, communes, rivières) ne ser
 **Organisation du code en couches** : noyau sans affichage (temps, astres, météo, climat, relief, sol) ; monde greybox (affiche le noyau) ; joueur ; persistance ; interface (menu, console, écran, inventaire) ; jeu (un fichier par système : survie, récolte…).
 
 **Jalons**
-- [ ] J0 Base propre (1.0.0) : squelette en couches, menu Échap, console ² (faits en 1.0.0) ; reste la sauvegarde.
+- [x] J0 Base propre (1.0.0 à 1.2.0) : squelette en couches, menu Échap, console ², sauvegarde, heure réelle du lieu (UTC + vrais fuseaux).
 - [ ] J1 Monde greybox : relief réel (tuiles Terrarium zoom 13, secours ETOPO), mer plate, sol en aplats de couleur, arbres et maisons en boîtes, hors ligne vérifié.
 - [ ] J2 Temps et ciel : soleil et lune réels, météo réelle ou simulée, saisons et biomes, commandes de console.
 - [ ] J3 Survivre une nuit : jauges faim/soif/fatigue, ramasser, remplir la gourde, feu et cuisson, dormir dans un abri (saut jusqu'au matin), objectifs à l'écran.

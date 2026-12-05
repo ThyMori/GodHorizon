@@ -44,7 +44,7 @@ func _process(_delta: float) -> void:
 	var tuiles = monde.get_node("Tuiles")
 	var p := joueur.position
 	var lignes := PackedStringArray()
-	var heure: String = temps.date_locale_texte() + "  " + temps.heure_locale_texte()
+	var heure: String = "%s  %s  %s  ·  %s" % [temps.date_locale_texte(), temps.heure_locale_texte(), temps.fuseau_texte(), temps.heure_utc_texte()]
 	if not temps.est_reel():                             # temps avancé ou accéléré : on le dit
 		heure += "  (temps de test ×%s)" % _nombre(temps.vitesse)
 	lignes.append(heure)

@@ -1,4 +1,4 @@
-[gd_scene load_steps=19 format=3]
+[gd_scene load_steps=20 format=3]
 
 [ext_resource type="Script" path="res://monde/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://noyau/temps.gd" id="2_temps"]
@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://interface/menu.gd" id="8_menu"]
 [ext_resource type="Script" path="res://monde/horizon.gd" id="9_horizon"]
 [ext_resource type="Shader" path="res://monde/mer.gdshader" id="10_mer"]
+[ext_resource type="Script" path="res://persistance/sauvegarde.gd" id="11_sauvegarde"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Ciel_materiau"]
 sky_top_color = Color(0.42, 0.52, 0.64, 1)
@@ -54,6 +55,9 @@ albedo_color = Color(0.8, 0.45, 0.2, 1)
 
 [node name="Monde" type="Node3D"]
 script = ExtResource("1_monde")
+
+[node name="Sauvegarde" type="Node" parent="."]
+script = ExtResource("11_sauvegarde")
 
 [node name="Temps" type="Node" parent="."]
 script = ExtResource("2_temps")

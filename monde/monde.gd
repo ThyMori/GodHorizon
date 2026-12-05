@@ -37,6 +37,7 @@ func _fenetre_change(_ouvert: bool) -> void:
 
 func _process(_delta: float) -> void:
 	_mer.position = Vector3(snappedf(_joueur.position.x, 64.0), 0.0, snappedf(_joueur.position.z, 64.0))  # la mer suit
+	_temps.lieu = GEO.lat_lon(_joueur.position.x, _joueur.position.z)   # l'heure locale est celle du lieu du personnage
 
 
 # Fige le joueur au point x = 0, z = 0 jusqu'à ce que le sol y soit construit, puis le pose dessus.
@@ -125,7 +126,7 @@ func _cmd_tp(mots: PackedStringArray) -> String:
 # « temps », « temps +2 », « temps -1,5 », « temps 18:30 ».
 func _cmd_temps(mots: PackedStringArray) -> String:
 	if mots.is_empty():
-		return "%s %s, vitesse ×%s" % [_temps.date_locale_texte(), _temps.heure_locale_texte(), String.num(_temps.vitesse)]
+		return "%s %s, %s, %s, vitesse ×%s" % [_temps.date_locale_texte(), _temps.heure_locale_texte(), _temps.fuseau_texte(), _temps.heure_utc_texte(), (str(int(_temps.vitesse)) if _temps.vitesse == floorf(_temps.vitesse) else str(_temps.vitesse))]
 	var m := mots[0]
 	if m.contains(":") or m.contains("h"):               # heure à régler : « 18:30 » ou « 18h30 »
 		var morceaux := m.replace("h", ":").split(":")

@@ -1,0 +1,102 @@
+# Sauvegarde de la partie dans user://sauvegarde.cfg : où est le personnage (latitude,
+# longitude, altitude), où il regarde, s'il vole, et la distance de vue.
+# L'heure n'est PAS gardée : le jeu suit toujours le temps réel (UTC), donc au retour le temps
+# s'est écoulé comme dans la réalité ; un temps de test (console) s'efface en quittant.
+# Le fichier a déjà une section [monde] avec un numéro de format, pour y ranger plus tard
+# les changements du monde (constructions, objets posés…).
+# Ce nœud est le PREMIER enfant de Monde : il lit le fichier avant que le sol et le reste démarrent.
+extends Node
+
+const GEO := preload("res://noyau/geo.gd")            # latitude / longitude ↔ mètres
+
+const CHEMIN := "user://sauvegarde.cfg"               # fichier de sauvegarde
+const FORMAT := 1                                     # numéro du format du fichier
+const INTERVALLE := 10.0                              # écriture automatique toutes les 10 s
+
+var _lu := ConfigFile.new()                           # contenu lu au lancement
+var _a_lu := false                                    # vrai si une sauvegarde a été trouvée
+var _attente := 0.0                                   # secondes depuis la dernière écriture
+var _monde: Node3D                                    # le nœud Monde (parent)
+var _joueur: CharacterBody3D                          # le personnage
+
+
+func _enter_tree() -> void:
+	# Avant que les autres nœuds démarrent : le lieu sauvegardé devient l'origine du monde.
+	if _lu.load(CHEMIN) == OK and _lu.has_section_key("joueur", "lat"):
+		_a_lu = true
+		GEO.origine = Vector2(float(_lu.get_value("joueur", "lat")), float(_lu.get_value("joueur", "lon")))
+
+
+func _ready() -> void:
+	_monde = get_parent()
+	_joueur = _monde.get_node("Joueur")
+	_monde.ready.connect(_appliquer, CONNECT_ONE_SHOT)  # le reste se règle quand le monde est prêt
+	_monde.get_node("Interface/Console").ajouter("sauvegarde",
+		"sauvegarde : enregistre maintenant ; sauvegarde oublier : efface (prochain lancement à la base)", _cmd_sauvegarde)
+
+
+# Remet le regard, le vol et la distance de vue sauvegardés (le monde est prêt).
+func _appliquer() -> void:
+	if not _a_lu:
+		return
+	_monde.regler_vue(float(_lu.get_value("reglages", "vue_km", 30.0)))
+	_joueur.rotation.y = float(_lu.get_value("joueur", "lacet", 0.0))          # direction du regard
+	(_joueur.get_node("Tete") as Node3D).rotation.x = float(_lu.get_value("joueur", "tangage", 0.0))
+	_joueur.vol = bool(_lu.get_value("joueur", "vol", false))
+	if _joueur.vol:                                   # en vol : on le remet à son altitude une fois posé
+		var y := float(_lu.get_value("joueur", "altitude", 0.0))
+		while _joueur.gele:
+			await get_tree().process_frame
+		_joueur.position.y = maxf(_joueur.position.y, y)
+
+
+func _process(delta: float) -> void:
+	_attente += delta
+	if _attente >= INTERVALLE:
+		enregistrer()
+
+
+## Écrit la sauvegarde (rien tant que le personnage attend son sol : sa position n'est pas encore vraie).
+func enregistrer() -> void:
+	_attente = 0.0
+	if _joueur == null or _joueur.gele:
+		return
+	var f := ConfigFile.new()
+	var p := _joueur.position
+	var ll := GEO.lat_lon(p.x, p.z)                   # position réelle du personnage
+	f.set_value("partie", "format", FORMAT)
+	f.set_value("partie", "version", ProjectSettings.get_setting("application/config/version"))
+	f.set_value("partie", "enregistree_utc", int(Time.get_unix_time_from_system()))   # pour info
+	f.set_value("joueur", "lat", ll.x)
+	f.set_value("joueur", "lon", ll.y)
+	f.set_value("joueur", "altitude", p.y)
+	f.set_value("joueur", "lacet", _joueur.rotation.y)
+	f.set_value("joueur", "tangage", (_joueur.get_node("Tete") as Node3D).rotation.x)
+	f.set_value("joueur", "vol", _joueur.vol)
+	f.set_value("reglages", "vue_km", _monde.get_node("Horizon").distance / 1000.0)
+	f.set_value("monde", "format", FORMAT)            # place réservée aux changements du monde
+	var tmp := CHEMIN + ".tmp"                        # on écrit à côté puis on remplace : jamais de fichier à moitié écrit
+	if f.save(tmp) == OK:
+		DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(CHEMIN))
+
+
+func _notification(quoi: int) -> void:
+	if quoi == NOTIFICATION_WM_CLOSE_REQUEST:         # fenêtre fermée
+		enregistrer()
+
+
+func _exit_tree() -> void:
+	enregistrer()                                     # « Quitter le jeu » du menu, ou fin du jeu
+
+
+# « sauvegarde » ou « sauvegarde oublier ».
+func _cmd_sauvegarde(mots: PackedStringArray) -> String:
+	if mots.size() == 1 and mots[0] == "oublier":
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(CHEMIN))
+		set_process(false)                            # plus d'écriture automatique…
+		_joueur = null                                # …ni en quittant, jusqu'à la fin de cette partie
+		return "Sauvegarde effacée : le prochain lancement partira de la base (Canéjan)."
+	if _joueur == null:
+		return "Sauvegarde coupée pour cette partie (relance le jeu)."
+	enregistrer()
+	return "Partie enregistrée (" + ProjectSettings.globalize_path(CHEMIN) + ")."

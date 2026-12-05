@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.2.0] - 2026-12-05
+
+- Sauvegarde (lieu, regard, vol, vue) et heure réelle du lieu du personnage : temps en UTC, vrais fuseaux horaires hors ligne
+
 ## [1.1.1] - 2026-12-05
 
 - Raccords sans fente entre le sol proche et l'horizon (grilles calées, bords cousus, masque des morceaux construits, courbure partout).

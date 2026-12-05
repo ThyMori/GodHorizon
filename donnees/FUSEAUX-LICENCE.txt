@@ -1,0 +1,10 @@
+fuseaux.bin — fuseaux horaires du monde (carte au 1/20 de degré, environ 5,5 km) et changements d'heure de 2024 à 2050.
+
+Carte des fuseaux : timezone-boundary-builder, Evan Siroky, https://github.com/evansiroky/timezone-boundary-builder
+fichier timezones-with-oceans-now.geojson (fuseaux de terre et de mer, regroupés quand leurs règles actuelles sont identiques).
+Licence des données : Open Data Commons Open Database License (ODbL) 1.0, https://opendatacommons.org/licenses/odbl/1-0/
+Contient des données d'OpenStreetMap, © les contributeurs d'OpenStreetMap.
+
+Changements d'heure : base de données tz de l'IANA (domaine public), lue par le module zoneinfo de Python.
+
+Transformation : outils/preparer_fuseaux.py (polygones dessinés en cases, plages par rangée, changements calculés à la minute).
