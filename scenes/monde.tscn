@@ -1,4 +1,4 @@
-[gd_scene load_steps=17 format=3]
+[gd_scene load_steps=19 format=3]
 
 [ext_resource type="Script" path="res://monde/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://noyau/temps.gd" id="2_temps"]
@@ -8,11 +8,13 @@
 [ext_resource type="Script" path="res://interface/ecran.gd" id="6_ecran"]
 [ext_resource type="Script" path="res://interface/console.gd" id="7_console"]
 [ext_resource type="Script" path="res://interface/menu.gd" id="8_menu"]
+[ext_resource type="Script" path="res://monde/horizon.gd" id="9_horizon"]
+[ext_resource type="Shader" path="res://monde/mer.gdshader" id="10_mer"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Ciel_materiau"]
 sky_top_color = Color(0.42, 0.52, 0.64, 1)
 sky_horizon_color = Color(0.70, 0.73, 0.76, 1)
-ground_bottom_color = Color(0.35, 0.36, 0.37, 1)
+ground_bottom_color = Color(0.70, 0.73, 0.76, 1)
 ground_horizon_color = Color(0.70, 0.73, 0.76, 1)
 
 [sub_resource type="Sky" id="Ciel"]
@@ -27,15 +29,17 @@ fog_enabled = true
 fog_mode = 1
 fog_light_color = Color(0.70, 0.73, 0.76, 1)
 fog_sky_affect = 0.0
-fog_depth_begin = 900.0
-fog_depth_end = 1800.0
+fog_depth_begin = 9000.0
+fog_depth_end = 30000.0
+
+[sub_resource type="ShaderMaterial" id="Mer_materiau"]
+shader = ExtResource("10_mer")
 
 [sub_resource type="PlaneMesh" id="Mer_maillage"]
-size = Vector2(8000, 8000)
-
-[sub_resource type="StandardMaterial3D" id="Mer_materiau"]
-albedo_color = Color(0.24, 0.34, 0.42, 1)
-roughness = 0.15
+material = SubResource("Mer_materiau")
+size = Vector2(64000, 64000)
+subdivide_width = 127
+subdivide_depth = 127
 
 [sub_resource type="CapsuleShape3D" id="Capsule"]
 radius = 0.3
@@ -62,8 +66,10 @@ script = ExtResource("4_sol")
 
 [node name="Mer" type="MeshInstance3D" parent="."]
 mesh = SubResource("Mer_maillage")
-surface_material_override/0 = SubResource("Mer_materiau")
 cast_shadow = 0
+
+[node name="Horizon" type="MeshInstance3D" parent="."]
+script = ExtResource("9_horizon")
 
 [node name="Soleil" type="DirectionalLight3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 0.5, 0.866025, 0, -0.866025, 0.5, 0, 0, 0)

@@ -52,11 +52,12 @@ static func _redresser(h: float) -> float:
 
 
 ## État des tuiles réelles en un point : 0 = en attente, 1 = prête, 2 = absente (relief de secours).
-func etat(x: float, z: float) -> int:
+## Le zoom est celui des tuiles (13 près du joueur, moins pour l'horizon lointain).
+func etat(x: float, z: float, zoom: int = ZOOM) -> int:
 	if tuiles == null:                              # pas de nœud des tuiles : secours direct
 		return 2
 	var ll := GEO.lat_lon(x, z)                     # position en degrés
-	var e: int = tuiles.etat_point(ZOOM, ll.x, ll.y) # demande la tuile si elle manque
+	var e: int = tuiles.etat_point(zoom, ll.x, ll.y) # demande la tuile si elle manque
 	return e                                        # mêmes numéros dans tuiles.gd : ABSENTE, PRETE, ECHOUEE
 
 
@@ -72,6 +73,18 @@ func hauteur(x: float, z: float) -> float:
 				return h - 2.5 * (1.0 - clampf(h, 0.0, 1.0))
 			return h + 1.5 * _fines.get_noise_2d(x, z) * smoothstep(1.0, 4.0, h)  # bosses de 1,5 m à terre
 	return hauteur_inventee(x, z)                   # sinon : relief de secours
+
+
+## Altitude au loin (horizon) : tuiles d'un zoom plus grossier, sans bosses inventées ; NAN si la tuile
+## n'est pas encore là (l'appelant la demande avec etat() et prend hauteur_inventee en attendant).
+func hauteur_loin(x: float, z: float, zoom: int) -> float:
+	if tuiles == null:
+		return hauteur_inventee(x, z)               # pas de tuiles du tout : secours
+	var ll := GEO.lat_lon(x, z)
+	var h: float = tuiles.altitude(zoom, ll.x, ll.y)
+	if is_nan(h):
+		return NAN                                  # pas encore là
+	return h - 2.5 * (1.0 - clampf(h, 0.0, 1.0)) if h < 1.0 else h   # mer creusée comme près du joueur
 
 
 ## Altitude de secours (mètres) : relief réel à 18 km et détail inventé.

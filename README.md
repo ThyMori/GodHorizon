@@ -43,6 +43,8 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `temps 18:30` | aller jusqu'à cette heure (le lendemain si elle est passée) |
 | `vitesse 60` | le temps passe 60 fois plus vite (1 = réel) |
 | `reel` | retour à l'heure réelle |
+| `vue 60` | distance de vue en km (3 à 200 ; 30 au départ) ; `vue` seule donne la distance actuelle |
+| `courbure` | Terre ronde ou plate au loin (pour comparer) |
 | `hors_ligne` | fait comme s'il n'y avait pas d'Internet (retaper pour revenir) |
 | `effacer` | vide la console |
 
@@ -62,6 +64,9 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `monde/` | **ce qu'on voit** |
 | `monde/monde.gd` | chef d'orchestre : pose le joueur, téléportation, commandes de console |
 | `monde/sol.gd` | sol par morceaux de 256 m autour du joueur, collision près de lui |
+| `monde/horizon.gd` | horizon lointain : une nappe de relief jusqu'à la distance de vue |
+| `monde/horizon.gdshader` | horizon gris, effacé sous le sol proche, abaissé par la courbure de la Terre |
+| `monde/mer.gdshader` | mer plate gris-bleu, abaissée par la courbure de la Terre |
 | `monde/grille.gdshader` | sol gris quadrillé (10 m et 100 m), pentes raides plus sombres |
 | `joueur/joueur.gd` | déplacements, regard, mode vol |
 | `interface/` | **ce qui s'affiche par-dessus** |
@@ -73,8 +78,14 @@ Le code est rangé en couches qui ne se mélangent pas.
 
 ## Fonctions
 
+### Voir loin (1.1.0)
+- Au-delà du sol proche (1,8 km), un **horizon lointain** : une seule nappe de 129 × 129 points jusqu'à la distance de vue (30 km au départ, commande `vue` de 3 à 200 km). Plus on voit loin, plus ses points sont espacés et ses tuiles grossières (zoom 10 à 30 km, 8 à 100 km) : le coût ne change pas (33 000 triangles, sans ombre).
+- La **courbure de la Terre** abaisse l'horizon et la mer au loin (280 m à 60 km) : du Mont Blanc, les sommets lointains passent sous l'horizon comme en vrai. Commande `courbure` pour comparer.
+- La brume commence à 30 % de la distance de vue et cache le bord.
+- Pas encore enregistré : la distance revient à 30 km à chaque lancement (les réglages viendront avec la sauvegarde).
+
 ### Base propre en greybox (1.0.0, jalon J0, étape 1)
-- Départ à Canéjan (Gironde) sur le relief réel (tuiles Terrarium au zoom 13, environ 12 m ; secours ETOPO 18 km + détail inventé hors ligne), en gris quadrillé jusqu'à environ 1,8 km, brume au-delà.
+- Départ à Canéjan (Gironde) sur le relief réel (tuiles Terrarium au zoom 13, environ 12 m ; secours ETOPO 18 km + détail inventé hors ligne), en gris quadrillé jusqu'à environ 1,8 km.
 - Mer plate grise au niveau 0 (on passe dessous : la nage reviendra plus tard).
 - Joueur en capsule : marche 1,4 m/s, course 9 m/s, saut ; mode vol par la console.
 - Menu Échap avec pause, console ² avec téléportation, temps de test et mode hors ligne.

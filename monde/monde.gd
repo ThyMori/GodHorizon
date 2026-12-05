@@ -6,15 +6,23 @@ const GEO := preload("res://noyau/geo.gd")             # latitude / longitude �
 
 @onready var _joueur: CharacterBody3D = $Joueur
 @onready var _sol: Node3D = $Sol
-@onready var _mer: Node3D = $Mer
+@onready var _mer: MeshInstance3D = $Mer
 @onready var _temps: Node = $Temps
 @onready var _tuiles: Node = $Tuiles
 @onready var _console: Control = $Interface/Console
 @onready var _menu: Control = $Interface/Menu
+@onready var _horizon: MeshInstance3D = $Horizon
+@onready var _camera: Camera3D = $Joueur/Tete/Camera3D
+@onready var _ambiance: Environment = ($Ambiance as WorldEnvironment).environment
+
+const VUE_DEPART := 30.0                                 # distance de vue au lancement (km)
 
 
 func _ready() -> void:
 	_sol.cible = _joueur                                 # le sol se construit autour du joueur
+	_horizon.sol = _sol                                  # l'horizon lit l'altitude et la zone du sol proche
+	_horizon.cible = _joueur
+	regler_vue(VUE_DEPART)                               # distance de vue, brume, mer, caméra
 	$Interface/Ecran.monde = self                        # l'écran lit l'état du monde
 	_console.ouverte_change.connect(_fenetre_change)     # console ouverte : le joueur ne bouge plus
 	_menu.ouvert_change.connect(_fenetre_change)
@@ -41,10 +49,21 @@ func _poser_joueur() -> void:
 	_joueur.gele = false
 
 
+## Distance de vue en km : bord de l'horizon, brume, taille de la mer, portée de la caméra.
+func regler_vue(km: float) -> void:
+	var d := km * 1000.0                                 # en mètres
+	_horizon.regler_distance(d)
+	_ambiance.fog_depth_begin = d * 0.3                  # la brume commence à 30 % de la distance…
+	_ambiance.fog_depth_end = d                          # …et cache tout au bord
+	_camera.far = d * 1.05                               # au-delà, rien n'est dessiné
+	(_mer.mesh as PlaneMesh).size = Vector2.ONE * (2.0 * d + 4000.0)   # la mer couvre toute la vue
+
+
 ## Téléporte le joueur à une latitude / longitude : ce lieu devient l'origine du monde.
 func teleporter(lat: float, lon: float) -> void:
 	GEO.origine = Vector2(lat, lon)
 	_sol.vider()                                         # tout le sol sera refait autour du nouveau lieu
+	_horizon.vider()                                     # l'horizon aussi
 	_tuiles.oublier_echecs()                             # on redemande les tuiles qui avaient échoué
 	_poser_joueur()
 
@@ -61,6 +80,13 @@ func _declarer_commandes() -> void:
 	_console.ajouter("vol", "vol libre oui/non (Espace monte, Ctrl descend, Maj ×5)", func(_m: PackedStringArray) -> String:
 		_joueur.vol = not _joueur.vol
 		return "Vol libre " + ("activé." if _joueur.vol else "coupé."))
+	_console.ajouter("vue", "vue <km> : distance de vue (3 à 200 ; 30 au départ) ; vue : distance actuelle", _cmd_vue)
+	_console.ajouter("courbure", "Terre ronde ou plate au loin (oui/non)", func(_m: PackedStringArray) -> String:
+		var m_h: ShaderMaterial = _horizon.material_override
+		var oui: bool = not m_h.get_shader_parameter("courbure")
+		m_h.set_shader_parameter("courbure", oui)
+		(_mer.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("courbure", oui)
+		return "Courbure de la Terre : " + ("oui." if oui else "non (Terre plate)."))
 	_console.ajouter("temps", "temps : heure du jeu ; temps +2 / -1,5 : avancer ou reculer (heures) ; temps 18:30 : régler l'heure", _cmd_temps)
 	_console.ajouter("vitesse", "vitesse <n> : le temps passe n fois plus vite (1 = réel, 60 = 1 min par seconde)", _cmd_vitesse)
 	_console.ajouter("reel", "retour à l'heure réelle, vitesse normale", func(_m: PackedStringArray) -> String:
@@ -111,6 +137,17 @@ func _cmd_temps(mots: PackedStringArray) -> String:
 		return "Utilisation : temps, temps +2, temps -1,5 ou temps 18:30."
 	_temps.avancer(_nombre(m) * 3600.0)
 	return "Il est " + _temps.heure_locale_texte()
+
+
+# « vue 60 ».
+func _cmd_vue(mots: PackedStringArray) -> String:
+	if mots.is_empty():
+		return "Distance de vue : %d km." % roundi(_horizon.distance / 1000.0)
+	if mots.size() != 1 or not mots[0].replace(",", ".").is_valid_float():
+		return "Utilisation : vue <km> (ex. vue 60)."
+	var km := clampf(_nombre(mots[0]), 3.0, 200.0)
+	regler_vue(km)
+	return "Distance de vue : %d km (l'horizon se recalcule en quelques secondes)." % roundi(km)
 
 
 # « vitesse 60 ».

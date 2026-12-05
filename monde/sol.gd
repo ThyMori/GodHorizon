@@ -12,7 +12,8 @@ const POINTS_FIN := 65                                    # points par côté, m
 const POINTS_GROSSIER := 17                               # points par côté, morceaux lointains
 const RAYON_FIN := 1                                      # morceaux fins : jusqu'à 1 morceau du joueur
 const RAYON := 7                                          # morceaux affichés : jusqu'à 7 (≈ 1,8 km)
-const JUPE := 10.0                                        # hauteur de la jupe (m)
+const JUPE := 10.0                                        # hauteur de la jupe des morceaux fins (m)
+const JUPE_LOIN := 80.0                                   # jupe des morceaux grossiers : cache la marche avec l'horizon
 const ATTENTE_MAX := 15.0                                 # secondes d'attente des tuiles avant le secours
 const BUDGET_MS := 6                                      # temps de construction par image (ms)
 
@@ -52,6 +53,14 @@ func pret_en(x: float, z: float) -> bool:
 ## Altitude du sol en un point (mètres).
 func hauteur(x: float, z: float) -> float:
 	return altitude.hauteur(x, z)
+
+
+## Carré couvert par les morceaux autour du joueur (l'horizon lointain ne se dessine pas dedans).
+func zone_proche() -> Rect2:
+	if cible == null:
+		return Rect2()
+	var c := _cle_de(cible.position.x, cible.position.z)  # morceau du joueur
+	return Rect2((c.x - RAYON) * TAILLE, (c.y - RAYON) * TAILLE, (2 * RAYON + 1) * TAILLE, (2 * RAYON + 1) * TAILLE)
 
 
 ## Nombre de morceaux construits et voulus (écran de chargement, mesures).
@@ -153,7 +162,7 @@ func _construire(cle: Vector2i, fin: bool, complet: bool) -> void:
 	for bord in bords:
 		var premier := sommets.size()                     # numéro de la 1re copie
 		for k in bord:
-			sommets.append(sommets[k] - Vector3(0.0, JUPE, 0.0))
+			sommets.append(sommets[k] - Vector3(0.0, JUPE if fin else JUPE_LOIN, 0.0))
 			normales.append(normales[k])
 		for k in n - 1:
 			var haut := bord[k]

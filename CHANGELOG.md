@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.1.0] - 2026-12-05
+
+- Voir loin : horizon lointain jusqu'à 30 km (commande vue, 3 à 200 km), courbure de la Terre, brume adaptée.
+
 ## [1.0.0] - 2026-12-05
 
 - Refonte en greybox, étape 1 : base propre rangée en couches (noyau, monde, joueur, interface), départ à Canéjan sur le relief réel en gris quadrillé, joueur capsule, menu Échap, console ² (téléportation, temps de test, vol, hors ligne). L'ancien jeu est sur la branche archive-0.45.
