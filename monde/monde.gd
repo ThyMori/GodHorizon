@@ -9,6 +9,7 @@ const PROFIL := preload("res://noyau/profil.gd")       # tailles des zones selon
 @onready var _sol: Node3D = $Sol
 @onready var _mer: Node3D = $Mer                       # mer visible (vagues, marée)
 @onready var _etat_mer: Node = $EtatMer                # état réel de la mer
+@onready var _cotes: Node = $Cotes                      # carte terre / mer (trait de côte)
 @onready var _temps: Node = $Temps
 @onready var _tuiles: Node = $Tuiles
 @onready var _meteo: Node = $Meteo
@@ -25,6 +26,9 @@ const VUE_DEPART := 30.0                                 # distance de vue au la
 func _ready() -> void:
 	_sol.cible = _joueur                                 # le sol se construit autour du joueur
 	_joueur.mer = _mer                                   # le joueur nage dans la mer
+	_cotes.case_prete.connect(func(_k: Vector2i) -> void:
+		_sol.refaire_tout()                              # une carte terre / mer arrive : le sol en tient compte
+		$Horizon.refaire())
 	_horizon.sol = _sol                                  # l'horizon lit l'altitude et la zone du sol proche
 	_horizon.cible = _joueur
 	regler_vue(VUE_DEPART)                               # distance de vue, brume, mer, caméra
@@ -45,6 +49,7 @@ func _process(_delta: float) -> void:
 	_temps.lieu = GEO.lat_lon(_joueur.position.x, _joueur.position.z)   # l'heure locale est celle du lieu du personnage
 	_meteo.lieu = _temps.lieu                            # la météo aussi
 	_etat_mer.lieu = _temps.lieu                         # et l'état de la mer
+	_cotes.lieu = _temps.lieu                            # et la carte terre / mer autour de lui
 
 
 # Fige le joueur au point x = 0, z = 0 jusqu'à ce que le sol y soit construit, puis le pose dessus.
@@ -106,11 +111,14 @@ func _declarer_commandes() -> void:
 		return "Heure réelle : " + _temps.heure_locale_texte())
 	_console.ajouter("meteo", "meteo : temps qu'il fait ; meteo pluie / neige / orage / brouillard / clair : météo de test ; meteo reel : retour au vrai ; meteo maj : redemander", _cmd_meteo)
 	_console.ajouter("profil", "profil : tailles des zones calculées ; profil a_pied / cheval / voiture / paquebot : essayer un autre profil de déplacement", _cmd_profil)
+	_console.ajouter("cotes", "cotes : où en est la carte terre / mer (trait de côte d'OpenStreetMap) ; ici terre ou mer", func(_m: PackedStringArray) -> String:
+		return _cotes.detail())
 	_console.ajouter("mer", "mer : état de la mer (houle, marée, eau) ; mer calme / forte / tempete : mer de test ; mer reel : retour au vrai ; mer maj : redemander", _cmd_mer)
 	_console.ajouter("hors_ligne", "fait comme s'il n'y avait pas d'Internet (oui/non)", func(_m: PackedStringArray) -> String:
 		_tuiles.hors_ligne = not _tuiles.hors_ligne
 		_meteo.hors_ligne = _tuiles.hors_ligne           # la météo aussi n'utilise plus que ce qu'elle a gardé
 		_etat_mer.hors_ligne = _tuiles.hors_ligne        # et l'état de la mer
+		_cotes.hors_ligne = _tuiles.hors_ligne           # et le trait de côte
 		if not _tuiles.hors_ligne:
 			_tuiles.oublier_echecs()                     # réseau revenu : on redemande ce qui manquait
 		return "Hors ligne : " + ("oui (seules les tuiles et la météo déjà gardées servent ; essaie « tp » vers un lieu jamais visité)." if _tuiles.hors_ligne else "non.")

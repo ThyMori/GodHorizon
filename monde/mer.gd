@@ -8,10 +8,13 @@ const VAGUES := preload("res://noyau/vagues.gd")       # calcul des vagues (le m
 const SHADER := preload("res://monde/mer.gdshader")
 
 const PROFIL := preload("res://noyau/profil.gd")       # tailles selon le déplacement (à pied : 1 200 m, vagues jusqu'à 560 m)
+const GEO := preload("res://noyau/geo.gd")             # latitude / longitude ↔ mètres
 const POINTS := 300                                    # points par côté de la mer proche
 const LISSAGE := 0.1                                   # part du chemin faite chaque seconde vers l'état voulu (≈ 10 s)
 
 @onready var _etat: Node = $"../EtatMer"               # état réel de la mer
+@onready var _cotes: Node = $"../Cotes"                # où est la terre (trait de côte)
+var _version_cotes := -1                               # fenêtre terre / mer déjà envoyée aux matières
 var _proche := MeshInstance3D.new()
 var _loin := MeshInstance3D.new()
 var _m_proche := ShaderMaterial.new()
@@ -92,6 +95,7 @@ func _process(delta: float) -> void:
 	_proche.global_position = Vector3(snappedf(c.x, _pas), _niveau, snappedf(c.z, _pas))
 	_loin.global_position = Vector3(snappedf(c.x, 64.0), _niveau - 0.25, snappedf(c.z, 64.0))   # un peu plus bas : pas de scintillement sous le bord de la proche
 	var centre := Vector2(_proche.global_position.x, _proche.global_position.z)
+	_regler_cotes()
 	_m_proche.set_shader_parameter("centre_proche", centre)
 	_m_loin.set_shader_parameter("centre_proche", centre)
 	# Systèmes de vagues : suivent l'état réel en douceur (pas de saut d'une heure à l'autre).
@@ -126,8 +130,27 @@ func _process(delta: float) -> void:
 	_m_proche.set_shader_parameter("vagues_b", donnees_b)
 
 
+# Envoie la carte terre / mer aux deux mers : pas de mer sur la terre (polders, terres basses).
+func _regler_cotes() -> void:
+	var ok: bool = _cotes.texture != null
+	for m: ShaderMaterial in [_m_proche, _m_loin]:
+		m.set_shader_parameter("masque_actif", ok)
+		m.set_shader_parameter("origine_lat", GEO.origine.x)
+		if ok:
+			m.set_shader_parameter("masque_coin", _cotes.coin - GEO.origine)   # coin de la fenêtre, depuis l'origine (degrés)
+			m.set_shader_parameter("masque_etendue", _cotes.etendue)
+			if _version_cotes != _cotes.version:
+				m.set_shader_parameter("masque_cotes", _cotes.texture)
+	if ok:
+		_version_cotes = _cotes.version
+
+
 ## Hauteur de la surface de la mer en (x, z) : marée + vague (sans vague au-delà de la mer proche).
+## -INF sur la terre (d'après le trait de côte) : on n'y nage pas.
 func surface(x: float, z: float) -> float:
+	var ll := GEO.lat_lon(x, z)
+	if _cotes.est_mer(ll.x, ll.y) == 0:
+		return -INF
 	var niveau := 0.0 if is_nan(_niveau) else _niveau
 	if absf(x - _proche.global_position.x) > _debut_fondu or absf(z - _proche.global_position.z) > _debut_fondu:
 		return niveau

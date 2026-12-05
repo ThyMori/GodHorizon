@@ -53,6 +53,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `meteo pluie` / `neige` / `orage` / `brouillard` / `clair` | météo de test ; `meteo reel` pour revenir ; `meteo maj` pour la redemander tout de suite |
 | `mer` | état de la mer : houle, 2e houle, mer du vent, marée, température de l'eau, courant, d'où ça vient |
 | `mer calme` / `forte` / `tempete` | mer de test ; `mer reel` pour revenir ; `mer maj` pour la redemander tout de suite |
+| `cotes` | où en est la carte terre / mer (trait de côte d'OpenStreetMap) et si tu es sur terre ou en mer |
 | `profil` | tailles des zones calculées autour de toi ; `profil a_pied` / `cheval` / `voiture` / `paquebot` pour essayer un autre profil de déplacement (non sauvegardé) |
 | `hors_ligne` | fait comme s'il n'y avait pas d'Internet (retaper pour revenir) |
 | `sauvegarde` | enregistre tout de suite (le jeu le fait seul toutes les 10 s et en quittant) |
@@ -80,6 +81,8 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `noyau/etat_mer.gd` | état réel de la mer au lieu du personnage (Open-Meteo Marine) : houles, mer du vent, marée, eau ; gardé hors ligne, sinon simulé d'après le vent |
 | `noyau/serie_horaire.gd` | lecture d'une série heure par heure d'Open-Meteo, valeur à n'importe quel instant |
 | `noyau/vagues.gd` | vagues de Gerstner fabriquées à partir des houles (hauteur, période, direction) ; hauteur de l'eau en un point |
+| `noyau/cotes.gd` | carte terre / mer d'après le vrai trait de côte (OpenStreetMap, service Overpass), par cases de 0,05°, gardée sur le disque |
+| `noyau/trait_de_cote.gd` | du trait de côte à une carte terre / mer d'une case (recollage, découpe, îles, peinture) |
 | `noyau/profil.gd` | profil de déplacement : tailles des zones calculées autour du joueur (sol fin, préchargement, mer à vagues), en un seul endroit |
 | `noyau/relief.gd` | lecture du relief mondial de secours (`donnees/relief.bin`) |
 | `monde/` | **ce qu'on voit** |
@@ -104,6 +107,13 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `scripts/bump-version.mjs` | change le numéro de version |
 
 ## Fonctions
+
+### Terre et mer d'après le vrai trait de côte (1.6.0)
+- La mer ne s'étend plus sur la terre : le jeu lit le **vrai trait de côte** d'OpenStreetMap (service Overpass, gratuit, sans compte) par cases de 0,05° (environ 5,5 × 4 km en France) autour de toi, et en fait une carte terre / mer d'environ 10 m de finesse. Les **polders** et les terres sous le niveau de la mer (Pays-Bas, Camargue, marais) restent **au sec**, à leur vraie altitude. On ne nage plus à terre.
+- Îles entières, presqu'îles, baies : tout vient du tracé réel. Une case sans aucun trait de côte est en pleine mer ou en pleine terre selon le relief réel (en mer, les tuiles fines valent 0 m pile ; un polder, lui, a une vraie altitude négative).
+- **Hors ligne** : chaque case est gardée sur le disque (`cotes/`). Sans données (jamais visité et pas d'Internet), le jeu fait comme avant : la mer est partout à la hauteur de la marée.
+- Le sol attend la carte terre / mer comme il attend les tuiles (15 s au plus), puis se refait quand elle arrive.
+- Limite : au-delà des cases chargées (environ 5 km autour de toi), la mer lointaine reste partout à la hauteur de la marée (on peut voir de l'eau sur un polder très loin à l'horizon).
 
 ### Zones calculées et profils de déplacement (1.5.1)
 Le monde n'est calculé finement qu'autour de toi. À pied (profil par défaut) :
@@ -174,6 +184,7 @@ Le monde n'est calculé finement qu'autour de toi. À pied (profil par défaut) 
 - `donnees/relief.bin` : relief mondial de secours (ETOPO, NOAA, domaine public), voir `donnees/RELIEF-LICENCE.txt`.
 - Tuiles d'altitude : Terrain Tiles sur AWS (SRTM, GMTED, ETOPO1, EU-DEM…), téléchargées pendant le jeu.
 - Météo : Open-Meteo (CC BY 4.0).
+- Trait de côte : © les contributeurs d'OpenStreetMap (ODbL, https://www.openstreetmap.org/copyright), lu par le service Overpass.
 - Mer : Open-Meteo Marine (CC BY 4.0), modèles de vagues MeteoFrance MFWAM, ECMWF WAM, DWD GWAM/EWAM, et Copernicus Marine pour les marées, la température de l'eau et les courants.
 - Étoiles : Yale Bright Star Catalog, 5e édition (Hoffleit et Warren, NASA ADC, domaine public), via le dépôt GitHub brettonw/YaleBrightStarCatalog ; converti par `outils/preparer_etoiles.py`.
 - Communes : `donnees/communes.txt` (nom, centre, population), préparé par `outils/preparer_communes.py` à partir des contours IGN Admin Express (dépôt gregoiredavid/france-geojson) et des populations INSEE (@etalab/decoupage-administratif), Licence ouverte.
@@ -209,7 +220,7 @@ Le climat (`donnees/climat.bin`) ne sert pas encore dans la nouvelle base : il r
 
 **Jalons**
 - [x] J0 Base propre (1.0.0 à 1.2.0) : squelette en couches, menu Échap, console ², sauvegarde, heure réelle du lieu (UTC + vrais fuseaux).
-- [ ] J1 Monde greybox : relief réel (tuiles Terrarium zoom 13, secours ETOPO), mer réelle à vagues, marée et nage (1.5.0) ; reste masque terre/mer, lacs et rivières, sol en aplats de couleur, arbres et maisons en boîtes, hors ligne vérifié.
+- [ ] J1 Monde greybox : relief réel (tuiles Terrarium zoom 13, secours ETOPO), mer réelle à vagues, marée et nage (1.5.0), terre et mer d'après le vrai trait de côte (1.6.0) ; reste lacs et rivières, sol en aplats de couleur, arbres et maisons en boîtes, hors ligne vérifié.
 - [ ] J2 Temps et ciel : soleil, Lune et étoiles réels et carte (1.3.0), météo réelle ou simulée (1.4.0) ; reste saisons et biomes.
 - [ ] J3 Survivre une nuit : jauges faim/soif/fatigue, ramasser, remplir la gourde, feu et cuisson, dormir dans un abri (saut jusqu'au matin), objectifs à l'écran.
 - [ ] J4 Récolte et artisanat.

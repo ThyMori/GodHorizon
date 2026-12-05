@@ -17,6 +17,11 @@ uniform float trou = 580.0;                                         // mer loint
 uniform int nombre = 0;                                             // nombre de vagues
 uniform vec4 vagues[6];                                             // direction x, direction z, amplitude, longueur d'onde
 uniform vec4 vagues_b[6];                                           // raideur, phase (rad), -, -
+uniform sampler2D masque_cotes : filter_linear, repeat_disable;     // carte terre / mer autour du joueur (blanc = mer)
+uniform bool masque_actif = false;                                  // faux : pas encore de carte
+uniform vec2 masque_coin = vec2(0.0);                               // coin sud-ouest de la carte, depuis l'origine (latitude, longitude)
+uniform float masque_etendue = 0.15;                                // côté de la carte (degrés)
+uniform float origine_lat = 45.0;                                   // latitude du point x = 0, z = 0
 
 varying float creux;                                                // hauteur de la vague (pour la couleur)
 varying vec2 monde_xz;                                              // position dans le monde (pour le trou)
@@ -56,6 +61,15 @@ void fragment() {
 	// Mer lointaine : rien sous la mer proche (sinon les deux se mélangent).
 	if (!proche && max(abs(monde_xz.x - centre_proche.x), abs(monde_xz.y - centre_proche.y)) < trou) {
 		discard;
+	}
+	// Pas de mer sur la terre (trait de côte d'OpenStreetMap) : polders et terres basses restent au sec.
+	if (masque_actif) {
+		float lat = -monde_xz.y / 111320.0;                       // depuis l'origine, en degrés (le nord est vers -z)
+		float lon = monde_xz.x / (111320.0 * max(0.002, cos(radians(origine_lat + lat))));
+		vec2 uv = vec2((lon - masque_coin.y) / masque_etendue, (masque_coin.x + masque_etendue - lat) / masque_etendue);
+		if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0 && texture(masque_cotes, uv).r < 0.5) {
+			discard;
+		}
 	}
 	ALBEDO = mix(couleur, couleur_crete, clamp(creux * 0.35 + 0.35, 0.0, 1.0));
 	ROUGHNESS = 0.18;                                             // un peu brillante

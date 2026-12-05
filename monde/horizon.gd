@@ -76,6 +76,11 @@ func vider() -> void:
 	_a_refaire = true
 
 
+## Recalcule la nappe sans l'effacer (une carte terre / mer vient d'arriver).
+func refaire() -> void:
+	_a_refaire = true
+
+
 # Zoom des tuiles adapté à l'écart entre deux points (un point de tuile ≈ la moitié de l'écart).
 func _zoom_pour(pas: float) -> int:
 	var z := 13

@@ -12,6 +12,7 @@ const ZOOM := 13                                    # finesse des tuiles demand�
 
 var relief                                          # le relief réel de secours (relief.gd)
 var tuiles                                          # les tuiles d'altitude réelles (nœud tuiles.gd), ou null
+var cotes                                           # carte terre / mer d'après le trait de côte (nœud cotes.gd), ou null
 var _collines: FastNoiseLite                        # grandes collines (5 km)
 var _moyennes: FastNoiseLite                        # collines moyennes (900 m)
 var _bosses: FastNoiseLite                          # bosses (150 m)
@@ -61,6 +62,8 @@ func etat(x: float, z: float, zoom: int = ZOOM) -> int:
 	var e: int = tuiles.etat_point(zoom, ll.x, ll.y) # demande la tuile si elle manque
 	if zoom == ZOOM and e == 1 and tuiles.etat_point(ZOOM_FOND, ll.x, ll.y) == 0:
 		return 0                                    # on attend aussi la tuile du fond de la mer
+	if zoom == ZOOM and e == 1 and cotes != null and cotes.etat_point(ll.x, ll.y) == 0:
+		return 0                                    # et la carte terre / mer de ce lieu
 	return e                                        # mêmes numéros dans tuiles.gd : ABSENTE, PRETE, ECHOUEE
 
 
@@ -70,6 +73,8 @@ func hauteur(x: float, z: float) -> float:
 		var ll := GEO.lat_lon(x, z)                 # position en degrés
 		var h: float = tuiles.altitude(ZOOM, ll.x, ll.y)
 		if not is_nan(h):                           # tuile disponible
+			if h < 1.0 and cotes != null and cotes.est_mer(ll.x, ll.y) == 0:
+				return h                                # à terre (même sous le niveau de la mer : polder) : relief tel quel
 			if h < 1.0:
 				# Au ras de l'eau, les données mettent souvent la mer à 0 m pile : on la creuse un peu
 				# pour que le sol ne se confonde pas avec la surface de l'eau.

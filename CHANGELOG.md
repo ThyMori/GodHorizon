@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.6.0] - 2026-12-05
+
+- Terre et mer d'après le vrai trait de côte OpenStreetMap : polders au sec, pas de mer ni de nage sur la terre, gardé hors ligne
+
 ## [1.5.1] - 2026-12-05
 
 - Profils de déplacement : tailles des zones calculées (sol fin, préchargement, vagues) réunies dans noyau/profil.gd, commande profil

@@ -1,4 +1,4 @@
-[gd_scene load_steps=24 format=3]
+[gd_scene load_steps=25 format=3]
 
 [ext_resource type="Script" path="res://monde/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://noyau/temps.gd" id="2_temps"]
@@ -17,6 +17,7 @@
 [ext_resource type="Script" path="res://noyau/meteo.gd" id="15_meteo"]
 [ext_resource type="Script" path="res://monde/precipitations.gd" id="16_precipitations"]
 [ext_resource type="Script" path="res://noyau/etat_mer.gd" id="17_etat_mer"]
+[ext_resource type="Script" path="res://noyau/cotes.gd" id="18_cotes"]
 
 [sub_resource type="ShaderMaterial" id="Ciel_materiau"]
 shader = ExtResource("14_ciel")
@@ -66,6 +67,9 @@ script = ExtResource("17_etat_mer")
 
 [node name="Tuiles" type="Node" parent="."]
 script = ExtResource("3_tuiles")
+
+[node name="Cotes" type="Node" parent="."]
+script = ExtResource("18_cotes")
 
 [node name="Sol" type="Node3D" parent="."]
 script = ExtResource("4_sol")

@@ -44,6 +44,7 @@ func _ready() -> void:
 	if not relief.charger("res://donnees/relief.bin"):   # absent : altitude.gd fera une plaine
 		push_warning("Relief de secours introuvable (donnees/relief.bin)")
 	altitude = ALTITUDE.new(relief, 7, get_parent().get_node_or_null("Tuiles"))
+	altitude.cotes = get_parent().get_node_or_null("Cotes")   # carte terre / mer (polders au sec)
 	_materiau = ShaderMaterial.new()                      # une seule matière pour tous les morceaux
 	_materiau.shader = preload("res://monde/grille.gdshader")
 	_masque = Image.create(MASQUE, MASQUE, false, Image.FORMAT_R8)   # tout à 0 : rien de construit
@@ -110,6 +111,13 @@ func vider() -> void:
 	_morceaux.clear()
 	_attente.clear()
 	_masque_a_jour = false
+
+
+## Refait peu à peu tous les morceaux (une carte terre / mer vient d'arriver).
+func refaire_tout() -> void:
+	for cle: Vector2i in _morceaux:
+		_morceaux[cle]["complet"] = false             # refait dès que ses tuiles et sa carte sont là
+	_revoir = 0.0
 
 
 ## Vrai quand le morceau sous ce point est construit (on peut y poser le joueur).
