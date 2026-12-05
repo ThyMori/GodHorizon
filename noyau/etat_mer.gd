@@ -24,7 +24,8 @@ var niveau := 0.0
 var montante := true
 var temperature_eau := NAN                             # °C (NAN si inconnue)
 var courant := Vector2.ZERO                            # courant de surface vers où il va (m/s, x = est, y = sud)
-## « réelle », « gardée », « simulée » ou « test ».
+## « réelle », « gardée », « simulée », « test », ou « aucune ici » (Open-Meteo Marine a bien répondu :
+## pas de mer à cet endroit ; c'est une vraie réponse, pas une simulation).
 var source := "simulée"
 var erreur := ""                                       # dernier échec de la demande, "" si tout va bien
 ## Vrai si Open-Meteo Marine a bien répondu pour ce lieu, mais sans vagues (loin dans les terres,
@@ -159,10 +160,10 @@ func _mettre_a_jour() -> void:
 		var fraiche := Time.get_unix_time_from_system() - _recue_a < 2.0 * INTERVALLE
 		source = "réelle" if fraiche and not hors_ligne else "gardée"
 		return
-	_simuler()
-	source = "simulée"
-	# Réponse reçue pour ce lieu, à jour, mais sans aucune vague : rien de plus à attendre.
+	_simuler()                                          # valeurs de secours (il faut bien une mer à afficher)
+	# Réponse reçue pour ce lieu, à jour, mais sans aucune vague : c'est la vraie réponse (pas de mer ici).
 	sans_donnees = _serie != null and lieu.distance_to(_serie.lieu) < RAYON and _serie.couvre(t)
+	source = "aucune ici" if sans_donnees else "simulée"
 
 
 # Mer simulée d'après le vent de la météo (mer du vent) et une houle d'ouest modérée ; pas de marée.

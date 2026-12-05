@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.8.2] - 2026-12-05
+
+- Mer « aucune ici » (vraie réponse d'Open-Meteo Marine) : ni bleu ni orange
+
 ## [1.8.1] - 2026-12-05
 
 - Voyant : bleu = mer simulée, blanc = météo simulée (rond en trois couleurs si les deux)

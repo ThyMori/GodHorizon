@@ -34,12 +34,13 @@ static func evaluer(hors_ligne: bool, tuiles_attendues: int, cotes_a_charger: in
 		return CHARGEMENT                              # relief ou trait de côte en route
 	if not (meteo_source in ["réelle", "test"]):
 		return CHARGEMENT                              # météo pas encore reçue (ou redemandée)
-	if not (mer_source in ["réelle", "test"]) and not mer_sans_donnees:
-		return CHARGEMENT                              # mer pas encore reçue (pas d'attente si Open-Meteo n'a pas de mer ici)
+	if not (mer_source in ["réelle", "test", "aucune ici"]) and not mer_sans_donnees:
+		return CHARGEMENT                              # mer pas encore reçue (« aucune ici » = vraie réponse : pas de mer)
 	return EN_LIGNE
 
 
-## Vrai si une source (météo ou mer) est simulée (logique pure).
+## Vrai si une source (météo ou mer) est simulée, c'est-à-dire inventée faute de vraie réponse (logique pure).
+## « aucune ici » (Open-Meteo Marine répond qu'il n'y a pas de mer) est une vraie réponse : pas simulée.
 static func est_simule(source: String) -> bool:
 	return source == "simulée"
 
@@ -56,10 +57,10 @@ static func detail(m: Node) -> String:
 	lignes.append("Trait de côte : %s%s" % ["tout est là" if c == 0 else "%d case(s) pas encore chargée(s)" % c, "" if str(cotes.erreur) == "" else " ; dernier échec : " + str(cotes.erreur)])
 	lignes.append("Météo : %s%s" % [meteo.source, "" if str(meteo.erreur) == "" else " ; dernier échec : " + str(meteo.erreur)])
 	var pas_de_mer: String = " (demande en cours)" if bool(mer.get("_en_cours")) else ""
-	pas_de_mer += " (Open-Meteo n'a pas de vagues à cet endroit : normal loin de la mer)" if bool(mer.sans_donnees) else ""
-	lignes.append("Mer : %s%s%s" % [mer.source, pas_de_mer, "" if str(mer.erreur) == "" else " ; dernier échec : " + str(mer.erreur)])
+	var texte_mer: String = "aucune ici (réponse réelle d'Open-Meteo Marine : pas de mer à cet endroit)" if bool(mer.sans_donnees) else str(mer.source)
+	lignes.append("Mer : %s%s%s" % [texte_mer, pas_de_mer, "" if str(mer.erreur) == "" else " ; dernier échec : " + str(mer.erreur)])
 	lignes.append("Voyant, moitié haut-gauche : vert = en ligne et tout est chargé, orange = chargement en cours, rouge = hors ligne.")
-	lignes.append("Voyant, moitié bas-droite : bleue = mer simulée, blanche = météo simulée (les deux : un quart de chaque), sinon de la même couleur.")
+	lignes.append("Voyant, moitié bas-droite : bleue = mer simulée, blanche = météo simulée (inventées faute de vraie réponse ; les deux : un quart de chaque), sinon de la même couleur.")
 	return "\n".join(lignes)
 
 
