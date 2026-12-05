@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.13.0] - 2026-12-05
+
+- Lacs réels d'OpenStreetMap : contours, îles, eau plate au niveau du lac, nage, gardés hors ligne
+
 ## [1.12.1] - 2026-12-05
 
 - Trait de côte : case déduite du relief après 3 échecs d'Overpass (502…), plus de flaques de mer dans les terres, 3e serveur Overpass

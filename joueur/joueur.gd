@@ -37,6 +37,8 @@ var gele := true
 var vol := false
 ## La mer (monde/mer.gd), réglée par le monde : hauteur de l'eau en chaque point.
 var mer: Node3D = null
+## Les lacs (noyau/lacs.gd), réglés par le monde : niveau de l'eau douce en chaque point.
+var lacs: Node = null
 ## Vrai quand on nage (l'eau dépasse la poitrine).
 var nage := false
 ## Vrai = accroupi, en discrétion (Ctrl).
@@ -119,6 +121,10 @@ func _physics_process(delta: float) -> void:
 		return
 	# Nage : l'eau dépasse la poitrine.
 	var eau: float = mer.surface(position.x, position.z) if mer != null else -INF
+	if lacs != null:
+		var n: float = lacs.niveau_en(position.x, position.z)
+		if not is_nan(n):
+			eau = maxf(eau, n)                              # dans un lac : on y nage aussi
 	nage = position.y < eau - PROFONDEUR_NAGE + (0.5 if nage else 0.0)   # marge : on ne sort pas de l'eau à chaque vague
 	if nage:
 		_accroupir(false)                                   # on ne nage pas accroupi

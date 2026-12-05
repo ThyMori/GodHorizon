@@ -138,7 +138,7 @@ func _avancer() -> void:
 				# Près du sol proche : exactement la même altitude que lui (bords cousus par sol.gd).
 				if sol.altitude.etat(x, z) == 0:         # tuile fine demandée, pas encore là
 					attendues += 1
-				v = sol.altitude.hauteur(x, z)
+				v = sol.altitude.hauteur_sans_lac(x, z)   # sans creuser les lacs (pas d'eau dessinée au loin)
 			else:
 				v = sol.altitude.hauteur_loin(x, z, zoom)
 				if is_nan(v):                            # tuile pas encore là

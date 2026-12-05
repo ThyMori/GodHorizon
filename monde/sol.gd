@@ -30,6 +30,7 @@ var pas_horizon := 256.0
 var _morceaux := {}                                       # Vector2i → {noeud, fin, complet}
 var _attente := {}                                        # Vector2i → instant (s) de la 1re demande de tuiles
 var _materiau: ShaderMaterial                             # matière grise quadrillée, commune
+var _materiau_eau: ShaderMaterial                         # matière des lacs, commune
 var _revoir := 0.0                                        # minuterie : on regarde si des tuiles sont arrivées
 var _masque: Image                                        # un point par morceau de la zone : 255 = construit
 var _texture_masque: ImageTexture                         # le même, pour la carte graphique (horizon.gdshader)
@@ -45,6 +46,9 @@ func _ready() -> void:
 		push_warning("Relief de secours introuvable (donnees/relief.bin)")
 	altitude = ALTITUDE.new(relief, 7, get_parent().get_node_or_null("Tuiles"))
 	altitude.cotes = get_parent().get_node_or_null("Cotes")   # carte terre / mer (polders au sec)
+	altitude.lacs = get_parent().get_node_or_null("Lacs")     # lacs réels (fond creusé, eau plate)
+	_materiau_eau = ShaderMaterial.new()
+	_materiau_eau.shader = preload("res://monde/eau_douce.gdshader")
 	_materiau = ShaderMaterial.new()                      # une seule matière pour tous les morceaux
 	_materiau.shader = preload("res://monde/grille.gdshader")
 	_masque = Image.create(MASQUE, MASQUE, false, Image.FORMAT_R8)   # tout à 0 : rien de construit
@@ -227,16 +231,17 @@ func _hauteur_cousue(x: float, z: float, couture: int) -> float:
 		var zh := float(_haut.y) * TAILLE
 		if ((couture & 1) and is_equal_approx(x, xb)) or ((couture & 2) and is_equal_approx(x, xh)):
 			var z0 := floorf(z / p) * p                   # points de l'horizon au-dessus et au-dessous
-			return lerpf(altitude.hauteur(x, z0), altitude.hauteur(x, z0 + p), (z - z0) / p)
+			return lerpf(altitude.hauteur_sans_lac(x, z0), altitude.hauteur_sans_lac(x, z0 + p), (z - z0) / p)   # comme l'horizon
 		if ((couture & 4) and is_equal_approx(z, zb)) or ((couture & 8) and is_equal_approx(z, zh)):
 			var x0 := floorf(x / p) * p                   # points de l'horizon à gauche et à droite
-			return lerpf(altitude.hauteur(x0, z), altitude.hauteur(x0 + p, z), (x - x0) / p)
+			return lerpf(altitude.hauteur_sans_lac(x0, z), altitude.hauteur_sans_lac(x0 + p, z), (x - x0) / p)
 	return altitude.hauteur(x, z)
 
 
 ## Courbure de la Terre dans le dessin du sol (commande « courbure »).
 func regler_courbure(oui: bool) -> void:
 	_materiau.set_shader_parameter("courbure", oui)
+	_materiau_eau.set_shader_parameter("courbure", oui)
 
 
 # Construit (ou refait) un morceau : maillage, matière, collision s'il est fin.
@@ -298,6 +303,9 @@ func _construire(cle: Vector2i, fin: bool, complet: bool) -> void:
 	noeud.material_override = _materiau
 	noeud.position = Vector3(x0, 0.0, z0)
 	noeud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if fin else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var eau := _surface_lacs(x0, z0, n, pas)              # lacs du morceau (eau plate à leur niveau)
+	if eau != null:
+		noeud.add_child(eau)
 	if fin:                                               # collision : seulement près du joueur
 		var corps := StaticBody3D.new()
 		var forme := CollisionShape3D.new()
@@ -309,3 +317,49 @@ func _construire(cle: Vector2i, fin: bool, complet: bool) -> void:
 	add_child(noeud)
 	_morceaux[cle] = {"noeud": noeud, "fin": fin, "complet": complet, "couture": couture}
 	_attente.erase(cle)
+
+
+# Surface des lacs d'un morceau : une case d'eau plate (au niveau du lac) partout où un de ses coins est
+# dans un lac. Le fond y est creusé (altitude.gd), le sol autour la borde. null s'il n'y a pas de lac.
+func _surface_lacs(x0: float, z0: float, n: int, pas: float) -> MeshInstance3D:
+	if altitude.lacs == null:
+		return null
+	var niveaux := PackedFloat32Array()                   # niveau du lac à chaque point (NAN : pas de lac)
+	niveaux.resize(n * n)
+	var un_lac := false
+	for j in n:
+		for i in n:
+			var v: float = altitude.lacs.niveau_en(x0 + i * pas, z0 + j * pas)
+			niveaux[j * n + i] = v
+			un_lac = un_lac or not is_nan(v)
+	if not un_lac:
+		return null
+	var sommets := PackedVector3Array()
+	var indices := PackedInt32Array()
+	for j in n - 1:
+		for i in n - 1:
+			var y := -INF                                 # niveau le plus haut des coins dans un lac
+			for c: int in [j * n + i, j * n + i + 1, (j + 1) * n + i, (j + 1) * n + i + 1]:
+				if not is_nan(niveaux[c]):
+					y = maxf(y, niveaux[c])
+			if y == -INF:
+				continue                                  # case à sec
+			var a := sommets.size()
+			sommets.append_array([Vector3(i * pas, y, j * pas), Vector3((i + 1) * pas, y, j * pas), Vector3(i * pas, y, (j + 1) * pas), Vector3((i + 1) * pas, y, (j + 1) * pas)])
+			indices.append_array([a, a + 1, a + 2, a + 1, a + 3, a + 2])   # deux triangles, vus du ciel
+	var normales := PackedVector3Array()
+	normales.resize(sommets.size())
+	normales.fill(Vector3.UP)                             # eau plate
+	var tableaux := []
+	tableaux.resize(Mesh.ARRAY_MAX)
+	tableaux[Mesh.ARRAY_VERTEX] = sommets
+	tableaux[Mesh.ARRAY_NORMAL] = normales
+	tableaux[Mesh.ARRAY_INDEX] = indices
+	var maillage := ArrayMesh.new()
+	maillage.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tableaux)
+	var eau := MeshInstance3D.new()
+	eau.name = "Lacs"
+	eau.mesh = maillage
+	eau.material_override = _materiau_eau
+	eau.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return eau

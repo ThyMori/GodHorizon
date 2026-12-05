@@ -10,6 +10,7 @@ const PROFIL := preload("res://noyau/profil.gd")       # tailles des zones selon
 @onready var _mer: Node3D = $Mer                       # mer visible (vagues, marée)
 @onready var _etat_mer: Node = $EtatMer                # état réel de la mer
 @onready var _cotes: Node = $Cotes                      # carte terre / mer (trait de côte)
+@onready var _lacs: Node = $Lacs                        # lacs réels (OpenStreetMap)
 @onready var _cache: Node = $Cache                      # zones gardées sur le disque (taille, purge)
 @onready var _temps: Node = $Temps
 @onready var _tuiles: Node = $Tuiles
@@ -33,6 +34,9 @@ var _dernier_bon := Vector3.INF                          # dernière position o�
 func _ready() -> void:
 	_sol.cible = _joueur                                 # le sol se construit autour du joueur
 	_joueur.mer = _mer                                   # le joueur nage dans la mer
+	_lacs.case_prete.connect(func(_k: Vector2i) -> void:
+		_sol.refaire_tout())                             # des lacs arrivent : les morceaux sont refaits avec leur eau
+	_joueur.lacs = _lacs                                 # le joueur nage aussi dans les lacs
 	_cotes.case_prete.connect(func(_k: Vector2i) -> void:
 		_sol.refaire_tout()                              # une carte terre / mer arrive : le sol en tient compte
 		$Horizon.refaire())
@@ -57,6 +61,7 @@ func _process(_delta: float) -> void:
 	_meteo.lieu = _temps.lieu                            # la météo aussi
 	_etat_mer.lieu = _temps.lieu                         # et l'état de la mer
 	_cotes.lieu = _temps.lieu                            # et la carte terre / mer autour de lui
+	_lacs.lieu = _temps.lieu                             # et les lacs
 	_cache.lieu = _temps.lieu                            # et la zone visitée (gardée sur le disque)
 	_mur_invisible()
 	if avertissement != "" and Time.get_ticks_msec() / 1000.0 > _avertissement_fin:
@@ -161,6 +166,9 @@ func _declarer_commandes() -> void:
 	_console.ajouter("reseau", "état de la connexion : relief, trait de côte, météo, mer (le voyant en bas à gauche le résume)", func(_m: PackedStringArray) -> String:
 		return preload("res://interface/voyant.gd").detail(self))
 	_console.ajouter("cache", "cache : zones gardées sur le disque (taille, nombre) ; cache purger : faire de la place ; cache max <Go> : taille maximale (2 au départ) ; cache age <jours> : oublier les zones pas visitées depuis (0 = jamais)", _cmd_cache)
+	_console.ajouter("lacs", "lacs : où en sont les lacs (OpenStreetMap) ; niveau du lac ici", func(_m: PackedStringArray) -> String:
+		var n: float = _lacs.niveau(_temps.lieu.x, _temps.lieu.y)
+		return _lacs.detail() + ("\nIci : pas de lac." if is_nan(n) else "\nIci : lac, eau à %.1f m." % n))
 	_console.ajouter("cote", "comme « cotes »", func(_m: PackedStringArray) -> String:
 		return _cotes.detail())
 	_console.ajouter("mer", "mer : état de la mer (houle, marée, eau) ; mer calme / forte / tempete : mer de test ; mer reel : retour au vrai ; mer maj : redemander", _cmd_mer)
@@ -169,6 +177,7 @@ func _declarer_commandes() -> void:
 		_meteo.hors_ligne = _tuiles.hors_ligne           # la météo aussi n'utilise plus que ce qu'elle a gardé
 		_etat_mer.hors_ligne = _tuiles.hors_ligne        # et l'état de la mer
 		_cotes.hors_ligne = _tuiles.hors_ligne           # et le trait de côte
+		_lacs.hors_ligne = _tuiles.hors_ligne            # et les lacs
 		if not _tuiles.hors_ligne:
 			_tuiles.oublier_echecs()                     # réseau revenu : on redemande ce qui manquait
 		return "Hors ligne : " + ("oui (seules les tuiles et la météo déjà gardées servent ; essaie « tp » vers un lieu jamais visité)." if _tuiles.hors_ligne else "non.")

@@ -1,4 +1,4 @@
-# Cache sur le disque : relief (user://tuiles) et carte terre / mer (user://cotes) des zones visitées,
+# Cache sur le disque : relief (user://tuiles), carte terre / mer (user://cotes) et lacs (user://lacs) des zones visitées,
 # gardés pour revenir hors ligne sans rien retélécharger. Pour qu'il ne grossisse pas sans fin :
 # taille maximale réglable (2 Go par défaut) et, si on le veut, oubli des zones pas visitées depuis
 # N jours. On efface d'abord les zones visitées il y a le plus longtemps ; jamais celle où l'on est.
@@ -7,7 +7,7 @@ extends Node
 
 const GEO := preload("res://noyau/geo.gd")              # lieu de départ (avant que le monde donne le lieu)
 const REGLAGES := "user://cache.cfg"                   # réglages et dates de visite des zones
-const DOSSIERS := ["user://tuiles/", "user://cotes/"]  # ce qui est gardé (et peut être purgé)
+const DOSSIERS := ["user://tuiles/", "user://cotes/", "user://lacs/"]  # ce qui est gardé (et peut être purgé)
 const ZONE := 1.0                                      # côté d'une zone (degrés)
 const MAX_GO := 2.0                                    # taille maximale par défaut (Go)
 const VERIFIER := 10.0                                 # la zone du personnage est notée toutes les 10 s
@@ -62,7 +62,7 @@ static func zone_fichier(dossier: String, nom: String) -> String:
 		var lon := (m[1].to_int() + 0.5) / n * 360.0 - 180.0
 		var lat := rad_to_deg(atan(sinh(PI * (1.0 - 2.0 * (m[2].to_int() + 0.5) / n))))
 		return zone(lat, lon)
-	if dossier.ends_with("cotes/") and m.size() == 3:    # « v1_i_j » : case de 0,05°
+	if (dossier.ends_with("cotes/") or dossier.ends_with("lacs/")) and m.size() == 3:    # « v1_i_j » : case de 0,05°
 		return zone((m[1].to_int() + 0.5) * 0.05, (m[2].to_int() + 0.5) * 0.05)
 	return ""
 
@@ -126,6 +126,8 @@ static func _lister() -> Array:
 		if d == null:
 			continue
 		for nom: String in d.get_files():
+			if nom.ends_with(".cfg"):
+				continue                               # niveaux des lacs : petit, jamais purgé
 			var chemin := dossier + nom
 			var f := FileAccess.open(chemin, FileAccess.READ)
 			var taille := 0 if f == null else int(f.get_length())

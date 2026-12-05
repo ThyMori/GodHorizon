@@ -59,6 +59,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `mer` | état de la mer : houle, 2e houle, mer du vent, marée, température de l'eau, courant, d'où ça vient |
 | `mer calme` / `forte` / `tempete` | mer de test ; `mer reel` pour revenir ; `mer maj` pour la redemander tout de suite |
 | `reseau` | état de la connexion, source par source (relief, trait de côte, météo, mer) avec le dernier échec |
+| `lacs` | où en sont les lacs autour de toi (cases, nombre de lacs, dernier échec) et niveau de l'eau du lac où tu es |
 | `cotes` (ou `cote`) | où en est la carte terre / mer autour de toi (cases prêtes, en chargement, téléchargement en cours) et si tu es sur terre ou en mer |
 | `profil` | tailles des zones calculées autour de toi ; `profil a_pied` / `cheval` / `voiture` / `paquebot` pour essayer un autre profil de déplacement (non sauvegardé) |
 | `hors_ligne` | fait comme s'il n'y avait pas d'Internet (retaper pour revenir) |
@@ -119,6 +120,12 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `scripts/bump-version.mjs` | change le numéro de version |
 
 ## Fonctions
+
+### Lacs réels (1.13.0, jalon J1)
+- **Lacs, étangs et réservoirs** d'OpenStreetMap (Overpass), avec leurs vrais contours et leurs îles, par cases de 0,05° autour de toi, comme le trait de côte : une seule demande pour toutes les cases manquantes, 3 serveurs essayés tour à tour, demandes plus petites après un refus, nouvel essai 10 s à 2 min plus tard.
+- **Eau plate** au niveau du lac : la médiane du relief réel sur sa surface (les données de relief sont plates sur les lacs), retenue une fois pour toutes par lac (`lacs/niveaux.cfg`) pour qu'un grand lac ait le même niveau partout. Le fond est creusé de 1,5 m sous l'eau ; on y **nage** comme en mer.
+- **Gardés sur le disque** (`lacs/`, purgés avec le reste du cache) : une zone visitée garde ses lacs hors ligne.
+- Les rivières et canaux (eau qui coule) viendront à l'étape suivante. Au-delà de 1,8 km (horizon lointain), les lacs ne sont pas encore dessinés.
 
 ### Côte déduite du relief quand Overpass ne répond pas (1.12.1)
 - Une case de trait de côte qui échoue **3 fois de suite** (502, 504, serveur occupé, pas de réseau) n'est plus laissée « inconnue » (la mer partout, chargement bloqué) : sa carte terre / mer est **déduite du relief** (mer là où les tuiles valent 0 pile, mailles de 43 m), en ne gardant que la mer reliée au bord de la case ou assez grande. Les creux des terres à 0 ne deviennent donc plus des flaques de mer.
@@ -273,4 +280,4 @@ Le climat (`donnees/climat.bin`) ne sert pas encore dans la nouvelle base : il r
 - [ ] J6 Agriculture.
 - [ ] Ensuite : faune, PNJ, couche JdR.
 
-**Plus tard** : profils de déplacement réglés pour chaque véhicule (cheval, voiture, paquebot), avec relief préparé dans un fil à part si la voiture va trop vite pour le budget par image ; relief IGN RGE ALTI 1 m autour du joueur (France), voilier et navigation, annexe, froid et vêtements mouillés, blessures et soins, pêche et chasse, multijoueur en petit cercle, passes de beauté (mer à vagues, maisons détaillées, herbe, textures photo, personnage animé : voir la branche d'archive).
+**Plus tard** : toutes les villes du monde de plus de 1 000 habitants sur la carte (GeoNames, script à lancer chez Thierry : bloqué depuis le conteneur) ; lacs dessinés sur l'horizon lointain ; profils de déplacement réglés pour chaque véhicule (cheval, voiture, paquebot), avec relief préparé dans un fil à part si la voiture va trop vite pour le budget par image ; relief IGN RGE ALTI 1 m autour du joueur (France), voilier et navigation, annexe, froid et vêtements mouillés, blessures et soins, pêche et chasse, multijoueur en petit cercle, passes de beauté (mer à vagues, maisons détaillées, herbe, textures photo, personnage animé : voir la branche d'archive).

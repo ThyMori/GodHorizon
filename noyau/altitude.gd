@@ -6,6 +6,7 @@
 extends RefCounted
 
 const GEO := preload("res://noyau/geo.gd")         # passage mètres ↔ latitude / longitude
+const LACS := preload("res://noyau/lacs.gd")       # profondeur des lacs
 const PORTEE_RIVAGE := 60.0                         # sous 60 m d'altitude ou de fond, la pente est redressée
 const ZOOM_FOND := 10                               # tuiles qui ont le fond de la mer (bathymétrie)
 const ZOOM := 13                                    # finesse des tuiles demandées (zoom 13 ≈ 12 m à nos latitudes)
@@ -13,6 +14,7 @@ const ZOOM := 13                                    # finesse des tuiles demand�
 var relief                                          # le relief réel de secours (relief.gd)
 var tuiles                                          # les tuiles d'altitude réelles (nœud tuiles.gd), ou null
 var cotes                                           # carte terre / mer d'après le trait de côte (nœud cotes.gd), ou null
+var lacs                                            # lacs réels (nœud lacs.gd), ou null
 var _collines: FastNoiseLite                        # grandes collines (5 km)
 var _moyennes: FastNoiseLite                        # collines moyennes (900 m)
 var _bosses: FastNoiseLite                          # bosses (150 m)
@@ -64,11 +66,23 @@ func etat(x: float, z: float, zoom: int = ZOOM) -> int:
 		return 0                                    # on attend aussi la tuile du fond de la mer
 	if zoom == ZOOM and e == 1 and cotes != null and cotes.etat_point(ll.x, ll.y) == 0:
 		return 0                                    # et la carte terre / mer de ce lieu
+	if zoom == ZOOM and e == 1 and lacs != null and lacs.etat_point(ll.x, ll.y) == 0:
+		return 0                                    # et la carte des lacs
 	return e                                        # mêmes numéros dans tuiles.gd : ABSENTE, PRETE, ECHOUEE
 
 
-## Altitude du sol (mètres) en un point du monde.
+## Altitude du sol (mètres) en un point du monde. Dans un lac : le fond, creusé sous le niveau de l'eau.
 func hauteur(x: float, z: float) -> float:
+	var h := hauteur_sans_lac(x, z)
+	if lacs != null:
+		var n: float = lacs.niveau_en(x, z)
+		if not is_nan(n):
+			return minf(h, n - LACS.PROFONDEUR)     # fond du lac (le relief des données y est plat, au niveau de l'eau)
+	return h
+
+
+## Altitude du sol sans les lacs (horizon lointain : il ne dessine pas l'eau des lacs).
+func hauteur_sans_lac(x: float, z: float) -> float:
 	if tuiles != null:
 		var ll := GEO.lat_lon(x, z)                 # position en degrés
 		var h: float = tuiles.altitude(ZOOM, ll.x, ll.y)
