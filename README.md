@@ -20,13 +20,18 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 
 | Touche | Action |
 |---|---|
-| Z Q S D | marcher (par position : W A S D sur un clavier anglais) |
-| Maj | courir |
-| Espace | sauter ; dans l'eau : remonter plus vite |
-| Ctrl | dans l'eau : plonger (en vol : descendre) |
+| Z Q S D | se déplacer (par position : W A S D sur un clavier anglais) |
+| (rien) | **courir** (3,5 m/s), allure par défaut comme Skyrim |
+| Maj (maintenir) | **marcher** (1,4 m/s) ; si la marche est verrouillée : courir |
+| Verr. Maj | **verrouiller** la marche ou la course (gardé d'une partie à l'autre) |
+| Alt (maintenir) | **sprinter** (9 m/s, vers l'avant) ; dans l'eau : crawl ; en vol : ×5 |
+| Ctrl | **discrétion** : accroupi, moitié moins vite (rappuyer pour se relever) ; dans l'eau : plonger ; en vol : descendre |
+| C | **avance automatique** (Z ou S l'arrête) |
+| Espace | sauter ; dans l'eau : remonter plus vite ; en vol : monter |
+| E, R, F, I, A, T, J | réservées (activer, dégainer, vue, inventaire, favoris, attendre, journal : plus tard) |
 | Souris ou flèches | regarder |
 | Clic | reprendre la souris |
-| Échap | menu (pause) : Reprendre, Quitter |
+| Échap | menu (pause) : Reprendre, **Touches** (changer chaque touche), Quitter |
 | ² | console de test (Échap ou ² la referme ; flèches haut/bas : commandes précédentes) |
 
 ## Console de test (touche ²)
@@ -114,6 +119,12 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `scripts/bump-version.mjs` | change le numéro de version |
 
 ## Fonctions
+
+### Touches de Skyrim, écran « Touches », chargement sans à-coups (1.11.0)
+- **Allures** comme Skyrim : on court par défaut, Maj maintenue = marcher, Verr. Maj = verrouiller l'une ou l'autre, Alt = sprint, Ctrl = discrétion (accroupi : yeux à 1,05 m, capsule de 1,2 m), C = avance automatique. La ligne du bas dit ce que tu fais (« tu cours », « discrétion »…) et l'allure verrouillée.
+- **Menu Échap → Touches** : clic sur une touche puis appui sur la nouvelle (Échap annule). Une touche déjà prise est **échangée** avec l'autre commande. ², Échap et F3 restent réservées. « Touches de Skyrim » remet tout. Gardé dans `touches.cfg` (dossier de données de Godot). Les touches sont retenues par **position** : l'écran affiche la lettre de ton clavier (Z sur AZERTY).
+- **Chargement sans à-coups** : relire une tuile du disque (≈ 8 ms) ou décoder une tuile reçue se fait maintenant **dans un fil à part**, plus dans l'image ; une zone déjà visitée se recharge sans saccade. En marchant, le sol est déjà préparé jusqu'à ≈ 1,8 km autour de toi : rien n'est retéléchargé s'il est gardé.
+- **Trait de côte** : quand Overpass refuse une demande groupée (temps ou mémoire dépassés, serveur occupé), la suivante est **deux fois plus petite** (jusqu'à une case), puis on regroupe à nouveau après une réussite. Le message d'erreur dit la cause en clair (`reseau`).
 
 ### Zones visitées gardées, chargement plus rapide, mur invisible hors ligne (1.10.0)
 - **Ce qui est gardé sur le disque** (dans le dossier de données de Godot) : le **relief** (`tuiles/`, chaque tuile téléchargée, pour toujours) et la **carte terre / mer** (`cotes/`, chaque case). Une zone visitée remarche donc hors ligne, sans rien retélécharger. La **météo** et la **mer** ne gardent que la dernière série reçue (7 jours de prévisions, au dernier lieu) : ailleurs ou plus tard, hors ligne, elles sont simulées.

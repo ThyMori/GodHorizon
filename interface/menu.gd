@@ -1,13 +1,16 @@
 # Menu du jeu, ouvert et fermé par Échap : met le jeu en pause et montre la souris.
-# Pour l'instant : Reprendre et Quitter. Les prochaines étapes y ajouteront Carte, Réglages, Sauvegarder.
+# Pour l'instant : Reprendre, Touches (écran d'affectation) et Quitter.
 extends Control
 
 const CHARTE := preload("res://interface/charte.gd")   # couleurs et polices de l'interface
+const ECRAN_TOUCHES := preload("res://interface/ecran_touches.gd")   # écran « Touches »
 
 ## Envoyé à l'ouverture (vrai) et à la fermeture (faux).
 signal ouvert_change(ouvert: bool)
 
 var _boutons: VBoxContainer                              # colonne de boutons
+var _cadre: PanelContainer                               # panneau des boutons (caché pendant l'écran « Touches »)
+var _touches: ECRAN_TOUCHES                              # écran « Touches »
 
 
 func _ready() -> void:
@@ -19,6 +22,7 @@ func _ready() -> void:
 	voile.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(voile)
 	var cadre := PanelContainer.new()                    # panneau au centre
+	_cadre = cadre
 	var style := StyleBoxFlat.new()
 	style.bg_color = CHARTE.FOND
 	style.border_color = CHARTE.BORD
@@ -40,6 +44,10 @@ func _ready() -> void:
 	titre.add_theme_color_override("font_color", CHARTE.AMBRE)
 	_boutons.add_child(titre)
 	ajouter_bouton("Reprendre", basculer)
+	ajouter_bouton("Touches", _ouvrir_touches)
+	_touches = ECRAN_TOUCHES.new()                       # écran d'affectation des touches, caché
+	add_child(_touches)
+	_touches.ferme.connect(_fermer_touches)
 	ajouter_bouton("Quitter le jeu", func() -> void: get_tree().quit())
 
 
@@ -54,9 +62,23 @@ func ajouter_bouton(texte: String, action: Callable) -> void:
 	_boutons.add_child(b)
 
 
+# Montre l'écran « Touches » à la place des boutons.
+func _ouvrir_touches() -> void:
+	_cadre.visible = false
+	_touches.ouvrir()
+
+
+# Retour de l'écran « Touches » : les boutons reviennent.
+func _fermer_touches() -> void:
+	_cadre.visible = true
+	(_boutons.get_child(2) as Button).grab_focus()       # « Touches » reste choisi
+
+
 ## Ouvre ou ferme le menu.
 func basculer() -> void:
 	visible = not visible
+	if not visible and _touches.visible:
+		_touches.fermer()                                # fermer le menu ferme aussi l'écran « Touches »
 	get_tree().paused = visible                          # pause pendant le menu
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if visible else Input.MOUSE_MODE_CAPTURED
 	if visible:

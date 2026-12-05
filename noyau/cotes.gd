@@ -26,6 +26,7 @@ const ATTENTE_RELIEF := 20.0                           # case sans côte : on at
 const TERRE_SURE := 2.0                                # aucun point du relief sous 2 m dans la case : pas de côte possible
 const ECHANTILLONS := 40                               # points de relief regardés par côté de la case (≈ 140 m d'écart)
 const ATTENTE_ZOOM10 := 10.0                           # on attend la tuile zoom 10 au plus 10 s avant de demander à Overpass
+const LOT_MAX := 25                                    # cases au plus dans une même demande groupée
 
 enum { ATTENTE, PRETE, ABSENTE }                       # mêmes numéros que les tuiles : 0 attendue, 1 prête, 2 inconnue
 
@@ -50,6 +51,7 @@ var _demandees: Array[Vector2i] = []                   # cases en cours de tél�
 var _vue_a := {}                                       # Vector2i → instant (s) où la case a été vue manquante
 var _demandee_a := 0.0                                 # instant (s) où ce téléchargement a commencé
 var _serveur := 0                                      # serveur Overpass essayé
+var _lot := LOT_MAX                                    # cases par demande : divisé par 2 après un refus, doublé après une réussite
 var _centre := Vector2i(1 << 30, 0)                    # case du personnage lors de la dernière fenêtre
 var _fenetre_a_refaire := true
 @onready var _tuiles: Node = get_node_or_null("../Tuiles")   # relief réel (cases sans côte)
@@ -148,12 +150,7 @@ func _occuper(k: Vector2i) -> void:
 			_etats[k] = PRETE
 			_fenetre_a_refaire = true
 			return
-	_etats[k] = ATTENTE
-	if hors_ligne:                                     # sans réseau : seule la terre sûre (relief gardé) se décide
-		if _terre_sure(k, true) == 1:
-			_finir_terre(k)
-		else:
-			_etats[k] = ABSENTE
+	_etats[k] = ATTENTE                                # hors ligne, _telecharger décide avec le relief gardé
 
 
 # Case loin de toute mer ? 1 = oui (aucun point du relief zoom 10 sous TERRE_SURE dans la case et un peu
@@ -167,7 +164,10 @@ func _terre_sure(k: Vector2i, sans_attendre: bool = false) -> int:
 		for j: int in [0, ECHANTILLONS / 2, ECHANTILLONS]:
 			var lat := k.x * CASE - marge + (CASE + 2.0 * marge) * i / ECHANTILLONS
 			var lon := k.y * CASE - marge + (CASE + 2.0 * marge) * float(j) / ECHANTILLONS
-			if _tuiles.etat_point(10, lat, lon) != 1:  # demande la tuile si elle manque
+			var e: int = _tuiles.etat_point(10, lat, lon)   # demande la tuile si elle manque
+			if e == 2:
+				return 0                               # tuile introuvable (pas de réseau) : on ne peut pas savoir
+			if e != 1:
 				pret = false
 	if not pret:
 		return 0 if sans_attendre else -1
@@ -181,6 +181,21 @@ func _terre_sure(k: Vector2i, sans_attendre: bool = false) -> int:
 	return 1
 
 
+# Hors ligne : une case en attente devient terre sûre si le relief gardé le dit, sinon inconnue
+# (on attend que les tuiles gardées soient relues, dans un fil, avant de trancher).
+func _sans_reseau(c: Vector2i, r: int) -> void:
+	for dy: int in range(-r, r + 1):
+		for dx: int in range(-r, r + 1):
+			var k := c + Vector2i(dy, dx)
+			if _etats.get(k, PRETE) != ATTENTE or _a_decider.has(k) or _taches.has(k):
+				continue
+			var sure := _terre_sure(k)
+			if sure == 1:
+				_finir_terre(k)
+			elif sure == 0:
+				_etats[k] = ABSENTE                    # côte possible et pas de réseau : le sol fait sans
+
+
 # Case de terre sûre : carte toute noire (terre), gardée comme les autres.
 func _finir_terre(k: Vector2i) -> void:
 	var carte := Image.create(PIXELS, PIXELS, false, Image.FORMAT_L8)
@@ -191,7 +206,10 @@ func _finir_terre(k: Vector2i) -> void:
 # Toutes les cases manquantes autour du personnage en UNE demande (avant : une case à la fois, 1 s entre
 # deux, d'où plusieurs minutes après une téléportation). Les cases de terre sûre ne sont pas demandées.
 func _telecharger(c: Vector2i, r: int) -> void:
-	if hors_ligne or not _demandees.is_empty():
+	if hors_ligne:
+		_sans_reseau(c, r)                             # seule la terre sûre (relief gardé) se décide
+		return
+	if not _demandees.is_empty():
 		return
 	var maintenant := Time.get_ticks_msec() / 1000.0
 	if maintenant - _derniere_demande < ENTRE_DEUX:
@@ -214,6 +232,8 @@ func _telecharger(c: Vector2i, r: int) -> void:
 			choix.append(k)
 	if choix.is_empty():
 		return
+	choix.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return (a - c).length_squared() < (b - c).length_squared())   # les plus proches d'abord
+	choix = choix.slice(0, _lot)                       # après un refus, des demandes plus petites (jusqu'à une case)
 	var boite_rect := _rect(choix[0])
 	for k: Vector2i in choix:
 		boite_rect = boite_rect.merge(_rect(k))       # une seule boîte pour toutes les cases
@@ -241,12 +261,15 @@ func _recue(resultat: int, code: int, _entetes: PackedStringArray, corps: Packed
 	var traces: Variant = _traces(texte)
 	if traces == null:
 		_serveur = (_serveur + 1) % SERVEURS.size()   # serveur occupé : l'autre la prochaine fois
+		_lot = maxi(1, cases.size() / 2)               # demande trop lourde ? la suivante sera deux fois plus petite
+		var cause := "Overpass : %s (%d case(s) demandée(s) ; prochain essai avec %d)" % [cause_refus(texte), cases.size(), _lot]
 		for k: Vector2i in cases:
-			_echec(k, "réponse refusée par Overpass : " + _extrait(texte))
+			_echec(k, cause)
 		return
 	for k: Vector2i in cases:
 		_analyser(k, traces as Array)                 # chaque case découpe sa part des mêmes tracés
 		_essais.erase(k)                               # réussi : on repart de zéro
+	_lot = mini(LOT_MAX, _lot * 2)                     # ça passe : on peut regrouper davantage
 	erreur = ""
 
 
@@ -262,6 +285,8 @@ func reponse(k: Vector2i, texte: String) -> bool:
 
 # Tracés de côte d'une réponse d'Overpass, en Vector2(latitude, longitude) ; null si la réponse est refusée.
 static func _traces(texte: String) -> Variant:
+	if not texte.strip_edges().begins_with("{"):
+		return null                                    # page d'erreur HTML ou XML (pas du JSON)
 	var json: Variant = JSON.parse_string(texte)
 	if typeof(json) != TYPE_DICTIONARY:
 		return null
@@ -375,7 +400,35 @@ static func _extrait(texte: String) -> String:
 	var r := RegEx.create_from_string("<[^>]*>")       # retire les balises
 	var propre := r.sub(texte, " ", true).strip_edges()
 	propre = " ".join(propre.split(" ", false))        # espaces resserrés
-	return propre.left(140) if propre != "" else "(vide)"
+	propre = " ".join(propre.split("\n", false))      # lignes réunies
+	return propre if propre != "" else "(vide)"
+
+
+## Cause d'un refus d'Overpass, en clair : la ligne « Error: … » de la page (ou la remarque d'une réponse
+## JSON), traduite quand on la connaît. Logique pure (essayée sur les pages d'erreur connues).
+static func cause_refus(texte: String) -> String:
+	var brut := ""
+	var json: Variant = JSON.parse_string(texte) if texte.strip_edges().begins_with("{") else null   # pas d'erreur JSON pour une page HTML
+	if json is Dictionary:
+		brut = str((json as Dictionary).get("remark", ""))   # réponse JSON avec une remarque d'erreur
+	else:
+		var propre := _extrait(texte)
+		var i := propre.find("runtime error")          # page HTML ou XML : « Error: runtime error: … »
+		if i < 0:
+			i = propre.find("rror")                    # autre erreur (« Error : … »)
+		brut = propre.substr(i).strip_edges() if i >= 0 else propre
+	var bas := brut.to_lower()
+	var clair := ""
+	if bas.contains("rate_limited") or bas.contains("too many"):
+		clair = "trop de demandes, Overpass demande d'attendre"
+	elif bas.contains("too busy") or bas.contains("dispatcher"):
+		clair = "serveur trop occupé"
+	elif bas.contains("timed out") or bas.contains("timeout"):
+		clair = "temps dépassé (serveur chargé ou demande trop lourde)"
+	elif bas.contains("memory"):
+		clair = "mémoire dépassée (demande trop lourde)"
+	brut = brut.left(160)                              # message d'origine, raccourci
+	return clair + " [" + brut + "]" if clair != "" else (brut if brut != "" else "réponse vide")
 
 
 ## Nombre de cases autour du personnage pas encore prêtes (en chargement ou à réessayer).

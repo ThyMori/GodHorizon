@@ -3,6 +3,8 @@
 # Téléchargées à la demande, gardées en mémoire et sur le disque (user://tuiles) : une zone
 # déjà visitée remarche hors ligne. Jamais de plantage : une tuile introuvable est marquée
 # « échouée » et le terrain prend alors le relief de secours (relief.gd).
+# Le décodage d'une tuile (lecture du PNG + 65 536 altitudes) se fait dans un fil à part
+# (WorkerThreadPool) : relire une zone déjà visitée ne fait plus d'à-coups à l'image.
 extends Node
 
 const ADRESSE := "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/%d/%d/%d.png"
@@ -20,6 +22,9 @@ var _libres: Array[HTTPRequest] = []  # requêtes disponibles
 var _textures := {}             # clé → image des altitudes prête pour l'écran (carte)
 var _demandees := {}            # clé → vrai : en attente ou en cours (recherche rapide, au lieu de parcourir les listes)
 var _echouee_a := {}            # clé → instant (s) de l'échec (pour redemander plus tard)
+var _decodages := 0             # tuiles en cours de décodage dans un fil
+var _finies: Array = []         # décodages terminés : [clé, altitudes, octets à garder sur le disque ou vide]
+var _verrou := Mutex.new()      # protège _finies (écrit par les fils, lu par le jeu)
 
 ## Vrai = on fait comme s'il n'y avait pas d'Internet (commande de console « hors_ligne ») :
 ## seules les tuiles déjà gardées sur le disque servent, les autres passent au relief de secours.
@@ -63,22 +68,22 @@ func etat(z: int, tx: int, ty: int) -> int:
 		if hors_ligne or Time.get_ticks_msec() / 1000.0 - float(_echouee_a.get(k, 0.0)) < REESSAI:
 			return ECHOUEE
 		_tuiles.erase(k)                                    # échec ancien et réseau permis : on réessaie
+	if _demandees.has(k):
+		return ABSENTE                                      # déjà en lecture, en attente ou en téléchargement
 	var fichier := DOSSIER + "%d_%d_%d.png" % [z, tx, ty]
-	if FileAccess.file_exists(fichier):                     # déjà téléchargée un autre jour
-		var h := _decoder(FileAccess.get_file_as_bytes(fichier))
-		if h.size() > 0:
-			_tuiles[k] = h
-			return PRETE
-		DirAccess.remove_absolute(fichier)                  # fichier abîmé : on le jette
+	if FileAccess.file_exists(fichier):                     # déjà téléchargée un autre jour : lue dans un fil
+		_demandees[k] = true
+		_decodages += 1
+		WorkerThreadPool.add_task(_lire_disque.bind(k, fichier))
+		return ABSENTE                                      # prête dans une image ou deux
 	if hors_ligne:                                          # pas de réseau : échec tout de suite
 		_echouer(k)
 		return ECHOUEE
-	if not _demandees.has(k):
-		_demandees[k] = true
-		if z in ZOOMS_PRIORITAIRES:
-			_a_telecharger.push_front(k)                    # le sol proche d'abord (le joueur l'attend)
-		else:
-			_a_telecharger.append(k)
+	_demandees[k] = true
+	if z in ZOOMS_PRIORITAIRES:
+		_a_telecharger.push_front(k)                        # le sol proche d'abord (le joueur l'attend)
+	else:
+		_a_telecharger.append(k)
 	return ABSENTE
 
 
@@ -136,10 +141,11 @@ func oublier_echecs() -> void:
 
 ## Nombre de tuiles en attente ou en cours de téléchargement (affiché pendant le chargement).
 func en_attente() -> int:
-	return _a_telecharger.size() + _en_cours.size()
+	return _a_telecharger.size() + _en_cours.size() + _decodages
 
 
 func _process(_delta: float) -> void:
+	_ranger_decodages()
 	while not _libres.is_empty() and not _a_telecharger.is_empty():
 		var k: int = _a_telecharger.pop_front()
 		var r: HTTPRequest = _libres.pop_back()
@@ -162,18 +168,58 @@ func _recue(resultat: int, code: int, _entetes: PackedStringArray, corps: Packed
 	if k < 0:
 		return
 	if resultat == HTTPRequest.RESULT_SUCCESS and code == 200:
-		var h := _decoder(corps)
-		if h.size() > 0:
-			_tuiles[k] = h
-			var f := FileAccess.open(DOSSIER + "%d_%d_%d.png" % [k >> 48, (k >> 24) & 0xFFFFFF, k & 0xFFFFFF], FileAccess.WRITE)
-			if f != null:
-				f.store_buffer(corps)                       # gardée pour la prochaine fois
-			return
+		_demandees[k] = true                                # reste « demandée » pendant le décodage
+		_decodages += 1
+		WorkerThreadPool.add_task(_decoder_recue.bind(k, corps))   # décodée dans un fil
+		return
 	_echouer(k)                                             # échec : le relief de secours prendra le relais
 
 
+# Dans un fil : lit une tuile gardée sur le disque et la décode.
+func _lire_disque(k: int, fichier: String) -> void:
+	var h := _decoder(FileAccess.get_file_as_bytes(fichier))   # vide si le fichier a disparu (purge) ou est abîmé
+	_verrou.lock()
+	_finies.append([k, h, PackedByteArray(), fichier])
+	_verrou.unlock()
+
+
+# Dans un fil : décode une tuile reçue d'Internet (gardée sur le disque ensuite, par le jeu).
+func _decoder_recue(k: int, corps: PackedByteArray) -> void:
+	var h := _decoder(corps)
+	_verrou.lock()
+	_finies.append([k, h, corps, ""])
+	_verrou.unlock()
+
+
+# Dans le jeu : range les tuiles décodées par les fils (mémoire, disque, échecs).
+func _ranger_decodages() -> void:
+	_verrou.lock()
+	var lot := _finies
+	_finies = []
+	_verrou.unlock()
+	for f: Array in lot:
+		var k: int = f[0]
+		var h: PackedFloat32Array = f[1]
+		var corps: PackedByteArray = f[2]
+		var fichier: String = f[3]
+		_decodages -= 1
+		_demandees.erase(k)
+		if h.size() > 0:
+			_tuiles[k] = h                                  # prête
+			if not corps.is_empty():
+				var ecrit := FileAccess.open(DOSSIER + "%d_%d_%d.png" % [k >> 48, (k >> 24) & 0xFFFFFF, k & 0xFFFFFF], FileAccess.WRITE)
+				if ecrit != null:
+					ecrit.store_buffer(corps)               # gardée pour la prochaine fois
+		elif fichier != "":
+			if FileAccess.file_exists(fichier):
+				DirAccess.remove_absolute(fichier)          # fichier abîmé : jeté (re-téléchargé à la prochaine demande)
+		else:
+			_echouer(k)                                     # image reçue illisible
+
+
 # Image Terrarium → altitudes en mètres : altitude = rouge × 256 + vert + bleu / 256 − 32 768.
-func _decoder(octets: PackedByteArray) -> PackedFloat32Array:
+# Appelée dans un fil : ne touche à rien d'autre que ses arguments.
+static func _decoder(octets: PackedByteArray) -> PackedFloat32Array:
 	var image := Image.new()
 	if image.load_png_from_buffer(octets) != OK or image.get_width() != 256 or image.get_height() != 256:
 		return PackedFloat32Array()

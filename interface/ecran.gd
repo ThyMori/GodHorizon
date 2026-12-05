@@ -4,6 +4,7 @@ extends Control
 
 const CHARTE := preload("res://interface/charte.gd")   # couleurs et polices
 const GEO := preload("res://noyau/geo.gd")             # position en latitude / longitude
+const TOUCHES := preload("res://joueur/touches.gd")    # verrou de course (allure par défaut)
 
 var monde: Node                                          # le nœud Monde (lit joueur, temps, sol, tuiles)
 var _bas: Label                                          # ligne du bas
@@ -66,7 +67,7 @@ func _process(_delta: float) -> void:
 		heure = "TEMPS DE TEST%s (« reel » pour revenir)   %s" % ["" if temps.vitesse == 1.0 else " ×" + _nombre(temps.vitesse), heure]
 	lignes.append(heure)
 	lignes.append(monde.get_node("Meteo").texte())     # temps qu'il fait (réel, gardé, simulé ou de test)
-	lignes.append("%s   altitude %d m%s" % [GEO.texte(GEO.lat_lon(p.x, p.z)), roundi(p.y), "   (tu nages)" if joueur.get("nage") else ""])
+	lignes.append("%s   altitude %d m   %s" % [GEO.texte(GEO.lat_lon(p.x, p.z)), roundi(p.y), _allure(joueur)])
 	var etat := "%d i/s" % Engine.get_frames_per_second()
 	if tuiles.hors_ligne:
 		etat += "   HORS LIGNE (essai)"
@@ -83,5 +84,20 @@ func _process(_delta: float) -> void:
 
 
 # Nombre à la française (virgule), sans décimale s'il est rond.
+# Allure du joueur en clair : ce qu'il fait, et ce qu'il fera en avançant (verrou de course).
+func _allure(joueur: Node3D) -> String:
+	var a := str(joueur.get("allure"))
+	var noms := {"marche": "tu marches", "course": "tu cours", "sprint": "tu sprintes", "discrétion": "discrétion",
+		"nage": "tu nages", "vol": "vol libre"}
+	var texte: String = noms.get(a, "arrêté")
+	if a == "" and joueur.get("discretion"):
+		texte = "accroupi"                               # discrétion à l'arrêt
+	if joueur.get("avance_auto"):
+		texte += " (avance auto)"
+	if a in ["", "marche", "course"]:
+		texte += "   ·   allure : " + ("course" if TOUCHES.toujours_courir else "marche")   # état du verrou (Verr. Maj)
+	return texte
+
+
 func _nombre(v: float) -> String:
 	return str(int(v)) if v == floorf(v) else ("%.2f" % v).replace(".", ",")

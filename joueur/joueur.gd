@@ -1,17 +1,26 @@
-# Joueur à la première personne, en greybox (une capsule) : marcher, courir, sauter, regarder.
+# Joueur à la première personne, en greybox (une capsule) : marcher, courir, sprinter, se faufiler,
+# sauter, regarder. Touches de Skyrim par défaut (joueur/touches.gd), modifiables dans le menu Échap.
 # Les touches sont définies par leur POSITION sur le clavier : la touche en haut à gauche
 # des lettres est « Z » sur un clavier français (AZERTY).
+# Allure comme Skyrim : on court par défaut ; Maj maintenue = marcher ; Verr. Maj = toujours marcher
+# (ou toujours courir) ; Alt maintenue = sprint ; Ctrl = discrétion (accroupi, lent) ; C = avance auto.
 # Mode « vol » (commande de console) : on traverse tout, Espace monte, Ctrl descend, pour explorer.
 # Dans la mer, on nage : on flotte la tête hors de l'eau et on suit les vagues ; Ctrl = plonger.
 extends CharacterBody3D
 
+const TOUCHES := preload("res://joueur/touches.gd")    # liste des commandes et touches choisies
+
 ## Vitesse de marche (m/s) : celle d'un vrai piéton (5 km/h).
 @export var vitesse_marche: float = 1.4
-## Vitesse de course, touche Maj (m/s).
-@export var vitesse_course: float = 9.0
-## Vitesse en mode vol (m/s), ×5 avec Maj.
+## Vitesse de course (m/s) : petite foulée qu'on tient longtemps (12,6 km/h), allure par défaut.
+@export var vitesse_course: float = 3.5
+## Vitesse de sprint, Alt maintenue (m/s) : 9 m/s, choisi par Thierry dans l'ancien jeu.
+@export var vitesse_sprint: float = 9.0
+## En discrétion, la vitesse (marche ou course) est multipliée par ce nombre.
+@export var facteur_discretion: float = 0.5
+## Vitesse en mode vol (m/s), ×5 avec le sprint.
 @export var vitesse_vol: float = 20.0
-## Vitesse de nage (m/s), ×2 avec Maj (brasse tranquille / crawl).
+## Vitesse de nage (m/s), ×2 avec le sprint (brasse tranquille / crawl).
 @export var vitesse_nage: float = 1.0
 ## Vitesse verticale au moment du saut (m/s).
 @export var force_saut: float = 5.0
@@ -30,40 +39,30 @@ var vol := false
 var mer: Node3D = null
 ## Vrai quand on nage (l'eau dépasse la poitrine).
 var nage := false
+## Vrai = accroupi, en discrétion (Ctrl).
+var discretion := false
+## Vrai = on avance tout seul (C) ; avancer ou reculer l'arrête.
+var avance_auto := false
+## Allure de la dernière image, pour l'écran : "marche", "course", "sprint", "discrétion", "nage", "vol" ou "" (arrêté).
+var allure := ""
 
 const PROFONDEUR_NAGE := 1.25                               # on nage quand l'eau dépasse les pieds de 1,25 m
 const TETE_HORS_DE_L_EAU := 0.25                            # en nageant, les yeux restent 25 cm au-dessus de l'eau
+const YEUX_DEBOUT := 1.65                                   # hauteur des yeux debout (m)
+const YEUX_ACCROUPI := 1.05                                 # hauteur des yeux accroupi (m)
+const TAILLE_DEBOUT := 1.8                                  # hauteur de la capsule debout (m)
+const TAILLE_ACCROUPI := 1.2                                # hauteur de la capsule accroupi (m)
 
 var _gravite: float = ProjectSettings.get_setting("physics/3d/default_gravity")   # 9,8 m/s²
 @onready var _tete: Node3D = $Tete                         # porte la caméra, ne bascule que de haut en bas
+@onready var _corps: CollisionShape3D = $Corps             # capsule de collision (rapetisse accroupi)
+@onready var _silhouette: MeshInstance3D = $Silhouette     # capsule visible (pour la 3e personne plus tard)
 
 
 func _ready() -> void:
-	_creer_touches()                                        # déclare les commandes du clavier
-
-
-# Associe chaque commande à une touche (par position physique sur le clavier).
-func _creer_touches() -> void:
-	_ajouter("avancer", KEY_W)                              # Z sur AZERTY
-	_ajouter("reculer", KEY_S)                              # S
-	_ajouter("gauche", KEY_A)                               # Q sur AZERTY
-	_ajouter("droite", KEY_D)                               # D
-	_ajouter("sauter", KEY_SPACE)                           # barre d'espace
-	_ajouter("courir", KEY_SHIFT)                           # Maj
-	_ajouter("descendre", KEY_CTRL)                         # Ctrl : descendre en mode vol
-	_ajouter("tourner_gauche", KEY_LEFT)                    # flèches : regarder
-	_ajouter("tourner_droite", KEY_RIGHT)
-	_ajouter("lever_tete", KEY_UP)
-	_ajouter("baisser_tete", KEY_DOWN)
-
-
-# Crée la commande si besoin et lui ajoute une touche (position physique).
-func _ajouter(action: StringName, touche: Key) -> void:
-	if not InputMap.has_action(action):
-		InputMap.add_action(action)
-	var e := InputEventKey.new()
-	e.physical_keycode = touche                             # position sur le clavier, pas la lettre
-	InputMap.action_add_event(action, e)
+	TOUCHES.charger()                                       # touches choisies (sinon celles de Skyrim)
+	TOUCHES.appliquer()                                     # posées dans le moteur
+	_corps.shape = _corps.shape.duplicate()                 # capsule à soi (on change sa hauteur)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -91,43 +90,82 @@ func _physics_process(delta: float) -> void:
 		var fl := Input.get_axis("tourner_droite", "tourner_gauche")
 		var ht := Input.get_axis("baisser_tete", "lever_tete")
 		_tourner(fl * vitesse_fleches * delta, ht * vitesse_fleches * delta)
+	# Bascules (un appui) : verrou de course, avance auto, discrétion.
+	if actif and Input.is_action_just_pressed("verrou_course"):
+		TOUCHES.toujours_courir = not TOUCHES.toujours_courir   # comme Verr. Maj dans Skyrim
+		TOUCHES.enregistrer()                               # gardé pour la prochaine partie
+	if actif and Input.is_action_just_pressed("avance_auto"):
+		avance_auto = not avance_auto
+	if actif and (Input.is_action_just_pressed("avancer") or Input.is_action_just_pressed("reculer")):
+		avance_auto = false                                 # reprendre la main arrête l'avance auto
+	if actif and Input.is_action_just_pressed("discretion") and not vol and not nage:
+		_accroupir(not discretion)                          # Ctrl : se baisser ou se relever
 	# Direction voulue, dans le repère du corps (devant = -z).
 	var entree := Input.get_vector("gauche", "droite", "avancer", "reculer") if actif else Vector2.ZERO
+	if avance_auto and entree.y == 0.0:
+		entree.y = -1.0                                     # avance seul (on peut encore aller de côté)
 	var direction := (transform.basis * Vector3(entree.x, 0.0, entree.y)).normalized()
-	var court := actif and Input.is_action_pressed("courir")
+	var sprint := actif and Input.is_action_pressed("sprinter") and entree.y < 0.0   # sprint seulement vers l'avant
 	if vol:
 		nage = false                                        # en vol on ne nage pas
-		var v := vitesse_vol * (5.0 if court else 1.0)
+		_accroupir(false)
+		var v := vitesse_vol * (5.0 if actif and Input.is_action_pressed("sprinter") else 1.0)   # sprint = ×5, dans tous les sens
 		var monte := 0.0
 		if actif:
-			monte = Input.get_axis("descendre", "sauter")   # Espace monte, Ctrl descend
+			monte = Input.get_axis("discretion", "sauter")  # Espace monte, Ctrl descend
 		velocity = direction * v + Vector3.UP * monte * v
 		position += velocity * delta                        # on traverse tout
+		allure = "vol"
 		return
 	# Nage : l'eau dépasse la poitrine.
 	var eau: float = mer.surface(position.x, position.z) if mer != null else -INF
 	nage = position.y < eau - PROFONDEUR_NAGE + (0.5 if nage else 0.0)   # marge : on ne sort pas de l'eau à chaque vague
 	if nage:
-		_nager(direction, court, actif, eau, delta)
+		_accroupir(false)                                   # on ne nage pas accroupi
+		_nager(direction, sprint, actif, eau, delta)
+		allure = "nage"
 		return
-	var v := vitesse_course if court else vitesse_marche
+	var court := TOUCHES.toujours_courir
+	if actif and Input.is_action_pressed("marcher_courir"):
+		court = not court                                   # Maj maintenue : l'autre allure
+	if sprint and discretion:
+		_accroupir(false)                                   # sprinter relève (comme Skyrim)
+	var v := vitesse_sprint if sprint else (vitesse_course if court else vitesse_marche)
+	if discretion:
+		v *= facteur_discretion                             # accroupi : lent et discret
 	velocity.x = direction.x * v
 	velocity.z = direction.z * v
+	allure = "" if direction == Vector3.ZERO else ("discrétion" if discretion else ("sprint" if sprint else ("course" if court else "marche")))
 	if is_on_floor():
 		if actif and Input.is_action_just_pressed("sauter"):
+			_accroupir(false)                               # on se relève pour sauter
 			velocity.y = force_saut                         # saut
 	else:
 		velocity.y -= _gravite * delta                      # chute
 	move_and_slide()                                        # avance en glissant contre les obstacles
 
 
+# Se baisse (capsule plus petite, yeux plus bas) ou se relève.
+func _accroupir(oui: bool) -> void:
+	if oui == discretion:
+		return                                              # déjà dans cette position
+	discretion = oui
+	var taille := TAILLE_ACCROUPI if oui else TAILLE_DEBOUT
+	var capsule := _corps.shape as CapsuleShape3D
+	capsule.height = taille                                 # capsule plus basse, pieds au même endroit
+	_corps.position.y = taille / 2.0
+	_silhouette.scale.y = taille / TAILLE_DEBOUT            # silhouette tassée de même
+	_silhouette.position.y = taille / 2.0
+	_tete.position.y = YEUX_ACCROUPI if oui else YEUX_DEBOUT   # yeux plus bas
+
+
 # Nage : on avance à vitesse de nageur ; on remonte vers la surface (les yeux juste au-dessus de
-# l'eau, qui suit les vagues) sauf si on plonge (Ctrl) ; Espace = remonter plus vite.
-func _nager(direction: Vector3, court: bool, actif: bool, eau: float, delta: float) -> void:
-	var v := vitesse_nage * (2.0 if court else 1.0)
+# l'eau, qui suit les vagues) sauf si on plonge (Ctrl) ; Espace = remonter plus vite ; sprint = crawl.
+func _nager(direction: Vector3, sprint: bool, actif: bool, eau: float, delta: float) -> void:
+	var v := vitesse_nage * (2.0 if sprint else 1.0)
 	velocity.x = direction.x * v
 	velocity.z = direction.z * v
-	var plonge := actif and Input.is_action_pressed("descendre")
+	var plonge := actif and Input.is_action_pressed("discretion")
 	var cible := eau + TETE_HORS_DE_L_EAU - _tete.position.y  # pieds pour avoir les yeux juste hors de l'eau
 	velocity.y = maxf(velocity.y, -2.0)                     # l'eau freine aussitôt une chute (plongeon)
 	if plonge:
