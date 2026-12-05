@@ -9,6 +9,7 @@ const GEO := preload("res://noyau/geo.gd")             # latitude / longitude �
 @onready var _mer: MeshInstance3D = $Mer
 @onready var _temps: Node = $Temps
 @onready var _tuiles: Node = $Tuiles
+@onready var _meteo: Node = $Meteo
 @onready var _console: Control = $Interface/Console
 @onready var _menu: Control = $Interface/Menu
 @onready var _carte: Control = $Interface/Carte
@@ -40,6 +41,7 @@ func _fenetre_change(_ouvert: bool) -> void:
 func _process(_delta: float) -> void:
 	_mer.position = Vector3(snappedf(_joueur.position.x, 64.0), 0.0, snappedf(_joueur.position.z, 64.0))  # la mer suit
 	_temps.lieu = GEO.lat_lon(_joueur.position.x, _joueur.position.z)   # l'heure locale est celle du lieu du personnage
+	_meteo.lieu = _temps.lieu                            # la météo aussi
 
 
 # Fige le joueur au point x = 0, z = 0 jusqu'à ce que le sol y soit construit, puis le pose dessus.
@@ -99,11 +101,13 @@ func _declarer_commandes() -> void:
 	_console.ajouter("reel", "retour à l'heure réelle, vitesse normale", func(_m: PackedStringArray) -> String:
 		_temps.revenir_au_reel()
 		return "Heure réelle : " + _temps.heure_locale_texte())
+	_console.ajouter("meteo", "meteo : temps qu'il fait ; meteo pluie / neige / orage / brouillard / clair : météo de test ; meteo reel : retour au vrai ; meteo maj : redemander", _cmd_meteo)
 	_console.ajouter("hors_ligne", "fait comme s'il n'y avait pas d'Internet (oui/non)", func(_m: PackedStringArray) -> String:
 		_tuiles.hors_ligne = not _tuiles.hors_ligne
+		_meteo.hors_ligne = _tuiles.hors_ligne           # la météo aussi n'utilise plus que ce qu'elle a gardé
 		if not _tuiles.hors_ligne:
 			_tuiles.oublier_echecs()                     # réseau revenu : on redemande ce qui manquait
-		return "Hors ligne : " + ("oui (seules les tuiles déjà gardées servent ; essaie « tp » vers un lieu jamais visité)." if _tuiles.hors_ligne else "non.")
+		return "Hors ligne : " + ("oui (seules les tuiles et la météo déjà gardées servent ; essaie « tp » vers un lieu jamais visité)." if _tuiles.hors_ligne else "non.")
 	)
 
 
@@ -151,6 +155,23 @@ func _cmd_temps(mots: PackedStringArray) -> String:
 		return "Utilisation : temps, temps +2, temps -1,5 ou temps 18:30."
 	_temps.avancer(_nombre(m) * 3600.0)
 	return "Il est " + _temps.heure_locale_texte()
+
+
+# « meteo », « meteo pluie »…, « meteo reel », « meteo maj ».
+func _cmd_meteo(mots: PackedStringArray) -> String:
+	if mots.is_empty():
+		return _meteo.detail()
+	var m := mots[0].to_lower()
+	if m in ["pluie", "neige", "orage", "brouillard", "clair"]:
+		_meteo.test = m
+		return "Météo de test : %s (« meteo reel » pour revenir)." % m
+	if m == "reel":
+		_meteo.test = ""
+		return "Retour à la météo réelle."
+	if m == "maj":
+		_meteo.demander()
+		return "Météo redemandée à Open-Meteo…" if not _meteo.hors_ligne else "Hors ligne : rien à demander."
+	return "Utilisation : meteo, meteo pluie|neige|orage|brouillard|clair, meteo reel, meteo maj."
 
 
 # « vue 60 ».

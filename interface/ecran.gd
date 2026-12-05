@@ -48,6 +48,7 @@ func _process(_delta: float) -> void:
 	if not temps.est_reel():                             # temps avancé ou accéléré : on le dit
 		heure += "  (temps de test ×%s)" % _nombre(temps.vitesse)
 	lignes.append(heure)
+	lignes.append(monde.get_node("Meteo").texte())     # temps qu'il fait (réel, gardé, simulé ou de test)
 	lignes.append("%s   altitude %d m" % [GEO.texte(GEO.lat_lon(p.x, p.z)), roundi(p.y)])
 	var etat := "%d i/s" % Engine.get_frames_per_second()
 	if tuiles.hors_ligne:

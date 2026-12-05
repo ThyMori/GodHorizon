@@ -1,4 +1,4 @@
-[gd_scene load_steps=23 format=3]
+[gd_scene load_steps=25 format=3]
 
 [ext_resource type="Script" path="res://monde/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://noyau/temps.gd" id="2_temps"]
@@ -14,6 +14,8 @@
 [ext_resource type="Script" path="res://monde/ciel.gd" id="12_ciel"]
 [ext_resource type="Script" path="res://interface/carte.gd" id="13_carte"]
 [ext_resource type="Shader" path="res://monde/ciel.gdshader" id="14_ciel"]
+[ext_resource type="Script" path="res://noyau/meteo.gd" id="15_meteo"]
+[ext_resource type="Script" path="res://monde/precipitations.gd" id="16_precipitations"]
 
 [sub_resource type="ShaderMaterial" id="Ciel_materiau"]
 shader = ExtResource("14_ciel")
@@ -64,6 +66,9 @@ script = ExtResource("11_sauvegarde")
 [node name="Temps" type="Node" parent="."]
 script = ExtResource("2_temps")
 
+[node name="Meteo" type="Node" parent="."]
+script = ExtResource("15_meteo")
+
 [node name="Tuiles" type="Node" parent="."]
 script = ExtResource("3_tuiles")
 
@@ -95,6 +100,9 @@ environment = SubResource("Ambiance")
 
 [node name="Ciel" type="Node" parent="."]
 script = ExtResource("12_ciel")
+
+[node name="Precipitations" type="Node3D" parent="."]
+script = ExtResource("16_precipitations")
 
 [node name="Joueur" type="CharacterBody3D" parent="."]
 script = ExtResource("5_joueur")

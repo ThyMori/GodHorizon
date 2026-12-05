@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.4.0] - 2026-12-05
+
+- Météo réelle au lieu du personnage partout dans le monde (Open-Meteo), gardée hors ligne puis simulée ; nuages, brume, pluie, neige, orage ; commandes meteo
+
 ## [1.3.0] - 2026-12-05
 
 - Ciel réel (soleil, Lune et sa phase, étoiles à leur vraie place) et carte du monde avec téléportation (commande carte)

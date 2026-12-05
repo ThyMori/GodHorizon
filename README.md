@@ -48,6 +48,8 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `reel` | retour à l'heure réelle |
 | `vue 60` | distance de vue en km (3 à 200 ; 30 au départ) ; `vue` seule donne la distance actuelle |
 | `courbure` | Terre ronde ou plate au loin (pour comparer) |
+| `meteo` | temps qu'il fait, d'où vient la météo (réelle, gardée, simulée), âge de la dernière réponse |
+| `meteo pluie` / `neige` / `orage` / `brouillard` / `clair` | météo de test ; `meteo reel` pour revenir ; `meteo maj` pour la redemander tout de suite |
 | `hors_ligne` | fait comme s'il n'y avait pas d'Internet (retaper pour revenir) |
 | `sauvegarde` | enregistre tout de suite (le jeu le fait seul toutes les 10 s et en quittant) |
 | `sauvegarde oublier` | efface la sauvegarde : le prochain lancement repart de Canéjan |
@@ -70,6 +72,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `noyau/astro.gd` | vraie position de la Lune, sa phase, rotation du ciel étoilé (temps sidéral) |
 | `noyau/etoiles.gd` | image des vraies étoiles (`donnees/etoiles.bin`) |
 | `noyau/communes.gd`, `villes.gd`, `hydro.gd`, `geolocalisation.gd` | données de la carte : communes de France, lieux remarquables, rivières et lacs, position réelle approximative |
+| `noyau/meteo.gd` | météo réelle au lieu du personnage (Open-Meteo), gardée pour le hors ligne, sinon simulée ; météos de test |
 | `noyau/relief.gd` | lecture du relief mondial de secours (`donnees/relief.bin`) |
 | `monde/` | **ce qu'on voit** |
 | `monde/monde.gd` | chef d'orchestre : pose le joueur, téléportation, commandes de console |
@@ -78,6 +81,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `monde/horizon.gdshader` | horizon gris, effacé sous le sol proche, abaissé par la courbure de la Terre |
 | `monde/ciel.gd` | ciel réel : place le soleil, la Lune et les étoiles, couleurs, brume, clair de lune |
 | `monde/ciel.gdshader` | dessin du ciel : dégradé, disque du soleil, Lune et sa phase, étoiles |
+| `monde/precipitations.gd` | pluie et neige autour de la caméra, poussées par le vent |
 | `monde/mer.gdshader` | mer plate gris-bleu, abaissée par la courbure de la Terre |
 | `monde/grille.gdshader` | sol gris quadrillé (10 m et 100 m), pentes raides plus sombres |
 | `joueur/joueur.gd` | déplacements, regard, mode vol |
@@ -91,6 +95,12 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `scripts/bump-version.mjs` | change le numéro de version |
 
 ## Fonctions
+
+### Météo réelle partout dans le monde (1.4.0)
+- La météo est celle **du lieu de ton personnage**, partout dans le monde, à l'heure du jeu : température, nuages, pluie ou neige, vent et rafales, visibilité, pression. Source : Open-Meteo (gratuit, sans compte ni clé). Le jeu demande la météo heure par heure d'hier à dans 7 jours, toutes les 15 minutes, et dès que tu changes de lieu (plus de 10 km, ou téléportation).
+- **Hors ligne** : la dernière météo reçue est gardée sur le disque (`meteo.json`) et sert tant que le lieu et l'heure y entrent (jusqu'à une semaine). Ailleurs, une météo **simulée** vraisemblable (latitude, saison, heure). La ligne du bas dit toujours d'où vient la météo : réelle, gardée, simulée ou test.
+- À l'écran (greybox) : nuages poussés par le vent, ciel gris et lumière tamisée quand c'est couvert, brume selon la visibilité (vrai brouillard), pluie et neige qui tombent autour de toi, éclairs d'orage. Étoiles et Lune cachées par les nuages.
+- Pas encore : neige au sol, flaques, sons, mer agitée (avec les biomes, les saisons et la mer).
 
 ### Ciel réel et carte (1.3.0, début du jalon J2)
 - **Soleil à sa vraie place** selon la date, la saison, l'heure (UTC) et le lieu du personnage (formules de la NOAA, précision ≈ 0,01°). Le jour se lève et se couche pour de vrai ; la nuit est vraiment noire (le relief reste juste lisible).
@@ -128,6 +138,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 
 ## Sources des données et des modèles
 - Personnage : Quaternius, Universal Base Characters et Universal Animation Library (CC0), voir `modeles/personnage/PROVENANCE.md`.
+- Météo : Open-Meteo (https://open-meteo.com, CC BY 4.0), données des services météo nationaux.
 - Fuseaux horaires : carte « timezone-boundary-builder » d'Evan Siroky (ODbL, d'après OpenStreetMap) et base tz de l'IANA (domaine public), voir `donnees/FUSEAUX-LICENCE.txt` ; préparés par `outils/preparer_fuseaux.py`.
 - Rivières et lacs de la carte : Natural Earth (domaine public), préparés par `outils/preparer_hydro.py`.
 - Climats : carte de Köppen-Geiger (Rubel et al. 2016) via le paquet kgcpy (BSD), voir `donnees/CLIMAT-LICENCE.txt` ; recodée par `outils/preparer_climat.py`.
@@ -169,7 +180,7 @@ Le climat (`donnees/climat.bin`) ne sert pas encore dans la nouvelle base : il r
 **Jalons**
 - [x] J0 Base propre (1.0.0 à 1.2.0) : squelette en couches, menu Échap, console ², sauvegarde, heure réelle du lieu (UTC + vrais fuseaux).
 - [ ] J1 Monde greybox : relief réel (tuiles Terrarium zoom 13, secours ETOPO), mer plate, sol en aplats de couleur, arbres et maisons en boîtes, hors ligne vérifié.
-- [ ] J2 Temps et ciel : soleil, Lune et étoiles réels et carte (faits en 1.3.0) ; reste météo réelle ou simulée, saisons et biomes.
+- [ ] J2 Temps et ciel : soleil, Lune et étoiles réels et carte (1.3.0), météo réelle ou simulée (1.4.0) ; reste saisons et biomes.
 - [ ] J3 Survivre une nuit : jauges faim/soif/fatigue, ramasser, remplir la gourde, feu et cuisson, dormir dans un abri (saut jusqu'au matin), objectifs à l'écran.
 - [ ] J4 Récolte et artisanat.
 - [ ] J5 Construction.
