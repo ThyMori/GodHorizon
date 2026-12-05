@@ -16,7 +16,10 @@ const PIXELS := 512                                    # points par côté de la
 const DOSSIER := "user://cotes/"                       # cartes gardées
 const VERSION := "v1"                                  # change si le calcul change (tout est refait)
 const SERVEURS := ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
-const RELANCE := 120.0                                 # après un échec, nouvel essai 2 minutes plus tard
+const RELANCE := 10.0                                  # après un échec : nouvel essai 10 s plus tard, puis 20, 40, 80…
+const RELANCE_MAX := 120.0                             # … jamais plus de 2 minutes
+const ENTRE_DEUX := 1.0                                # politesse envers Overpass : 1 s entre deux demandes
+const AGENT := "User-Agent: GodHorizon (jeu personnel, Godot ; trait de cote par cases)"
 const ATTENTE_RELIEF := 20.0                           # case sans côte : on attend le relief réel 20 s au plus
 
 enum { ATTENTE, PRETE, ABSENTE }                       # mêmes numéros que les tuiles : 0 attendue, 1 prête, 2 inconnue
@@ -32,7 +35,9 @@ var version := 0                                       # augmente à chaque nouv
 
 var _cartes := {}                                      # Vector2i → Image de la case
 var _etats := {}                                       # Vector2i → ATTENTE, PRETE ou ABSENTE
-var _echecs := {}                                      # Vector2i → instant (s) du dernier échec
+var _echecs := {}                                      # Vector2i → instant (s) du prochain essai permis
+var _essais := {}                                      # Vector2i → nombre d'échecs de suite (pour espacer les essais)
+var _derniere_demande := -INF                          # instant (s) de la dernière demande envoyée
 var _a_decider := {}                                   # Vector2i → [analyse, instant du début] : case sans côte
 var _taches := {}                                      # Vector2i → [numéro de tâche, boîte du résultat]
 var _requete := HTTPRequest.new()
@@ -106,7 +111,7 @@ func detail() -> String:
 	if hors_ligne:
 		lignes.append("Hors ligne : seules les cases déjà gardées servent.")
 	if erreur != "":
-		lignes.append("Dernier échec : " + erreur)
+		lignes.append("Dernier échec : %s (nouvel essai automatique)" % erreur)
 	return "\n".join(lignes)
 
 
@@ -145,6 +150,8 @@ func _telecharger(c: Vector2i, r: int) -> void:
 	if hors_ligne or _demandee.x != 1 << 30:
 		return
 	var maintenant := Time.get_ticks_msec() / 1000.0
+	if maintenant - _derniere_demande < ENTRE_DEUX:
+		return                                         # on laisse souffler le serveur
 	var choix := Vector2i(1 << 30, 0)
 	var meilleur := INF
 	for dy: int in range(-r, r + 1):
@@ -152,8 +159,8 @@ func _telecharger(c: Vector2i, r: int) -> void:
 			var k := c + Vector2i(dy, dx)
 			if _etats.get(k, PRETE) == PRETE or _a_decider.has(k) or _taches.has(k):
 				continue                               # déjà là, ou en cours de calcul
-			if maintenant - float(_echecs.get(k, -INF)) < RELANCE:
-				continue                               # échec récent : on attend
+			if maintenant < float(_echecs.get(k, -INF)):
+				continue                               # échec récent : on attend son tour
 			var d := float(dy * dy + dx * dx)
 			if d < meilleur:
 				meilleur = d
@@ -163,7 +170,8 @@ func _telecharger(c: Vector2i, r: int) -> void:
 	var rc := _rect(choix)
 	var boite := "(%.4f,%.4f,%.4f,%.4f)" % [rc.position.y, rc.position.x, rc.end.y, rc.end.x]   # sud, ouest, nord, est
 	var requete := "[out:json][timeout:60];way[natural=coastline]%s;out geom;" % boite
-	var entetes := PackedStringArray(["Content-Type: application/x-www-form-urlencoded"])
+	var entetes := PackedStringArray(["Content-Type: application/x-www-form-urlencoded", AGENT])
+	_derniere_demande = maintenant
 	if _requete.request(SERVEURS[_serveur], entetes, HTTPClient.METHOD_POST, "data=" + requete.uri_encode()) == OK:
 		_demandee = choix
 		_demandee_a = Time.get_ticks_msec() / 1000.0
@@ -178,8 +186,12 @@ func _recue(resultat: int, code: int, _entetes: PackedStringArray, corps: Packed
 		_serveur = (_serveur + 1) % SERVEURS.size()   # l'autre serveur la prochaine fois
 		_echec(k, "pas de réseau (code %d)" % resultat if resultat != HTTPRequest.RESULT_SUCCESS else "Overpass répond %d" % code)
 		return
-	if not reponse(k, corps.get_string_from_utf8()):
-		_echec(k, "réponse illisible ou incomplète")
+	var texte := corps.get_string_from_utf8()
+	if not reponse(k, texte):
+		_serveur = (_serveur + 1) % SERVEURS.size()   # serveur occupé : l'autre la prochaine fois
+		_echec(k, "réponse refusée par Overpass : " + _extrait(texte))
+	else:
+		_essais.erase(k)                               # réussi : on repart de zéro
 
 
 ## Lit la réponse d'Overpass pour une case (aussi appelée par les essais avec une réponse fabriquée).
@@ -214,7 +226,7 @@ func reponse(k: Vector2i, texte: String) -> bool:
 				_a_decider[k] = [analyse, Time.get_ticks_msec() / 1000.0]
 		_:
 			_echec(k, "trait de côte incohérent")
-			_echecs[k] = INF                         # pas de nouvel essai pendant cette partie
+			_echecs[k] = INF                         # pas de nouvel essai pendant cette partie (même réponse)
 	erreur = ""
 	return true
 
@@ -289,9 +301,31 @@ func _finir(k: Vector2i, carte: Image) -> void:
 	case_prete.emit(k)
 
 
+# Début lisible d'une réponse refusée (Overpass répond parfois « serveur trop occupé » en HTML).
+static func _extrait(texte: String) -> String:
+	var r := RegEx.create_from_string("<[^>]*>")       # retire les balises
+	var propre := r.sub(texte, " ", true).strip_edges()
+	propre = " ".join(propre.split(" ", false))        # espaces resserrés
+	return propre.left(140) if propre != "" else "(vide)"
+
+
+## Nombre de cases autour du personnage pas encore prêtes (en chargement ou à réessayer).
+func en_chargement() -> int:
+	var c := cle(lieu.x, lieu.y)
+	var r := _rayon()
+	var n := 0
+	for dy: int in range(-r, r + 1):
+		for dx: int in range(-r, r + 1):
+			if _etats.get(c + Vector2i(dy, dx), ATTENTE) != PRETE:
+				n += 1
+	return n
+
+
 func _echec(k: Vector2i, cause: String) -> void:
 	erreur = cause
-	_echecs[k] = Time.get_ticks_msec() / 1000.0
+	var n: int = int(_essais.get(k, 0)) + 1           # échecs de suite pour cette case
+	_essais[k] = n
+	_echecs[k] = Time.get_ticks_msec() / 1000.0 + minf(RELANCE_MAX, RELANCE * pow(2.0, n - 1))   # 10, 20, 40, 80, 120 s
 	if _etats.get(k, ABSENTE) == ATTENTE:
 		_etats[k] = ABSENTE                            # le sol n'attend plus : il fait sans
 

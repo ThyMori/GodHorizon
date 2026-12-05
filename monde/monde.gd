@@ -113,6 +113,8 @@ func _declarer_commandes() -> void:
 	_console.ajouter("profil", "profil : tailles des zones calculées ; profil a_pied / cheval / voiture / paquebot : essayer un autre profil de déplacement", _cmd_profil)
 	_console.ajouter("cotes", "cotes : où en est la carte terre / mer (trait de côte d'OpenStreetMap) ; ici terre ou mer", func(_m: PackedStringArray) -> String:
 		return _cotes.detail())
+	_console.ajouter("reseau", "état de la connexion : relief, trait de côte, météo, mer (le voyant en bas à gauche le résume)", func(_m: PackedStringArray) -> String:
+		return preload("res://interface/voyant.gd").detail(self))
 	_console.ajouter("cote", "comme « cotes »", func(_m: PackedStringArray) -> String:
 		return _cotes.detail())
 	_console.ajouter("mer", "mer : état de la mer (houle, marée, eau) ; mer calme / forte / tempete : mer de test ; mer reel : retour au vrai ; mer maj : redemander", _cmd_mer)

@@ -9,6 +9,7 @@ var monde: Node                                          # le nœud Monde (lit j
 var _bas: Label                                          # ligne du bas
 var _centre: Label                                       # message de chargement
 var _sous_l_eau: ColorRect                               # voile bleu-vert quand la caméra est sous la mer
+var _voyant: Control                                     # rond vert / orange / rouge de la connexion
 
 
 func _ready() -> void:
@@ -23,6 +24,11 @@ func _ready() -> void:
 	_bas = _texte(15)
 	_bas.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 12)  # coin bas gauche, marge 12
 	_bas.grow_vertical = Control.GROW_DIRECTION_BEGIN    # le texte grandit vers le haut
+	_bas.offset_left = 30                                # place pour le voyant à gauche de la dernière ligne
+	_voyant = preload("res://interface/voyant.gd").new()
+	add_child(_voyant)
+	_voyant.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_voyant.position = Vector2(12, get_viewport_rect().size.y - 12 - 16)   # recalé à chaque image (taille de la fenêtre)
 	_centre = _texte(22)
 	_centre.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_centre.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -50,6 +56,8 @@ func _process(_delta: float) -> void:
 	var temps = monde.get_node("Temps")
 	var tuiles = monde.get_node("Tuiles")
 	var p := joueur.position
+	_voyant.monde = monde
+	_voyant.position = Vector2(12, size.y - 12 - 16)      # au niveau de la ligne de la version
 	var camera := get_viewport().get_camera_3d()
 	_sous_l_eau.visible = camera != null and monde.get_node("Mer").sous_l_eau(camera.global_position)
 	var lignes := PackedStringArray()
@@ -62,6 +70,8 @@ func _process(_delta: float) -> void:
 	var etat := "%d i/s" % Engine.get_frames_per_second()
 	if tuiles.hors_ligne:
 		etat += "   HORS LIGNE (essai)"
+	elif _voyant.etat == 1:
+		etat += "   chargement…"
 	lignes.append("v%s   %s   ² console   Échap menu" % [ProjectSettings.get_setting("application/config/version"), etat])
 	_bas.text = "\n".join(lignes)
 	# Message de chargement tant que le joueur attend son sol.

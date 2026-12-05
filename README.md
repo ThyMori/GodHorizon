@@ -53,6 +53,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `meteo pluie` / `neige` / `orage` / `brouillard` / `clair` | météo de test ; `meteo reel` pour revenir ; `meteo maj` pour la redemander tout de suite |
 | `mer` | état de la mer : houle, 2e houle, mer du vent, marée, température de l'eau, courant, d'où ça vient |
 | `mer calme` / `forte` / `tempete` | mer de test ; `mer reel` pour revenir ; `mer maj` pour la redemander tout de suite |
+| `reseau` | état de la connexion, source par source (relief, trait de côte, météo, mer) avec le dernier échec |
 | `cotes` (ou `cote`) | où en est la carte terre / mer autour de toi (cases prêtes, en chargement, téléchargement en cours) et si tu es sur terre ou en mer |
 | `profil` | tailles des zones calculées autour de toi ; `profil a_pied` / `cheval` / `voiture` / `paquebot` pour essayer un autre profil de déplacement (non sauvegardé) |
 | `hors_ligne` | fait comme s'il n'y avait pas d'Internet (retaper pour revenir) |
@@ -100,6 +101,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `persistance/sauvegarde.gd` | sauvegarde de la partie (`sauvegarde.cfg`) : lieu, regard, vol, distance de vue |
 | `interface/` | **ce qui s'affiche par-dessus** |
 | `interface/ecran.gd` | ligne du bas (date, heure, lieu, altitude, version, i/s) et message de chargement |
+| `interface/voyant.gd` | voyant de connexion en bas à gauche (vert, orange, rouge) et commande `reseau` |
 | `interface/console.gd` | console ² ; chaque partie du jeu y ajoute ses commandes (`ajouter`) |
 | `interface/menu.gd` | menu Échap (pause) ; les étapes suivantes y ajoutent leurs boutons (`ajouter_bouton`) |
 | `interface/carte.gd`, `carte.gdshader` | carte du monde (commande `carte`) et téléportation |
@@ -107,6 +109,10 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `scripts/bump-version.mjs` | change le numéro de version |
 
 ## Fonctions
+
+### Voyant de connexion (1.7.0)
+- Un petit rond en bas à gauche : **vert** = en ligne, tout est chargé (relief, trait de côte, météo, mer) ; **orange** = en ligne, quelque chose charge encore (ou va être redemandé) ; **rouge** = hors ligne (pas de réseau, ou commande `hors_ligne`). La commande `reseau` donne le détail, source par source.
+- Trait de côte : quand Overpass refuse une demande (serveur trop occupé), le jeu réessaie tout seul 10 s plus tard, puis 20, 40, 80 s, 2 minutes au plus, en alternant les deux serveurs, avec 1 s de pause entre deux demandes. Le début de la réponse refusée est affiché dans `cotes`.
 
 ### Terre et mer d'après le vrai trait de côte (1.6.0)
 - La mer ne s'étend plus sur la terre : le jeu lit le **vrai trait de côte** d'OpenStreetMap (service Overpass, gratuit, sans compte) par cases de 0,05° (environ 5,5 × 4 km en France) autour de toi, et en fait une carte terre / mer d'environ 10 m de finesse. Les **polders** et les terres sous le niveau de la mer (Pays-Bas, Camargue, marais) restent **au sec**, à leur vraie altitude. On ne nage plus à terre.

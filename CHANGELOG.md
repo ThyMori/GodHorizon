@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.7.0] - 2026-12-05
+
+- Voyant de connexion (vert, orange, rouge) et commande reseau ; trait de côte : nouveaux essais automatiques rapprochés quand Overpass refuse
+
 ## [1.6.1] - 2026-12-05
 
 - Commande cotes plus claire (seulement les cases autour de toi, téléchargement en cours) et alias cote
