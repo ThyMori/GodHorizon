@@ -3,6 +3,9 @@
 # Chaque morceau attend ses tuiles d'altitude réelles (15 s au plus) ; construit avec le relief
 # de secours, il est refait dès que ses tuiles arrivent. Une « jupe » de 10 m pend sous les bords
 # pour cacher les fentes entre un morceau fin et un morceau grossier.
+# Raccord avec l'horizon lointain (horizon.gd) : la zone des morceaux est calée sur la grille de
+# l'horizon (pas_horizon, multiple de 256 m), et les bords extérieurs de la zone sont « cousus » :
+# leurs points suivent la ligne droite entre deux points de l'horizon, exactement comme lui.
 extends Node3D
 
 const ALTITUDE := preload("res://noyau/altitude.gd")      # calcul de l'altitude
@@ -13,19 +16,28 @@ const POINTS_GROSSIER := 17                               # points par côté, m
 const RAYON_FIN := 1                                      # morceaux fins : jusqu'à 1 morceau du joueur
 const RAYON := 7                                          # morceaux affichés : jusqu'à 7 (≈ 1,8 km)
 const JUPE := 10.0                                        # hauteur de la jupe des morceaux fins (m)
-const JUPE_LOIN := 80.0                                   # jupe des morceaux grossiers : cache la marche avec l'horizon
+const JUPE_LOIN := 500.0                                  # jupe des morceaux grossiers : cache la marche avec l'horizon (montagnes)
 const ATTENTE_MAX := 15.0                                 # secondes d'attente des tuiles avant le secours
 const BUDGET_MS := 6                                      # temps de construction par image (ms)
+const MASQUE := 32                                        # côté du masque des morceaux construits (en morceaux)
 
 ## Calcul de l'altitude (altitude.gd), partagé avec le reste du jeu (monde.gd, joueur).
 var altitude
 ## Le nœud qu'on suit (le joueur).
 var cible: Node3D
+## Écart entre deux points de l'horizon lointain (m) : 256, 512 ou 1024. Réglé par horizon.gd.
+var pas_horizon := 256.0
 
 var _morceaux := {}                                       # Vector2i → {noeud, fin, complet}
 var _attente := {}                                        # Vector2i → instant (s) de la 1re demande de tuiles
 var _materiau: ShaderMaterial                             # matière grise quadrillée, commune
 var _revoir := 0.0                                        # minuterie : on regarde si des tuiles sont arrivées
+var _masque: Image                                        # un point par morceau de la zone : 255 = construit
+var _texture_masque: ImageTexture                         # le même, pour la carte graphique (horizon.gdshader)
+var _masque_a_jour := false                               # faux = à refaire (morceau ajouté, retiré, ou joueur passé d'un morceau à l'autre)
+var _bas := Vector2i.ZERO                                 # premier morceau de la zone (coin nord-ouest)
+var _haut := Vector2i.ZERO                                # morceau juste après le dernier de la zone (exclu)
+var _bas_masque := Vector2i(1 << 30, 0)                   # premier morceau de la zone lors du dernier masque
 
 
 func _ready() -> void:
@@ -35,6 +47,60 @@ func _ready() -> void:
 	altitude = ALTITUDE.new(relief, 7, get_parent().get_node_or_null("Tuiles"))
 	_materiau = ShaderMaterial.new()                      # une seule matière pour tous les morceaux
 	_materiau.shader = preload("res://monde/grille.gdshader")
+	_masque = Image.create(MASQUE, MASQUE, false, Image.FORMAT_R8)   # tout à 0 : rien de construit
+	_texture_masque = ImageTexture.create_from_image(_masque)
+
+
+## Masque des morceaux construits dans la zone proche (un point par morceau, de son coin nord-ouest) :
+## l'horizon ne se dessine que là où il n'y a pas de morceau, ce qui évite les trous pendant le chargement.
+func texture_masque() -> ImageTexture:
+	return _texture_masque
+
+
+# Refait le masque : un point rouge par morceau construit, depuis le coin nord-ouest de la zone.
+func _refaire_masque() -> void:
+	_masque.fill(Color(0, 0, 0))
+	for cle: Vector2i in _morceaux:
+		var i := cle.x - _bas.x                            # place dans le masque
+		var j := cle.y - _bas.y
+		if i >= 0 and j >= 0 and i < MASQUE and j < MASQUE and _dans_zone(cle):
+			_masque.set_pixel(i, j, Color(1, 0, 0))
+	_texture_masque.update(_masque)                        # envoie la nouvelle image à la carte graphique
+	_masque_a_jour = true
+	_bas_masque = _bas
+
+
+# Calcule la zone des morceaux autour du morceau du joueur : environ RAYON morceaux de chaque côté,
+# bords arrondis aux points de l'horizon (tous les k morceaux), au moins 3 morceaux devant le joueur.
+func _calculer_zone(centre: Vector2i) -> void:
+	var k := maxi(1, roundi(pas_horizon / TAILLE))         # morceaux entre deux points de l'horizon
+	for axe in 2:
+		var c: int = centre[axe]
+		var bas := roundi(float(c - RAYON) / k) * k        # bord arrondi au point de l'horizon le plus proche
+		var haut := roundi(float(c + RAYON + 1) / k) * k
+		while bas > c - 3:
+			bas -= k                                       # jamais moins de 3 morceaux derrière…
+		while haut < c + 4:
+			haut += k                                      # …ni devant
+		_bas[axe] = bas
+		_haut[axe] = haut
+
+
+# Vrai si le morceau fait partie de la zone.
+func _dans_zone(cle: Vector2i) -> bool:
+	return cle.x >= _bas.x and cle.y >= _bas.y and cle.x < _haut.x and cle.y < _haut.y
+
+
+# Bords du morceau à coudre avec l'horizon (bits : 1 ouest, 2 est, 4 nord, 8 sud) et pas de l'horizon.
+func _couture(cle: Vector2i, fin: bool) -> int:
+	if fin:
+		return 0                                           # les morceaux fins ne touchent jamais le bord
+	var bits := 0
+	if cle.x == _bas.x: bits |= 1
+	if cle.x == _haut.x - 1: bits |= 2
+	if cle.y == _bas.y: bits |= 4
+	if cle.y == _haut.y - 1: bits |= 8
+	return bits | (int(pas_horizon) << 4) if bits != 0 else 0
 
 
 ## Efface tout (téléportation) : les morceaux seront reconstruits autour de la nouvelle origine.
@@ -43,6 +109,7 @@ func vider() -> void:
 		(_morceaux[cle]["noeud"] as Node).queue_free()    # retire le morceau de la scène
 	_morceaux.clear()
 	_attente.clear()
+	_masque_a_jour = false
 
 
 ## Vrai quand le morceau sous ce point est construit (on peut y poser le joueur).
@@ -59,13 +126,12 @@ func hauteur(x: float, z: float) -> float:
 func zone_proche() -> Rect2:
 	if cible == null:
 		return Rect2()
-	var c := _cle_de(cible.position.x, cible.position.z)  # morceau du joueur
-	return Rect2((c.x - RAYON) * TAILLE, (c.y - RAYON) * TAILLE, (2 * RAYON + 1) * TAILLE, (2 * RAYON + 1) * TAILLE)
+	return Rect2(Vector2(_bas) * TAILLE, Vector2(_haut - _bas) * TAILLE)
 
 
 ## Nombre de morceaux construits et voulus (écran de chargement, mesures).
 func avancement() -> Vector2i:
-	return Vector2i(_morceaux.size(), (2 * RAYON + 1) * (2 * RAYON + 1))
+	return Vector2i(_morceaux.size(), (_haut.x - _bas.x) * (_haut.y - _bas.y))
 
 
 # Numéro du morceau qui contient un point.
@@ -77,23 +143,25 @@ func _process(delta: float) -> void:
 	if cible == null:
 		return
 	var centre := _cle_de(cible.position.x, cible.position.z)   # morceau du joueur
-	# 1. On retire les morceaux trop loin.
+	_calculer_zone(centre)
+	# 1. On retire les morceaux sortis de la zone (avec 1 morceau de marge : pas d'aller-retour).
 	for cle: Vector2i in _morceaux.keys():
-		if maxi(absi(cle.x - centre.x), absi(cle.y - centre.y)) > RAYON + 1:   # 1 de marge : pas d'aller-retour
+		if cle.x < _bas.x - 1 or cle.y < _bas.y - 1 or cle.x > _haut.x or cle.y > _haut.y:
 			(_morceaux[cle]["noeud"] as Node).queue_free()
 			_morceaux.erase(cle)
+			_masque_a_jour = false
 	# 2. Liste des morceaux à (re)construire, les plus proches d'abord.
 	_revoir -= delta
 	var regarder_tuiles := _revoir <= 0.0                 # toutes les 2 s : des tuiles arrivées ?
 	if regarder_tuiles:
 		_revoir = 2.0
 	var a_faire: Array[Vector2i] = []
-	for dz in range(-RAYON, RAYON + 1):
-		for dx in range(-RAYON, RAYON + 1):
-			var cle := centre + Vector2i(dx, dz)
-			var fin := maxi(absi(dx), absi(dz)) <= RAYON_FIN
-			if not _morceaux.has(cle) or _morceaux[cle]["fin"] != fin:
-				a_faire.append(cle)                       # absent, ou finesse à changer
+	for z in range(_bas.y, _haut.y):
+		for x in range(_bas.x, _haut.x):
+			var cle := Vector2i(x, z)
+			var fin := maxi(absi(x - centre.x), absi(z - centre.y)) <= RAYON_FIN
+			if not _morceaux.has(cle) or _morceaux[cle]["fin"] != fin or _morceaux[cle]["couture"] != _couture(cle, fin):
+				a_faire.append(cle)                       # absent, finesse ou couture à changer
 			elif regarder_tuiles and not _morceaux[cle]["complet"] and _etat_tuiles(cle) == 1:
 				a_faire.append(cle)                       # fait avec le secours, tuiles enfin là
 	a_faire.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
@@ -110,6 +178,9 @@ func _process(delta: float) -> void:
 				continue                                  # on patiente encore
 		var fin := maxi(absi(cle.x - centre.x), absi(cle.y - centre.y)) <= RAYON_FIN
 		_construire(cle, fin, etat == 1)
+		_masque_a_jour = false
+	if not _masque_a_jour or _bas != _bas_masque:
+		_refaire_masque()                                 # l'horizon saura où le sol proche est prêt
 
 
 # État des tuiles aux 4 coins du morceau : 1 = toutes prêtes, 0 = au moins une attendue, 2 = secours.
@@ -124,6 +195,29 @@ func _etat_tuiles(cle: Vector2i) -> int:
 	return resultat
 
 
+# Altitude d'un point d'un morceau. Sur un bord cousu (bord de la zone), le point suit la ligne droite
+# entre les deux points de l'horizon qui l'encadrent : le bord du morceau et celui de l'horizon coïncident.
+func _hauteur_cousue(x: float, z: float, couture: int) -> float:
+	if couture != 0:
+		var p := pas_horizon
+		var xb := float(_bas.x) * TAILLE                  # bords de la zone (m)
+		var xh := float(_haut.x) * TAILLE
+		var zb := float(_bas.y) * TAILLE
+		var zh := float(_haut.y) * TAILLE
+		if ((couture & 1) and is_equal_approx(x, xb)) or ((couture & 2) and is_equal_approx(x, xh)):
+			var z0 := floorf(z / p) * p                   # points de l'horizon au-dessus et au-dessous
+			return lerpf(altitude.hauteur(x, z0), altitude.hauteur(x, z0 + p), (z - z0) / p)
+		if ((couture & 4) and is_equal_approx(z, zb)) or ((couture & 8) and is_equal_approx(z, zh)):
+			var x0 := floorf(x / p) * p                   # points de l'horizon à gauche et à droite
+			return lerpf(altitude.hauteur(x0, z), altitude.hauteur(x0 + p, z), (x - x0) / p)
+	return altitude.hauteur(x, z)
+
+
+## Courbure de la Terre dans le dessin du sol (commande « courbure »).
+func regler_courbure(oui: bool) -> void:
+	_materiau.set_shader_parameter("courbure", oui)
+
+
 # Construit (ou refait) un morceau : maillage, matière, collision s'il est fin.
 func _construire(cle: Vector2i, fin: bool, complet: bool) -> void:
 	var n := POINTS_FIN if fin else POINTS_GROSSIER       # points par côté
@@ -133,9 +227,12 @@ func _construire(cle: Vector2i, fin: bool, complet: bool) -> void:
 	var m := n + 2                                        # une rangée de plus autour, pour les normales
 	var h := PackedFloat32Array()
 	h.resize(m * m)
+	var couture := _couture(cle, fin)
 	for j in m:
 		for i in m:
-			h[j * m + i] = altitude.hauteur(x0 + (i - 1) * pas, z0 + (j - 1) * pas)
+			var x := x0 + (i - 1) * pas
+			var z := z0 + (j - 1) * pas
+			h[j * m + i] = _hauteur_cousue(x, z, couture)
 	var sommets := PackedVector3Array()                   # positions des points (repère du morceau)
 	var normales := PackedVector3Array()                  # orientation du sol en chaque point
 	var indices := PackedInt32Array()                     # triangles (3 numéros de points chacun)
@@ -189,5 +286,5 @@ func _construire(cle: Vector2i, fin: bool, complet: bool) -> void:
 	if _morceaux.has(cle):                                # remplace l'ancienne version
 		(_morceaux[cle]["noeud"] as Node).queue_free()
 	add_child(noeud)
-	_morceaux[cle] = {"noeud": noeud, "fin": fin, "complet": complet}
+	_morceaux[cle] = {"noeud": noeud, "fin": fin, "complet": complet, "couture": couture}
 	_attente.erase(cle)

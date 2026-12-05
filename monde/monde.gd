@@ -86,6 +86,7 @@ func _declarer_commandes() -> void:
 		var oui: bool = not m_h.get_shader_parameter("courbure")
 		m_h.set_shader_parameter("courbure", oui)
 		(_mer.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("courbure", oui)
+		_sol.regler_courbure(oui)
 		return "Courbure de la Terre : " + ("oui." if oui else "non (Terre plate)."))
 	_console.ajouter("temps", "temps : heure du jeu ; temps +2 / -1,5 : avancer ou reculer (heures) ; temps 18:30 : régler l'heure", _cmd_temps)
 	_console.ajouter("vitesse", "vitesse <n> : le temps passe n fois plus vite (1 = réel, 60 = 1 min par seconde)", _cmd_vitesse)

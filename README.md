@@ -78,8 +78,14 @@ Le code est rangé en couches qui ne se mélangent pas.
 
 ## Fonctions
 
+### Raccords sans fente (1.1.1)
+- Les fentes où l'on voyait le ciel entre le sol proche et l'horizon (surtout en montagne) sont bouchées : la grille de l'horizon (un point tous les 256, 512 ou 1024 m selon la distance de vue) est calée sur celle du sol proche, et les bords de la zone proche suivent exactement les lignes de l'horizon (« couture »).
+- L'horizon ne s'efface que là où un morceau proche est déjà construit : plus de trou pendant le chargement.
+- La courbure de la Terre s'applique aussi au sol proche (même chute partout).
+- À 200 km de vue, l'horizon passe à 393 × 393 points (au lieu de 129) pour garder un point par kilomètre.
+
 ### Voir loin (1.1.0)
-- Au-delà du sol proche (1,8 km), un **horizon lointain** : une seule nappe de 129 × 129 points jusqu'à la distance de vue (30 km au départ, commande `vue` de 3 à 200 km). Plus on voit loin, plus ses points sont espacés et ses tuiles grossières (zoom 10 à 30 km, 8 à 100 km) : le coût ne change pas (33 000 triangles, sans ombre).
+- Au-delà du sol proche (1,8 km), un **horizon lointain** : une seule nappe de points jusqu'à la distance de vue (30 km au départ, commande `vue` de 3 à 200 km). Plus on voit loin, plus ses points sont espacés et ses tuiles grossières (zoom 10 à 30 km, 8 à 100 km) : le coût ne change pas (33 000 triangles, sans ombre).
 - La **courbure de la Terre** abaisse l'horizon et la mer au loin (280 m à 60 km) : du Mont Blanc, les sommets lointains passent sous l'horizon comme en vrai. Commande `courbure` pour comparer.
 - La brume commence à 30 % de la distance de vue et cache le bord.
 - Pas encore enregistré : la distance revient à 30 km à chaque lancement (les réglages viendront avec la sauvegarde).

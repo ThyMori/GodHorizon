@@ -5,7 +5,9 @@ render_mode cull_disabled;                         // les jupes des morceaux son
 
 uniform vec3 couleur : source_color = vec3(0.46, 0.46, 0.44);   // gris du sol
 uniform vec3 couleur_pente : source_color = vec3(0.30, 0.30, 0.29); // gris des pentes raides
-uniform float force_traits = 0.4;                  // assombrissement des traits
+uniform float force_traits = 0.4;
+uniform float rayon_terre = 6371000.0;             // rayon de la Terre (m)
+uniform bool courbure = true;                      // même réglage que horizon.gdshader et mer.gdshader                 // assombrissement des traits
 
 varying vec3 pos_monde;                            // position du point dans le monde
 varying vec3 normale_monde;                        // orientation du sol dans le monde
@@ -13,6 +15,10 @@ varying vec3 normale_monde;                        // orientation du sol dans le
 void vertex() {
 	pos_monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;          // du morceau vers le monde
 	normale_monde = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	if (courbure) {
+		vec2 d = pos_monde.xz - CAMERA_POSITION_WORLD.xz;          // écart horizontal à la caméra
+		VERTEX.y -= dot(d, d) / (2.0 * rayon_terre);              // la Terre est ronde (même chute que l'horizon)
+	}
 }
 
 // Trait d'une grille de pas donné : 1 sur le trait, 0 ailleurs, sans scintillement au loin.

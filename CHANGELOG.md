@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.1.1] - 2026-12-05
+
+- Raccords sans fente entre le sol proche et l'horizon (grilles calées, bords cousus, masque des morceaux construits, courbure partout).
+
 ## [1.1.0] - 2026-12-05
 
 - Voir loin : horizon lointain jusqu'à 30 km (commande vue, 3 à 200 km), courbure de la Terre, brume adaptée.
