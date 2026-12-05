@@ -4,6 +4,7 @@
 # rouge = hors ligne (pas de réseau, ou commande « hors_ligne »). Moitié bas-droite = origine des
 # données (1.8.1) : même couleur que l'autre moitié si tout est réel ; bleu = mer simulée ; blanc = météo
 # simulée ; les deux simulées : quart droit blanc, quart bas bleu (rond en trois couleurs).
+# Hors ligne : rond tout rouge, sans bleu ni blanc (tout est forcément simulé ou gardé, 1.8.3).
 # Le détail de chaque source est donné par la commande « reseau ».
 extends Control
 
@@ -60,7 +61,7 @@ static func detail(m: Node) -> String:
 	var texte_mer: String = "aucune ici (réponse réelle d'Open-Meteo Marine : pas de mer à cet endroit)" if bool(mer.sans_donnees) else str(mer.source)
 	lignes.append("Mer : %s%s%s" % [texte_mer, pas_de_mer, "" if str(mer.erreur) == "" else " ; dernier échec : " + str(mer.erreur)])
 	lignes.append("Voyant, moitié haut-gauche : vert = en ligne et tout est chargé, orange = chargement en cours, rouge = hors ligne.")
-	lignes.append("Voyant, moitié bas-droite : bleue = mer simulée, blanche = météo simulée (inventées faute de vraie réponse ; les deux : un quart de chaque), sinon de la même couleur.")
+	lignes.append("Voyant, moitié bas-droite : bleue = mer simulée, blanche = météo simulée (inventées faute de vraie réponse ; les deux : un quart de chaque), sinon de la même couleur ; hors ligne, rond tout rouge.")
 	return "\n".join(lignes)
 
 
@@ -87,6 +88,8 @@ func _draw() -> void:
 	var c := size / 2.0                                # centre du rond
 	draw_circle(c, 7.0, Color(0, 0, 0, 0.6))           # liseré sombre : lisible sur un ciel clair
 	draw_circle(c, 5.5, couleurs[etat])                # rond entier : état du réseau
+	if etat == HORS_LIGNE:
+		return                                         # hors ligne : tout rouge (tout est forcément simulé ou gardé)
 	if meteo_simulee and mer_simulee:                  # les deux : quart droit blanc, quart bas bleu
 		_part(c, -45.0, 45.0, CHARTE.ETAT_METEO_SIMULEE)
 		_part(c, 45.0, 135.0, CHARTE.ETAT_MER_SIMULEE)

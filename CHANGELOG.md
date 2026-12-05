@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.8.3] - 2026-12-05
+
+- Voyant hors ligne : rond tout rouge, sans bleu ni blanc
+
 ## [1.8.2] - 2026-12-05
 
 - Mer « aucune ici » (vraie réponse d'Open-Meteo Marine) : ni bleu ni orange
