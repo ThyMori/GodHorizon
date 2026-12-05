@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.12.1] - 2026-12-05
+
+- Trait de côte : case déduite du relief après 3 échecs d'Overpass (502…), plus de flaques de mer dans les terres, 3e serveur Overpass
+
 ## [1.12.0] - 2026-12-05
 
 - Carte : villes du monde selon leur taille et le zoom, 7 340 villes, noms sur chaque copie du monde

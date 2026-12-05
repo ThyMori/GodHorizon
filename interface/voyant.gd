@@ -67,7 +67,7 @@ static func detail(m: Node) -> String:
 	var lignes := PackedStringArray()
 	lignes.append("Relief : %s" % ("tout est là" if int(tuiles.en_attente()) == 0 else "%d tuile(s) en chargement" % int(tuiles.en_attente())))
 	var c: int = cotes.en_chargement()
-	lignes.append("Trait de côte : %s%s" % ["tout est là" if c == 0 else "%d case(s) pas encore chargée(s)" % c, "" if str(cotes.erreur) == "" else " ; dernier échec : " + str(cotes.erreur)])
+	lignes.append("Trait de côte : %s%s" % [("tout est là" if c == 0 else "%d case(s) pas encore chargée(s)" % c) + ("" if int(cotes.provisoires()) == 0 else " (%d déduite(s) du relief en attendant Overpass)" % int(cotes.provisoires())), "" if str(cotes.erreur) == "" else " ; dernier échec : " + str(cotes.erreur)])
 	lignes.append("Météo : %s%s" % [meteo.source, "" if str(meteo.erreur) == "" else " ; dernier échec : " + str(meteo.erreur)])
 	var pas_de_mer: String = " (demande en cours)" if bool(mer.get("_en_cours")) else ""
 	var texte_mer: String = "aucune ici (réponse réelle d'Open-Meteo Marine : pas de mer à cet endroit)" if bool(mer.sans_donnees) else str(mer.source)

@@ -17,7 +17,7 @@ const CASE := 0.05                                     # côté d'une case (degr
 const PIXELS := 512                                    # points par côté de la carte d'une case
 const DOSSIER := "user://cotes/"                       # cartes gardées
 const VERSION := "v1"                                  # change si le calcul change (tout est refait)
-const SERVEURS := ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
+const SERVEURS := ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"]   # essayés tour à tour après un refus
 const RELANCE := 10.0                                  # après un échec : nouvel essai 10 s plus tard, puis 20, 40, 80…
 const RELANCE_MAX := 120.0                             # … jamais plus de 2 minutes
 const ENTRE_DEUX := 1.0                                # politesse envers Overpass : 1 s entre deux demandes
@@ -27,6 +27,8 @@ const TERRE_SURE := 2.0                                # aucun point du relief s
 const ECHANTILLONS := 40                               # points de relief regardés par côté de la case (≈ 140 m d'écart)
 const ATTENTE_ZOOM10 := 10.0                           # on attend la tuile zoom 10 au plus 10 s avant de demander à Overpass
 const LOT_MAX := 25                                    # cases au plus dans une même demande groupée
+const ESSAIS_AVANT_RELIEF := 3                         # après 3 échecs de suite, la case est déduite du relief en attendant
+const POINTS_RELIEF := 128                             # points par côté de la carte déduite du relief (≈ 43 m)
 
 enum { ATTENTE, PRETE, ABSENTE }                       # mêmes numéros que les tuiles : 0 attendue, 1 prête, 2 inconnue
 
@@ -51,6 +53,8 @@ var _demandees: Array[Vector2i] = []                   # cases en cours de tél�
 var _vue_a := {}                                       # Vector2i → instant (s) où la case a été vue manquante
 var _demandee_a := 0.0                                 # instant (s) où ce téléchargement a commencé
 var _serveur := 0                                      # serveur Overpass essayé
+var _a_deduire := {}                                   # Vector2i → vrai : à déduire du relief dès que ses tuiles sont lues
+var _provisoires := {}                                 # Vector2i → vrai : carte déduite du relief (pas gardée, Overpass redemandé)
 var _lot := LOT_MAX                                    # cases par demande : divisé par 2 après un refus, doublé après une réussite
 var _centre := Vector2i(1 << 30, 0)                    # case du personnage lors de la dernière fenêtre
 var _fenetre_a_refaire := true
@@ -110,8 +114,10 @@ func detail() -> String:
 		lignes.append("Téléchargement de %d case(s) en une demande, depuis %d s (souvent 2 à 20 s)." % [_demandees.size(), int(Time.get_ticks_msec() / 1000.0 - _demandee_a)])
 	elif not _a_decider.is_empty():
 		lignes.append("%d case(s) sans côte : on attend le relief réel pour savoir si c'est la terre ou la mer." % _a_decider.size())
+	if not _provisoires.is_empty():
+		lignes.append("%d case(s) déduite(s) du relief (Overpass n'a pas répondu) : la vraie côte la remplacera dès qu'il répondra." % _provisoires.size())
 	if ici >= 0:
-		lignes.append("Ici : " + ("mer." if ici == 1 else "terre."))
+		lignes.append("Ici : " + ("mer." if ici == 1 else "terre.") + (" (déduit du relief)" if _provisoires.has(c) else ""))
 	elif _etats.get(c, ATTENTE) == ATTENTE:
 		lignes.append("Ici : pas encore chargé (en attendant, la mer est partout à la hauteur de la marée).")
 	else:
@@ -132,6 +138,9 @@ func _process(_delta: float) -> void:
 	_suivre_taches()
 	for k: Vector2i in _a_decider.keys():
 		_decider(k)
+	for k: Vector2i in _a_deduire.keys():
+		if _etats.get(k, ABSENTE) == PRETE or _deduire_du_relief(k):
+			_a_deduire.erase(k)                        # fait (ou vraie carte arrivée entre-temps)
 	_telecharger(c, r)
 	if c != _centre or _fenetre_a_refaire:
 		_refaire_fenetre(c, r)
@@ -193,7 +202,8 @@ func _sans_reseau(c: Vector2i, r: int) -> void:
 			if sure == 1:
 				_finir_terre(k)
 			elif sure == 0:
-				_etats[k] = ABSENTE                    # côte possible et pas de réseau : le sol fait sans
+				_etats[k] = ABSENTE                    # côte possible et pas de réseau : le sol fait sans…
+				_a_deduire[k] = true                   # … puis le relief gardé, dès qu'il est relu
 
 
 # Case de terre sûre : carte toute noire (terre), gardée comme les autres.
@@ -218,8 +228,8 @@ func _telecharger(c: Vector2i, r: int) -> void:
 	for dy: int in range(-r, r + 1):
 		for dx: int in range(-r, r + 1):
 			var k := c + Vector2i(dy, dx)
-			if _etats.get(k, PRETE) == PRETE or _a_decider.has(k) or _taches.has(k):
-				continue                               # déjà là, ou en cours de calcul
+			if (_etats.get(k, PRETE) == PRETE and not _provisoires.has(k)) or _a_decider.has(k) or _taches.has(k):
+				continue                               # déjà là (pour de bon), ou en cours de calcul
 			if maintenant < float(_echecs.get(k, -INF)):
 				continue                               # échec récent : on attend son tour
 			var vue: float = _vue_a.get_or_add(k, maintenant)
@@ -388,11 +398,96 @@ func _suivre_taches() -> void:
 
 # Une case est prête : gardée sur le disque, fenêtre et sol à refaire.
 func _finir(k: Vector2i, carte: Image) -> void:
+	_provisoires.erase(k)                              # la vraie carte remplace celle déduite du relief
 	_cartes[k] = carte
 	_etats[k] = PRETE
 	carte.save_png(DOSSIER + "%s_%d_%d.png" % [VERSION, k.x, k.y])
 	_fenetre_a_refaire = true
 	case_prete.emit(k)
+
+
+# Overpass n'y arrive pas (ou pas de réseau) : carte de la case déduite du relief réel, en attendant.
+# Mer là où la tuile zoom 13 vaut 0 pile (mer des tuiles) ou, sans elle, où le zoom 10 est sous -10 m ;
+# un creux de terre (lac, carrière, polder) n'est donc pas inondé. Pas gardée sur le disque : Overpass
+# reste redemandé et sa vraie carte la remplace. Faux si le relief n'est pas encore là.
+func _deduire_du_relief(k: Vector2i) -> bool:
+	if _tuiles == null:
+		return false
+	var connus := 0
+	for i: int in 5:                                   # les tuiles de la case sont-elles là ?
+		for j: int in 5:
+			var lat := (k.x + i / 4.0) * CASE
+			var lon := (k.y + j / 4.0) * CASE
+			var e13: int = _tuiles.etat_point(13, lat, lon)   # demande la tuile si elle manque
+			var e10: int = _tuiles.etat_point(10, lat, lon)
+			if e13 == 0 or e10 == 0:
+				return false                           # en route : on repassera
+			if e13 == 1 or e10 == 1:
+				connus += 1
+	if connus == 0:
+		return false                                   # aucun relief : rien à déduire
+	var n := POINTS_RELIEF
+	var mer := PackedByteArray()                       # 1 = mer d'après le relief, ligne 0 au nord comme les cartes d'Overpass
+	mer.resize(n * n)
+	for y: int in n:
+		var lat := (k.x + 1.0 - (y + 0.5) / n) * CASE
+		for x: int in n:
+			var lon := (k.y + (x + 0.5) / n) * CASE
+			var h13: float = _tuiles.altitude(13, lat, lon)
+			if not is_nan(h13):
+				mer[y * n + x] = 1 if absf(h13) < 0.01 else 0   # mer des tuiles : 0 pile
+			else:
+				var h10: float = _tuiles.altitude(10, lat, lon)
+				mer[y * n + x] = 1 if not is_nan(h10) and h10 <= -10.0 else 0
+	mer = garder_vraie_mer(mer, n)                     # trous du relief à 0 dans les terres : pas de la mer
+	var petite := Image.create_from_data(n, n, false, Image.FORMAT_L8, _en_blanc(mer))   # 1 → 255 (mer), 0 → 0 (terre)
+	petite.resize(PIXELS, PIXELS, Image.INTERPOLATE_BILINEAR)   # bords adoucis
+	_provisoires[k] = true
+	_cartes[k] = petite
+	_etats[k] = PRETE
+	_fenetre_a_refaire = true
+	case_prete.emit(k)
+	return true
+
+
+# 0/1 → 0/255 (blanc = mer, comme les cartes d'Overpass).
+static func _en_blanc(mer: PackedByteArray) -> PackedByteArray:
+	var b := mer.duplicate()
+	for i: int in b.size():
+		b[i] = 255 if b[i] == 1 else 0
+	return b
+
+
+## Logique pure : ne garde que la mer reliée au bord de la case ou assez grande (au moins 2 % de la case).
+## Les tuiles mettent parfois 0 pile dans des creux des terres (trous des données, bassins) : sans ce tri,
+## ils devenaient des flaques de mer au milieu des terres.
+static func garder_vraie_mer(mer: PackedByteArray, n: int) -> PackedByteArray:
+	var sortie := PackedByteArray()
+	sortie.resize(n * n)                               # tout en terre au départ
+	var vu := PackedByteArray()
+	vu.resize(n * n)
+	for depart: int in n * n:
+		if mer[depart] != 1 or vu[depart] == 1:
+			continue
+		var groupe: PackedInt32Array = [depart]        # une étendue de mer d'un seul tenant (remplissage)
+		vu[depart] = 1
+		var bord := false
+		var i := 0
+		while i < groupe.size():
+			var p := groupe[i]
+			i += 1
+			var x := p % n
+			var y := p / n
+			if x == 0 or y == 0 or x == n - 1 or y == n - 1:
+				bord = true                            # touche le bord : continue dans la case voisine
+			for v: int in [p - 1 if x > 0 else -1, p + 1 if x < n - 1 else -1, p - n if y > 0 else -1, p + n if y < n - 1 else -1]:
+				if v >= 0 and mer[v] == 1 and vu[v] == 0:
+					vu[v] = 1
+					groupe.append(v)
+		if bord or groupe.size() >= n * n / 50:
+			for p: int in groupe:
+				sortie[p] = 1                          # vraie mer : gardée
+	return sortie
 
 
 # Début lisible d'une réponse refusée (Overpass répond parfois « serveur trop occupé » en HTML).
@@ -431,13 +526,18 @@ static func cause_refus(texte: String) -> String:
 	return clair + " [" + brut + "]" if clair != "" else (brut if brut != "" else "réponse vide")
 
 
-## Nombre de cases autour du personnage pas encore prêtes (en chargement ou à réessayer).
 ## Nombre de cases de la carte terre / mer voulues autour du personnage (9, ou 25 près des pôles).
 func cases_autour() -> int:
 	var r := _rayon()
 	return (2 * r + 1) * (2 * r + 1)
 
 
+## Nombre de cases autour du personnage déduites du relief (Overpass n'a pas répondu).
+func provisoires() -> int:
+	return _provisoires.size()
+
+
+## Nombre de cases autour du personnage pas encore prêtes (en chargement ou à réessayer).
 func en_chargement() -> int:
 	var c := cle(lieu.x, lieu.y)
 	var r := _rayon()
@@ -454,6 +554,10 @@ func _echec(k: Vector2i, cause: String) -> void:
 	var n: int = int(_essais.get(k, 0)) + 1           # échecs de suite pour cette case
 	_essais[k] = n
 	_echecs[k] = Time.get_ticks_msec() / 1000.0 + minf(RELANCE_MAX, RELANCE * pow(2.0, n - 1))   # 10, 20, 40, 80, 120 s
+	if _provisoires.has(k):
+		return                                         # déjà déduite du relief : on garde, Overpass sera redemandé
+	if n >= ESSAIS_AVANT_RELIEF:
+		_a_deduire[k] = true                           # Overpass n'y arrive pas : le relief en attendant (dès qu'il est là)
 	if _etats.get(k, ABSENTE) == ATTENTE:
 		_etats[k] = ABSENTE                            # le sol n'attend plus : il fait sans
 

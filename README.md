@@ -120,6 +120,11 @@ Le code est rangé en couches qui ne se mélangent pas.
 
 ## Fonctions
 
+### Côte déduite du relief quand Overpass ne répond pas (1.12.1)
+- Une case de trait de côte qui échoue **3 fois de suite** (502, 504, serveur occupé, pas de réseau) n'est plus laissée « inconnue » (la mer partout, chargement bloqué) : sa carte terre / mer est **déduite du relief** (mer là où les tuiles valent 0 pile, mailles de 43 m), en ne gardant que la mer reliée au bord de la case ou assez grande. Les creux des terres à 0 ne deviennent donc plus des flaques de mer.
+- Cette carte n'est **pas gardée** sur le disque : Overpass reste redemandé (3 serveurs essayés tour à tour) et la vraie côte la remplace dès qu'il répond. `reseau` dit combien de cases sont déduites.
+- Aussi hors ligne : une case jamais téléchargée mais dont le relief est gardé est déduite de la même façon.
+
 ### Carte : les villes selon leur taille, partout dans le monde (1.12.0)
 - **Plus une ville est grande, plus on la voit de loin** : la population minimale affichée est divisée par 2,4 à chaque cran de zoom (5 millions sur le monde entier, 240 000 sur un pays, 42 000 sur une région, 7 500 de plus près…, puis tout). Le nom et le point grossissent avec la population ; les plus grandes gagnent la place quand deux noms se chevauchent.
 - **Villes du monde** : les 7 340 lieux de Natural Earth (avant : seulement les 2 063 de plus de 200 000 habitants), donc aussi les petites villes hors de France. En France, les 35 000 communes prennent le relais de près.
