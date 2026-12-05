@@ -36,6 +36,9 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `tp 44,76 -0,64` | se téléporter à une latitude / longitude (virgule ou point) |
 | `tp lannion` | se téléporter à un lieu connu (base, canejan, lannion, ploumanach, arcachon, bordeaux, chamonix) |
 | `base` | retour à Canéjan |
+| `carte` | ouvre la carte du monde : molette = zoom, glisser = déplacer, clic sur un lieu puis 2e clic ou Entrée = s'y téléporter, P = ta position réelle, Échap = fermer |
+| `soleil` | hauteur et direction du soleil |
+| `lune` | hauteur, direction et phase de la Lune |
 | `position` | latitude, longitude et altitude du joueur |
 | `vol` | vol libre (on traverse tout ; Espace monte, Ctrl descend, Maj ×5) ; retaper pour arrêter |
 | `temps` | date, heure locale du lieu du personnage, fuseau horaire et heure universelle (UTC) |
@@ -63,12 +66,18 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `noyau/fuseaux.gd` | vrais fuseaux horaires du monde, heure d'été comprise, sans Internet (`donnees/fuseaux.bin`) |
 | `noyau/tuiles.gd` | téléchargement et cache des tuiles d'altitude réelles (marche hors ligne) |
 | `noyau/altitude.gd` | altitude en tout point (tuiles réelles, sinon relief de secours) |
+| `noyau/soleil.gd` | vraie position du soleil (instant UTC + lieu) et couleurs du ciel selon sa hauteur |
+| `noyau/astro.gd` | vraie position de la Lune, sa phase, rotation du ciel étoilé (temps sidéral) |
+| `noyau/etoiles.gd` | image des vraies étoiles (`donnees/etoiles.bin`) |
+| `noyau/communes.gd`, `villes.gd`, `hydro.gd`, `geolocalisation.gd` | données de la carte : communes de France, lieux remarquables, rivières et lacs, position réelle approximative |
 | `noyau/relief.gd` | lecture du relief mondial de secours (`donnees/relief.bin`) |
 | `monde/` | **ce qu'on voit** |
 | `monde/monde.gd` | chef d'orchestre : pose le joueur, téléportation, commandes de console |
 | `monde/sol.gd` | sol par morceaux de 256 m autour du joueur, collision près de lui |
 | `monde/horizon.gd` | horizon lointain : une nappe de relief jusqu'à la distance de vue |
 | `monde/horizon.gdshader` | horizon gris, effacé sous le sol proche, abaissé par la courbure de la Terre |
+| `monde/ciel.gd` | ciel réel : place le soleil, la Lune et les étoiles, couleurs, brume, clair de lune |
+| `monde/ciel.gdshader` | dessin du ciel : dégradé, disque du soleil, Lune et sa phase, étoiles |
 | `monde/mer.gdshader` | mer plate gris-bleu, abaissée par la courbure de la Terre |
 | `monde/grille.gdshader` | sol gris quadrillé (10 m et 100 m), pentes raides plus sombres |
 | `joueur/joueur.gd` | déplacements, regard, mode vol |
@@ -77,10 +86,18 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `interface/ecran.gd` | ligne du bas (date, heure, lieu, altitude, version, i/s) et message de chargement |
 | `interface/console.gd` | console ² ; chaque partie du jeu y ajoute ses commandes (`ajouter`) |
 | `interface/menu.gd` | menu Échap (pause) ; les étapes suivantes y ajoutent leurs boutons (`ajouter_bouton`) |
+| `interface/carte.gd`, `carte.gdshader` | carte du monde (commande `carte`) et téléportation |
 | `interface/charte.gd` | charte « Brume » : couleurs et polices |
 | `scripts/bump-version.mjs` | change le numéro de version |
 
 ## Fonctions
+
+### Ciel réel et carte (1.3.0, début du jalon J2)
+- **Soleil à sa vraie place** selon la date, la saison, l'heure (UTC) et le lieu du personnage (formules de la NOAA, précision ≈ 0,01°). Le jour se lève et se couche pour de vrai ; la nuit est vraiment noire (le relief reste juste lisible).
+- **Vraies étoiles** (≈ 9 000 visibles à l'œil nu, catalogue de Yale) à leur vraie place : elles tournent avec la Terre, l'étoile polaire reste au nord. Elles apparaissent quand le soleil est à plus de 4° sous l'horizon.
+- **Vraie Lune** à sa vraie place, avec sa **vraie phase** (éclairée par le soleil : le croissant est dans le bon sens) et un clair de lune qui suit la phase. Elle est dessinée 1,65 fois plus grosse qu'en vrai pour qu'on la voie bien.
+- **Carte** (commande `carte`, comme dans l'ancien jeu) : relief en couleurs, communes de France selon le zoom, rivières et lacs, ta position réelle (P), ton personnage en flèche rouge. Clic sur un lieu, puis 2e clic ou Entrée : téléportation. Pas de téléportation en pleine mer.
+- Commandes `soleil` et `lune` ; `temps 23:00` pour voir la nuit, `reel` pour revenir.
 
 ### Sauvegarde et heure réelle du lieu (1.2.0, fin du jalon J0)
 - **Le monde vit sans toi**, comme dans Sailaway : le jeu suit toujours le temps réel, compté en temps universel (UTC). Quand tu reviens, le temps s'est écoulé comme dans la réalité. Un temps de test (`temps`, `vitesse`) s'efface en quittant.
@@ -122,7 +139,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 - Polices de l'interface : Barlow et Barlow Condensed (Jeremy Tribby), JetBrains Mono (JetBrains), licence SIL Open Font License, voir `polices/OFL-*.txt`.
 
 
-Les autres données de `donnees/` (climat, étoiles, communes, rivières) ne servent pas encore dans la nouvelle base : elles reviendront au jalon J2.
+Le climat (`donnees/climat.bin`) ne sert pas encore dans la nouvelle base : il reviendra avec les biomes (J2).
 
 ## Dépannage
 
@@ -152,7 +169,7 @@ Les autres données de `donnees/` (climat, étoiles, communes, rivières) ne ser
 **Jalons**
 - [x] J0 Base propre (1.0.0 à 1.2.0) : squelette en couches, menu Échap, console ², sauvegarde, heure réelle du lieu (UTC + vrais fuseaux).
 - [ ] J1 Monde greybox : relief réel (tuiles Terrarium zoom 13, secours ETOPO), mer plate, sol en aplats de couleur, arbres et maisons en boîtes, hors ligne vérifié.
-- [ ] J2 Temps et ciel : soleil et lune réels, météo réelle ou simulée, saisons et biomes, commandes de console.
+- [ ] J2 Temps et ciel : soleil, Lune et étoiles réels et carte (faits en 1.3.0) ; reste météo réelle ou simulée, saisons et biomes.
 - [ ] J3 Survivre une nuit : jauges faim/soif/fatigue, ramasser, remplir la gourde, feu et cuisson, dormir dans un abri (saut jusqu'au matin), objectifs à l'écran.
 - [ ] J4 Récolte et artisanat.
 - [ ] J5 Construction.

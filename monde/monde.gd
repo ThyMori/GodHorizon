@@ -11,6 +11,7 @@ const GEO := preload("res://noyau/geo.gd")             # latitude / longitude �
 @onready var _tuiles: Node = $Tuiles
 @onready var _console: Control = $Interface/Console
 @onready var _menu: Control = $Interface/Menu
+@onready var _carte: Control = $Interface/Carte
 @onready var _horizon: MeshInstance3D = $Horizon
 @onready var _camera: Camera3D = $Joueur/Tete/Camera3D
 @onready var _ambiance: Environment = ($Ambiance as WorldEnvironment).environment
@@ -26,13 +27,14 @@ func _ready() -> void:
 	$Interface/Ecran.monde = self                        # l'écran lit l'état du monde
 	_console.ouverte_change.connect(_fenetre_change)     # console ouverte : le joueur ne bouge plus
 	_menu.ouvert_change.connect(_fenetre_change)
+	_carte.ouvert_change.connect(_fenetre_change)
 	_declarer_commandes()
 	_poser_joueur()                                      # attend le sol, puis pose le joueur
 
 
 # Console ou menu ouvert : le joueur ignore le clavier.
 func _fenetre_change(_ouvert: bool) -> void:
-	_joueur.commandes_actives = not (_console.ouverte() or _menu.visible)
+	_joueur.commandes_actives = not (_console.ouverte() or _menu.visible or _carte.visible)
 
 
 func _process(_delta: float) -> void:
@@ -72,6 +74,9 @@ func teleporter(lat: float, lon: float) -> void:
 # Commandes de console du monde, du joueur et du temps.
 func _declarer_commandes() -> void:
 	_console.ajouter("tp", "tp <lat> <lon> ou tp <lieu> : se téléporter (lieux : " + ", ".join(GEO.LIEUX.keys()) + ")", _cmd_tp)
+	_console.ajouter("carte", "ouvre la carte du monde (clic sur un lieu pour s'y téléporter)", func(_m: PackedStringArray) -> String:
+		_ouvrir_carte.call_deferred()                    # après la commande : la console se ferme, la carte s'ouvre
+		return "Ouverture de la carte…")
 	_console.ajouter("base", "retour à la base (Canéjan)", func(_m: PackedStringArray) -> String:
 		teleporter(GEO.BASE.x, GEO.BASE.y)
 		return "Retour à la base.")
@@ -100,6 +105,13 @@ func _declarer_commandes() -> void:
 			_tuiles.oublier_echecs()                     # réseau revenu : on redemande ce qui manquait
 		return "Hors ligne : " + ("oui (seules les tuiles déjà gardées servent ; essaie « tp » vers un lieu jamais visité)." if _tuiles.hors_ligne else "non.")
 	)
+
+
+# Ferme la console puis ouvre la carte.
+func _ouvrir_carte() -> void:
+	if _console.ouverte():
+		_console.basculer()
+	_carte.ouvrir()
 
 
 # Lit un nombre tapé à la française ou à l'anglaise (« 44,76 » ou « 44.76 »).

@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.3.0] - 2026-12-05
+
+- Ciel réel (soleil, Lune et sa phase, étoiles à leur vraie place) et carte du monde avec téléportation (commande carte)
+
 ## [1.2.0] - 2026-12-05
 
 - Sauvegarde (lieu, regard, vol, vue) et heure réelle du lieu du personnage : temps en UTC, vrais fuseaux horaires hors ligne
