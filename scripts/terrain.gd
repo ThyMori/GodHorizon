@@ -40,6 +40,7 @@ var terrain                     # calcul des altitudes (terrain_reel.gd)
 var arbres_visibles := true     # faux pendant un essai de vitesse sans arbres
 var batiments_visibles := true  # faux pendant un essai de vitesse sans maisons
 var pret := false               # vrai quand les 9 morceaux autour du joueur sont construits
+var _au_chargement := true      # écran d'attente (départ, téléportation) : on construit vite, 30 ms par image
 var niveau_mer := 0.0           # niveau de la mer avec la marée (m), réglé par regler_maree
 var _morceaux := {}             # Vector2i → {"noeud", "res", "hauteurs"}
 var _voulu := {}                # Vector2i → points par côté voulus
@@ -143,6 +144,7 @@ func vider() -> void:
 	_generation += 1                                   # les constructions en cours seront jetées
 	_debut_attente = Time.get_ticks_msec()             # les morceaux proches attendent le sol du nouveau lieu
 	pret = false
+	_au_chargement = true                                  # écran d'attente : construction rapide
 
 
 ## Fenêtres allumées : nuit (0 le jour, 1 la nuit) et part des fenêtres allumées, transmises au bâtisseur.
@@ -245,6 +247,8 @@ func suivre(p: Vector3) -> void:
 		_essayer_carte()
 	_suivre_lointain(p)
 	pret = _centre_construit()
+	if pret:
+		_au_chargement = false                            # ensuite, plus jamais 30 ms d'un bloc (0.45.1)
 
 
 # Plante les arbres du morceau k (coroutine : étalée sur plusieurs images).
@@ -358,10 +362,19 @@ func _lieu_morceau(k: Vector2i) -> Vector2:
 ## celle-ci : un morceau se construit sur plusieurs images au lieu d'en bloquer une seule
 ## (chute d'images par seconde quand on arrive dans un nouveau morceau). À appeler avec « await ».
 func souffler() -> void:
-	# Au chargement (morceaux autour du joueur pas encore prêts, écran d'attente) : 30 ms par image,
-	# pour arriver vite ; ensuite TRANCHE, pour que le jeu reste fluide.
-	if Time.get_ticks_usec() - _debut_tranche > (TRANCHE if pret else 30000):
+	# Au chargement (départ, téléportation : écran d'attente) : 30 ms par image, pour arriver vite ; ensuite
+	# TRANCHE, même quand le joueur entre dans un nouveau morceau (avant 0.45.1 : 30 ms + étapes d'un bloc,
+	# soit 4 à 10 images de 55 à 120 ms mesurées chez Thierry à chaque changement de morceau).
+	if Time.get_ticks_usec() - _debut_tranche > (30000 if _au_chargement else TRANCHE):
 		await get_tree().process_frame                 # reprise à l'image suivante
+		_debut_tranche = Time.get_ticks_usec()
+
+
+# Rend la main jusqu'à l'image suivante si l'image en cours a déjà servi un peu (plus de 1 ms) :
+# une étape lourde (maillage, collision) commence ainsi sur une image presque vide.
+func _image_neuve() -> void:
+	if not _au_chargement and Time.get_ticks_usec() - _debut_tranche > 1000:
+		await get_tree().process_frame
 		_debut_tranche = Time.get_ticks_usec()
 
 
@@ -438,6 +451,13 @@ func _construire(k: Vector2i, n: int) -> void:
 			var dx := h[(v + 1) * m + u + 2] - h[(v + 1) * m + u]      # pente est-ouest
 			var dz := h[(v + 2) * m + u + 1] - h[v * m + u + 1]        # pente nord-sud
 			normales[j * m + i] = Vector3(-dx, 2.0 * pas, -dz).normalized()
+		if j % 8 == 7:
+			await souffler()                               # toutes les 8 rangées : la main si l'image est pleine
+	# 0.45.1 (mesuré chez Thierry : 4 à 10 images de 55 à 120 ms en changeant de morceau) : chaque étape
+	# lourde (maillage, collision, eau) commence sur une image neuve, au lieu de tout faire d'un bloc.
+	await _image_neuve()
+	if _perime(k, n, gen):
+		return
 	var maillage := _maillage(sommets, normales, m, materiau)
 	var noeud := MeshInstance3D.new()
 	noeud.mesh = maillage
@@ -445,12 +465,14 @@ func _construire(k: Vector2i, n: int) -> void:
 	# et le soleil n'en dessine de toute façon que jusqu'à 150 m.
 	noeud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if n == 65 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if n == 65:                                            # morceaux proches : le sol est solide
+		await _image_neuve()
 		var corps := StaticBody3D.new()
 		var forme := CollisionShape3D.new()
 		forme.shape = maillage.create_trimesh_shape()
 		corps.add_child(forme)
 		noeud.add_child(corps)
 	if eau_connue:
+		await _image_neuve()
 		var eau := _surface_eau(x0, z0, pas, n, m, brut, h, etat_eau, flux)
 		if eau != null:
 			var surface := MeshInstance3D.new()
@@ -476,6 +498,7 @@ func _construire(k: Vector2i, n: int) -> void:
 			maisons.mesh = bati
 			maisons.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if n == 65 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if n == 65:                                    # près du joueur : on ne traverse pas les murs
+				await _image_neuve()
 				var corps_bati := StaticBody3D.new()
 				var forme_bati := CollisionShape3D.new()
 				forme_bati.shape = bati.create_trimesh_shape()
@@ -514,6 +537,7 @@ func _construire(k: Vector2i, n: int) -> void:
 				mobilier.visibility_range_end = 450.0      # petits objets : inutile de les dessiner de plus loin
 				mobilier.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if n == 65 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				if n == 65:                                # près du joueur : on bute contre les voitures et les bancs
+					await _image_neuve()
 					var corps_objets := StaticBody3D.new()
 					var forme_objets := CollisionShape3D.new()
 					forme_objets.shape = objets.create_trimesh_shape()
@@ -521,6 +545,7 @@ func _construire(k: Vector2i, n: int) -> void:
 					mobilier.add_child(corps_objets)
 				noeud.add_child(mobilier)
 		# Troupeaux dans les prés (vaches, moutons, chevaux).
+		await _image_neuve()
 		var betes: ArrayMesh = _eleveur.construire(k, x0, z0, TAILLE, hauteur, _occupation.classe)
 		troupeaux = _eleveur.troupeaux.duplicate()
 		if betes != null:
@@ -531,6 +556,7 @@ func _construire(k: Vector2i, n: int) -> void:
 			animaux.visibility_range_end = 450.0
 			animaux.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if n == 65 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if n == 65:                                    # on ne passe pas à travers une vache
+				await _image_neuve()
 				var corps_betes := StaticBody3D.new()
 				var forme_betes := CollisionShape3D.new()
 				forme_betes.shape = betes.create_trimesh_shape()

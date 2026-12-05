@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.45.1] - 2026-12-05
+
+- Fluidité : moteur physique Jolt, relief construit sans à-coups, plus d'accroupi tout seul en courant, lampes la nuit
+
 ## [0.45.0] - 2026-12-05
 
 - Voilier habitable, étape 2 : intérieur (descente, carré, cuisine, table à cartes, cabines, toilettes), touche F, lampes

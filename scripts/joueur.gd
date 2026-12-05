@@ -195,6 +195,8 @@ func _accroupir(delta: float) -> void:
 # Tête contre un obstacle bas (porte, bord du capot) alors qu'accroupi on passerait : on se baisse
 # tout seul pendant au moins 0,4 s (puis on se relève dès qu'il y a la place, comme en lâchant Ctrl).
 func _se_baisser(direction: Vector3) -> void:
+	if not is_on_wall() and _baisse <= 0.0:
+		return                                              # rien touché au dernier pas : pas d'essai (0.45.1, coûteux à bord)
 	var pas := direction * 0.15
 	var corps := $Corps as CollisionShape3D
 	if accroupi:
@@ -207,8 +209,13 @@ func _se_baisser(direction: Vector3) -> void:
 			if bloque:
 				_baisse = 0.4                               # toujours sous l'obstacle : on reste baissé
 		return
-	if not test_move(global_transform, pas):
+	if _voilier == null or not _voilier.porte(global_position):
+		return                                              # seulement à bord (0.45.1 : dehors, on s'accroupissait en courant)
+	var choc := KinematicCollision3D.new()
+	if not test_move(global_transform, pas, choc):
 		return                                              # rien devant : on avance debout
+	if choc.get_position().y - global_position.y < TAILLE_ACCROUPI:
+		return                                              # l'obstacle est bas (marche, banc) : ce n'est pas un linteau
 	_forme.height = TAILLE_ACCROUPI                         # essai avec le corps baissé
 	corps.position.y = TAILLE_ACCROUPI * 0.5
 	var passe := not test_move(global_transform, pas)

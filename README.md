@@ -383,6 +383,12 @@ Près des côtes, le relief des tuiles passe parfois sous le niveau de la mer c�
 - On se baisse tout seul quand la tête bute sur un linteau bas alors qu'accroupi on passerait (porte de la cabine avant, bord du capot, dessous du pont arrière), et on se relève dès qu'il y a la place. Une marche se monte aussi sous un plafond bas.
 - Pour qu'on puisse passer : le mât d'artimon recule de 26 cm, la porte de descente s'élargit à 90 cm, la bôme du grand mât est plus courte (3,70 m) et plus haute, plancher à 38 cm sous la flottaison (1,94 m sous le rouf).
 
+### 0.45.1 : fluidité (mesurée sur le portable de Thierry)
+- Moteur physique Jolt (fourni avec Godot) à la place du moteur d'origine : un essai de déplacement contre la coque du voilier coûtait 1 ms (jusqu'à 45 ms par pas de physique, d'où des images de 0,2 à 0,4 s à bord) ; avec Jolt, 16 fois moins.
+- Le relief n'est plus construit 30 ms d'un bloc quand on entre dans un nouveau morceau (seulement à l'écran d'attente) ; maillage, collision, eau, maisons et animaux commencent chacun sur une image neuve.
+- « Se baisser tout seul » seulement à bord et contre un obstacle plus haut que la tête accroupie : en courant dehors, le personnage s'accroupissait tout seul.
+- Lampes de la cabine (avec ombres, 4 ms par image) allumées seulement la nuit.
+
 ## Sources des données et des modèles
 - Personnage : Quaternius, Universal Base Characters et Universal Animation Library (CC0), voir `modeles/personnage/PROVENANCE.md`.
 - Rivières et lacs de la carte : Natural Earth (domaine public), préparés par `outils/preparer_hydro.py`.

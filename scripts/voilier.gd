@@ -279,9 +279,11 @@ func _process(delta: float) -> void:
 	_matiere.set_shader_parameter("jour", smoothstep(-6.0, 10.0, soleil))
 	_matiere.set_shader_parameter("couleur_jour", _ambiance._env.fog_light_color)
 	_matiere.set_shader_parameter("lampes", 1.0 if lampes else 0.0)
+	# Les lumières (avec ombres) coûtent 4 ms par image chez Thierry : seulement de nuit et près du bateau.
+	# Le jour, la cabine est éclairée par ses hublots ; les ampoules restent dessinées allumées.
 	var pres := _camera.global_position.distance_to(global_position) < PORTEE_LAMPES
 	for l in _lumieres:
-		l.visible = lampes and pres
+		l.visible = lampes and pres and soleil < 4.0
 
 
 func _physics_process(delta: float) -> void:
