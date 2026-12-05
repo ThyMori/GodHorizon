@@ -53,7 +53,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `meteo pluie` / `neige` / `orage` / `brouillard` / `clair` | météo de test ; `meteo reel` pour revenir ; `meteo maj` pour la redemander tout de suite |
 | `mer` | état de la mer : houle, 2e houle, mer du vent, marée, température de l'eau, courant, d'où ça vient |
 | `mer calme` / `forte` / `tempete` | mer de test ; `mer reel` pour revenir ; `mer maj` pour la redemander tout de suite |
-| `cotes` | où en est la carte terre / mer (trait de côte d'OpenStreetMap) et si tu es sur terre ou en mer |
+| `cotes` (ou `cote`) | où en est la carte terre / mer autour de toi (cases prêtes, en chargement, téléchargement en cours) et si tu es sur terre ou en mer |
 | `profil` | tailles des zones calculées autour de toi ; `profil a_pied` / `cheval` / `voiture` / `paquebot` pour essayer un autre profil de déplacement (non sauvegardé) |
 | `hors_ligne` | fait comme s'il n'y avait pas d'Internet (retaper pour revenir) |
 | `sauvegarde` | enregistre tout de suite (le jeu le fait seul toutes les 10 s et en quittant) |

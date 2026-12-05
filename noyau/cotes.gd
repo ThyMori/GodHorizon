@@ -37,6 +37,7 @@ var _a_decider := {}                                   # Vector2i → [analyse, 
 var _taches := {}                                      # Vector2i → [numéro de tâche, boîte du résultat]
 var _requete := HTTPRequest.new()
 var _demandee := Vector2i(1 << 30, 0)                  # case en cours de téléchargement (aucune)
+var _demandee_a := 0.0                                 # instant (s) où ce téléchargement a commencé
 var _serveur := 0                                      # serveur Overpass essayé
 var _centre := Vector2i(1 << 30, 0)                    # case du personnage lors de la dernière fenêtre
 var _fenetre_a_refaire := true
@@ -81,15 +82,29 @@ func etat_point(lat: float, lon: float) -> int:
 	return int(_etats.get(cle(lat, lon), ABSENTE))
 
 
-## Texte de la commande « cotes ».
+## Texte de la commande « cotes » : seulement les cases autour du personnage.
 func detail() -> String:
 	var n := [0, 0, 0]
-	for k: Vector2i in _etats:
-		n[int(_etats[k])] += 1
+	var c := cle(lieu.x, lieu.y)
+	var r := _rayon()
+	for dy: int in range(-r, r + 1):
+		for dx: int in range(-r, r + 1):
+			n[int(_etats.get(c + Vector2i(dy, dx), ATTENTE))] += 1
 	var ici := est_mer(lieu.x, lieu.y)
 	var lignes := PackedStringArray()
-	lignes.append("Trait de côte (OpenStreetMap) : %d case(s) prête(s), %d attendue(s), %d inconnue(s)." % [n[PRETE], n[ATTENTE], n[ABSENTE]])
-	lignes.append("Ici : " + ["terre", "mer"][ici] if ici >= 0 else "Ici : inconnu (la mer est partout à la hauteur de la marée).")
+	lignes.append("Trait de côte (OpenStreetMap), %d cases autour de toi : %d prête(s), %d en chargement, %d inconnue(s)." % [(2 * r + 1) * (2 * r + 1), n[PRETE], n[ATTENTE], n[ABSENTE]])
+	if _demandee.x != 1 << 30:
+		lignes.append("Téléchargement en cours depuis %d s (une case à la fois, souvent 2 à 20 s chacune)." % int(Time.get_ticks_msec() / 1000.0 - _demandee_a))
+	elif not _a_decider.is_empty():
+		lignes.append("%d case(s) sans côte : on attend le relief réel pour savoir si c'est la terre ou la mer." % _a_decider.size())
+	if ici >= 0:
+		lignes.append("Ici : " + ("mer." if ici == 1 else "terre."))
+	elif _etats.get(c, ATTENTE) == ATTENTE:
+		lignes.append("Ici : pas encore chargé (en attendant, la mer est partout à la hauteur de la marée).")
+	else:
+		lignes.append("Ici : inconnu (pas de données : la mer est partout à la hauteur de la marée).")
+	if hors_ligne:
+		lignes.append("Hors ligne : seules les cases déjà gardées servent.")
 	if erreur != "":
 		lignes.append("Dernier échec : " + erreur)
 	return "\n".join(lignes)
@@ -151,6 +166,7 @@ func _telecharger(c: Vector2i, r: int) -> void:
 	var entetes := PackedStringArray(["Content-Type: application/x-www-form-urlencoded"])
 	if _requete.request(SERVEURS[_serveur], entetes, HTTPClient.METHOD_POST, "data=" + requete.uri_encode()) == OK:
 		_demandee = choix
+		_demandee_a = Time.get_ticks_msec() / 1000.0
 	else:
 		_echec(choix, "demande impossible")
 

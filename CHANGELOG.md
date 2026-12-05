@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.6.1] - 2026-12-05
+
+- Commande cotes plus claire (seulement les cases autour de toi, téléchargement en cours) et alias cote
+
 ## [1.6.0] - 2026-12-05
 
 - Terre et mer d'après le vrai trait de côte OpenStreetMap : polders au sec, pas de mer ni de nage sur la terre, gardé hors ligne
