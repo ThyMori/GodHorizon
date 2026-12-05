@@ -228,8 +228,11 @@ func _cliquer(e: Vector2) -> void:
 func _partir() -> void:
 	var c := _choix
 	_choix = []
-	fermer()
-	_monde.teleporter(c[0], c[1])
+	if not _monde._hors_ligne() or _tuiles.gardee(13, c[0], c[1]):
+		fermer()                                    # on part : la carte se ferme
+	var refus: String = _monde.teleporter(c[0], c[1])
+	if refus != "":
+		_message = refus                            # hors ligne, zone jamais visitée : on reste sur la carte
 
 
 # « 48,7312° N 3,4598° O »

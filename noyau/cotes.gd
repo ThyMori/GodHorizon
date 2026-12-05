@@ -1,7 +1,9 @@
 # Où est la mer, où est la terre : d'après le vrai trait de côte d'OpenStreetMap (service Overpass,
 # gratuit, sans compte), par cases de 0,05° (environ 5,5 km × 4 km en France) autour du personnage.
 # Chaque case devient une carte terre / mer de 512 × 512 points (environ 10 m), gardée sur le disque
-# (user://cotes) pour le hors ligne. Les polders et les terres sous le niveau de la mer restent au sec.
+# (user://cotes) pour le hors ligne. Toutes les cases manquantes autour du personnage sont demandées
+# en UNE seule fois (1.10.0) ; une case loin de toute mer d'après le relief (aucun point à moins de 2 m
+# au zoom 10) est de la terre sans rien demander à Overpass, même hors ligne. Les polders et les terres sous le niveau de la mer restent au sec.
 # Case sans trait de côte : pleine mer ou pleine terre selon le relief réel. Sans données (hors ligne,
 # réseau en panne, trait incohérent) : « inconnu », et le jeu fait comme avant (la mer est partout à la
 # hauteur de la marée). Les cartes des cases proches sont assemblées en une « fenêtre » pour la mer.
@@ -21,6 +23,9 @@ const RELANCE_MAX := 120.0                             # … jamais plus de 2 mi
 const ENTRE_DEUX := 1.0                                # politesse envers Overpass : 1 s entre deux demandes
 const AGENT := "User-Agent: GodHorizon (jeu personnel, Godot ; trait de cote par cases)"
 const ATTENTE_RELIEF := 20.0                           # case sans côte : on attend le relief réel 20 s au plus
+const TERRE_SURE := 2.0                                # aucun point du relief sous 2 m dans la case : pas de côte possible
+const ECHANTILLONS := 40                               # points de relief regardés par côté de la case (≈ 140 m d'écart)
+const ATTENTE_ZOOM10 := 10.0                           # on attend la tuile zoom 10 au plus 10 s avant de demander à Overpass
 
 enum { ATTENTE, PRETE, ABSENTE }                       # mêmes numéros que les tuiles : 0 attendue, 1 prête, 2 inconnue
 
@@ -41,7 +46,8 @@ var _derniere_demande := -INF                          # instant (s) de la derni
 var _a_decider := {}                                   # Vector2i → [analyse, instant du début] : case sans côte
 var _taches := {}                                      # Vector2i → [numéro de tâche, boîte du résultat]
 var _requete := HTTPRequest.new()
-var _demandee := Vector2i(1 << 30, 0)                  # case en cours de téléchargement (aucune)
+var _demandees: Array[Vector2i] = []                   # cases en cours de téléchargement (une seule demande pour toutes)
+var _vue_a := {}                                       # Vector2i → instant (s) où la case a été vue manquante
 var _demandee_a := 0.0                                 # instant (s) où ce téléchargement a commencé
 var _serveur := 0                                      # serveur Overpass essayé
 var _centre := Vector2i(1 << 30, 0)                    # case du personnage lors de la dernière fenêtre
@@ -98,8 +104,8 @@ func detail() -> String:
 	var ici := est_mer(lieu.x, lieu.y)
 	var lignes := PackedStringArray()
 	lignes.append("Trait de côte (OpenStreetMap), %d cases autour de toi : %d prête(s), %d en chargement, %d inconnue(s)." % [(2 * r + 1) * (2 * r + 1), n[PRETE], n[ATTENTE], n[ABSENTE]])
-	if _demandee.x != 1 << 30:
-		lignes.append("Téléchargement en cours depuis %d s (une case à la fois, souvent 2 à 20 s chacune)." % int(Time.get_ticks_msec() / 1000.0 - _demandee_a))
+	if not _demandees.is_empty():
+		lignes.append("Téléchargement de %d case(s) en une demande, depuis %d s (souvent 2 à 20 s)." % [_demandees.size(), int(Time.get_ticks_msec() / 1000.0 - _demandee_a)])
 	elif not _a_decider.is_empty():
 		lignes.append("%d case(s) sans côte : on attend le relief réel pour savoir si c'est la terre ou la mer." % _a_decider.size())
 	if ici >= 0:
@@ -142,18 +148,55 @@ func _occuper(k: Vector2i) -> void:
 			_etats[k] = PRETE
 			_fenetre_a_refaire = true
 			return
-	_etats[k] = ABSENTE if hors_ligne else ATTENTE
+	_etats[k] = ATTENTE
+	if hors_ligne:                                     # sans réseau : seule la terre sûre (relief gardé) se décide
+		if _terre_sure(k, true) == 1:
+			_finir_terre(k)
+		else:
+			_etats[k] = ABSENTE
 
 
-# Une demande à la fois, la case du personnage d'abord.
+# Case loin de toute mer ? 1 = oui (aucun point du relief zoom 10 sous TERRE_SURE dans la case et un peu
+# autour), 0 = non (mer ou côte possible : il faut Overpass), -1 = relief pas encore là.
+func _terre_sure(k: Vector2i, sans_attendre: bool = false) -> int:
+	if _tuiles == null:
+		return 0
+	var marge := CASE * 0.1                            # un peu au-delà de la case (côte juste au bord)
+	var pret := true
+	for i: int in ECHANTILLONS + 1:                    # d'abord : toutes les tuiles sont-elles là ?
+		for j: int in [0, ECHANTILLONS / 2, ECHANTILLONS]:
+			var lat := k.x * CASE - marge + (CASE + 2.0 * marge) * i / ECHANTILLONS
+			var lon := k.y * CASE - marge + (CASE + 2.0 * marge) * float(j) / ECHANTILLONS
+			if _tuiles.etat_point(10, lat, lon) != 1:  # demande la tuile si elle manque
+				pret = false
+	if not pret:
+		return 0 if sans_attendre else -1
+	for i: int in ECHANTILLONS + 1:
+		for j: int in ECHANTILLONS + 1:
+			var lat := k.x * CASE - marge + (CASE + 2.0 * marge) * i / ECHANTILLONS
+			var lon := k.y * CASE - marge + (CASE + 2.0 * marge) * j / ECHANTILLONS
+			var h: float = _tuiles.altitude(10, lat, lon)
+			if is_nan(h) or h < TERRE_SURE:
+				return 0                               # point bas (ou inconnu) : côte possible
+	return 1
+
+
+# Case de terre sûre : carte toute noire (terre), gardée comme les autres.
+func _finir_terre(k: Vector2i) -> void:
+	var carte := Image.create(PIXELS, PIXELS, false, Image.FORMAT_L8)
+	carte.fill(Color.BLACK)
+	_finir(k, carte)
+
+
+# Toutes les cases manquantes autour du personnage en UNE demande (avant : une case à la fois, 1 s entre
+# deux, d'où plusieurs minutes après une téléportation). Les cases de terre sûre ne sont pas demandées.
 func _telecharger(c: Vector2i, r: int) -> void:
-	if hors_ligne or _demandee.x != 1 << 30:
+	if hors_ligne or not _demandees.is_empty():
 		return
 	var maintenant := Time.get_ticks_msec() / 1000.0
 	if maintenant - _derniere_demande < ENTRE_DEUX:
 		return                                         # on laisse souffler le serveur
-	var choix := Vector2i(1 << 30, 0)
-	var meilleur := INF
+	var choix: Array[Vector2i] = []
 	for dy: int in range(-r, r + 1):
 		for dx: int in range(-r, r + 1):
 			var k := c + Vector2i(dy, dx)
@@ -161,47 +204,70 @@ func _telecharger(c: Vector2i, r: int) -> void:
 				continue                               # déjà là, ou en cours de calcul
 			if maintenant < float(_echecs.get(k, -INF)):
 				continue                               # échec récent : on attend son tour
-			var d := float(dy * dy + dx * dx)
-			if d < meilleur:
-				meilleur = d
-				choix = k
-	if choix.x == 1 << 30:
+			var vue: float = _vue_a.get_or_add(k, maintenant)
+			var sure := _terre_sure(k, maintenant - vue > ATTENTE_ZOOM10)
+			if sure == 1:
+				_finir_terre(k)                        # loin de la mer : rien à demander
+				continue
+			if sure == -1:
+				continue                               # relief zoom 10 en route : on repassera
+			choix.append(k)
+	if choix.is_empty():
 		return
-	var rc := _rect(choix)
-	var boite := "(%.4f,%.4f,%.4f,%.4f)" % [rc.position.y, rc.position.x, rc.end.y, rc.end.x]   # sud, ouest, nord, est
-	var requete := "[out:json][timeout:60];way[natural=coastline]%s;out geom;" % boite
+	var boite_rect := _rect(choix[0])
+	for k: Vector2i in choix:
+		boite_rect = boite_rect.merge(_rect(k))       # une seule boîte pour toutes les cases
+	var boite := "(%.4f,%.4f,%.4f,%.4f)" % [boite_rect.position.y, boite_rect.position.x, boite_rect.end.y, boite_rect.end.x]   # sud, ouest, nord, est
+	var requete := "[out:json][timeout:90];way[natural=coastline]%s;out geom;" % boite
 	var entetes := PackedStringArray(["Content-Type: application/x-www-form-urlencoded", AGENT])
 	_derniere_demande = maintenant
 	if _requete.request(SERVEURS[_serveur], entetes, HTTPClient.METHOD_POST, "data=" + requete.uri_encode()) == OK:
-		_demandee = choix
+		_demandees = choix
 		_demandee_a = Time.get_ticks_msec() / 1000.0
 	else:
-		_echec(choix, "demande impossible")
+		for k: Vector2i in choix:
+			_echec(k, "demande impossible")
 
 
 func _recue(resultat: int, code: int, _entetes: PackedStringArray, corps: PackedByteArray) -> void:
-	var k := _demandee
-	_demandee = Vector2i(1 << 30, 0)
+	var cases := _demandees
+	_demandees = []
 	if resultat != HTTPRequest.RESULT_SUCCESS or code != 200:
 		_serveur = (_serveur + 1) % SERVEURS.size()   # l'autre serveur la prochaine fois
-		_echec(k, "pas de réseau (code %d)" % resultat if resultat != HTTPRequest.RESULT_SUCCESS else "Overpass répond %d" % code)
+		for k: Vector2i in cases:
+			_echec(k, "pas de réseau (code %d)" % resultat if resultat != HTTPRequest.RESULT_SUCCESS else "Overpass répond %d" % code)
 		return
 	var texte := corps.get_string_from_utf8()
-	if not reponse(k, texte):
+	var traces: Variant = _traces(texte)
+	if traces == null:
 		_serveur = (_serveur + 1) % SERVEURS.size()   # serveur occupé : l'autre la prochaine fois
-		_echec(k, "réponse refusée par Overpass : " + _extrait(texte))
-	else:
+		for k: Vector2i in cases:
+			_echec(k, "réponse refusée par Overpass : " + _extrait(texte))
+		return
+	for k: Vector2i in cases:
+		_analyser(k, traces as Array)                 # chaque case découpe sa part des mêmes tracés
 		_essais.erase(k)                               # réussi : on repart de zéro
+	erreur = ""
 
 
 ## Lit la réponse d'Overpass pour une case (aussi appelée par les essais avec une réponse fabriquée).
 func reponse(k: Vector2i, texte: String) -> bool:
+	var traces: Variant = _traces(texte)
+	if traces == null:
+		return false
+	_analyser(k, traces as Array)
+	erreur = ""
+	return true
+
+
+# Tracés de côte d'une réponse d'Overpass, en Vector2(latitude, longitude) ; null si la réponse est refusée.
+static func _traces(texte: String) -> Variant:
 	var json: Variant = JSON.parse_string(texte)
 	if typeof(json) != TYPE_DICTIONARY:
-		return false
+		return null
 	var d: Dictionary = json
 	if str(d.get("remark", "")).contains("error") or not d.has("elements"):
-		return false                                   # Overpass a manqué de temps ou de mémoire
+		return null                                    # Overpass a manqué de temps ou de mémoire
 	var traces: Array = []
 	for el: Variant in d["elements"]:
 		if not (el is Dictionary):
@@ -215,6 +281,11 @@ func reponse(k: Vector2i, texte: String) -> bool:
 					pts.append(Vector2(float(g["lat"]), float(g["lon"])))
 		if pts.size() >= 2:
 			traces.append(pts)
+	return traces
+
+
+# Carte d'une case d'après les tracés reçus (qui peuvent déborder de la case : ils sont découpés).
+func _analyser(k: Vector2i, traces: Array) -> void:
 	var analyse := TRAIT.analyser(traces, _rect(k))
 	match str(analyse["etat"]):
 		"ok":
@@ -227,8 +298,6 @@ func reponse(k: Vector2i, texte: String) -> bool:
 		_:
 			_echec(k, "trait de côte incohérent")
 			_echecs[k] = INF                         # pas de nouvel essai pendant cette partie (même réponse)
-	erreur = ""
-	return true
 
 
 # Case sans aucun trait de côte : pleine mer ou pleine terre ? On regarde le relief réel en 9 points :

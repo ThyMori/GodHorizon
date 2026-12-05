@@ -57,6 +57,10 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `cotes` (ou `cote`) | où en est la carte terre / mer autour de toi (cases prêtes, en chargement, téléchargement en cours) et si tu es sur terre ou en mer |
 | `profil` | tailles des zones calculées autour de toi ; `profil a_pied` / `cheval` / `voiture` / `paquebot` pour essayer un autre profil de déplacement (non sauvegardé) |
 | `hors_ligne` | fait comme s'il n'y avait pas d'Internet (retaper pour revenir) |
+| `cache` | zones gardées sur le disque : taille, nombre de fichiers et de zones, dernière purge |
+| `cache purger` | fait de la place tout de suite (zones les moins récemment visitées d'abord, jamais celle où tu es) |
+| `cache max 5` | taille maximale du cache en Go (2 au départ, gardée) |
+| `cache age 365` | oublie les zones pas visitées depuis 365 jours (0 = jamais, au départ) |
 | `sauvegarde` | enregistre tout de suite (le jeu le fait seul toutes les 10 s et en quittant) |
 | `sauvegarde oublier` | efface la sauvegarde : le prochain lancement repart de Canéjan |
 | `effacer` | vide la console |
@@ -83,6 +87,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `noyau/serie_horaire.gd` | lecture d'une série heure par heure d'Open-Meteo, valeur à n'importe quel instant |
 | `noyau/vagues.gd` | vagues de Gerstner fabriquées à partir des houles (hauteur, période, direction) ; hauteur de l'eau en un point |
 | `noyau/cotes.gd` | carte terre / mer d'après le vrai trait de côte (OpenStreetMap, service Overpass), par cases de 0,05°, gardée sur le disque |
+| `noyau/cache.gd` | taille du cache sur le disque, dates de visite des zones, purge (commande `cache`) |
 | `noyau/trait_de_cote.gd` | du trait de côte à une carte terre / mer d'une case (recollage, découpe, îles, peinture) |
 | `noyau/profil.gd` | profil de déplacement : tailles des zones calculées autour du joueur (sol fin, préchargement, mer à vagues), en un seul endroit |
 | `noyau/relief.gd` | lecture du relief mondial de secours (`donnees/relief.bin`) |
@@ -109,6 +114,12 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `scripts/bump-version.mjs` | change le numéro de version |
 
 ## Fonctions
+
+### Zones visitées gardées, chargement plus rapide, mur invisible hors ligne (1.10.0)
+- **Ce qui est gardé sur le disque** (dans le dossier de données de Godot) : le **relief** (`tuiles/`, chaque tuile téléchargée, pour toujours) et la **carte terre / mer** (`cotes/`, chaque case). Une zone visitée remarche donc hors ligne, sans rien retélécharger. La **météo** et la **mer** ne gardent que la dernière série reçue (7 jours de prévisions, au dernier lieu) : ailleurs ou plus tard, hors ligne, elles sont simulées.
+- **Taille du cache** : 2 Go au plus (commande `cache max`), purgé au lancement en effaçant d'abord les zones (cases de 1°) visitées il y a le plus longtemps, jamais celle où tu es. Option : oublier les zones pas visitées depuis N jours (`cache age`).
+- **Téléportation plus rapide** : le trait de côte était demandé à Overpass une case à la fois (9 cases, 1 s entre deux, chacune 2 à 20 s, et des reprises jusqu'à 2 minutes quand le serveur était occupé) : d'où plusieurs minutes. Maintenant, toutes les cases manquantes partent en **une seule demande**, et une case loin de toute mer d'après le relief (aucun point sous 2 m) est de la terre **sans rien demander** (même hors ligne). Les tuiles du relief proche passent avant celles de l'horizon ; une tuile échouée est redemandée 30 s plus tard ; la mémoire est vidée à chaque téléportation (les tuiles restent sur le disque).
+- **Mur invisible** : hors ligne, au bord du relief déjà téléchargé, le personnage est ramené en arrière avec le message « Zone jamais visitée : connexion nécessaire pour aller plus loin. » La téléportation vers une zone jamais visitée est refusée de la même façon.
 
 ### Carte du monde : grandes villes, jour et nuit ; voyant en deux couleurs (1.8.0)
 - **Carte** : on peut dézoomer jusqu'au monde entier. Les grandes villes du monde (environ 2 000, Natural Earth, noms en français) s'affichent selon le zoom, les plus peuplées d'abord ; capitales en teinte dorée. De près, en France, les communes prennent le relais.

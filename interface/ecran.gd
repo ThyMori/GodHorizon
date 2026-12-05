@@ -79,7 +79,7 @@ func _process(_delta: float) -> void:
 		var av: Vector2i = monde.get_node("Sol").avancement()
 		_centre.text = "Chargement du relief réel…\n%d tuiles attendues, %d morceaux prêts" % [tuiles.en_attente(), av.x]
 	else:
-		_centre.text = ""
+		_centre.text = str(monde.get("avertissement"))   # message passager (mur invisible…), "" sinon
 
 
 # Nombre à la française (virgule), sans décimale s'il est rond.

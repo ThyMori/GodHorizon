@@ -10,6 +10,7 @@ const PROFIL := preload("res://noyau/profil.gd")       # tailles des zones selon
 @onready var _mer: Node3D = $Mer                       # mer visible (vagues, marée)
 @onready var _etat_mer: Node = $EtatMer                # état réel de la mer
 @onready var _cotes: Node = $Cotes                      # carte terre / mer (trait de côte)
+@onready var _cache: Node = $Cache                      # zones gardées sur le disque (taille, purge)
 @onready var _temps: Node = $Temps
 @onready var _tuiles: Node = $Tuiles
 @onready var _meteo: Node = $Meteo
@@ -21,6 +22,12 @@ const PROFIL := preload("res://noyau/profil.gd")       # tailles des zones selon
 @onready var _ambiance: Environment = ($Ambiance as WorldEnvironment).environment
 
 const VUE_DEPART := 30.0                                 # distance de vue au lancement (km)
+const ECHOUEE := 2                                       # état d'une tuile introuvable (tuiles.gd)
+
+## Message affiché quelques secondes au milieu de l'écran (mur invisible…) ; "" sinon.
+var avertissement := ""
+var _avertissement_fin := 0.0                            # instant (s) où le message s'efface
+var _dernier_bon := Vector3.INF                          # dernière position où le relief réel était là
 
 
 func _ready() -> void:
@@ -50,6 +57,37 @@ func _process(_delta: float) -> void:
 	_meteo.lieu = _temps.lieu                            # la météo aussi
 	_etat_mer.lieu = _temps.lieu                         # et l'état de la mer
 	_cotes.lieu = _temps.lieu                            # et la carte terre / mer autour de lui
+	_cache.lieu = _temps.lieu                            # et la zone visitée (gardée sur le disque)
+	_mur_invisible()
+	if avertissement != "" and Time.get_ticks_msec() / 1000.0 > _avertissement_fin:
+		avertissement = ""                               # le message a fait son temps
+
+
+# Mur invisible : là où le relief réel n'a jamais été téléchargé et ne peut pas l'être (hors ligne),
+# le joueur est ramené à sa dernière position valable, avec un message.
+func _mur_invisible() -> void:
+	if _joueur.gele:
+		_dernier_bon = Vector3.INF                       # il attend son sol : rien à surveiller
+		return
+	var e: int = _tuiles.etat_point(13, _temps.lieu.x, _temps.lieu.y)
+	if e == ECHOUEE:
+		if _dernier_bon != Vector3.INF:
+			_joueur.position = _dernier_bon              # demi-tour forcé
+			_joueur.velocity = Vector3.ZERO
+		avertir("Zone jamais visitée : connexion nécessaire pour aller plus loin.")
+	elif e == 1:
+		_dernier_bon = _joueur.position                  # relief réel là : position valable
+
+
+## Affiche un message quelques secondes au milieu de l'écran.
+func avertir(texte: String, secondes: float = 3.0) -> void:
+	avertissement = texte
+	_avertissement_fin = Time.get_ticks_msec() / 1000.0 + secondes
+
+
+# Vrai si le jeu est sans réseau : commande « hors_ligne », ou la météo n'arrive pas à joindre Internet.
+func _hors_ligne() -> bool:
+	return _tuiles.hors_ligne or (str(_meteo.erreur).begins_with("pas de réseau") and str(_meteo.source) != "réelle")
 
 
 # Fige le joueur au point x = 0, z = 0 jusqu'à ce que le sol y soit construit, puis le pose dessus.
@@ -73,12 +111,19 @@ func regler_vue(km: float) -> void:
 
 
 ## Téléporte le joueur à une latitude / longitude : ce lieu devient l'origine du monde.
-func teleporter(lat: float, lon: float) -> void:
+## Renvoie "" si c'est fait, sinon la raison du refus (hors ligne vers une zone jamais visitée).
+func teleporter(lat: float, lon: float) -> String:
+	if _hors_ligne() and not _tuiles.gardee(13, lat, lon):
+		var refus := "Zone jamais visitée : connexion nécessaire pour y aller."
+		avertir(refus)
+		return refus
 	GEO.origine = Vector2(lat, lon)
+	_tuiles.vider_memoire()                              # les tuiles de l'ancien lieu quittent la mémoire (restent sur le disque)
 	_sol.vider()                                         # tout le sol sera refait autour du nouveau lieu
 	_horizon.vider()                                     # l'horizon aussi
 	_tuiles.oublier_echecs()                             # on redemande les tuiles qui avaient échoué
 	_poser_joueur()
+	return ""
 
 
 # Commandes de console du monde, du joueur et du temps.
@@ -88,8 +133,8 @@ func _declarer_commandes() -> void:
 		_ouvrir_carte.call_deferred()                    # après la commande : la console se ferme, la carte s'ouvre
 		return "Ouverture de la carte…")
 	_console.ajouter("base", "retour à la base (Canéjan)", func(_m: PackedStringArray) -> String:
-		teleporter(GEO.BASE.x, GEO.BASE.y)
-		return "Retour à la base.")
+		var refus: String = teleporter(GEO.BASE.x, GEO.BASE.y)
+		return "Retour à la base." if refus == "" else refus)
 	_console.ajouter("position", "affiche la position du joueur", func(_m: PackedStringArray) -> String:
 		var p := _joueur.position
 		return "%s, altitude %.1f m (x %.0f, z %.0f)" % [GEO.texte(GEO.lat_lon(p.x, p.z)), p.y, p.x, p.z])
@@ -115,6 +160,7 @@ func _declarer_commandes() -> void:
 		return _cotes.detail())
 	_console.ajouter("reseau", "état de la connexion : relief, trait de côte, météo, mer (le voyant en bas à gauche le résume)", func(_m: PackedStringArray) -> String:
 		return preload("res://interface/voyant.gd").detail(self))
+	_console.ajouter("cache", "cache : zones gardées sur le disque (taille, nombre) ; cache purger : faire de la place ; cache max <Go> : taille maximale (2 au départ) ; cache age <jours> : oublier les zones pas visitées depuis (0 = jamais)", _cmd_cache)
 	_console.ajouter("cote", "comme « cotes »", func(_m: PackedStringArray) -> String:
 		return _cotes.detail())
 	_console.ajouter("mer", "mer : état de la mer (houle, marée, eau) ; mer calme / forte / tempete : mer de test ; mer reel : retour au vrai ; mer maj : redemander", _cmd_mer)
@@ -145,16 +191,32 @@ static func _nombre(mot: String) -> float:
 func _cmd_tp(mots: PackedStringArray) -> String:
 	if mots.size() == 1 and GEO.LIEUX.has(mots[0].to_lower()):
 		var lieu: Vector2 = GEO.LIEUX[mots[0].to_lower()]
-		teleporter(lieu.x, lieu.y)
-		return "Téléportation : %s (%s)" % [mots[0], GEO.texte(lieu)]
+		var refus: String = teleporter(lieu.x, lieu.y)
+		return "Téléportation : %s (%s)" % [mots[0], GEO.texte(lieu)] if refus == "" else refus
 	if mots.size() != 2 or not mots[0].replace(",", ".").is_valid_float() or not mots[1].replace(",", ".").is_valid_float():
 		return "Utilisation : tp <latitude> <longitude> (ex. tp 44,76 -0,64) ou tp <lieu>."
 	var lat := _nombre(mots[0])
 	var lon := _nombre(mots[1])
 	if absf(lat) > 85.0 or absf(lon) > 180.0:
 		return "Latitude entre -85 et 85, longitude entre -180 et 180."
-	teleporter(lat, lon)
-	return "Téléportation : " + GEO.texte(Vector2(lat, lon))
+	var refus := teleporter(lat, lon)
+	return "Téléportation : " + GEO.texte(Vector2(lat, lon)) if refus == "" else refus
+
+
+# « cache », « cache purger », « cache max 5 », « cache age 365 ».
+func _cmd_cache(mots: PackedStringArray) -> String:
+	if mots.is_empty():
+		return _cache.bilan()
+	if mots[0] == "purger":
+		_cache.purger()
+		return "Purge lancée (zones les moins récemment visitées d'abord, jamais celle où tu es) ; « cache » pour le résultat."
+	if mots.size() == 2 and mots[0] == "max" and mots[1].replace(",", ".").is_valid_float():
+		_cache.regler_max(_nombre(mots[1]))
+		return "Taille maximale du cache : %s Go (appliquée à la prochaine purge : « cache purger » ou au lancement)." % mots[1]
+	if mots.size() == 2 and mots[0] == "age" and mots[1].is_valid_int():
+		_cache.regler_age(mots[1].to_int())
+		return "Zones oubliées après %s jours sans visite." % mots[1] if mots[1].to_int() > 0 else "Les zones ne sont jamais oubliées à cause de leur âge (seulement si le cache est plein)."
+	return "Utilisation : cache, cache purger, cache max <Go>, cache age <jours>."
 
 
 # « temps », « temps +2 », « temps -1,5 », « temps 18:30 ».

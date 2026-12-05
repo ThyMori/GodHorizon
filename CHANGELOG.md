@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.10.0] - 2026-12-05
+
+- Cache des zones visitées (taille max, purge, commande cache), trait de côte en une demande, terre sûre sans Overpass, mur invisible hors ligne
+
 ## [1.9.0] - 2026-12-05
 
 - Pourcentage de chargement à côté de « chargement… » (relief, côte, météo, mer)

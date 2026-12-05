@@ -8,6 +8,8 @@ extends Node
 const ADRESSE := "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/%d/%d/%d.png"
 const SIMULTANEES := 4          # téléchargements en même temps
 const DOSSIER := "user://tuiles/"
+const REESSAI := 30.0           # une tuile échouée (réseau) est redemandée 30 s plus tard
+const ZOOMS_PRIORITAIRES := [13, 10]   # relief proche et fond de la mer : avant les tuiles de l'horizon
 
 enum { ABSENTE, PRETE, ECHOUEE }
 
@@ -16,6 +18,8 @@ var _a_telecharger: Array[int] = []   # clés en attente de téléchargement
 var _en_cours := {}             # HTTPRequest → clé
 var _libres: Array[HTTPRequest] = []  # requêtes disponibles
 var _textures := {}             # clé → image des altitudes prête pour l'écran (carte)
+var _demandees := {}            # clé → vrai : en attente ou en cours (recherche rapide, au lieu de parcourir les listes)
+var _echouee_a := {}            # clé → instant (s) de l'échec (pour redemander plus tard)
 
 ## Vrai = on fait comme s'il n'y avait pas d'Internet (commande de console « hors_ligne ») :
 ## seules les tuiles déjà gardées sur le disque servent, les autres passent au relief de secours.
@@ -54,7 +58,11 @@ func etat_point(z: int, lat: float, lon: float) -> int:
 func etat(z: int, tx: int, ty: int) -> int:
 	var k := _cle(z, tx, ty)
 	if _tuiles.has(k):
-		return PRETE if _tuiles[k] is PackedFloat32Array else ECHOUEE
+		if _tuiles[k] is PackedFloat32Array:
+			return PRETE
+		if hors_ligne or Time.get_ticks_msec() / 1000.0 - float(_echouee_a.get(k, 0.0)) < REESSAI:
+			return ECHOUEE
+		_tuiles.erase(k)                                    # échec ancien et réseau permis : on réessaie
 	var fichier := DOSSIER + "%d_%d_%d.png" % [z, tx, ty]
 	if FileAccess.file_exists(fichier):                     # déjà téléchargée un autre jour
 		var h := _decoder(FileAccess.get_file_as_bytes(fichier))
@@ -63,17 +71,27 @@ func etat(z: int, tx: int, ty: int) -> int:
 			return PRETE
 		DirAccess.remove_absolute(fichier)                  # fichier abîmé : on le jette
 	if hors_ligne:                                          # pas de réseau : échec tout de suite
-		_tuiles[k] = false
+		_echouer(k)
 		return ECHOUEE
-	if not _a_telecharger.has(k) and not _en_cours.values().has(k):
-		_a_telecharger.append(k)
+	if not _demandees.has(k):
+		_demandees[k] = true
+		if z in ZOOMS_PRIORITAIRES:
+			_a_telecharger.push_front(k)                    # le sol proche d'abord (le joueur l'attend)
+		else:
+			_a_telecharger.append(k)
 	return ABSENTE
+
+
+# Marque une tuile échouée (relief de secours ; redemandée après REESSAI secondes si le réseau revient).
+func _echouer(k: int) -> void:
+	_tuiles[k] = false
+	_echouee_a[k] = Time.get_ticks_msec() / 1000.0
 
 
 ## Vrai si la tuile est déjà en mémoire, demandée, ou en cours de téléchargement (rien à faire).
 func connue(z: int, tx: int, ty: int) -> bool:
 	var k := _cle(z, tx, ty)
-	return _tuiles.has(k) or _a_telecharger.has(k) or _en_cours.values().has(k)
+	return _tuiles.has(k) or _demandees.has(k)
 
 
 ## Image des altitudes d'une tuile (un nombre par point, en mètres) pour la carte ; null si pas prête.
@@ -88,6 +106,25 @@ func texture(z: int, tx: int, ty: int) -> Texture2D:
 	var tex := ImageTexture.create_from_image(image)        # envoyée à la carte graphique
 	_textures[k] = tex
 	return tex
+
+
+## Vrai si la tuile qui contient ce point est en mémoire ou gardée sur le disque (utilisable hors ligne).
+func gardee(z: int, lat: float, lon: float) -> bool:
+	var p := pixel(z, lat, lon)
+	var tx := int(p.x) >> 8
+	var ty := int(p.y) >> 8
+	if _tuiles.get(_cle(z, tx, ty)) is PackedFloat32Array:
+		return true
+	return FileAccess.file_exists(DOSSIER + "%d_%d_%d.png" % [z, tx, ty])
+
+
+## Vide la mémoire des tuiles (après une téléportation) : elles restent sur le disque et seront relues
+## si on revient. Sinon, après beaucoup de voyages, des centaines de Mo restaient en mémoire.
+func vider_memoire() -> void:
+	for k: int in _tuiles.keys():
+		if _tuiles[k] is PackedFloat32Array:
+			_tuiles.erase(k)
+	_textures.clear()                                       # images de la carte : refaites à la demande
 
 
 ## Oublie les tuiles échouées pour les redemander (retour du réseau, téléportation).
@@ -113,13 +150,15 @@ func _process(_delta: float) -> void:
 		if r.request(ADRESSE % [z, tx, ty]) != OK:          # impossible de lancer la demande
 			_en_cours.erase(r)
 			_libres.append(r)
-			_tuiles[k] = false
+			_demandees.erase(k)
+			_echouer(k)
 
 
 func _recue(resultat: int, code: int, _entetes: PackedStringArray, corps: PackedByteArray, r: HTTPRequest) -> void:
 	var k: int = _en_cours.get(r, -1)
 	_en_cours.erase(r)
 	_libres.append(r)
+	_demandees.erase(k)
 	if k < 0:
 		return
 	if resultat == HTTPRequest.RESULT_SUCCESS and code == 200:
@@ -130,7 +169,7 @@ func _recue(resultat: int, code: int, _entetes: PackedStringArray, corps: Packed
 			if f != null:
 				f.store_buffer(corps)                       # gardée pour la prochaine fois
 			return
-	_tuiles[k] = false                                      # échec : le relief de secours prendra le relais
+	_echouer(k)                                             # échec : le relief de secours prendra le relais
 
 
 # Image Terrarium → altitudes en mètres : altitude = rouge × 256 + vert + bleu / 256 − 32 768.
