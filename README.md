@@ -421,7 +421,7 @@ Près des côtes, le relief des tuiles passe parfois sous le niveau de la mer c�
 
 **Méthode** : greybox (formes simples et grises, fonctionnel avant joli), une passe de beauté après chaque jalon, toute nouvelle idée notée dans « Plus tard » au lieu d'être codée tout de suite.
 
-**L'ancien jeu (0.1 à 0.45.1)** est gardé tel quel sur la branche `archive-0.45` (étiquette `v0.45.1`). Pour y revenir : `git checkout archive-0.45` ; pour revenir au nouveau : `git checkout main`. On y reprend les morceaux utiles au fur et à mesure.
+**L'ancien jeu (0.1 à 0.45.1)** est gardé tel quel sur la branche `archive-0.45`. Pour y revenir : `git checkout archive-0.45` ; pour revenir au nouveau : `git checkout main`. On y reprend les morceaux utiles au fur et à mesure.
 
 **Choix de base**
 - Monde entier, téléportation par la carte ; départ et base à Canéjan (Gironde, 44,76 N ; 0,64 O).
