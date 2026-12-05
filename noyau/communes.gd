@@ -1,5 +1,5 @@
-# Noms de la carte : toutes les communes de France (environ 35 000) et les grandes villes du monde
-# (environ 2 000, Natural Earth). Lues une fois dans donnees/communes.txt (outils/preparer_communes.py)
+# Noms de la carte : toutes les communes de France (environ 35 000) et les villes du monde
+# (environ 7 300, Natural Earth). Lues une fois dans donnees/communes.txt (outils/preparer_communes.py)
 # et donnees/villes_monde.txt (outils/preparer_villes_monde.py), dans un fil à part pour ne pas
 # figer le jeu, puis rangées par cases d'un demi-degré pour les retrouver vite.
 # Chaque nom : [nom, latitude, longitude, population, capitale (bool), vue large seulement (bool)].
@@ -13,6 +13,24 @@ var pret := false        # vrai quand le fichier est lu
 var _cases := {}         # Vector2i → Array de noms (voir en tête), plus peuplés d'abord
 var _grandes := []       # noms d'au moins GRANDE habitants, plus peuplés d'abord (vue du monde entier)
 const GRANDE := 500000   # en vue large, on parcourt cette courte liste plutôt que des milliers de cases
+
+
+## Population minimale des villes montrées à ce zoom de la carte : divisée par 2,4 à chaque cran de zoom,
+## de 5 millions (monde entier) à quelques centaines d'habitants (rues), puis toutes. Logique pure.
+static func seuil(zoom: float) -> int:
+	if zoom >= 12.5:
+		return 0                                    # tout près : tous les noms
+	return int(5000000.0 * pow(0.42, maxf(zoom - 1.5, 0.0)))   # 1,5 → 5 M ; 3 → 1,4 M ; 5 → 240 000 ; 7 → 42 000 ; 9 → 7 500
+
+
+## Taille du nom (points) selon la population : de 12 (village) à 22 (métropole de 10 millions). Logique pure.
+static func taille_texte(population: int) -> int:
+	return clampi(roundi(4.0 + 2.6 * log(maxf(population, 1.0)) / log(10.0)), 12, 22)   # 2,6 points par ×10
+
+
+## Rayon du point (pixels) selon la population : de 2,5 à 6. Logique pure.
+static func rayon_point(population: int) -> float:
+	return clampf(0.9 * log(maxf(population, 1.0)) / log(10.0) - 1.0, 2.5, 6.0)
 
 
 ## Lance la lecture du fichier dans un fil à part (appelé une fois).

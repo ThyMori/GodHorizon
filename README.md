@@ -120,6 +120,11 @@ Le code est rangé en couches qui ne se mélangent pas.
 
 ## Fonctions
 
+### Carte : les villes selon leur taille, partout dans le monde (1.12.0)
+- **Plus une ville est grande, plus on la voit de loin** : la population minimale affichée est divisée par 2,4 à chaque cran de zoom (5 millions sur le monde entier, 240 000 sur un pays, 42 000 sur une région, 7 500 de plus près…, puis tout). Le nom et le point grossissent avec la population ; les plus grandes gagnent la place quand deux noms se chevauchent.
+- **Villes du monde** : les 7 340 lieux de Natural Earth (avant : seulement les 2 063 de plus de 200 000 habitants), donc aussi les petites villes hors de France. En France, les 35 000 communes prennent le relais de près.
+- **Vue du monde entier** : les noms sont écrits sur chaque copie du monde visible (avant, seulement sur une partie).
+
 ### Touches de Skyrim, écran « Touches », chargement sans à-coups (1.11.0)
 - **Allures** comme Skyrim : on court par défaut, Maj maintenue = marcher, Verr. Maj = verrouiller l'une ou l'autre, Alt = sprint, Ctrl = discrétion (accroupi : yeux à 1,05 m, capsule de 1,2 m), C = avance automatique. La ligne du bas dit ce que tu fais (« tu cours », « discrétion »…) et l'allure verrouillée.
 - **Menu Échap → Touches** : clic sur une touche puis appui sur la nouvelle (Échap annule). Une touche déjà prise est **échangée** avec l'autre commande. ², Échap et F3 restent réservées. « Touches de Skyrim » remet tout. Gardé dans `touches.cfg` (dossier de données de Godot). Les touches sont retenues par **position** : l'écran affiche la lettre de ton clavier (Z sur AZERTY).

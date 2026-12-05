@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.12.0] - 2026-12-05
+
+- Carte : villes du monde selon leur taille et le zoom, 7 340 villes, noms sur chaque copie du monde
+
 ## [1.11.0] - 2026-12-05
 
 - Touches de Skyrim modifiables (menu Échap), allures marche/course/sprint/discrétion, tuiles décodées dans un fil, trait de côte : demandes plus petites après un refus d'Overpass

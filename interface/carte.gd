@@ -175,29 +175,9 @@ func _zoomer(pas: float, e: Vector2) -> void:
 	_centre += avant - _point(e)                    # on recale pour qu'il reste sous la souris
 
 
-# Population minimale des communes affichées à ce zoom (les plus petites apparaissent en se rapprochant).
+# Population minimale des villes affichées à ce zoom (les plus petites apparaissent en se rapprochant).
 func _population_min() -> int:
-	if _zoom < 2.5:
-		return 5000000                              # monde entier : les très grandes villes
-	if _zoom < 3.5:
-		return 2000000
-	if _zoom < 4.5:
-		return 1000000
-	if _zoom < 5.0:
-		return 500000
-	if _zoom < 6.0:
-		return 150000
-	if _zoom < 7.0:
-		return 50000
-	if _zoom < 8.0:
-		return 15000
-	if _zoom < 9.0:
-		return 4000
-	if _zoom < 10.0:
-		return 1000
-	if _zoom < 11.0:
-		return 200
-	return 0
+	return COMMUNES.seuil(_zoom)                    # proportionnel : ÷ 2,5 à chaque cran de zoom
 
 
 # Clic : téléportation vers la ville cliquée, sinon vers le point cliqué (s'il est à terre).
@@ -306,18 +286,18 @@ func _dessiner_fond() -> void:
 
 
 # Dessine un point et un nom s'il reste de la place ; le retient pour les clics.
-func _placer_nom(nom: String, lat: float, lon: float, taille: int, couleur: Color, occupes: Array[Rect2], police: Font) -> void:
-	var e := _ecran(vers_carte(lat, lon))
-	var cadre := Rect2(e + Vector2(-4, -taille), Vector2(police.get_string_size(nom, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x + 14, taille + 8))
+func _placer_nom(nom: String, lat: float, lon: float, taille: int, couleur: Color, occupes: Array[Rect2], police: Font, rayon: float = 3.0, copie: int = 0) -> void:
+	var e := _ecran(vers_carte(lat, lon) + Vector2(copie, 0.0))   # copie = tour du monde de plus (vue large)
+	var cadre := Rect2(e + Vector2(-rayon - 2.0, -taille * 0.55), Vector2(police.get_string_size(nom, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x + rayon + 10.0, taille * 1.2))   # place du point et du nom
 	for r in occupes:
 		if r.intersects(cadre):
 			return                                  # la place est prise : nom caché à ce zoom
 	occupes.append(cadre)
 	var survol := e.distance_to(_souris) < 14.0     # la souris est dessus
 	var teinte := Color(1.0, 0.85, 0.4) if survol else couleur
-	_calque.draw_circle(e, 4.5, Color(0, 0, 0, 0.8))
-	_calque.draw_circle(e, 3.0, teinte)
-	_ecrire(nom, e + Vector2(7, 5), taille, teinte)
+	_calque.draw_circle(e, rayon + 1.5, Color(0, 0, 0, 0.8))   # contour sombre
+	_calque.draw_circle(e, rayon, teinte)          # point : plus gros pour une grande ville
+	_ecrire(nom, e + Vector2(rayon + 4.0, taille * 0.35), taille, teinte)
 	_etiquettes.append([nom, lat, lon, e])
 
 
@@ -352,14 +332,34 @@ func _dessiner_calque() -> void:
 		for v in VILLES.LISTE:
 			_placer_nom(v[0], v[1], v[2], 14, Color(0.7, 0.9, 1.0), occupes, police)
 	# Communes, des plus peuplées aux moins peuplées, sans que les noms se chevauchent.
-	var no := depuis_carte(_point(Vector2(-60, -20)))    # un peu au-delà des bords de l'écran
-	var se := depuis_carte(_point(size + Vector2(60, 20)))
-	for c: Array in _communes.dans(se.x, no.x, no.y, se.y, _population_min(), _zoom < 7.0):
+	var p0 := _point(Vector2(-60, -20))             # un peu au-delà des bords de l'écran (coordonnées de carte)
+	var p1 := _point(size + Vector2(60, 20))
+	var lat_max := depuis_carte(p0).x
+	var lat_min := depuis_carte(p1).x
+	var plages: Array[Vector2] = []                 # longitudes vues (deux plages si l'écran passe la ligne de changement de date)
+	if p1.x - p0.x >= 1.0:
+		plages.append(Vector2(-180.0, 180.0))       # le monde entier (et plus) est à l'écran
+	else:
+		var a := wrapf(p0.x * 360.0 - 180.0, -180.0, 180.0)
+		var b := a + (p1.x - p0.x) * 360.0
+		if b <= 180.0:
+			plages.append(Vector2(a, b))
+		else:
+			plages.append(Vector2(a, 180.0))
+			plages.append(Vector2(-180.0, b - 360.0))
+	var liste := []
+	for pl: Vector2 in plages:
+		liste.append_array(_communes.dans(lat_min, lat_max, pl.x, pl.y, _population_min(), _zoom < 7.0))
+	liste.sort_custom(func(a: Array, b: Array) -> bool: return a[3] > b[3])   # plus peuplées d'abord : elles gagnent la place
+	for c: Array in liste:
 		if _etiquettes.size() >= MAX_NOMS:
 			break
-		var taille := 17 if c[3] >= 100000 else (15 if c[3] >= 10000 else 13)   # grandes villes en plus gros
+		var pop: int = c[3]
 		var couleur := Color(1.0, 0.93, 0.75) if c[4] else Color.WHITE        # capitales d'un pays : teinte dorée
-		_placer_nom(c[0], c[1], c[2], taille, couleur, occupes, police)
+		var x := vers_carte(c[1], c[2]).x
+		for k: int in range(floori(p0.x - x), ceili(p1.x - x) + 1):   # chaque copie du monde visible (vue large)
+			if x + k >= p0.x and x + k <= p1.x:
+				_placer_nom(c[0], c[1], c[2], COMMUNES.taille_texte(pop), couleur, occupes, police, COMMUNES.rayon_point(pop), k)   # taille selon la population
 	# Soleil au zénith : un petit soleil jaune (la nuit est de l'autre côté de la Terre).
 	var ss := _sous_le_soleil()
 	var soleil := _ecran(vers_carte(ss.x, ss.y))

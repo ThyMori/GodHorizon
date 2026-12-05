@@ -1,4 +1,5 @@
-"""Prépare donnees/villes_monde.txt pour la carte : les grandes villes du monde entier, avec leur
+"""Prépare donnees/villes_monde.txt pour la carte : toutes les villes du monde de Natural Earth
+(environ 7 300, des capitales aux petites villes), avec leur
 nom en français. Celles de France (dernière colonne à 1) ne servent qu'en vue large : de près,
 les communes (IGN / INSEE) prennent le relais.
 
@@ -12,7 +13,7 @@ import json  # lecture du GeoJSON
 import sys  # chemin du fichier source donné en argument
 from pathlib import Path  # chemin du fichier de sortie
 
-POPULATION_MIN = 200000  # villes gardées : au moins 200 000 habitants (agglomération)…
+POPULATION_MIN = 0  # toutes les villes (1.12.0) : la carte choisit selon le zoom (plus petites = plus près)
 
 source = json.load(open(sys.argv[1], encoding="utf-8"))  # GeoJSON complet de Natural Earth
 villes = []  # [nom, latitude, longitude, population, capitale]
