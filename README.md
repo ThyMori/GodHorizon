@@ -44,7 +44,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `vol` | vol libre (on traverse tout ; Espace monte, Ctrl descend, Maj ×5) ; retaper pour arrêter |
 | `temps` | date, heure locale du lieu du personnage, fuseau horaire et heure universelle (UTC) |
 | `temps +2` / `temps -1,5` | avancer / reculer l'heure (en heures) |
-| `temps 18:30` | aller jusqu'à cette heure (le lendemain si elle est passée) |
+| `temps 18:30` | mettre cette heure, le même jour, au lieu du personnage (« TEMPS DE TEST » s'affiche en bas ; `reel` pour revenir) |
 | `vitesse 60` | le temps passe 60 fois plus vite (1 = réel) |
 | `reel` | retour à l'heure réelle |
 | `vue 60` | distance de vue en km (3 à 200 ; 30 au départ) ; `vue` seule donne la distance actuelle |

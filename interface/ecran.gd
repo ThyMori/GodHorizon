@@ -62,8 +62,8 @@ func _process(_delta: float) -> void:
 	_sous_l_eau.visible = camera != null and monde.get_node("Mer").sous_l_eau(camera.global_position)
 	var lignes := PackedStringArray()
 	var heure: String = "%s  %s  %s  ·  %s" % [temps.date_locale_texte(), temps.heure_locale_texte(), temps.fuseau_texte(), temps.heure_utc_texte()]
-	if not temps.est_reel():                             # temps avancé ou accéléré : on le dit
-		heure += "  (temps de test ×%s)" % _nombre(temps.vitesse)
+	if not temps.est_reel():                             # temps avancé ou accéléré : on le dit EN TÊTE de ligne
+		heure = "TEMPS DE TEST%s (« reel » pour revenir)   %s" % ["" if temps.vitesse == 1.0 else " ×" + _nombre(temps.vitesse), heure]
 	lignes.append(heure)
 	lignes.append(monde.get_node("Meteo").texte())     # temps qu'il fait (réel, gardé, simulé ou de test)
 	lignes.append("%s   altitude %d m%s" % [GEO.texte(GEO.lat_lon(p.x, p.z)), roundi(p.y), "   (tu nages)" if joueur.get("nage") else ""])

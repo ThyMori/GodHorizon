@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.7.1] - 2026-12-05
+
+- temps 18:30 reste le même jour ; TEMPS DE TEST affiché en tête de la ligne de l'heure
+
 ## [1.7.0] - 2026-12-05
 
 - Voyant de connexion (vert, orange, rouge) et commande reseau ; trait de côte : nouveaux essais automatiques rapprochés quand Overpass refuse

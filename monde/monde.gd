@@ -104,7 +104,7 @@ func _declarer_commandes() -> void:
 		_mer.regler_courbure(oui)
 		_sol.regler_courbure(oui)
 		return "Courbure de la Terre : " + ("oui." if oui else "non (Terre plate)."))
-	_console.ajouter("temps", "temps : heure du jeu ; temps +2 / -1,5 : avancer ou reculer (heures) ; temps 18:30 : régler l'heure", _cmd_temps)
+	_console.ajouter("temps", "temps : heure du jeu ; temps +2 / -1,5 : avancer ou reculer (heures) ; temps 18:30 : régler l'heure du jour ; reel : revenir", _cmd_temps)
 	_console.ajouter("vitesse", "vitesse <n> : le temps passe n fois plus vite (1 = réel, 60 = 1 min par seconde)", _cmd_vitesse)
 	_console.ajouter("reel", "retour à l'heure réelle, vitesse normale", func(_m: PackedStringArray) -> String:
 		_temps.revenir_au_reel()
@@ -167,12 +167,12 @@ func _cmd_temps(mots: PackedStringArray) -> String:
 		var voulu := morceaux[0].to_int() * 3600 + (morceaux[1].to_int() * 60 if morceaux.size() > 1 else 0)
 		var d := Time.get_datetime_dict_from_unix_time(int(_temps.maintenant()) + _temps.ecart_local())
 		var actuel: int = d["hour"] * 3600 + d["minute"] * 60 + d["second"]
-		_temps.avancer(posmod(voulu - actuel, 86400))    # on avance jusqu'à cette heure (le lendemain si passée)
-		return "Il est " + _temps.heure_locale_texte()
+		_temps.avancer(voulu - actuel)                   # même jour du lieu du personnage (en avant ou en arrière)
+		return "Il est %s le %s (temps de test, « reel » pour revenir)" % [_temps.heure_locale_texte(), _temps.date_locale_texte()]
 	if not m.replace(",", ".").is_valid_float():
 		return "Utilisation : temps, temps +2, temps -1,5 ou temps 18:30."
 	_temps.avancer(_nombre(m) * 3600.0)
-	return "Il est " + _temps.heure_locale_texte()
+	return "Il est %s le %s (temps de test, « reel » pour revenir)" % [_temps.heure_locale_texte(), _temps.date_locale_texte()]
 
 
 # « meteo », « meteo pluie »…, « meteo reel », « meteo maj ».
