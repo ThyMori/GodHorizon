@@ -21,6 +21,7 @@ extends CharacterBody3D
 ## Hauteur des yeux au-dessus de l'eau quand on nage (mètres).
 @export var yeux_hors_eau: float = 0.3
 ## Plus haute marche franchie sans sauter (m) : bancs et hiloires du voilier, marches, trottoirs.
+@export var vitesse_echelle := 1.1          # vitesse de montée d'une échelle (m/s)
 @export var hauteur_marche: float = 0.45
 ## Vitesse accroupi (touche Ctrl maintenue), en mètres par seconde.
 @export var vitesse_accroupi: float = 0.9
@@ -36,6 +37,7 @@ var nage := false
 ## Vrai quand le joueur est accroupi (lu par corps.gd pour l'animation).
 var accroupi := false
 var _accroupi_bloque := false   # double appui sur Ctrl : on reste accroupi sans tenir la touche
+var _baisse := 0.0                 # secondes pendant lesquelles on reste baissé tout seul (linteau bas)
 var _dernier_ctrl := -10000     # instant (ms) du dernier appui sur Ctrl
 
 # Pesanteur lue dans les réglages du projet (9,8 m/s² par défaut).
@@ -71,6 +73,7 @@ func _creer_touches() -> void:
 	_ajouter("baisser_tete", KEY_DOWN)     # flèche bas
 	_ajouter("regard_libre", KEY_ALT)      # Alt maintenu : regarder autour sans tourner le corps
 	_ajouter("accroupir", KEY_CTRL)        # Ctrl maintenu : s'accroupir
+	_ajouter("agir", KEY_F)                # F : ouvrir, fermer, allumer ce qu'on regarde (voilier.gd)
 
 
 # Crée la commande si besoin et lui ajoute une touche.
@@ -151,6 +154,9 @@ func _physics_process(delta: float) -> void:
 		var c: Vector2 = _ambiance.courant                 # courant de surface (m/s), x = est, y = sud
 		derive = Vector3(c.x, 0.0, c.y)
 	velocity += derive                          # le courant s'ajoute à la nage
+	if direction != Vector3.ZERO and not nage:
+		_se_baisser(direction)                  # tête contre un linteau bas : on se baisse tout seul
+		_echelle(direction)                     # au pied de l'échelle du voilier : on la monte
 	move_and_slide()                            # déplace le corps en glissant contre le sol et les pentes
 	if direction != Vector3.ZERO and not nage:
 		_monter_marche(direction)               # bloqué par une marche basse : on monte dessus
@@ -171,7 +177,8 @@ func _accroupir(delta: float) -> void:
 		_dernier_ctrl = maintenant
 	if nage:
 		_accroupi_bloque = false                            # dans l'eau, on nage
-	var veut := (Input.is_action_pressed("accroupir") or _accroupi_bloque) and not nage
+	_baisse = maxf(_baisse - delta, 0.0)
+	var veut := (Input.is_action_pressed("accroupir") or _accroupi_bloque or _baisse > 0.0) and not nage
 	if veut and not accroupi:
 		accroupi = true
 		_forme.height = TAILLE_ACCROUPI                     # capsule raccourcie, pieds au même endroit
@@ -185,21 +192,63 @@ func _accroupir(delta: float) -> void:
 	_tete.position.y = move_toward(_tete.position.y, yeux, delta * 3.0)   # les yeux descendent en 0,2 s
 
 
+# Tête contre un obstacle bas (porte, bord du capot) alors qu'accroupi on passerait : on se baisse
+# tout seul pendant au moins 0,4 s (puis on se relève dès qu'il y a la place, comme en lâchant Ctrl).
+func _se_baisser(direction: Vector3) -> void:
+	var pas := direction * 0.15
+	var corps := $Corps as CollisionShape3D
+	if accroupi:
+		if _baisse > 0.0:                                   # baissé tout seul : debout, passerait-on ?
+			_forme.height = TAILLE_DEBOUT
+			corps.position.y = TAILLE_DEBOUT * 0.5
+			var bloque := test_move(global_transform, pas) or test_move(global_transform, Vector3.ZERO)
+			_forme.height = TAILLE_ACCROUPI
+			corps.position.y = TAILLE_ACCROUPI * 0.5
+			if bloque:
+				_baisse = 0.4                               # toujours sous l'obstacle : on reste baissé
+		return
+	if not test_move(global_transform, pas):
+		return                                              # rien devant : on avance debout
+	_forme.height = TAILLE_ACCROUPI                         # essai avec le corps baissé
+	corps.position.y = TAILLE_ACCROUPI * 0.5
+	var passe := not test_move(global_transform, pas)
+	_forme.height = TAILLE_DEBOUT
+	corps.position.y = TAILLE_DEBOUT * 0.5
+	if passe:
+		_baisse = 0.4
+		accroupi = true
+		_forme.height = TAILLE_ACCROUPI
+		corps.position.y = TAILLE_ACCROUPI * 0.5
+
+
+# Échelle de descente du voilier : en avançant vers le haut de l'échelle (vers l'arrière du bateau),
+# on monte à vitesse_echelle ; pour descendre, on avance simplement vers la cabine.
+func _echelle(direction: Vector3) -> void:
+	if _voilier == null or not _voilier.sur_echelle(global_position):
+		return
+	var vers_bateau: Vector3 = _voilier.global_basis.inverse() * direction   # sens de la marche dans le repère du bateau
+	if vers_bateau.z > 0.3:
+		velocity.y = vitesse_echelle
+
+
 # Marche basse devant soi (moins de « hauteur_marche ») : si la place est libre au-dessus et juste
 # devant, on se pose dessus, comme on enjambe une marche. Seulement pieds au sol et contre un obstacle.
+# Sous un plafond bas (porte de cabine, accroupi), on essaie aussi de lever moins haut.
 func _monter_marche(direction: Vector3) -> void:
 	if not is_on_floor() or not is_on_wall():
 		return
-	var haut := Vector3(0.0, hauteur_marche, 0.0)
-	if test_move(global_transform, haut):                    # plafond trop bas pour monter
+	for levee: float in [hauteur_marche, 0.3, 0.2]:         # de la plus haute marche à la plus petite
+		var haut := Vector3(0.0, levee, 0.0)
+		if test_move(global_transform, haut):                # plafond trop bas pour lever autant
+			continue
+		var leve := global_transform.translated(haut)
+		var avance := direction * 0.2
+		if test_move(leve, avance):                          # toujours bloqué à cette hauteur : marche plus haute ou mur
+			continue
+		var choc := KinematicCollision3D.new()
+		var pose := leve.translated(avance)
+		if test_move(pose, -haut, choc) and choc.get_normal().y > 0.7:   # un dessus plat où se poser
+			var arrivee := pose.origin + choc.get_travel()
+			if arrivee.y > global_position.y + 0.05:          # c'est bien une marche, pas une descente
+				global_position = arrivee
 		return
-	var leve := global_transform.translated(haut)
-	var avance := direction * 0.2
-	if test_move(leve, avance):                              # toujours bloqué plus haut : c'est un mur
-		return
-	var choc := KinematicCollision3D.new()
-	var pose := leve.translated(avance)
-	if test_move(pose, -haut, choc) and choc.get_normal().y > 0.7:   # un dessus plat où se poser
-		var arrivee := pose.origin + choc.get_travel()
-		if arrivee.y > global_position.y + 0.05:              # c'est bien une marche, pas une descente
-			global_position = arrivee

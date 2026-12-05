@@ -25,7 +25,8 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | Ctrl (maintenu) | s'accroupir (on reste accroupi tant qu'un plafond bas empêche de se relever) ; double appui : rester accroupi, un appui pour se relever |
 | Souris ou flèches | regarder |
 | F11 | plein écran ou fenêtre |
-| O | vue à la 1re ou à la 3e personne (F est gardée pour agir sur les objets) |
+| F | agir sur ce qu'on regarde (le texte s'affiche sous le centre de l'écran) : ouvrir ou fermer la descente du voilier, allumer ou éteindre ses lampes |
+| O | vue à la 1re ou à la 3e personne |
 | B | retour à bord du voilier |
 | V | couper ou remettre le son |
 | Échap | libérer la souris (un clic la reprend) |
@@ -76,7 +77,8 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `scripts/bump-version.mjs` | incrémente la version (project.godot + CHANGELOG) |
 | `scripts/plan_voilier.gd` | plan de formes du voilier : coque, quille, emplacements (logique pure) |
 | `scripts/fabrique_voilier.gd` | maillage du voilier : coque, pont, rouf, cockpit, mâts, gréement, filières |
-| `scripts/voilier.gd` | voilier au mouillage : évitage au vent, houle, collisions, joueur à bord |
+| `scripts/interieur_voilier.gd` | aménagement intérieur du voilier : planchers, cloisons, cabines, carré, cuisine, table à cartes, échelle, lampes |
+| `scripts/voilier.gd` | voilier au mouillage : évitage au vent, houle, collisions, joueur à bord, descente et lampes (touche F) |
 | `scripts/houle.gd` | hauteur de la houle du large calculée par le processeur (logique pure) |
 | `shaders/voilier.gdshader` | matières du voilier (acier peint, teck, bois verni, inox, verre) |
 | `scripts/charte.gd` | charte de l'interface « Brume » : couleurs et polices |
@@ -368,6 +370,18 @@ Près des côtes, le relief des tuiles passe parfois sous le niveau de la mer c�
 - L'inventaire est gardé dans `user://inventaire.cfg` à chaque changement. Pour repartir des affaires de départ : supprimer ce fichier (dans `%APPDATA%\Godot\app_userdata\GodHorizon`).
 - Les essais de rendu (F3) passent sur Alt + chiffre.
 - Pas encore : faim et soif (manger et boire ne font qu'un message), lenteur quand on porte trop, objets laissés par terre, icônes dessinées.
+
+### 0.45.0 : voilier habitable, étape 2 (intérieur)
+- Descente à l'arrière de la timonerie : capot coulissant et panneaux de porte. Touche F en regardant la porte : ouvrir ou fermer (fermée au départ). On enjambe le seuil et on descend une échelle raide de quatre marches : en avançant vers le haut de l'échelle, on la monte.
+- Timonerie : cuisine en L à bâbord (réchaud, évier, étagère), table à cartes à tribord (carte marine, siège, tableau électrique et radio).
+- Carré : deux banquettes à coussins bleus, table à rebords sur pied, équipets, lampe à pétrole ; épontille du grand mât.
+- Toilettes à tribord (cuvette, lavabo), porte basse vers la cabine avant (s'accroupir) : couchette en V, une marche plus haut.
+- Sous le pont arrière : capot moteur à tribord, cabine arrière à bâbord (couchette de quart qui s'enfonce sous le banc du cockpit, rideau). On y va accroupi.
+- Vue de dedans, la coque est doublée de lattes de bois clair et le dessous du pont fait un plafond crème. Le jour entre par les hublots et les vitres ; la lumière du ciel est réduite à l'intérieur.
+- Trois lampes chaudes avec ombres (carré, timonerie, cabine avant), allumées seulement quand on est à moins de 25 m. Interrupteur au tableau électrique de la table à cartes (F).
+- La mer n'est plus dessinée dans la coque.
+- On se baisse tout seul quand la tête bute sur un linteau bas alors qu'accroupi on passerait (porte de la cabine avant, bord du capot, dessous du pont arrière), et on se relève dès qu'il y a la place. Une marche se monte aussi sous un plafond bas.
+- Pour qu'on puisse passer : le mât d'artimon recule de 26 cm, la porte de descente s'élargit à 90 cm, la bôme du grand mât est plus courte (3,70 m) et plus haute, plancher à 38 cm sous la flottaison (1,94 m sous le rouf).
 
 ## Sources des données et des modèles
 - Personnage : Quaternius, Universal Base Characters et Universal Animation Library (CC0), voir `modeles/personnage/PROVENANCE.md`.

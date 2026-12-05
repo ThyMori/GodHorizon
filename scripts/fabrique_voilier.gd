@@ -7,6 +7,7 @@ extends RefCounted
 
 const PLAN := preload("res://scripts/plan_voilier.gd")
 const FORMES := preload("res://scripts/formes.gd")
+const INTERIEUR := preload("res://scripts/interieur_voilier.gd")
 
 # Matières (alpha de la couleur des sommets, voir voilier.gdshader).
 const COQUE := 0.0        # acier peint de la coque (bande de flottaison et antifouling selon la hauteur)
@@ -18,6 +19,8 @@ const TOILE := 0.5        # taud de voile, voile enroulée
 const NOIR := 0.6         # caoutchouc, chaîne
 const VERRE := 0.7        # vitres et hublots
 const BRONZE := 0.8       # cerclages des hublots
+const JOUR := 0.9         # vitre vue de l'intérieur : laisse voir la lumière du jour (lumineuse)
+const AMPOULE := 1.0      # ampoule des lampes de la cabine (allumée la nuit)
 
 # Couleurs choisies (sRGB) : coque rouge sombre façon Joshua, pont de teck grisé par le sel.
 const ROUGE_COQUE := Color(0.46, 0.10, 0.07)
@@ -55,6 +58,7 @@ func fabriquer() -> Dictionary:
 	_greement()
 	_filieres()
 	_mouillage()
+	INTERIEUR.new().fabriquer(self)                       # aménagement intérieur (étape 2)
 	var m_solide := ArrayMesh.new()
 	solide.ajouter_a(m_solide, null)
 	var m_fin := ArrayMesh.new()
@@ -243,15 +247,15 @@ func _liston() -> void:
 # --- Rouf et timonerie -------------------------------------------------------------------------
 
 # Profil du rouf en s : du pont bâbord au pont tribord en passant par le toit bombé.
+# Les points du toit tombent aux bords de l'ouverture du capot (x = ± DEMI_DESCENTE) : 11 points en tout.
 func _profil_rouf(s: float) -> PackedVector2Array:
 	var w := PLAN.demi_rouf(s)
 	var yd := PLAN.pont(w, s)
-	var haut := PLAN.pont(0.0, s) + PLAN.haut_rouf(s)        # toit au milieu
 	var ws := w - 0.07                                       # côtés légèrement rentrés
+	var d := PLAN.DEMI_DESCENTE
 	var profil := PackedVector2Array([Vector2(-w, yd)])
-	for k in 9:
-		var u := lerpf(-1.0, 1.0, float(k) / 8.0)
-		profil.append(Vector2(u * ws, haut - 0.06 * u * u))   # toit bombé de 6 cm
+	for x: float in [-ws, -0.7 * ws, -d, -d * 0.5, 0.0, d * 0.5, d, 0.7 * ws, ws]:
+		profil.append(Vector2(x, _toit(x, s)))             # toit bombé de 6 cm
 	profil.append(Vector2(w, yd))
 	return profil
 
@@ -264,27 +268,59 @@ func _toit(x: float, s: float) -> float:
 
 
 func _rouf() -> void:
-	var ss := _places(PLAN.S_ROUF, PLAN.S_FIN_ROUF, 30, [PLAN.S_ROUF + 0.015, PLAN.S_PARE_BRISE, PLAN.S_TIMONERIE])
-	var profils: Array[PackedVector2Array] = []
-	var centres := PackedVector2Array()
-	for s: float in ss:
-		profils.append(_profil_rouf(s))
-		centres.append(Vector2(0.0, PLAN.pont(0.0, s) + 0.2))
+	var s_capot := PLAN.S_FIN_ROUF - PLAN.LONG_CAPOT / PLAN.LONGUEUR    # avant de l'ouverture du capot
+	var ss := _places(PLAN.S_ROUF, PLAN.S_FIN_ROUF, 30, [PLAN.S_ROUF + 0.015, PLAN.S_PARE_BRISE, PLAN.S_TIMONERIE, s_capot])
 	var cote := _c(CREME, PEINTURE)
 	var toit := _c(SABLE, PEINTURE)
-	var couleurs: Array[Color] = [cote]
-	for k in 8:
-		couleurs.append(toit)
-	couleurs.append(cote)
-	_lofter(solide, ss, profils, centres, couleurs, false)
-	_fermer(solide, profils[0], ss[0], false, cote)                     # petite face avant
-	_fermer(solide, profils[profils.size() - 1], ss[ss.size() - 1], true, cote)   # face arrière de la timonerie
-	# Porte de descente (fermée : l'intérieur viendra à l'étape 2) et capot coulissant sur le toit.
+	# Avant de l'ouverture : profil entier ; ensuite : deux moitiés (l'ouverture du capot au milieu du toit).
+	var avant := PackedFloat32Array()
+	var apres := PackedFloat32Array()
+	for s: float in ss:
+		if s <= s_capot + 1e-6:
+			avant.append(s)
+		if s >= s_capot - 1e-6:
+			apres.append(s)
+	var profils: Array[PackedVector2Array] = []
+	var centres := PackedVector2Array()
+	for s: float in avant:
+		profils.append(_profil_rouf(s))
+		centres.append(Vector2(0.0, PLAN.pont(0.0, s) + 0.2))
+	var couleurs: Array[Color] = [cote, toit, toit, toit, toit, toit, toit, toit, toit, cote]
+	_lofter(solide, avant, profils, centres, couleurs, false)
+	_fermer(solide, profils[0], avant[0], false, cote)                  # petite face avant
+	for c: float in [-1.0, 1.0]:
+		var moities: Array[PackedVector2Array] = []
+		var cm := PackedVector2Array()
+		for s: float in apres:
+			var pr := _profil_rouf(s)
+			var m := PackedVector2Array()
+			for k in 4:
+				m.append(pr[k] if c < 0.0 else pr[10 - k])          # bord du pont → bord de l'ouverture
+			moities.append(m)
+			cm.append(Vector2(0.0, PLAN.pont(0.0, s) + 0.2))
+		_lofter(solide, apres, moities, cm, [cote, toit, toit], false)
+	# Ouverture du capot : petites hiloires de chaque côté et à l'avant, sur lesquelles glisse le capot.
+	var bois := _c(TECK_VERNI, BOIS)
+	var d := PLAN.DEMI_DESCENTE
+	var zc := PLAN.z_de(s_capot)
+	var zf := PLAN.z_de(PLAN.S_FIN_ROUF)
+	for c: float in [-1.0, 1.0]:
+		var y0 := _toit(d, PLAN.S_FIN_ROUF)
+		solide.pave(Vector3((d + 0.02) * c, y0 + 0.02, (zc + zf) * 0.5 - 0.4), Vector3(0.02, 0.035, (zf - zc) * 0.5 + 0.4), bois)
+	solide.pave(Vector3(0.0, _toit(0.0, s_capot) + 0.02, zc - 0.02), Vector3(d + 0.04, 0.035, 0.02), bois)
+	# Face arrière de la timonerie, ouverte pour la descente : deux côtés et un seuil à enjamber.
 	var sf := PLAN.S_FIN_ROUF
-	var zf := PLAN.z_de(sf)
+	var pr := _profil_rouf(sf)
+	var gauche := PackedVector2Array([pr[0], pr[1], pr[2], pr[3], Vector2(-d, PLAN.pont(d, sf))])
+	var droite := PackedVector2Array([Vector2(d, PLAN.pont(d, sf)), pr[7], pr[8], pr[9], pr[10]])
+	_fermer(solide, gauche, sf, true, cote)
+	_fermer(solide, droite, sf, true, cote)
 	var yd := PLAN.pont(0.0, sf)
-	solide.pave(Vector3(0.0, yd + 0.42, zf + 0.02), Vector3(0.30, 0.42, 0.02), _c(TECK_VERNI, BOIS))
-	solide.pave(Vector3(0.0, _toit(0.0, sf - 0.03) + 0.04, zf - 0.38), Vector3(0.36, 0.04, 0.40), _c(TECK_VERNI, BOIS))
+	solide.pave(Vector3(0.0, yd + PLAN.SEUIL * 0.5, zf - 0.03), Vector3(d, PLAN.SEUIL * 0.5, 0.06), bois)   # seuil
+	# Rails du capot sur le toit (il glisse vers l'avant pour ouvrir).
+	for c: float in [-1.0, 1.0]:
+		var y1 := _toit(d + 0.06, sf)
+		fin.pave(Vector3((d + 0.07) * c, y1 + 0.015, zc - 0.35), Vector3(0.015, 0.02, 0.4), bois)
 	# Hublots ronds cerclés de laiton sur les côtés du rouf bas.
 	for s: float in [0.335, 0.375, 0.415, 0.455]:
 		for c: float in [-1.0, 1.0]:
@@ -314,6 +350,8 @@ func _hublot(s: float, c: float) -> void:
 	var n: Vector3 = lieu[1]
 	fin.cylindre(p - n * 0.01, p + n * 0.022, 0.095, 0.095, 16, _c(LAITON, BRONZE))   # cerclage
 	fin.cylindre(p, p + n * 0.03, 0.072, 0.072, 16, _c(VITRE, VERRE))                 # verre
+	fin.cylindre(p - n * 0.03, p - n * 0.012, 0.085, 0.085, 16, _c(LAITON, BRONZE), true)   # cerclage intérieur
+	fin.cylindre(p - n * 0.034, p - n * 0.03, 0.07, 0.07, 16, _c(Color.WHITE, JOUR), true)   # le jour vu de dedans
 
 
 func _vitre_cote(s0: float, s1: float, c: float) -> void:
@@ -324,6 +362,7 @@ func _vitre_cote(s0: float, s1: float, c: float) -> void:
 	var n: Vector3 = a0[1]
 	var e := n * 0.012                                     # posée un peu en avant du flanc
 	_quad(fin, a0[0] + e, a1[0] + e, b1[0] + e, b0[0] + e, n, _c(VITRE, VERRE))
+	_quad(fin, a0[0] - e, a1[0] - e, b1[0] - e, b0[0] - e, -n, _c(Color.WHITE, JOUR))   # le jour vu de dedans
 
 
 func _vitre_pare_brise(x0: float, x1: float) -> void:
@@ -336,6 +375,7 @@ func _vitre_pare_brise(x0: float, x1: float) -> void:
 	var c := Vector3(x1, _toit(x1, s1), PLAN.z_de(s1)) + e
 	var dd := Vector3(x0, _toit(x0, s1), PLAN.z_de(s1)) + e
 	_quad(fin, a, b, c, dd, Vector3(0, 1, -1), _c(VITRE, VERRE))
+	_quad(fin, a - e * 2.5, b - e * 2.5, c - e * 2.5, dd - e * 2.5, Vector3(0, -1, 1), _c(Color.WHITE, JOUR))   # vu de dedans
 
 
 # --- Cockpit -----------------------------------------------------------------------------------
@@ -455,7 +495,7 @@ const HAUT_ARTIMON := 10.5
 func _mats() -> void:
 	var alu := _c(ALU, METAL)
 	var taud := _c(TAUD, TOILE)
-	for mat: Array in [[PLAN.S_GRAND_MAT, HAUT_GRAND_MAT, 0.10, 8.0, 0.85, 1.15, 4.5],
+	for mat: Array in [[PLAN.S_GRAND_MAT, HAUT_GRAND_MAT, 0.10, 8.0, 0.85, 1.4, 3.7],
 			[PLAN.S_ARTIMON, HAUT_ARTIMON, 0.08, 5.8, 0.6, 1.75, 3.2]]:
 		var pied := _pied(mat[0])
 		var haut: float = mat[1]

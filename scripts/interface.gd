@@ -2,7 +2,7 @@
 # météo du moment, version et images par seconde (en bas à gauche).
 extends CanvasLayer
 
-const AIDE := "Z Q S D : marcher · Maj : sprint · Espace : sauter · Ctrl : s'accroupir (double appui : rester accroupi) · O : vue 1re / 3e personne · L : lampe torche · B : retour à bord du voilier\nTab : inventaire · 1 à 5 : objets de la ceinture\nSouris ou flèches : regarder · Alt maintenu : regarder autour · F11 : plein écran · Échap : libérer la souris\nH : avancer d'une heure (test) · Maj + H : reculer d'une heure · M : carte (téléportation) · T : météo de test · G : grossir la houle · F3 : mesures\nE : monter dans l'eVTOL ou en descendre · en vol : Z Q S D pencher, Espace monter, C descendre, souris tourner"
+const AIDE := "Z Q S D : marcher · Maj : sprint · Espace : sauter · Ctrl : s'accroupir (double appui : rester accroupi) · F : ouvrir, allumer · O : vue 1re / 3e personne · L : lampe torche · B : retour à bord du voilier\nTab : inventaire · 1 à 5 : objets de la ceinture\nSouris ou flèches : regarder · Alt maintenu : regarder autour · F11 : plein écran · Échap : libérer la souris\nH : avancer d'une heure (test) · Maj + H : reculer d'une heure · M : carte (téléportation) · T : météo de test · G : grossir la houle · F3 : mesures\nE : monter dans l'eVTOL ou en descendre · en vol : Z Q S D pencher, Espace monter, C descendre, souris tourner"
 const ASTRO := preload("res://scripts/astro.gd")   # noms des directions
 const BOUSSOLE := preload("res://scripts/boussole.gd")  # bandeau de boussole
 const ESSAIS := preload("res://scripts/essais_rendu.gd")   # Alt + touches 1 à 9 et 0 : couper les effets
@@ -26,6 +26,7 @@ var _ecran_inventaire: Control   # écran de l'inventaire, et ceinture en bas qu
 var ecran_meteo: ColorRect
 var _mesures: Label     # mesures de performance (touche F3)
 var _voyant: Control    # rond d'état de la connexion, à gauche de la version
+var _indice: Label      # action possible là où l'on regarde (« F : ouvrir la descente »), au centre
 var _temps := 0.0       # secondes écoulées depuis le lancement
 
 
@@ -44,6 +45,7 @@ func _ready() -> void:
 	_boussole.mouse_filter = Control.MOUSE_FILTER_IGNORE  # ne gêne pas la souris
 	add_child(_boussole)
 	_mesures = _creer_etiquette(14)    # mesures, cachées au départ
+	_indice = _creer_etiquette(17)     # action possible, sous le centre de l'écran
 	_mesures.visible = false
 	_essais = ESSAIS.new()
 	add_child(_essais)
@@ -87,6 +89,10 @@ func _process(delta: float) -> void:
 		_mesures.position = Vector2(16, bas - 190)       # au-dessus de la ligne météo
 		_mesures.text = _texte_mesures()
 	_boussole.cap = _cap()                               # direction du regard
+	var voilier = get_parent().get_node_or_null("Voilier")      # le voilier (sans type : on appelle son script)
+	_indice.text = voilier.action_visee() if voilier != null and not _carte.visible else ""
+	var ecran := get_viewport().get_visible_rect().size
+	_indice.position = Vector2((ecran.x - _indice.get_minimum_size().x) * 0.5, ecran.y * 0.5 + 40.0)   # centré, sous le viseur
 	_boussole.visible = not _carte.visible               # la carte a sa propre aide en haut
 	_aide.visible = not _carte.visible and not _ecran_inventaire.ouvert   # l'inventaire a sa propre aide
 	if get_parent().en_chargement:                       # le sol réel n'est pas encore arrivé

@@ -17,7 +17,7 @@ const S_ROUF := 0.30            # avant du rouf (toit de la cabine)
 const S_PARE_BRISE := 0.49      # début du pare-brise de la timonerie
 const S_TIMONERIE := 0.53       # timonerie (abri de veille) jusqu'à l'arrière du rouf
 const S_FIN_ROUF := 0.60        # arrière du rouf (porte de la descente, étape 2)
-const S_ARTIMON := 0.645        # mât d'artimon, sur le pont entre le rouf et le cockpit
+const S_ARTIMON := 0.665        # mât d'artimon, sur le pont juste devant le cockpit (passage devant la descente)
 const S_COCKPIT := 0.68         # avant du cockpit
 const S_FIN_COCKPIT := 0.86     # arrière du cockpit (et bord de fuite de la quille)
 const S_MECHE := 0.865          # mèche du safran (axe de la barre)
@@ -131,3 +131,36 @@ static func haut_rouf(s: float) -> float:
 	if s < S_TIMONERIE:
 		return lerpf(HAUT_ROUF, HAUT_TIMONERIE, (s - S_PARE_BRISE) / (S_TIMONERIE - S_PARE_BRISE))   # pare-brise
 	return HAUT_TIMONERIE
+
+
+# --- Intérieur (étape 2) -------------------------------------------------------------------------
+
+const PLANCHER_CARRE := -0.38   # plancher du carré, de la timonerie et du passage (sous la flottaison)
+const PLANCHER_AVANT := -0.10   # plancher de la cabine avant (une petite marche plus haut)
+const SEUIL := 0.25             # seuil de la descente au-dessus du pont (on l'enjambe)
+const DEMI_DESCENTE := 0.45     # demi-largeur de la descente et de l'ouverture du capot
+const LONG_CAPOT := 0.88        # longueur de l'ouverture du capot dans le toit (m)
+const Z_CLOISON_AVANT := -2.95  # cloison entre la cabine avant et le carré (au pied du grand mât)
+const Z_PUITS_CHAINE := -5.05   # cloison du puits à chaîne, à l'avant de la cabine avant
+const Z_TOILETTES := -2.0       # cloison arrière des toilettes (tribord)
+
+
+## Demi-largeur intérieure de la coque à la hauteur y, en s (0 si la coque est plus haute).
+static func largeur_a(s: float, y: float) -> float:
+	var c := coupe(s, 22)
+	for j in 21:                                         # du livet vers le fond : y descend
+		var a := c[j]
+		var b := c[j + 1]
+		if y <= a.y and y >= b.y:
+			var t := 0.0 if absf(a.y - b.y) < 1e-6 else (a.y - y) / (a.y - b.y)
+			return maxf(lerpf(a.x, b.x, t) - 0.03, 0.0)  # 3 cm de doublage
+	return maxf(c[0].x - 0.03, 0.0) if y > c[0].y else 0.0
+
+
+## Hauteur du plafond (dessous du pont ou du toit du rouf) en (x, s).
+static func plafond(x: float, s: float) -> float:
+	var w := demi_rouf(s) - 0.07
+	if s > S_ROUF + 0.015 and s < S_FIN_ROUF and absf(x) < w:
+		var u := x / w
+		return pont(0.0, s) + haut_rouf(s) - 0.06 * u * u - 0.04
+	return pont(x, s) - 0.04

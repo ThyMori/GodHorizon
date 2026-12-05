@@ -50,6 +50,9 @@ uniform float distance_fondu_vagues = 470.0;
 uniform float rayon_trou = 0.0;
 // Image de profondeur de la scène : sert à savoir quelle épaisseur d'eau on traverse.
 uniform sampler2D texture_profondeur : hint_depth_texture, filter_linear_mipmap;
+// Voilier (voilier.gd) : passage du monde au repère du bateau, pour ne pas dessiner l'eau dans sa coque.
+uniform mat4 voilier_inverse = mat4(1.0);
+uniform bool voilier_present = false;
 
 // Carte d'occupation du sol (rivières et lacs, trait de côte), fournie par scripts/occupation.gd.
 #include "res://shaders/occupation.gdshaderinc"
@@ -149,8 +152,34 @@ void vertex() {
 	pli = t.x * b.z - t.z * b.x;                     // surface resserrée (< 1) ou étirée (> 1)
 }
 
+// Vrai si le point q (repère du voilier) est à l'intérieur de sa coque : mêmes formules que plan_voilier.gd
+// (longueur 13 m, demi-bau 1,95 m, livet, fond de carène, coupes en superellipse).
+bool dans_la_coque(vec3 q) {
+	float s = (q.z + 6.5) / 13.0;                       // place le long de la coque (0 étrave, 1 arrière)
+	if (s <= 0.002 || s >= 0.998) {
+		return false;
+	}
+	float b = 1.95 * pow(sin(PI * pow(s, 1.06)), 0.6);  // demi-largeur au livet
+	float a0 = (0.62 - s) / 0.62;
+	float b0 = (s - 0.62) / 0.38;
+	float f = s < 0.62 ? 1.05 + 0.50 * a0 * a0 : 1.05 + 0.22 * b0 * b0;   // hauteur du livet
+	float k = mix(f, -0.72, pow(sin(PI * s), 0.45));    // fond de la carène
+	if (q.y >= f || q.y <= k) {
+		return false;
+	}
+	float n = 2.0 + 0.8 * sin(PI * s);                  // forme de la coupe
+	float r = clamp((f - q.y) / (f - k), 0.0, 1.0);
+	float ang = asin(pow(r, n * 0.5));                  // angle de la coupe à cette hauteur
+	float x = b * pow(cos(ang), 2.0 / n);               // demi-largeur de la coque à cette hauteur
+	return abs(q.x) < x - 0.02;
+}
+
 void fragment() {
 	vec2 p = position_monde.xz;                         // position horizontale du pixel dans le monde
+	// Pas d'eau dans la coque du voilier (on la verrait monter dans la cabine).
+	if (voilier_present && dans_la_coque((voilier_inverse * vec4(position_monde, 1.0)).xyz)) {
+		discard;
+	}
 	// Mer lointaine : on n'y dessine rien là où la mer proche est déjà présente.
 	if (rayon_trou > 0.0 && distance(p, CAMERA_POSITION_WORLD.xz) < rayon_trou) {
 		discard;                                        // abandonne ce pixel

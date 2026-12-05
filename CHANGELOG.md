@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.45.0] - 2026-12-05
+
+- Voilier habitable, étape 2 : intérieur (descente, carré, cuisine, table à cartes, cabines, toilettes), touche F, lampes
+
 ## [0.44.0] - 2026-12-05
 
 - Inventaire, étape 1 : sac à grille, équipement, ceinture (1 à 5), glisser-déposer, charte « Brume » ; essais de rendu sur Alt + chiffre
