@@ -22,7 +22,8 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 |---|---|
 | Z Q S D | marcher (par position : W A S D sur un clavier anglais) |
 | Maj | courir |
-| Espace | sauter |
+| Espace | sauter ; dans l'eau : remonter plus vite |
+| Ctrl | dans l'eau : plonger (en vol : descendre) |
 | Souris ou flèches | regarder |
 | Clic | reprendre la souris |
 | Échap | menu (pause) : Reprendre, Quitter |
@@ -50,6 +51,8 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `courbure` | Terre ronde ou plate au loin (pour comparer) |
 | `meteo` | temps qu'il fait, d'où vient la météo (réelle, gardée, simulée), âge de la dernière réponse |
 | `meteo pluie` / `neige` / `orage` / `brouillard` / `clair` | météo de test ; `meteo reel` pour revenir ; `meteo maj` pour la redemander tout de suite |
+| `mer` | état de la mer : houle, 2e houle, mer du vent, marée, température de l'eau, courant, d'où ça vient |
+| `mer calme` / `forte` / `tempete` | mer de test ; `mer reel` pour revenir ; `mer maj` pour la redemander tout de suite |
 | `hors_ligne` | fait comme s'il n'y avait pas d'Internet (retaper pour revenir) |
 | `sauvegarde` | enregistre tout de suite (le jeu le fait seul toutes les 10 s et en quittant) |
 | `sauvegarde oublier` | efface la sauvegarde : le prochain lancement repart de Canéjan |
@@ -73,6 +76,9 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `noyau/etoiles.gd` | image des vraies étoiles (`donnees/etoiles.bin`) |
 | `noyau/communes.gd`, `villes.gd`, `hydro.gd`, `geolocalisation.gd` | données de la carte : communes de France, lieux remarquables, rivières et lacs, position réelle approximative |
 | `noyau/meteo.gd` | météo réelle au lieu du personnage (Open-Meteo), gardée pour le hors ligne, sinon simulée ; météos de test |
+| `noyau/etat_mer.gd` | état réel de la mer au lieu du personnage (Open-Meteo Marine) : houles, mer du vent, marée, eau ; gardé hors ligne, sinon simulé d'après le vent |
+| `noyau/serie_horaire.gd` | lecture d'une série heure par heure d'Open-Meteo, valeur à n'importe quel instant |
+| `noyau/vagues.gd` | vagues de Gerstner fabriquées à partir des houles (hauteur, période, direction) ; hauteur de l'eau en un point |
 | `noyau/relief.gd` | lecture du relief mondial de secours (`donnees/relief.bin`) |
 | `monde/` | **ce qu'on voit** |
 | `monde/monde.gd` | chef d'orchestre : pose le joueur, téléportation, commandes de console |
@@ -82,9 +88,10 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `monde/ciel.gd` | ciel réel : place le soleil, la Lune et les étoiles, couleurs, brume, clair de lune |
 | `monde/ciel.gdshader` | dessin du ciel : dégradé, disque du soleil, Lune et sa phase, étoiles |
 | `monde/precipitations.gd` | pluie et neige autour de la caméra, poussées par le vent |
-| `monde/mer.gdshader` | mer plate gris-bleu, abaissée par la courbure de la Terre |
+| `monde/mer.gd` | mer proche à vagues (1,2 km autour du joueur) et mer lointaine plate, à la hauteur de la marée |
+| `monde/mer.gdshader` | dessin de la mer : vagues, couleur des crêtes, vue d'en dessous, courbure de la Terre |
 | `monde/grille.gdshader` | sol gris quadrillé (10 m et 100 m), pentes raides plus sombres |
-| `joueur/joueur.gd` | déplacements, regard, mode vol |
+| `joueur/joueur.gd` | déplacements, regard, mode vol, nage et plongée |
 | `persistance/sauvegarde.gd` | sauvegarde de la partie (`sauvegarde.cfg`) : lieu, regard, vol, distance de vue |
 | `interface/` | **ce qui s'affiche par-dessus** |
 | `interface/ecran.gd` | ligne du bas (date, heure, lieu, altitude, version, i/s) et message de chargement |
@@ -95,6 +102,14 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `scripts/bump-version.mjs` | change le numéro de version |
 
 ## Fonctions
+
+### Mer réelle (1.5.0, début du jalon J1)
+- La mer est celle **du lieu de ton personnage**, partout dans le monde : la houle du large (hauteur, période, direction), une 2e houle s'il y en a une, la mer levée par le vent local, la **marée** (la mer monte et descend pour de vrai), la température de l'eau et le courant. Source : Open-Meteo Marine (gratuit, sans compte ni clé), heure par heure, redemandée toutes les 15 minutes ou quand tu changes de lieu.
+- Les vagues sont dessinées autour de toi (1,2 km), elles s'effacent au loin. Les changements d'une heure à l'autre se font en douceur.
+- **Hors ligne** : la dernière série reçue est gardée (`mer.json`) ; sinon une mer **simulée** d'après le vent de la météo (sans marée, qui serait fausse).
+- **Nager** : quand l'eau te dépasse la poitrine, tu nages (« tu nages » sur la ligne du bas) et tu suis les vagues. Ctrl = plonger, Espace = remonter vite, Maj = nager plus vite. Sous l'eau, l'écran devient bleu-vert.
+- **Vrai fond de la mer** : les tuiles fines mettent la mer à 0 m ; le fond vient maintenant des tuiles du zoom 10, qui ont la bathymétrie (par exemple 44 m de fond au large d'Arcachon).
+- Limite connue : la mer est partout à la hauteur de la marée, même derrière une digue (polders, Pays-Bas, Camargue) ; un masque terre/mer viendra à l'étape suivante, avec les lacs et les rivières.
 
 ### Météo réelle partout dans le monde (1.4.0)
 - La météo est celle **du lieu de ton personnage**, partout dans le monde, à l'heure du jeu : température, nuages, pluie ou neige, vent et rafales, visibilité, pression. Source : Open-Meteo (gratuit, sans compte ni clé). Le jeu demande la météo heure par heure d'hier à dans 7 jours, toutes les 15 minutes, et dès que tu changes de lieu (plus de 10 km, ou téléportation).
@@ -145,6 +160,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 - `donnees/relief.bin` : relief mondial de secours (ETOPO, NOAA, domaine public), voir `donnees/RELIEF-LICENCE.txt`.
 - Tuiles d'altitude : Terrain Tiles sur AWS (SRTM, GMTED, ETOPO1, EU-DEM…), téléchargées pendant le jeu.
 - Météo : Open-Meteo (CC BY 4.0).
+- Mer : Open-Meteo Marine (CC BY 4.0), modèles de vagues MeteoFrance MFWAM, ECMWF WAM, DWD GWAM/EWAM, et Copernicus Marine pour les marées, la température de l'eau et les courants.
 - Étoiles : Yale Bright Star Catalog, 5e édition (Hoffleit et Warren, NASA ADC, domaine public), via le dépôt GitHub brettonw/YaleBrightStarCatalog ; converti par `outils/preparer_etoiles.py`.
 - Communes : `donnees/communes.txt` (nom, centre, population), préparé par `outils/preparer_communes.py` à partir des contours IGN Admin Express (dépôt gregoiredavid/france-geojson) et des populations INSEE (@etalab/decoupage-administratif), Licence ouverte.
 - Polices de l'interface : Barlow et Barlow Condensed (Jeremy Tribby), JetBrains Mono (JetBrains), licence SIL Open Font License, voir `polices/OFL-*.txt`.
@@ -179,7 +195,7 @@ Le climat (`donnees/climat.bin`) ne sert pas encore dans la nouvelle base : il r
 
 **Jalons**
 - [x] J0 Base propre (1.0.0 à 1.2.0) : squelette en couches, menu Échap, console ², sauvegarde, heure réelle du lieu (UTC + vrais fuseaux).
-- [ ] J1 Monde greybox : relief réel (tuiles Terrarium zoom 13, secours ETOPO), mer plate, sol en aplats de couleur, arbres et maisons en boîtes, hors ligne vérifié.
+- [ ] J1 Monde greybox : relief réel (tuiles Terrarium zoom 13, secours ETOPO), mer réelle à vagues, marée et nage (1.5.0) ; reste masque terre/mer, lacs et rivières, sol en aplats de couleur, arbres et maisons en boîtes, hors ligne vérifié.
 - [ ] J2 Temps et ciel : soleil, Lune et étoiles réels et carte (1.3.0), météo réelle ou simulée (1.4.0) ; reste saisons et biomes.
 - [ ] J3 Survivre une nuit : jauges faim/soif/fatigue, ramasser, remplir la gourde, feu et cuisson, dormir dans un abri (saut jusqu'au matin), objectifs à l'écran.
 - [ ] J4 Récolte et artisanat.

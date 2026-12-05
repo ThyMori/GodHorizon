@@ -6,7 +6,8 @@ const GEO := preload("res://noyau/geo.gd")             # latitude / longitude �
 
 @onready var _joueur: CharacterBody3D = $Joueur
 @onready var _sol: Node3D = $Sol
-@onready var _mer: MeshInstance3D = $Mer
+@onready var _mer: Node3D = $Mer                       # mer visible (vagues, marée)
+@onready var _etat_mer: Node = $EtatMer                # état réel de la mer
 @onready var _temps: Node = $Temps
 @onready var _tuiles: Node = $Tuiles
 @onready var _meteo: Node = $Meteo
@@ -22,6 +23,7 @@ const VUE_DEPART := 30.0                                 # distance de vue au la
 
 func _ready() -> void:
 	_sol.cible = _joueur                                 # le sol se construit autour du joueur
+	_joueur.mer = _mer                                   # le joueur nage dans la mer
 	_horizon.sol = _sol                                  # l'horizon lit l'altitude et la zone du sol proche
 	_horizon.cible = _joueur
 	regler_vue(VUE_DEPART)                               # distance de vue, brume, mer, caméra
@@ -39,9 +41,9 @@ func _fenetre_change(_ouvert: bool) -> void:
 
 
 func _process(_delta: float) -> void:
-	_mer.position = Vector3(snappedf(_joueur.position.x, 64.0), 0.0, snappedf(_joueur.position.z, 64.0))  # la mer suit
 	_temps.lieu = GEO.lat_lon(_joueur.position.x, _joueur.position.z)   # l'heure locale est celle du lieu du personnage
 	_meteo.lieu = _temps.lieu                            # la météo aussi
+	_etat_mer.lieu = _temps.lieu                         # et l'état de la mer
 
 
 # Fige le joueur au point x = 0, z = 0 jusqu'à ce que le sol y soit construit, puis le pose dessus.
@@ -61,7 +63,7 @@ func regler_vue(km: float) -> void:
 	_ambiance.fog_depth_begin = d * 0.3                  # la brume commence à 30 % de la distance…
 	_ambiance.fog_depth_end = d                          # …et cache tout au bord
 	_camera.far = d * 1.05                               # au-delà, rien n'est dessiné
-	(_mer.mesh as PlaneMesh).size = Vector2.ONE * (2.0 * d + 4000.0)   # la mer couvre toute la vue
+	_mer.regler_distance(d)                              # la mer couvre toute la vue
 
 
 ## Téléporte le joueur à une latitude / longitude : ce lieu devient l'origine du monde.
@@ -93,7 +95,7 @@ func _declarer_commandes() -> void:
 		var m_h: ShaderMaterial = _horizon.material_override
 		var oui: bool = not m_h.get_shader_parameter("courbure")
 		m_h.set_shader_parameter("courbure", oui)
-		(_mer.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("courbure", oui)
+		_mer.regler_courbure(oui)
 		_sol.regler_courbure(oui)
 		return "Courbure de la Terre : " + ("oui." if oui else "non (Terre plate)."))
 	_console.ajouter("temps", "temps : heure du jeu ; temps +2 / -1,5 : avancer ou reculer (heures) ; temps 18:30 : régler l'heure", _cmd_temps)
@@ -102,9 +104,11 @@ func _declarer_commandes() -> void:
 		_temps.revenir_au_reel()
 		return "Heure réelle : " + _temps.heure_locale_texte())
 	_console.ajouter("meteo", "meteo : temps qu'il fait ; meteo pluie / neige / orage / brouillard / clair : météo de test ; meteo reel : retour au vrai ; meteo maj : redemander", _cmd_meteo)
+	_console.ajouter("mer", "mer : état de la mer (houle, marée, eau) ; mer calme / forte / tempete : mer de test ; mer reel : retour au vrai ; mer maj : redemander", _cmd_mer)
 	_console.ajouter("hors_ligne", "fait comme s'il n'y avait pas d'Internet (oui/non)", func(_m: PackedStringArray) -> String:
 		_tuiles.hors_ligne = not _tuiles.hors_ligne
 		_meteo.hors_ligne = _tuiles.hors_ligne           # la météo aussi n'utilise plus que ce qu'elle a gardé
+		_etat_mer.hors_ligne = _tuiles.hors_ligne        # et l'état de la mer
 		if not _tuiles.hors_ligne:
 			_tuiles.oublier_echecs()                     # réseau revenu : on redemande ce qui manquait
 		return "Hors ligne : " + ("oui (seules les tuiles et la météo déjà gardées servent ; essaie « tp » vers un lieu jamais visité)." if _tuiles.hors_ligne else "non.")
@@ -172,6 +176,23 @@ func _cmd_meteo(mots: PackedStringArray) -> String:
 		_meteo.demander()
 		return "Météo redemandée à Open-Meteo…" if not _meteo.hors_ligne else "Hors ligne : rien à demander."
 	return "Utilisation : meteo, meteo pluie|neige|orage|brouillard|clair, meteo reel, meteo maj."
+
+
+# « mer », « mer calme|forte|tempete », « mer reel », « mer maj ».
+func _cmd_mer(mots: PackedStringArray) -> String:
+	if mots.is_empty():
+		return _etat_mer.detail()
+	var m := mots[0].to_lower()
+	if m in ["calme", "forte", "tempete"]:
+		_etat_mer.test = m
+		return "Mer de test : %s (« mer reel » pour revenir)." % m
+	if m == "reel":
+		_etat_mer.test = ""
+		return "Retour à la mer réelle."
+	if m == "maj":
+		_etat_mer.demander()
+		return "État de la mer redemandé à Open-Meteo Marine…" if not _etat_mer.hors_ligne else "Hors ligne : rien à demander."
+	return "Utilisation : mer, mer calme|forte|tempete, mer reel, mer maj."
 
 
 # « vue 60 ».

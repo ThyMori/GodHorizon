@@ -1,4 +1,4 @@
-[gd_scene load_steps=25 format=3]
+[gd_scene load_steps=24 format=3]
 
 [ext_resource type="Script" path="res://monde/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://noyau/temps.gd" id="2_temps"]
@@ -9,13 +9,14 @@
 [ext_resource type="Script" path="res://interface/console.gd" id="7_console"]
 [ext_resource type="Script" path="res://interface/menu.gd" id="8_menu"]
 [ext_resource type="Script" path="res://monde/horizon.gd" id="9_horizon"]
-[ext_resource type="Shader" path="res://monde/mer.gdshader" id="10_mer"]
+[ext_resource type="Script" path="res://monde/mer.gd" id="10_mer"]
 [ext_resource type="Script" path="res://persistance/sauvegarde.gd" id="11_sauvegarde"]
 [ext_resource type="Script" path="res://monde/ciel.gd" id="12_ciel"]
 [ext_resource type="Script" path="res://interface/carte.gd" id="13_carte"]
 [ext_resource type="Shader" path="res://monde/ciel.gdshader" id="14_ciel"]
 [ext_resource type="Script" path="res://noyau/meteo.gd" id="15_meteo"]
 [ext_resource type="Script" path="res://monde/precipitations.gd" id="16_precipitations"]
+[ext_resource type="Script" path="res://noyau/etat_mer.gd" id="17_etat_mer"]
 
 [sub_resource type="ShaderMaterial" id="Ciel_materiau"]
 shader = ExtResource("14_ciel")
@@ -36,15 +37,6 @@ fog_light_color = Color(0.70, 0.73, 0.76, 1)
 fog_sky_affect = 0.0
 fog_depth_begin = 9000.0
 fog_depth_end = 30000.0
-
-[sub_resource type="ShaderMaterial" id="Mer_materiau"]
-shader = ExtResource("10_mer")
-
-[sub_resource type="PlaneMesh" id="Mer_maillage"]
-material = SubResource("Mer_materiau")
-size = Vector2(64000, 64000)
-subdivide_width = 127
-subdivide_depth = 127
 
 [sub_resource type="CapsuleShape3D" id="Capsule"]
 radius = 0.3
@@ -69,15 +61,17 @@ script = ExtResource("2_temps")
 [node name="Meteo" type="Node" parent="."]
 script = ExtResource("15_meteo")
 
+[node name="EtatMer" type="Node" parent="."]
+script = ExtResource("17_etat_mer")
+
 [node name="Tuiles" type="Node" parent="."]
 script = ExtResource("3_tuiles")
 
 [node name="Sol" type="Node3D" parent="."]
 script = ExtResource("4_sol")
 
-[node name="Mer" type="MeshInstance3D" parent="."]
-mesh = SubResource("Mer_maillage")
-cast_shadow = 0
+[node name="Mer" type="Node3D" parent="."]
+script = ExtResource("10_mer")
 
 [node name="Horizon" type="MeshInstance3D" parent="."]
 script = ExtResource("9_horizon")

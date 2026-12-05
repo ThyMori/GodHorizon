@@ -7,6 +7,7 @@ extends RefCounted
 
 const GEO := preload("res://noyau/geo.gd")         # passage mètres ↔ latitude / longitude
 const PORTEE_RIVAGE := 60.0                         # sous 60 m d'altitude ou de fond, la pente est redressée
+const ZOOM_FOND := 10                               # tuiles qui ont le fond de la mer (bathymétrie)
 const ZOOM := 13                                    # finesse des tuiles demandées (zoom 13 ≈ 12 m à nos latitudes)
 
 var relief                                          # le relief réel de secours (relief.gd)
@@ -58,6 +59,8 @@ func etat(x: float, z: float, zoom: int = ZOOM) -> int:
 		return 2
 	var ll := GEO.lat_lon(x, z)                     # position en degrés
 	var e: int = tuiles.etat_point(zoom, ll.x, ll.y) # demande la tuile si elle manque
+	if zoom == ZOOM and e == 1 and tuiles.etat_point(ZOOM_FOND, ll.x, ll.y) == 0:
+		return 0                                    # on attend aussi la tuile du fond de la mer
 	return e                                        # mêmes numéros dans tuiles.gd : ABSENTE, PRETE, ECHOUEE
 
 
@@ -70,7 +73,13 @@ func hauteur(x: float, z: float) -> float:
 			if h < 1.0:
 				# Au ras de l'eau, les données mettent souvent la mer à 0 m pile : on la creuse un peu
 				# pour que le sol ne se confonde pas avec la surface de l'eau.
-				return h - 2.5 * (1.0 - clampf(h, 0.0, 1.0))
+				var creuse := h - 2.5 * (1.0 - clampf(h, 0.0, 1.0))
+				if h <= 0.0:
+					# Les tuiles fines n'ont pas le fond de la mer (0 m pile) ; celles du zoom 10 l'ont.
+					var fond: float = tuiles.altitude(ZOOM_FOND, ll.x, ll.y)
+					if not is_nan(fond):
+						return minf(creuse, fond)       # le vrai fond, jamais moins creux qu'au bord
+				return creuse
 			return h + 1.5 * _fines.get_noise_2d(x, z) * smoothstep(1.0, 4.0, h)  # bosses de 1,5 m à terre
 	return hauteur_inventee(x, z)                   # sinon : relief de secours
 

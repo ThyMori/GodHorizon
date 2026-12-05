@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.5.0] - 2026-12-05
+
+- Mer réelle : houle, mer du vent et marée d'Open-Meteo Marine, vagues autour du joueur, vrai fond de la mer, nage et plongée
+
 ## [1.4.0] - 2026-12-05
 
 - Météo réelle au lieu du personnage partout dans le monde (Open-Meteo), gardée hors ligne puis simulée ; nuages, brume, pluie, neige, orage ; commandes meteo

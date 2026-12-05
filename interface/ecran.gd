@@ -8,11 +8,18 @@ const GEO := preload("res://noyau/geo.gd")             # position en latitude / 
 var monde: Node                                          # le nœud Monde (lit joueur, temps, sol, tuiles)
 var _bas: Label                                          # ligne du bas
 var _centre: Label                                       # message de chargement
+var _sous_l_eau: ColorRect                               # voile bleu-vert quand la caméra est sous la mer
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)   # couvre tout l'écran
 	mouse_filter = Control.MOUSE_FILTER_IGNORE           # les clics traversent
+	_sous_l_eau = ColorRect.new()                        # créé en premier : il reste sous les textes
+	_sous_l_eau.color = Color(0.08, 0.22, 0.26, 0.72)
+	_sous_l_eau.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_sous_l_eau.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sous_l_eau.visible = false
+	add_child(_sous_l_eau)
 	_bas = _texte(15)
 	_bas.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 12)  # coin bas gauche, marge 12
 	_bas.grow_vertical = Control.GROW_DIRECTION_BEGIN    # le texte grandit vers le haut
@@ -43,13 +50,15 @@ func _process(_delta: float) -> void:
 	var temps = monde.get_node("Temps")
 	var tuiles = monde.get_node("Tuiles")
 	var p := joueur.position
+	var camera := get_viewport().get_camera_3d()
+	_sous_l_eau.visible = camera != null and monde.get_node("Mer").sous_l_eau(camera.global_position)
 	var lignes := PackedStringArray()
 	var heure: String = "%s  %s  %s  ·  %s" % [temps.date_locale_texte(), temps.heure_locale_texte(), temps.fuseau_texte(), temps.heure_utc_texte()]
 	if not temps.est_reel():                             # temps avancé ou accéléré : on le dit
 		heure += "  (temps de test ×%s)" % _nombre(temps.vitesse)
 	lignes.append(heure)
 	lignes.append(monde.get_node("Meteo").texte())     # temps qu'il fait (réel, gardé, simulé ou de test)
-	lignes.append("%s   altitude %d m" % [GEO.texte(GEO.lat_lon(p.x, p.z)), roundi(p.y)])
+	lignes.append("%s   altitude %d m%s" % [GEO.texte(GEO.lat_lon(p.x, p.z)), roundi(p.y), "   (tu nages)" if joueur.get("nage") else ""])
 	var etat := "%d i/s" % Engine.get_frames_per_second()
 	if tuiles.hors_ligne:
 		etat += "   HORS LIGNE (essai)"
