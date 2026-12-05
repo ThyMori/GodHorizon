@@ -30,6 +30,9 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | V | couper ou remettre le son |
 | Échap | libérer la souris (un clic la reprend) |
 | H / Maj + H | avancer / reculer d'une heure (outil de test) |
+| Tab | ouvrir ou fermer l'inventaire (le jeu continue, on peut marcher) |
+| 1 à 5 | utiliser l'objet de la ceinture (boire, manger, se soigner) |
+| Alt + 1 à 9, 0 | essais de rendu avec F3 (avant 0.44.0 : sans Alt) |
 
 ## Organisation
 
@@ -76,6 +79,12 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `scripts/voilier.gd` | voilier au mouillage : évitage au vent, houle, collisions, joueur à bord |
 | `scripts/houle.gd` | hauteur de la houle du large calculée par le processeur (logique pure) |
 | `shaders/voilier.gdshader` | matières du voilier (acier peint, teck, bois verni, inox, verre) |
+| `scripts/charte.gd` | charte de l'interface « Brume » : couleurs et polices |
+| `scripts/objets.gd` | catalogue des objets (nom, taille, poids, pile, usage) |
+| `scripts/rangement.gd` | une grille ou un emplacement de l'inventaire (logique pure) |
+| `scripts/inventaire.gd` | ce que porte le joueur : sac, équipement, ceinture, sauvegarde |
+| `scripts/ecran_inventaire.gd` | écran de l'inventaire (Tab) et ceinture en bas de l'écran |
+| `polices/` | polices libres Barlow, Barlow Condensed, JetBrains Mono (OFL) |
 
 ## Fonctions
 
@@ -350,6 +359,16 @@ Près des côtes, le relief des tuiles passe parfois sous le niveau de la mer c�
 - Roue de barre de 90 cm sur piédestal avec compas, à l'arrière du cockpit, à la place de la barre franche.
 - Double appui sur Ctrl : on reste accroupi sans tenir la touche ; un appui pour se relever.
 
+### 0.44.0 : inventaire, étape 1
+- Charte de l'interface « Brume » (choisie parmi 3 maquettes) : panneaux sombres semi-transparents, texte crème, ambre pour la sélection ; polices libres Barlow Condensed (titres), Barlow (texte), JetBrains Mono (chiffres).
+- Tab ouvre l'inventaire sans mettre le jeu en pause (on peut marcher, la souris sert à ranger). Trois panneaux : équipement (tête, torse, jambes, pieds, dos, mains), sac à dos en grille de 8 × 6 cases où chaque objet prend sa place, détail de l'objet choisi. Poids porté affiché (25 kg sans gêne).
+- Ceinture de 5 objets à portée de main, visible en bas de l'écran ; touches 1 à 5 pour s'en servir.
+- Gestes : glisser-déposer (place libre en vert, prise en rouge), R tourne l'objet tenu, déposer sur un tas du même objet les réunit, Maj + clic range vite (sac ↔ ceinture ou équipement), double clic utilise, clic droit ouvre un menu (manger, boire, remplir, partager le tas, jeter).
+- Affaires de départ : vêtements, sac de toile, couteau, gourde (0,6 L), lampe, pain, hachette, pommes, cèpes, corde, briquet, bûches, silex, bandages, carte. La gourde se remplit au bord d'une rivière ou d'un lac, pas à la mer.
+- L'inventaire est gardé dans `user://inventaire.cfg` à chaque changement. Pour repartir des affaires de départ : supprimer ce fichier (dans `%APPDATA%\Godot\app_userdata\GodHorizon`).
+- Les essais de rendu (F3) passent sur Alt + chiffre.
+- Pas encore : faim et soif (manger et boire ne font qu'un message), lenteur quand on porte trop, objets laissés par terre, icônes dessinées.
+
 ## Sources des données et des modèles
 - Personnage : Quaternius, Universal Base Characters et Universal Animation Library (CC0), voir `modeles/personnage/PROVENANCE.md`.
 - Rivières et lacs de la carte : Natural Earth (domaine public), préparés par `outils/preparer_hydro.py`.
@@ -361,6 +380,7 @@ Près des côtes, le relief des tuiles passe parfois sous le niveau de la mer c�
 - Étoiles : Yale Bright Star Catalog, 5e édition (Hoffleit et Warren, NASA ADC, domaine public), via le dépôt GitHub brettonw/YaleBrightStarCatalog ; converti par `outils/preparer_etoiles.py`.
 - Communes : `donnees/communes.txt` (nom, centre, population), préparé par `outils/preparer_communes.py` à partir des contours IGN Admin Express (dépôt gregoiredavid/france-geojson) et des populations INSEE (@etalab/decoupage-administratif), Licence ouverte.
 - Position réelle approximative : ipwho.is (adresse IP).
+- Polices de l'interface : Barlow et Barlow Condensed (Jeremy Tribby), JetBrains Mono (JetBrains), licence SIL Open Font License, voir `polices/OFL-*.txt`.
 - Occupation du sol : © contributeurs OpenStreetMap, licence ODbL (https://www.openstreetmap.org/copyright), lue par le service Overpass.
 
 ## Dépannage
@@ -376,6 +396,7 @@ Près des côtes, le relief des tuiles passe parfois sous le niveau de la mer c�
 - **Le jeu rame** : note les images par seconde affichées en bas à gauche et envoie-les-moi.
 
 ## Feuille de route (si l'essai convainc)
+- Gameplay de survie, brique par brique : inventaire (0.44.0), puis faim et soif, récolte (flore), artisanat, construction, agriculture, faune, PNJ.
 - Arbres et herbe, détails du sol.
 - Cycle jour-nuit.
 - Comparaison chiffrée avec ThyHorizon (images par seconde, rendu).

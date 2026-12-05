@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.44.0] - 2026-12-05
+
+- Inventaire, étape 1 : sac à grille, équipement, ceinture (1 à 5), glisser-déposer, charte « Brume » ; essais de rendu sur Alt + chiffre
+
 ## [0.43.1] - 2026-12-04
 
 - Roue de barre à la place de la barre franche ; double appui sur Ctrl pour rester accroupi

@@ -1,4 +1,5 @@
-# Essais de vitesse (avec F3 affiché) : les touches 1 à 9 et 0 coupent ou remettent chaque effet coûteux,
+# Essais de vitesse (avec F3 affiché) : Alt + touches 1 à 9 et 0 coupent ou remettent chaque effet coûteux,
+# (Alt depuis 0.44.0 : les touches 1 à 5 seules servent à la ceinture de l'inventaire)
 # pour voir lequel fait baisser les images par seconde. Outil de test, rien n'est enregistré.
 extends Node
 
@@ -17,6 +18,8 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
+	if not event.alt_pressed:
+		return                                               # sans Alt : touches de la ceinture
 	var i: int = event.physical_keycode - KEY_1             # touche 1 → 0, touche 2 → 1…
 	if event.physical_keycode == KEY_0:
 		i = 9                                                # touche 0 : dixième essai
@@ -55,4 +58,4 @@ func texte() -> String:
 	var morceaux: Array[String] = []
 	for i in NOMS.size():
 		morceaux.append("%d %s %s" % [i + 1, NOMS[i], "oui" if actifs[i] else "NON"])
-	return "Essais (touches 1 à 9 et 0) : " + " · ".join(morceaux)
+	return "Essais (Alt + touches 1 à 9 et 0) : " + " · ".join(morceaux)

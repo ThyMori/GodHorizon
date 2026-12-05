@@ -2,10 +2,12 @@
 # météo du moment, version et images par seconde (en bas à gauche).
 extends CanvasLayer
 
-const AIDE := "Z Q S D : marcher · Maj : sprint · Espace : sauter · Ctrl : s'accroupir (double appui : rester accroupi) · O : vue 1re / 3e personne · L : lampe torche · B : retour à bord du voilier\nSouris ou flèches : regarder · Alt maintenu : regarder autour · F11 : plein écran · Échap : libérer la souris\nH : avancer d'une heure (test) · Maj + H : reculer d'une heure · M : carte (téléportation) · T : météo de test · G : grossir la houle · F3 : mesures\nE : monter dans l'eVTOL ou en descendre · en vol : Z Q S D pencher, Espace monter, C descendre, souris tourner"
+const AIDE := "Z Q S D : marcher · Maj : sprint · Espace : sauter · Ctrl : s'accroupir (double appui : rester accroupi) · O : vue 1re / 3e personne · L : lampe torche · B : retour à bord du voilier\nTab : inventaire · 1 à 5 : objets de la ceinture\nSouris ou flèches : regarder · Alt maintenu : regarder autour · F11 : plein écran · Échap : libérer la souris\nH : avancer d'une heure (test) · Maj + H : reculer d'une heure · M : carte (téléportation) · T : météo de test · G : grossir la houle · F3 : mesures\nE : monter dans l'eVTOL ou en descendre · en vol : Z Q S D pencher, Espace monter, C descendre, souris tourner"
 const ASTRO := preload("res://scripts/astro.gd")   # noms des directions
 const BOUSSOLE := preload("res://scripts/boussole.gd")  # bandeau de boussole
-const ESSAIS := preload("res://scripts/essais_rendu.gd")   # touches 1 à 9 : couper les effets
+const ESSAIS := preload("res://scripts/essais_rendu.gd")   # Alt + touches 1 à 9 et 0 : couper les effets
+const INVENTAIRE := preload("res://scripts/inventaire.gd")   # ce que porte le joueur
+const ECRAN_INVENTAIRE := preload("res://scripts/ecran_inventaire.gd")   # écran de l'inventaire (Tab)
 const ECRAN_METEO := preload("res://scripts/ecran_meteo.gd")   # gouttes et flocons sur l'écran
 const CARTE := preload("res://scripts/carte.gd")   # carte et téléportation
 const VOYANT := preload("res://scripts/voyant.gd") # rond vert / orange / rouge : météo réelle ou non
@@ -16,7 +18,10 @@ var _version: Label     # texte de version
 var _meteo_texte: Label # ligne météo, au-dessus de la version
 var _boussole: Control  # boussole en haut au centre
 var _carte: Control     # carte (touche M)
-var _essais: Node       # essais de vitesse (touches 1 à 9)
+var _essais: Node       # essais de vitesse (Alt + touches 1 à 9 et 0)
+## Ce que porte le joueur (inventaire.gd) : sac, équipement, ceinture.
+var inventaire: Node
+var _ecran_inventaire: Control   # écran de l'inventaire, et ceinture en bas quand il est fermé
 ## Gouttes et flocons sur l'écran (réglés par ambiance.gd).
 var ecran_meteo: ColorRect
 var _mesures: Label     # mesures de performance (touche F3)
@@ -42,6 +47,12 @@ func _ready() -> void:
 	_mesures.visible = false
 	_essais = ESSAIS.new()
 	add_child(_essais)
+	inventaire = INVENTAIRE.new()      # données de l'inventaire (sauvegardées à part)
+	inventaire.name = "Inventaire"
+	add_child(inventaire)
+	_ecran_inventaire = ECRAN_INVENTAIRE.new()   # avant la carte : la carte passe par-dessus
+	_ecran_inventaire.inventaire = inventaire
+	add_child(_ecran_inventaire)
 	_carte = CARTE.new()               # carte, cachée au départ
 	add_child(_carte)
 
@@ -77,12 +88,12 @@ func _process(delta: float) -> void:
 		_mesures.text = _texte_mesures()
 	_boussole.cap = _cap()                               # direction du regard
 	_boussole.visible = not _carte.visible               # la carte a sa propre aide en haut
-	_aide.visible = not _carte.visible
+	_aide.visible = not _carte.visible and not _ecran_inventaire.ouvert   # l'inventaire a sa propre aide
 	if get_parent().en_chargement:                       # le sol réel n'est pas encore arrivé
 		_aide.text = "Chargement du relief réel : " + get_parent().nom_lieu + "…"
 		_aide.modulate.a = 1.0
 		_temps = 0.0                                     # l'aide des touches s'affichera ensuite
-	elif Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:  # souris libérée : jeu « en pause »
+	elif Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not _ecran_inventaire.ouvert:  # souris libérée : jeu « en pause »
 		_aide.text = AIDE_PAUSE
 		_aide.modulate.a = 1.0                           # bien visible
 	else:
