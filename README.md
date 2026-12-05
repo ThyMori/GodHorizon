@@ -415,8 +415,32 @@ Près des côtes, le relief des tuiles passe parfois sous le niveau de la mer c�
 - **Pas de forêts ni de routes (« sol inventé »)** : le service Overpass n'a pas répondu (il est parfois surchargé). Relance plus tard : chaque case est réessayée 3 fois puis abandonnée jusqu'au prochain lancement.
 - **Le jeu rame** : note les images par seconde affichées en bas à gauche et envoie-les-moi.
 
-## Feuille de route (si l'essai convainc)
-- Gameplay de survie, brique par brique : inventaire (0.44.0), puis faim et soif, récolte (flore), artisanat, construction, agriculture, faune, PNJ.
-- Arbres et herbe, détails du sol.
-- Cycle jour-nuit.
-- Comparaison chiffrée avec ThyHorizon (images par seconde, rendu).
+## Feuille de route : refonte en greybox (décidée le 2026-12-05)
+
+**But du jeu** : un monde parallèle au monde réel (même relief, même heure, même météo, mêmes saisons) où s'évader et se bâtir son monde à soi. Références : Wurm, Oblivion, Skyrim, Minecraft, Medieval Dynasty.
+
+**Méthode** : greybox (formes simples et grises, fonctionnel avant joli), une passe de beauté après chaque jalon, toute nouvelle idée notée dans « Plus tard » au lieu d'être codée tout de suite.
+
+**L'ancien jeu (0.1 à 0.45.1)** est gardé tel quel sur la branche `archive-0.45` (étiquette `v0.45.1`). Pour y revenir : `git checkout archive-0.45` ; pour revenir au nouveau : `git checkout main`. On y reprend les morceaux utiles au fur et à mesure.
+
+**Choix de base**
+- Monde entier, téléportation par la carte ; départ et base à Canéjan (Gironde, 44,76 N ; 0,64 O).
+- Temps réel et météo réelle, avec repli simulé ou extrapolé hors ligne : le jeu doit marcher sans internet.
+- Console de test sur la touche ² (avancer ou accélérer le temps, changer la météo, couper le réseau, se téléporter).
+- Menu sur Échap (reprendre, carte, réglages, sauvegarder, quitter).
+- Sauvegarde des seules modifications du monde (ce qu'on coupe, bâtit, plante), par case ; le relief réel reste calculé.
+- Le monde vit pendant l'absence : au chargement, le jeu rattrape le temps écoulé (cultures, repousse).
+
+**Organisation du code en couches** : noyau sans affichage (temps, astres, météo, climat, relief, sol) ; monde greybox (affiche le noyau) ; joueur ; persistance ; interface (menu, console, écran, inventaire) ; jeu (un fichier par système : survie, récolte…).
+
+**Jalons**
+- [ ] J0 Base propre (1.0.0) : squelette en couches, menu Échap, console ², sauvegarde.
+- [ ] J1 Monde greybox : relief réel (tuiles Terrarium zoom 13, secours ETOPO), mer plate, sol en aplats de couleur, arbres et maisons en boîtes, hors ligne vérifié.
+- [ ] J2 Temps et ciel : soleil et lune réels, météo réelle ou simulée, saisons et biomes, commandes de console.
+- [ ] J3 Survivre une nuit : jauges faim/soif/fatigue, ramasser, remplir la gourde, feu et cuisson, dormir dans un abri (saut jusqu'au matin), objectifs à l'écran.
+- [ ] J4 Récolte et artisanat.
+- [ ] J5 Construction.
+- [ ] J6 Agriculture.
+- [ ] Ensuite : faune, PNJ, couche JdR.
+
+**Plus tard** : relief IGN RGE ALTI 1 m autour du joueur (France), voilier et navigation, annexe, froid et vêtements mouillés, blessures et soins, pêche et chasse, multijoueur en petit cercle, passes de beauté (mer à vagues, maisons détaillées, herbe, textures photo, personnage animé : voir la branche d'archive).

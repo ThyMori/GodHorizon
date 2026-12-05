@@ -3,6 +3,11 @@
 ## But
 Essai de Godot 4 pour comparer avec ThyHorizon (Three.js) : monde réel autour de Lannion (relief, météo, soleil), mer, marcheur à la première personne. Thierry le trouve plus convaincant que ThyHorizon. Jeu perso, sur ordinateur Windows (portable Intel Iris Xe : rester raisonnable sur le coût du rendu).
 
+## Refonte greybox (2026-12-05)
+- Plan et jalons : section « Feuille de route » du README. Avancer jalon par jalon, une étape testable à la fois ; toute idée hors jalon va dans « Plus tard ».
+- Ancien jeu (0.1 à 0.45.1) : branche `archive-0.45`, étiquette `v0.45.1`. Les « Particularités » ci-dessous le décrivent ; ce qui n'a pas encore été repris dans `main` n'existe que là.
+- Choix de Thierry : monde entier + téléportation, base à Canéjan (44,76 N ; 0,64 O), temps et météo réels, hors ligne obligatoire, console ² (test), menu Échap, greybox d'abord.
+
 ## Conventions
 - Godot 4 (standard), GDScript, moteur de rendu Forward+.
 - Tout en texte : scènes `.tscn` écrites à la main, géométrie générée par script. Exception choisie par Thierry (0.27.0) : le personnage est un modèle importé (glTF, `modeles/personnage/`, CC0).

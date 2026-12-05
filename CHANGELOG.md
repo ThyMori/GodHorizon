@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [0.45.2] - 2026-12-05
+
+- Plan de la refonte en greybox (README, CLAUDE.md) ; ancien jeu archivé sur la branche archive-0.45
+
 ## [0.45.1] - 2026-12-05
 
 - Fluidité : moteur physique Jolt, relief construit sans à-coups, plus d'accroupi tout seul en courant, lampes la nuit
