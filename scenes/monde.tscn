@@ -1,304 +1,108 @@
-[gd_scene load_steps=51 format=3]
+[gd_scene load_steps=17 format=3]
 
-[ext_resource type="Script" path="res://scripts/monde.gd" id="1_monde"]
-[ext_resource type="Script" path="res://scripts/terrain.gd" id="2_terrain"]
-[ext_resource type="Script" path="res://scripts/tuiles.gd" id="15_tuiles"]
-[ext_resource type="Script" path="res://scripts/occupation.gd" id="16_occupation"]
-[ext_resource type="Script" path="res://scripts/son.gd" id="17_son"]
-[ext_resource type="Script" path="res://scripts/evtol.gd" id="18_evtol"]
-[ext_resource type="Script" path="res://scripts/joueur.gd" id="3_joueur"]
-[ext_resource type="Script" path="res://scripts/interface.gd" id="4_interface"]
-[ext_resource type="Shader" path="res://shaders/ocean.gdshader" id="5_ocean"]
-[ext_resource type="Shader" path="res://shaders/terrain.gdshader" id="6_terrain"]
-[ext_resource type="Script" path="res://scripts/arbres.gd" id="7_arbres"]
-[ext_resource type="Script" path="res://scripts/herbe.gd" id="8_herbe"]
-[ext_resource type="Shader" path="res://shaders/herbe.gdshader" id="9_herbe"]
-[ext_resource type="Shader" path="res://shaders/ciel.gdshader" id="10_ciel"]
-[ext_resource type="Script" path="res://scripts/temps.gd" id="11_temps"]
-[ext_resource type="Script" path="res://scripts/meteo.gd" id="12_meteo"]
-[ext_resource type="Script" path="res://scripts/ambiance.gd" id="13_ambiance"]
-[ext_resource type="Script" path="res://scripts/precipitations.gd" id="14_precipitations"]
-[ext_resource type="Script" path="res://scripts/corps.gd" id="19_personnage"]
-[ext_resource type="Script" path="res://scripts/eclairage.gd" id="20_eclairage"]
-[ext_resource type="Script" path="res://scripts/faune.gd" id="21_faune"]
-[ext_resource type="Shader" path="res://shaders/embruns.gdshader" id="22_embruns"]
-[ext_resource type="Script" path="res://scripts/voilier.gd" id="23_voilier"]
+[ext_resource type="Script" path="res://monde/monde.gd" id="1_monde"]
+[ext_resource type="Script" path="res://noyau/temps.gd" id="2_temps"]
+[ext_resource type="Script" path="res://noyau/tuiles.gd" id="3_tuiles"]
+[ext_resource type="Script" path="res://monde/sol.gd" id="4_sol"]
+[ext_resource type="Script" path="res://joueur/joueur.gd" id="5_joueur"]
+[ext_resource type="Script" path="res://interface/ecran.gd" id="6_ecran"]
+[ext_resource type="Script" path="res://interface/console.gd" id="7_console"]
+[ext_resource type="Script" path="res://interface/menu.gd" id="8_menu"]
 
-[sub_resource type="FastNoiseLite" id="Bruit_nuages"]
-frequency = 0.008
-fractal_octaves = 5
-
-[sub_resource type="NoiseTexture2D" id="Texture_nuages"]
-width = 512
-height = 512
-seamless = true
-noise = SubResource("Bruit_nuages")
-
-[sub_resource type="ShaderMaterial" id="Ciel_materiau"]
-shader = ExtResource("10_ciel")
-shader_parameter/bruit_nuages = SubResource("Texture_nuages")
+[sub_resource type="ProceduralSkyMaterial" id="Ciel_materiau"]
+sky_top_color = Color(0.42, 0.52, 0.64, 1)
+sky_horizon_color = Color(0.70, 0.73, 0.76, 1)
+ground_bottom_color = Color(0.35, 0.36, 0.37, 1)
+ground_horizon_color = Color(0.70, 0.73, 0.76, 1)
 
 [sub_resource type="Sky" id="Ciel"]
 sky_material = SubResource("Ciel_materiau")
-process_mode = 2
-radiance_size = 2
 
 [sub_resource type="Environment" id="Ambiance"]
 background_mode = 2
 sky = SubResource("Ciel")
 ambient_light_source = 3
-reflected_light_source = 2
 tonemap_mode = 4
-tonemap_exposure = 1.25
-ssao_enabled = true
-ssao_radius = 1.5
-ssao_intensity = 2.5
-glow_enabled = true
-glow_intensity = 0.6
-glow_bloom = 0.04
-glow_hdr_luminance_cap = 4.0
 fog_enabled = true
-fog_light_color = Color(0.74, 0.77, 0.79, 1)
-fog_density = 0.0004
-fog_aerial_perspective = 0.7
+fog_mode = 1
+fog_light_color = Color(0.70, 0.73, 0.76, 1)
 fog_sky_affect = 0.0
-volumetric_fog_enabled = true
-volumetric_fog_density = 0.006
-volumetric_fog_albedo = Color(0.9, 0.92, 0.95, 1)
-volumetric_fog_anisotropy = 0.6
-volumetric_fog_length = 80.0
-adjustment_enabled = true
-adjustment_contrast = 1.08
-adjustment_saturation = 0.85
+fog_depth_begin = 900.0
+fog_depth_end = 1800.0
 
-[sub_resource type="FastNoiseLite" id="Bruit_rides"]
-frequency = 0.03
-fractal_octaves = 4
+[sub_resource type="PlaneMesh" id="Mer_maillage"]
+size = Vector2(8000, 8000)
 
-[sub_resource type="NoiseTexture2D" id="Carte_rides"]
-width = 512
-height = 512
-seamless = true
-as_normal_map = true
-bump_strength = 4.0
-noise = SubResource("Bruit_rides")
+[sub_resource type="StandardMaterial3D" id="Mer_materiau"]
+albedo_color = Color(0.24, 0.34, 0.42, 1)
+roughness = 0.15
 
-[sub_resource type="FastNoiseLite" id="Bruit_ecume"]
-frequency = 0.02
-fractal_octaves = 3
-
-[sub_resource type="NoiseTexture2D" id="Texture_ecume"]
-width = 512
-height = 512
-seamless = true
-noise = SubResource("Bruit_ecume")
-
-[sub_resource type="FastNoiseLite" id="Bruit_dentelle"]
-noise_type = 2
-frequency = 0.035
-fractal_octaves = 2
-cellular_return_type = 6
-domain_warp_enabled = true
-domain_warp_amplitude = 18.0
-
-[sub_resource type="NoiseTexture2D" id="Texture_dentelle"]
-width = 512
-height = 512
-seamless = true
-noise = SubResource("Bruit_dentelle")
-
-[sub_resource type="ShaderMaterial" id="Embruns_materiau"]
-shader = ExtResource("22_embruns")
-
-[sub_resource type="Gradient" id="Degrade_goutte"]
-colors = PackedColorArray(1, 1, 1, 0.9, 1, 1, 1, 0)
-
-[sub_resource type="GradientTexture2D" id="Texture_goutte"]
-gradient = SubResource("Degrade_goutte")
-width = 64
-height = 64
-fill = 1
-fill_from = Vector2(0.5, 0.5)
-fill_to = Vector2(1, 0.5)
-
-[sub_resource type="StandardMaterial3D" id="Goutte_materiau"]
-transparency = 1
-cull_mode = 2
-vertex_color_use_as_albedo = true
-albedo_texture = SubResource("Texture_goutte")
-roughness = 0.8
-billboard_mode = 3
-billboard_keep_scale = true
-
-[sub_resource type="QuadMesh" id="Goutte_maillage"]
-material = SubResource("Goutte_materiau")
-
-[sub_resource type="ShaderMaterial" id="Ocean_materiau"]
-render_priority = 0
-shader = ExtResource("5_ocean")
-shader_parameter/carte_rides = SubResource("Carte_rides")
-shader_parameter/texture_ecume = SubResource("Texture_ecume")
-shader_parameter/texture_dentelle = SubResource("Texture_dentelle")
-
-[sub_resource type="ShaderMaterial" id="Ocean_lointain_materiau"]
-render_priority = 0
-shader = ExtResource("5_ocean")
-shader_parameter/carte_rides = SubResource("Carte_rides")
-shader_parameter/texture_ecume = SubResource("Texture_ecume")
-shader_parameter/texture_dentelle = SubResource("Texture_dentelle")
-shader_parameter/rayon_trou = 490.0
-
-[sub_resource type="PlaneMesh" id="Ocean_maillage"]
-material = SubResource("Ocean_materiau")
-size = Vector2(1000, 1000)
-subdivide_width = 249
-subdivide_depth = 249
-
-[sub_resource type="PlaneMesh" id="Ocean_lointain_maillage"]
-material = SubResource("Ocean_lointain_materiau")
-size = Vector2(40000, 40000)
-
-[sub_resource type="FastNoiseLite" id="Bruit_grain"]
-frequency = 0.02
-fractal_octaves = 5
-
-[sub_resource type="NoiseTexture2D" id="Grain"]
-width = 512
-height = 512
-seamless = true
-noise = SubResource("Bruit_grain")
-
-[sub_resource type="NoiseTexture2D" id="Relief_fin"]
-width = 512
-height = 512
-seamless = true
-as_normal_map = true
-bump_strength = 6.0
-noise = SubResource("Bruit_grain")
-
-[sub_resource type="ShaderMaterial" id="Terrain_materiau"]
-render_priority = 0
-shader = ExtResource("6_terrain")
-shader_parameter/grain = SubResource("Grain")
-shader_parameter/relief_fin = SubResource("Relief_fin")
-shader_parameter/altitude_roche = 600.0
-
-[sub_resource type="ShaderMaterial" id="Terrain_lointain_materiau"]
-render_priority = 0
-shader = ExtResource("6_terrain")
-shader_parameter/grain = SubResource("Grain")
-shader_parameter/relief_fin = SubResource("Relief_fin")
-shader_parameter/altitude_roche = 600.0
-shader_parameter/rayon_trou = 2000.0
-
-[sub_resource type="ShaderMaterial" id="Herbe_materiau"]
-render_priority = 0
-shader = ExtResource("9_herbe")
-shader_parameter/grain = SubResource("Grain")
-
-[sub_resource type="CapsuleShape3D" id="Corps"]
+[sub_resource type="CapsuleShape3D" id="Capsule"]
 radius = 0.3
 height = 1.8
+
+[sub_resource type="CapsuleMesh" id="Capsule_maillage"]
+radius = 0.3
+height = 1.8
+
+[sub_resource type="StandardMaterial3D" id="Gris_joueur"]
+albedo_color = Color(0.8, 0.45, 0.2, 1)
 
 [node name="Monde" type="Node3D"]
 script = ExtResource("1_monde")
 
-[node name="Ambiance" type="WorldEnvironment" parent="."]
-environment = SubResource("Ambiance")
+[node name="Temps" type="Node" parent="."]
+script = ExtResource("2_temps")
+
+[node name="Tuiles" type="Node" parent="."]
+script = ExtResource("3_tuiles")
+
+[node name="Sol" type="Node3D" parent="."]
+script = ExtResource("4_sol")
+
+[node name="Mer" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mer_maillage")
+surface_material_override/0 = SubResource("Mer_materiau")
+cast_shadow = 0
 
 [node name="Soleil" type="DirectionalLight3D" parent="."]
-light_color = Color(1, 0.91, 0.78, 1)
-light_energy = 1.4
-light_angular_distance = 0.8
+transform = Transform3D(1, 0, 0, 0, 0.5, 0.866025, 0, -0.866025, 0.5, 0, 0, 0)
+light_energy = 1.2
 shadow_enabled = true
 directional_shadow_mode = 1
 directional_shadow_max_distance = 150.0
 
-[node name="Lune" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.894427, -0.239046, 0.377964, 0, 0.845154, 0.534522, -0.447214, -0.478091, 0.755929, 0, 0, 0)
-light_color = Color(0.62, 0.72, 1, 1)
-light_energy = 0.0
-sky_mode = 1
-
-[node name="Temps" type="Node" parent="."]
-script = ExtResource("11_temps")
-
-[node name="Meteo" type="Node" parent="."]
-script = ExtResource("12_meteo")
-
-[node name="Precipitations" type="GPUParticles3D" parent="."]
-script = ExtResource("14_precipitations")
-
-[node name="Ocean" type="MeshInstance3D" parent="."]
-cast_shadow = 0
-extra_cull_margin = 30.0
-mesh = SubResource("Ocean_maillage")
-
-[node name="OceanLointain" type="MeshInstance3D" parent="."]
-cast_shadow = 0
-mesh = SubResource("Ocean_lointain_maillage")
-
-[node name="Tuiles" type="Node" parent="."]
-script = ExtResource("15_tuiles")
-
-[node name="Occupation" type="Node" parent="."]
-script = ExtResource("16_occupation")
-
-[node name="Terrain" type="Node3D" parent="."]
-script = ExtResource("2_terrain")
-materiau = SubResource("Terrain_materiau")
-materiau_lointain = SubResource("Terrain_lointain_materiau")
-
-[node name="Arbres" type="Node3D" parent="."]
-script = ExtResource("7_arbres")
-
-[node name="Herbe" type="MultiMeshInstance3D" parent="."]
-material_override = SubResource("Herbe_materiau")
-script = ExtResource("8_herbe")
+[node name="Ambiance" type="WorldEnvironment" parent="."]
+environment = SubResource("Ambiance")
 
 [node name="Joueur" type="CharacterBody3D" parent="."]
-script = ExtResource("3_joueur")
+script = ExtResource("5_joueur")
 
 [node name="Corps" type="CollisionShape3D" parent="Joueur"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
-shape = SubResource("Corps")
+shape = SubResource("Capsule")
+
+[node name="Silhouette" type="MeshInstance3D" parent="Joueur"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+mesh = SubResource("Capsule_maillage")
+surface_material_override/0 = SubResource("Gris_joueur")
+layers = 2
 
 [node name="Tete" type="Node3D" parent="Joueur"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.65, 0)
 
-[node name="Camera" type="Camera3D" parent="Joueur/Tete"]
-fov = 75.0
-near = 0.05
-far = 30000.0
-
-[node name="Personnage" type="Node3D" parent="Joueur"]
-script = ExtResource("19_personnage")
-
-[node name="Evtol" type="CharacterBody3D" parent="."]
-script = ExtResource("18_evtol")
-
-[node name="Voilier" type="AnimatableBody3D" parent="."]
-script = ExtResource("23_voilier")
-
-[node name="Ambiance_meteo" type="Node" parent="."]
-script = ExtResource("13_ambiance")
-
-[node name="Eclairage" type="Node" parent="."]
-script = ExtResource("20_eclairage")
-
-[node name="Faune" type="Node3D" parent="."]
-script = ExtResource("21_faune")
-
-[node name="Embruns" type="GPUParticles3D" parent="."]
-cast_shadow = 0
-amount = 1500
-lifetime = 1.4
-visibility_aabb = AABB(-160, -40, -160, 320, 120, 320)
-process_material = SubResource("Embruns_materiau")
-draw_pass_1 = SubResource("Goutte_maillage")
+[node name="Camera3D" type="Camera3D" parent="Joueur/Tete"]
+cull_mask = 1048573
+far = 6000.0
 
 [node name="Interface" type="CanvasLayer" parent="."]
-script = ExtResource("4_interface")
+process_mode = 3
 
-[node name="Son" type="Node" parent="."]
-script = ExtResource("17_son")
+[node name="Ecran" type="Control" parent="Interface"]
+script = ExtResource("6_ecran")
+
+[node name="Console" type="Control" parent="Interface"]
+script = ExtResource("7_console")
+
+[node name="Menu" type="Control" parent="Interface"]
+script = ExtResource("8_menu")

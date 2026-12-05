@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.0.0] - 2026-12-05
+
+- Refonte en greybox, étape 1 : base propre rangée en couches (noyau, monde, joueur, interface), départ à Canéjan sur le relief réel en gris quadrillé, joueur capsule, menu Échap, console ² (téléportation, temps de test, vol, hors ligne). L'ancien jeu est sur la branche archive-0.45.
+
 ## [0.45.2] - 2026-12-05
 
 - Plan de la refonte en greybox (README, CLAUDE.md) ; ancien jeu archivé sur la branche archive-0.45

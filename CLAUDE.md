@@ -1,18 +1,23 @@
 # CLAUDE.md : règles propres à GodHorizon
 
 ## But
-Essai de Godot 4 pour comparer avec ThyHorizon (Three.js) : monde réel autour de Lannion (relief, météo, soleil), mer, marcheur à la première personne. Thierry le trouve plus convaincant que ThyHorizon. Jeu perso, sur ordinateur Windows (portable Intel Iris Xe : rester raisonnable sur le coût du rendu).
+Un monde parallèle au monde réel (relief, heure, météo, saisons réels) où Thierry s'évade et se bâtit son monde (références : Wurm, Oblivion, Skyrim, Minecraft, Medieval Dynasty). Jeu perso, en Godot 4, sur ordinateur Windows (portable Intel Iris Xe : rester raisonnable sur le coût du rendu).
 
 ## Refonte greybox (2026-12-05)
 - Plan et jalons : section « Feuille de route » du README. Avancer jalon par jalon, une étape testable à la fois ; toute idée hors jalon va dans « Plus tard ».
 - Ancien jeu (0.1 à 0.45.1) : branche `archive-0.45`. Les « Particularités » ci-dessous le décrivent ; ce qui n'a pas encore été repris dans `main` n'existe que là.
 - Choix de Thierry : monde entier + téléportation, base à Canéjan (44,76 N ; 0,64 O), temps et météo réels, hors ligne obligatoire, console ² (test), menu Échap, greybox d'abord.
+- Couches (dossiers) : `noyau/` (réel sans affichage : geo, temps, tuiles, altitude, relief), `monde/` (affichage : monde.gd chef d'orchestre, sol.gd), `joueur/`, `interface/` (ecran, console, menu, charte), plus tard `persistance/` et `jeu/`. Un système = un fichier ; une couche ne dépend que de celles du dessous.
+- Console (`interface/console.gd`) : chaque partie ajoute ses commandes par `console.ajouter(nom, aide, fonction(mots) -> String)` ; noms sans accent ; README « Console de test » à tenir à jour. Menu : `menu.ajouter_bouton(texte, action)`. Console ou menu ouvert → `joueur.commandes_actives` faux (`monde._fenetre_change`).
+- 1.0.0 : `geo.origine` (static) = point x = 0, z = 0, changé par `monde.teleporter` (`sol.vider`, `tuiles.oublier_echecs`, joueur gelé jusqu'à `sol.pret_en(0, 0)`). Sol : morceaux de 256 m, 65 points à ≤ 1 morceau (collision trimesh, ombres), 17 points jusqu'à 7 (≈ 1,8 km, brume 900-1800 m), jupe 10 m, 6 ms par image, attente des tuiles 15 s au plus puis secours, refait quand les tuiles arrivent (`complet`). `tuiles.hors_ligne` (commande `hors_ligne`) : seul le cache disque sert. Mer = PlaneMesh 8 km à y 0 qui suit le joueur par pas de 64 m. Heure locale estimée par la longitude (en attendant la météo).
+- Essais dans le conteneur : Godot 4.7.2 (github.com releases) + `apt-get install mesa-vulkan-drivers` + `VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json xvfb-run -a -s "-screen 0 1600x900x24"`, script SceneTree `-s` hors dépôt qui instancie `scenes/monde.tscn`, appelle `console._valider("…")` et enregistre des captures. Les tuiles AWS sont joignables depuis le conteneur.
+- Piège GDScript (toujours valable) : un type déduit d'un Variant (`:=` sur un élément de tableau ou de dictionnaire, un `call()`, une variable de boucle sur un tableau littéral) est une ERREUR dans ce projet : typer explicitement.
 
 ## Conventions
 - Godot 4 (standard), GDScript, moteur de rendu Forward+.
-- Tout en texte : scènes `.tscn` écrites à la main, géométrie générée par script. Exception choisie par Thierry (0.27.0) : le personnage est un modèle importé (glTF, `modeles/personnage/`, CC0).
+- Tout en texte : scènes `.tscn` écrites à la main, géométrie générée par script. Exception choisie par Thierry (0.27.0, ancien jeu) : le personnage était un modèle importé (glTF CC0, sur la branche d'archive).
 - Noms de nœuds, variables et fonctions en français ; chaque ligne commentée en français.
-- Une fonction par script (`terrain.gd`, `joueur.gd`, `interface.gd`…), pas de fichier géant.
+- Une fonction par script (`sol.gd`, `joueur.gd`, `console.gd`…), pas de fichier géant.
 - Touches définies par position physique (`physical_keycode`) pour marcher en ZQSD sur AZERTY.
 - Niveau de la mer = y 0. Un mètre = une unité.
 
@@ -20,8 +25,8 @@ Essai de Godot 4 pour comparer avec ThyHorizon (Three.js) : monde réel autour d
 - La version est `config/version` dans `project.godot`, affichée en bas à gauche.
 - Incrément avec `node scripts/bump-version.mjs patch|minor|major "message"`, vérification avec `--check`. Jamais à la main.
 
-## Particularités
-- Pas de Godot dans l'environnement de Claude : rien n'est exécuté avant livraison, Thierry teste en appuyant sur F5.
+## Particularités de l'ancien jeu (0.1 à 0.45.1, branche `archive-0.45`)
+Ce qui suit décrit l'ancien jeu, à reprendre morceau par morceau. Les règles sur `project.godot` et `.godot/` restent valables.
 - L'océan suit le joueur par pas de 4 m (taille d'une case de sa grille) pour que les vagues ne glissent pas.
 - Deux mers avec le même shader : `Ocean` (1 km, vagues, réduite de 1,6 km en 0.8.4 pour la vitesse) et `OceanLointain` (40 km, plate, avec un trou de 490 m sous la mer proche via `rayon_trou`). La houle s'aplatit avant le bord de la mer proche (`distance_fondu_vagues`).
 - `project.godot` doit rester au format exact que Godot réécrit (en-tête anglais d'origine, clés dans l'ordre de Godot, pas de valeur par défaut comme `vsync_mode=1` ou `rendering_method="forward_plus"`). Sinon Godot le modifie à l'ouverture et `git pull` est bloqué chez Thierry.
