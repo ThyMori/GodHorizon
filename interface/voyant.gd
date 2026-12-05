@@ -16,6 +16,9 @@ var monde: Node                                        # le nœud Monde (lit tui
 var etat := CHARGEMENT                                 # état du réseau affiché
 var meteo_simulee := false                             # vrai : météo simulée (part blanche)
 var mer_simulee := false                               # vrai : mer simulée (part bleue)
+## Avancement du chargement en cours, de 0 à 100 (affiché à côté de « chargement… »).
+var pourcentage := 100
+var _pic_tuiles := 0                                   # plus grand nombre de tuiles attendues depuis le début du chargement
 var _attente := 0.0                                    # minuterie : on regarde deux fois par seconde
 
 
@@ -46,6 +49,15 @@ static func est_simule(source: String) -> bool:
 	return source == "simulée"
 
 
+## Avancement du chargement, de 0 à 100 (logique pure) : moyenne de quatre parts égales, relief
+## (tuiles arrivées sur le plus grand nombre attendu), trait de côte (cases prêtes), météo, mer.
+static func calculer_pourcentage(tuiles_attendues: int, pic_tuiles: int, cotes_a_charger: int, cotes_total: int, meteo_prete: bool, mer_prete: bool) -> int:
+	var relief := 1.0 if pic_tuiles <= 0 else 1.0 - float(tuiles_attendues) / float(pic_tuiles)   # part des tuiles arrivées
+	var cotes := 1.0 if cotes_total <= 0 else 1.0 - float(cotes_a_charger) / float(cotes_total)  # part des cases prêtes
+	var total := relief + cotes + (1.0 if meteo_prete else 0.0) + (1.0 if mer_prete else 0.0)
+	return clampi(floori(total / 4.0 * 100.0), 0, 99 if total < 4.0 else 100)    # 100 seulement quand tout est là
+
+
 ## Texte de la commande « reseau » : l'état de chaque source.
 static func detail(m: Node) -> String:
 	var tuiles: Node = m.get_node("Tuiles")
@@ -74,6 +86,13 @@ func _process(delta: float) -> void:
 	var meteo: Node = monde.get_node("Meteo")
 	var nouveau := evaluer(bool(tuiles.hors_ligne), int(tuiles.en_attente()), int(monde.get_node("Cotes").en_chargement()),
 		str(meteo.source), str(meteo.erreur), str(monde.get_node("EtatMer").source), bool(monde.get_node("EtatMer").sans_donnees))
+	var cotes: Node = monde.get_node("Cotes")
+	var mer: Node = monde.get_node("EtatMer")
+	var attendues := int(tuiles.en_attente())
+	_pic_tuiles = 0 if attendues == 0 else maxi(_pic_tuiles, attendues)   # repart de zéro quand tout est arrivé
+	var meteo_prete: bool = str(meteo.source) in ["réelle", "test"]
+	var mer_prete: bool = str(mer.source) in ["réelle", "test", "aucune ici"]
+	pourcentage = calculer_pourcentage(attendues, _pic_tuiles, int(cotes.en_chargement()), int(cotes.cases_autour()), meteo_prete, mer_prete)
 	var meteo_sim := est_simule(str(meteo.source))
 	var mer_sim := est_simule(str(monde.get_node("EtatMer").source))
 	if nouveau != etat or meteo_sim != meteo_simulee or mer_sim != mer_simulee:

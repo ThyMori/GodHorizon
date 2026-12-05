@@ -71,7 +71,7 @@ func _process(_delta: float) -> void:
 	if tuiles.hors_ligne:
 		etat += "   HORS LIGNE (essai)"
 	elif _voyant.etat == 1:
-		etat += "   chargement…"
+		etat += "   chargement… %d %%" % _voyant.pourcentage   # relief, côte, météo et mer réunis
 	lignes.append("v%s   %s   ² console   Échap menu" % [ProjectSettings.get_setting("application/config/version"), etat])
 	_bas.text = "\n".join(lignes)
 	# Message de chargement tant que le joueur attend son sol.

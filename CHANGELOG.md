@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.9.0] - 2026-12-05
+
+- Pourcentage de chargement à côté de « chargement… » (relief, côte, météo, mer)
+
 ## [1.8.3] - 2026-12-05
 
 - Voyant hors ligne : rond tout rouge, sans bleu ni blanc

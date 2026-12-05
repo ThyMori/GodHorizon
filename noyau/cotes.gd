@@ -310,6 +310,12 @@ static func _extrait(texte: String) -> String:
 
 
 ## Nombre de cases autour du personnage pas encore prêtes (en chargement ou à réessayer).
+## Nombre de cases de la carte terre / mer voulues autour du personnage (9, ou 25 près des pôles).
+func cases_autour() -> int:
+	var r := _rayon()
+	return (2 * r + 1) * (2 * r + 1)
+
+
 func en_chargement() -> int:
 	var c := cle(lieu.x, lieu.y)
 	var r := _rayon()
