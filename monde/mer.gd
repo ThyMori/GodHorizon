@@ -1,4 +1,4 @@
-# La mer qu'on voit : une mer proche (1,2 km, un point tous les 4 m) avec les vagues réelles
+# La mer qu'on voit : une mer proche (1,2 km à pied, 300 points par côté : un tous les 4 m) avec les vagues réelles
 # (noyau/etat_mer.gd → noyau/vagues.gd), et une mer lointaine plate jusqu'au bord de la vue,
 # trouée sous la proche. Les deux suivent le joueur et montent ou descendent avec la marée réelle.
 # Donne aussi la hauteur de l'eau en un point (pour nager) et dit si la caméra est sous l'eau.
@@ -7,8 +7,8 @@ extends Node3D
 const VAGUES := preload("res://noyau/vagues.gd")       # calcul des vagues (le même que le shader)
 const SHADER := preload("res://monde/mer.gdshader")
 
-const TAILLE_PROCHE := 1200.0                          # côté de la mer proche (m)
-const PAS_PROCHE := 4.0                                # un point tous les 4 m
+const PROFIL := preload("res://noyau/profil.gd")       # tailles selon le déplacement (à pied : 1 200 m, vagues jusqu'à 560 m)
+const POINTS := 300                                    # points par côté de la mer proche
 const LISSAGE := 0.1                                   # part du chemin faite chaque seconde vers l'état voulu (≈ 10 s)
 
 @onready var _etat: Node = $"../EtatMer"               # état réel de la mer
@@ -21,18 +21,16 @@ var _liste := []                                       # vagues en cours (vagues
 var _phases := PackedFloat32Array()                    # avance de chaque vague (rad)
 var _niveau := NAN                                     # niveau de la mer affiché (marée lissée)
 var _attente := INF                                    # secondes depuis le dernier calcul des vagues
+var _taille := 0.0                                     # côté de la mer proche (m), selon le profil
+var _pas := 4.0                                        # écart entre deux points de la mer proche (m)
+var _debut_fondu := 350.0                              # les vagues commencent à s'effacer à cette distance (m)
 
 
 func _ready() -> void:
 	for m: ShaderMaterial in [_m_proche, _m_loin]:
 		m.shader = SHADER
 	_m_proche.set_shader_parameter("proche", true)
-	var plan := PlaneMesh.new()                        # mer proche, fine
-	plan.size = Vector2.ONE * TAILLE_PROCHE
-	plan.subdivide_width = int(TAILLE_PROCHE / PAS_PROCHE) - 1
-	plan.subdivide_depth = int(TAILLE_PROCHE / PAS_PROCHE) - 1
-	plan.material = _m_proche
-	_proche.mesh = plan
+	_regler_taille()                                   # maillage de la mer proche selon le profil
 	_proche.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_proche.extra_cull_margin = 30.0                   # les crêtes dépassent le plan au repos
 	add_child(_proche)
@@ -46,6 +44,23 @@ func _ready() -> void:
 	add_child(_loin)
 	for i: int in VAGUES.MAX:
 		_phases.append(randf() * TAU)                  # départs différents
+
+
+# Refait la mer proche aux tailles du profil de déplacement (au départ et quand le profil change).
+func _regler_taille() -> void:
+	_taille = PROFIL.valeur("mer")
+	_pas = _taille / POINTS
+	var fin := PROFIL.valeur("vagues_fin")             # vagues effacées à cette distance
+	_debut_fondu = fin * 0.625                         # à pied : de 350 à 560 m
+	var plan := PlaneMesh.new()                        # mer proche, fine
+	plan.size = Vector2.ONE * _taille
+	plan.subdivide_width = POINTS - 1
+	plan.subdivide_depth = POINTS - 1
+	plan.material = _m_proche
+	_proche.mesh = plan
+	_m_proche.set_shader_parameter("fondu_debut", _debut_fondu)
+	_m_proche.set_shader_parameter("fondu_fin", fin)
+	_m_loin.set_shader_parameter("trou", _taille / 2.0 - 20.0)   # la lointaine s'arrête 20 m sous le bord de la proche
 
 
 ## Taille de la mer lointaine pour une distance de vue (m).
@@ -71,8 +86,10 @@ func _process(delta: float) -> void:
 	# Marée : le niveau suit la marée réelle en douceur.
 	var voulu := float(_etat.niveau)
 	_niveau = voulu if is_nan(_niveau) else lerpf(_niveau, voulu, minf(1.0, delta * LISSAGE * 3.0))
+	if PROFIL.valeur("mer") != _taille:
+		_regler_taille()                               # le profil de déplacement a changé
 	var c := camera.global_position
-	_proche.global_position = Vector3(snappedf(c.x, PAS_PROCHE), _niveau, snappedf(c.z, PAS_PROCHE))
+	_proche.global_position = Vector3(snappedf(c.x, _pas), _niveau, snappedf(c.z, _pas))
 	_loin.global_position = Vector3(snappedf(c.x, 64.0), _niveau - 0.25, snappedf(c.z, 64.0))   # un peu plus bas : pas de scintillement sous le bord de la proche
 	var centre := Vector2(_proche.global_position.x, _proche.global_position.z)
 	_m_proche.set_shader_parameter("centre_proche", centre)
@@ -112,7 +129,7 @@ func _process(delta: float) -> void:
 ## Hauteur de la surface de la mer en (x, z) : marée + vague (sans vague au-delà de la mer proche).
 func surface(x: float, z: float) -> float:
 	var niveau := 0.0 if is_nan(_niveau) else _niveau
-	if absf(x - _proche.global_position.x) > 350.0 or absf(z - _proche.global_position.z) > 350.0:
+	if absf(x - _proche.global_position.x) > _debut_fondu or absf(z - _proche.global_position.z) > _debut_fondu:
 		return niveau
 	return niveau + VAGUES.hauteur(_liste, _phases, x, z)
 

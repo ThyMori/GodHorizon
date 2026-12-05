@@ -3,6 +3,7 @@
 extends Node3D
 
 const GEO := preload("res://noyau/geo.gd")             # latitude / longitude ↔ mètres
+const PROFIL := preload("res://noyau/profil.gd")       # tailles des zones selon le déplacement
 
 @onready var _joueur: CharacterBody3D = $Joueur
 @onready var _sol: Node3D = $Sol
@@ -104,6 +105,7 @@ func _declarer_commandes() -> void:
 		_temps.revenir_au_reel()
 		return "Heure réelle : " + _temps.heure_locale_texte())
 	_console.ajouter("meteo", "meteo : temps qu'il fait ; meteo pluie / neige / orage / brouillard / clair : météo de test ; meteo reel : retour au vrai ; meteo maj : redemander", _cmd_meteo)
+	_console.ajouter("profil", "profil : tailles des zones calculées ; profil a_pied / cheval / voiture / paquebot : essayer un autre profil de déplacement", _cmd_profil)
 	_console.ajouter("mer", "mer : état de la mer (houle, marée, eau) ; mer calme / forte / tempete : mer de test ; mer reel : retour au vrai ; mer maj : redemander", _cmd_mer)
 	_console.ajouter("hors_ligne", "fait comme s'il n'y avait pas d'Internet (oui/non)", func(_m: PackedStringArray) -> String:
 		_tuiles.hors_ligne = not _tuiles.hors_ligne
@@ -193,6 +195,15 @@ func _cmd_mer(mots: PackedStringArray) -> String:
 		_etat_mer.demander()
 		return "État de la mer redemandé à Open-Meteo Marine…" if not _etat_mer.hors_ligne else "Hors ligne : rien à demander."
 	return "Utilisation : mer, mer calme|forte|tempete, mer reel, mer maj."
+
+
+# « profil voiture » : change les tailles des zones calculées (sol fin, préchargement, vagues).
+func _cmd_profil(mots: PackedStringArray) -> String:
+	if not mots.is_empty() and not PROFIL.choisir(mots[0].to_lower()):
+		return "Profils : " + ", ".join(PROFIL.PROFILS.keys()) + "."
+	var p: Dictionary = PROFIL.PROFILS[PROFIL.actuel]  # réglages du profil en cours
+	return "Profil %s : sol fin sur %d morceau(x) de 256 m autour de toi, sol jusqu'à %d morceaux, préchargement %d s devant, mer à vagues %d m (vagues jusqu'à %d m)." % [
+		PROFIL.actuel, int(p["rayon_fin"]), int(p["rayon"]), int(p["avance"]), int(p["mer"]), int(p["vagues_fin"])]
 
 
 # « vue 60 ».

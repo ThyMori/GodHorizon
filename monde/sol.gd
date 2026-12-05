@@ -13,8 +13,7 @@ const RELIEF := preload("res://noyau/relief.gd")          # relief de secours (E
 const TAILLE := 256.0                                     # côté d'un morceau (m)
 const POINTS_FIN := 65                                    # points par côté, morceaux proches
 const POINTS_GROSSIER := 17                               # points par côté, morceaux lointains
-const RAYON_FIN := 1                                      # morceaux fins : jusqu'à 1 morceau du joueur
-const RAYON := 7                                          # morceaux affichés : jusqu'à 7 (≈ 1,8 km)
+const PROFIL := preload("res://noyau/profil.gd")         # tailles des zones selon le déplacement (à pied : 1 et 7)
 const JUPE := 10.0                                        # hauteur de la jupe des morceaux fins (m)
 const JUPE_LOIN := 500.0                                  # jupe des morceaux grossiers : cache la marche avec l'horizon (montagnes)
 const ATTENTE_MAX := 15.0                                 # secondes d'attente des tuiles avant le secours
@@ -70,14 +69,15 @@ func _refaire_masque() -> void:
 	_bas_masque = _bas
 
 
-# Calcule la zone des morceaux autour du morceau du joueur : environ RAYON morceaux de chaque côté,
+# Calcule la zone des morceaux autour du morceau central : environ « rayon » morceaux de chaque côté,
 # bords arrondis aux points de l'horizon (tous les k morceaux), au moins 3 morceaux devant le joueur.
 func _calculer_zone(centre: Vector2i) -> void:
 	var k := maxi(1, roundi(pas_horizon / TAILLE))         # morceaux entre deux points de l'horizon
+	var rayon := mini(12, int(PROFIL.valeur("rayon")))      # 12 au plus : la zone doit tenir dans le masque
 	for axe in 2:
 		var c: int = centre[axe]
-		var bas := roundi(float(c - RAYON) / k) * k        # bord arrondi au point de l'horizon le plus proche
-		var haut := roundi(float(c + RAYON + 1) / k) * k
+		var bas := roundi(float(c - rayon) / k) * k        # bord arrondi au point de l'horizon le plus proche
+		var haut := roundi(float(c + rayon + 1) / k) * k
 		while bas > c - 3:
 			bas -= k                                       # jamais moins de 3 morceaux derrière…
 		while haut < c + 4:
@@ -134,6 +134,18 @@ func avancement() -> Vector2i:
 	return Vector2i(_morceaux.size(), (_haut.x - _bas.x) * (_haut.y - _bas.y))
 
 
+# Décalage de la zone (en morceaux) vers où le joueur va : trajet des « avance » secondes à venir,
+# borné pour que les morceaux fins autour du joueur restent dans la zone. 0 à pied.
+func _avance(rayon_fin: int) -> Vector2i:
+	var secondes := PROFIL.valeur("avance")
+	var corps := cible as CharacterBody3D                 # le joueur (sa vitesse)
+	if secondes <= 0.0 or corps == null:
+		return Vector2i.ZERO
+	var marge := maxi(0, mini(12, int(PROFIL.valeur("rayon"))) - rayon_fin - 1)   # décalage permis
+	var d := Vector2(corps.velocity.x, corps.velocity.z) * secondes / TAILLE        # trajet à venir, en morceaux
+	return Vector2i(clampi(roundi(d.x), -marge, marge), clampi(roundi(d.y), -marge, marge))
+
+
 # Numéro du morceau qui contient un point.
 func _cle_de(x: float, z: float) -> Vector2i:
 	return Vector2i(floori(x / TAILLE), floori(z / TAILLE))
@@ -143,7 +155,8 @@ func _process(delta: float) -> void:
 	if cible == null:
 		return
 	var centre := _cle_de(cible.position.x, cible.position.z)   # morceau du joueur
-	_calculer_zone(centre)
+	var rayon_fin := int(PROFIL.valeur("rayon_fin"))      # morceaux fins autour du joueur (profil)
+	_calculer_zone(centre + _avance(rayon_fin))           # zone décalée vers où l'on va (profils rapides)
 	# 1. On retire les morceaux sortis de la zone (avec 1 morceau de marge : pas d'aller-retour).
 	for cle: Vector2i in _morceaux.keys():
 		if cle.x < _bas.x - 1 or cle.y < _bas.y - 1 or cle.x > _haut.x or cle.y > _haut.y:
@@ -159,7 +172,7 @@ func _process(delta: float) -> void:
 	for z in range(_bas.y, _haut.y):
 		for x in range(_bas.x, _haut.x):
 			var cle := Vector2i(x, z)
-			var fin := maxi(absi(x - centre.x), absi(z - centre.y)) <= RAYON_FIN
+			var fin := maxi(absi(x - centre.x), absi(z - centre.y)) <= rayon_fin
 			if not _morceaux.has(cle) or _morceaux[cle]["fin"] != fin or _morceaux[cle]["couture"] != _couture(cle, fin):
 				a_faire.append(cle)                       # absent, finesse ou couture à changer
 			elif regarder_tuiles and not _morceaux[cle]["complet"] and _etat_tuiles(cle) == 1:
@@ -176,7 +189,7 @@ func _process(delta: float) -> void:
 			var t0: float = _attente.get_or_add(cle, Time.get_ticks_msec() / 1000.0)
 			if Time.get_ticks_msec() / 1000.0 - t0 < ATTENTE_MAX:
 				continue                                  # on patiente encore
-		var fin := maxi(absi(cle.x - centre.x), absi(cle.y - centre.y)) <= RAYON_FIN
+		var fin := maxi(absi(cle.x - centre.x), absi(cle.y - centre.y)) <= rayon_fin
 		_construire(cle, fin, etat == 1)
 		_masque_a_jour = false
 	if not _masque_a_jour or _bas != _bas_masque:

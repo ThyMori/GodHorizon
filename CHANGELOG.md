@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.5.1] - 2026-12-05
+
+- Profils de déplacement : tailles des zones calculées (sol fin, préchargement, vagues) réunies dans noyau/profil.gd, commande profil
+
 ## [1.5.0] - 2026-12-05
 
 - Mer réelle : houle, mer du vent et marée d'Open-Meteo Marine, vagues autour du joueur, vrai fond de la mer, nage et plongée

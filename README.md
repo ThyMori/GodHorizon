@@ -53,6 +53,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `meteo pluie` / `neige` / `orage` / `brouillard` / `clair` | météo de test ; `meteo reel` pour revenir ; `meteo maj` pour la redemander tout de suite |
 | `mer` | état de la mer : houle, 2e houle, mer du vent, marée, température de l'eau, courant, d'où ça vient |
 | `mer calme` / `forte` / `tempete` | mer de test ; `mer reel` pour revenir ; `mer maj` pour la redemander tout de suite |
+| `profil` | tailles des zones calculées autour de toi ; `profil a_pied` / `cheval` / `voiture` / `paquebot` pour essayer un autre profil de déplacement (non sauvegardé) |
 | `hors_ligne` | fait comme s'il n'y avait pas d'Internet (retaper pour revenir) |
 | `sauvegarde` | enregistre tout de suite (le jeu le fait seul toutes les 10 s et en quittant) |
 | `sauvegarde oublier` | efface la sauvegarde : le prochain lancement repart de Canéjan |
@@ -79,6 +80,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `noyau/etat_mer.gd` | état réel de la mer au lieu du personnage (Open-Meteo Marine) : houles, mer du vent, marée, eau ; gardé hors ligne, sinon simulé d'après le vent |
 | `noyau/serie_horaire.gd` | lecture d'une série heure par heure d'Open-Meteo, valeur à n'importe quel instant |
 | `noyau/vagues.gd` | vagues de Gerstner fabriquées à partir des houles (hauteur, période, direction) ; hauteur de l'eau en un point |
+| `noyau/profil.gd` | profil de déplacement : tailles des zones calculées autour du joueur (sol fin, préchargement, mer à vagues), en un seul endroit |
 | `noyau/relief.gd` | lecture du relief mondial de secours (`donnees/relief.bin`) |
 | `monde/` | **ce qu'on voit** |
 | `monde/monde.gd` | chef d'orchestre : pose le joueur, téléportation, commandes de console |
@@ -102,6 +104,18 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `scripts/bump-version.mjs` | change le numéro de version |
 
 ## Fonctions
+
+### Zones calculées et profils de déplacement (1.5.1)
+Le monde n'est calculé finement qu'autour de toi. À pied (profil par défaut) :
+
+| Zone | Taille | Finesse |
+|---|---|---|
+| Sol proche (collision, ombres) | 3 × 3 morceaux de 256 m (≈ 770 m) | un point tous les 4 m |
+| Sol moyen | jusqu'à 7 morceaux (≈ 1,8 km) | un point tous les 16 m |
+| Horizon | jusqu'à la distance de vue (30 km, commande `vue`) | 256 m à 1 km |
+| Mer à vagues | 1,2 km de côté, vagues effacées de 350 à 560 m | un point tous les 4 m |
+
+**Règle pour la suite** : ces tailles ne sont écrites qu'à un seul endroit, `noyau/profil.gd`. Chaque futur moyen de transport aura son profil, selon sa vitesse et la hauteur des yeux : sol fin plus large, préchargement dans le sens du déplacement, vagues qui portent plus loin. Ça va à pied, en courant et en voilier. C'est juste à cheval ou en jetski (profil `cheval` : 5 × 5 morceaux fins, 3 s préchargées devant). Ça ne suffit pas en voiture de course, qui sort de la zone fine en 3 s (profil `voiture` : 5 s préchargées, sol jusqu'à 10 morceaux), ni sur un paquebot, avec les yeux à 30 m (profil `paquebot` : mer à vagues de 3 km, vagues jusqu'à 1,4 km). Ces profils d'essai se choisissent dans la console. Aucun véhicule n'existe encore : leurs valeurs seront à régler le jour où on les fera.
 
 ### Mer réelle (1.5.0, début du jalon J1)
 - La mer est celle **du lieu de ton personnage**, partout dans le monde : la houle du large (hauteur, période, direction), une 2e houle s'il y en a une, la mer levée par le vent local, la **marée** (la mer monte et descend pour de vrai), la température de l'eau et le courant. Source : Open-Meteo Marine (gratuit, sans compte ni clé), heure par heure, redemandée toutes les 15 minutes ou quand tu changes de lieu.
@@ -203,4 +217,4 @@ Le climat (`donnees/climat.bin`) ne sert pas encore dans la nouvelle base : il r
 - [ ] J6 Agriculture.
 - [ ] Ensuite : faune, PNJ, couche JdR.
 
-**Plus tard** : relief IGN RGE ALTI 1 m autour du joueur (France), voilier et navigation, annexe, froid et vêtements mouillés, blessures et soins, pêche et chasse, multijoueur en petit cercle, passes de beauté (mer à vagues, maisons détaillées, herbe, textures photo, personnage animé : voir la branche d'archive).
+**Plus tard** : profils de déplacement réglés pour chaque véhicule (cheval, voiture, paquebot), avec relief préparé dans un fil à part si la voiture va trop vite pour le budget par image ; relief IGN RGE ALTI 1 m autour du joueur (France), voilier et navigation, annexe, froid et vêtements mouillés, blessures et soins, pêche et chasse, multijoueur en petit cercle, passes de beauté (mer à vagues, maisons détaillées, herbe, textures photo, personnage animé : voir la branche d'archive).

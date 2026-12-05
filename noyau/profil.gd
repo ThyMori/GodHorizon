@@ -1,0 +1,33 @@
+# Profil de déplacement : les tailles des zones calculées autour du joueur, réunies en un seul endroit.
+# À pied (par défaut), un sol fin sur 3 × 3 morceaux suffit ; un cheval, une voiture de course ou un
+# paquebot (yeux à 30 m) demandent un sol fin plus large, un préchargement dans le sens de la marche
+# et des vagues plus loin. Le sol (sol.gd) et la mer (mer.gd) lisent leurs tailles ici à chaque image :
+# changer de profil (commande « profil ») les fait suivre tout seuls. Logique pure, sans nœud.
+extends RefCounted
+
+## Les profils. rayon_fin : morceaux de 256 m fins (4 m, collision) autour du joueur ; rayon : morceaux
+## affichés (12 au plus, à cause du masque de l'horizon) ; avance : secondes de trajet préchargées devant ;
+## mer : côté de la mer à vagues (m, 300 points par côté) ; vagues_fin : distance où les vagues sont effacées (m).
+const PROFILS := {
+	"a_pied": {"rayon_fin": 1, "rayon": 7, "avance": 0.0, "mer": 1200.0, "vagues_fin": 560.0},     # marche, course, voilier
+	"cheval": {"rayon_fin": 2, "rayon": 7, "avance": 3.0, "mer": 1200.0, "vagues_fin": 560.0},     # galop, jetski (≈ 15 m/s)
+	"voiture": {"rayon_fin": 2, "rayon": 10, "avance": 5.0, "mer": 1200.0, "vagues_fin": 560.0},   # voiture rapide (jusqu'à 80 m/s)
+	"paquebot": {"rayon_fin": 1, "rayon": 7, "avance": 0.0, "mer": 3000.0, "vagues_fin": 1400.0},  # yeux à 30 m, lent
+}
+
+## Nom du profil en cours (le même pour tout le jeu).
+static var actuel := "a_pied"
+
+
+## Valeur d'un réglage du profil en cours.
+static func valeur(nom: String) -> float:
+	var p: Dictionary = PROFILS[actuel]                # réglages du profil en cours
+	return float(p[nom])
+
+
+## Change de profil ; faux si le nom est inconnu.
+static func choisir(nom: String) -> bool:
+	if not PROFILS.has(nom):
+		return false
+	actuel = nom
+	return true
