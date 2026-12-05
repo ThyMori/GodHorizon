@@ -101,7 +101,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `persistance/sauvegarde.gd` | sauvegarde de la partie (`sauvegarde.cfg`) : lieu, regard, vol, distance de vue |
 | `interface/` | **ce qui s'affiche par-dessus** |
 | `interface/ecran.gd` | ligne du bas (date, heure, lieu, altitude, version, i/s) et message de chargement |
-| `interface/voyant.gd` | voyant de connexion en bas à gauche (vert, orange, rouge ; moitié bleue = simulé) et commande `reseau` |
+| `interface/voyant.gd` | voyant de connexion en bas à gauche (vert, orange, rouge ; bleu = mer simulée, blanc = météo simulée) et commande `reseau` |
 | `interface/console.gd` | console ² ; chaque partie du jeu y ajoute ses commandes (`ajouter`) |
 | `interface/menu.gd` | menu Échap (pause) ; les étapes suivantes y ajoutent leurs boutons (`ajouter_bouton`) |
 | `interface/carte.gd`, `carte.gdshader`, `carte_nuit.gdshader` | carte du monde (commande `carte`), zone de nuit et téléportation |
@@ -113,10 +113,10 @@ Le code est rangé en couches qui ne se mélangent pas.
 ### Carte du monde : grandes villes, jour et nuit ; voyant en deux couleurs (1.8.0)
 - **Carte** : on peut dézoomer jusqu'au monde entier. Les grandes villes du monde (environ 2 000, Natural Earth, noms en français) s'affichent selon le zoom, les plus peuplées d'abord ; capitales en teinte dorée. De près, en France, les communes prennent le relais.
 - **Zone de nuit** sur la carte à l'heure du jeu (temps de test compris) : dégradé du crépuscule puis nuit noire ; un petit soleil jaune marque l'endroit où il est au zénith.
-- **Voyant coupé en deux à 45°** : moitié haut-gauche = réseau (vert, orange, rouge comme avant) ; moitié bas-droite **bleue** si la météo et/ou la mer sont **simulées**. Vert/bleu = tout est en ligne et chargé, mais une partie est simulée (par exemple à l'intérieur des terres, où Open-Meteo Marine n'a pas de vagues : ce n'est plus compté comme « en chargement »).
+- **Voyant coupé en deux à 45°** : moitié haut-gauche = réseau (vert, orange, rouge comme avant) ; moitié bas-droite **bleue** si la **mer** est simulée, **blanche** si la **météo** est simulée, un quart de chaque si les deux le sont (rond vert, blanc et bleu) (1.8.1). Vert/bleu = tout est en ligne et chargé, mais la mer est simulée (par exemple à l'intérieur des terres, où Open-Meteo Marine n'a pas de vagues : ce n'est plus compté comme « en chargement »).
 
 ### Voyant de connexion (1.7.0)
-- Un petit rond en bas à gauche : **vert** = en ligne, tout est chargé (relief, trait de côte, météo, mer) ; **orange** = en ligne, quelque chose charge encore (ou va être redemandé) ; **rouge** = hors ligne (pas de réseau, ou commande `hors_ligne`). La commande `reseau` donne le détail, source par source. Depuis 1.8.0, moitié bleue = simulé (voir plus haut).
+- Un petit rond en bas à gauche : **vert** = en ligne, tout est chargé (relief, trait de côte, météo, mer) ; **orange** = en ligne, quelque chose charge encore (ou va être redemandé) ; **rouge** = hors ligne (pas de réseau, ou commande `hors_ligne`). La commande `reseau` donne le détail, source par source. Depuis 1.8.0, moitié bleue = mer simulée, blanche = météo simulée (voir plus haut).
 - Trait de côte : quand Overpass refuse une demande (serveur trop occupé), le jeu réessaie tout seul 10 s plus tard, puis 20, 40, 80 s, 2 minutes au plus, en alternant les deux serveurs, avec 1 s de pause entre deux demandes. Le début de la réponse refusée est affiché dans `cotes`.
 
 ### Terre et mer d'après le vrai trait de côte (1.6.0)

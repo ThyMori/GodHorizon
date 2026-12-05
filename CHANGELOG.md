@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.8.1] - 2026-12-05
+
+- Voyant : bleu = mer simulée, blanc = météo simulée (rond en trois couleurs si les deux)
+
 ## [1.8.0] - 2026-12-05
 
 - Carte : grandes villes du monde, zone de nuit ; voyant coupé en deux (bleu = simulé) ; mer sans données ≠ chargement

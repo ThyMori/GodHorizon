@@ -2,7 +2,8 @@
 # en diagonale (1.7.2). Moitié haut-gauche = réseau : vert = en ligne, tout est chargé (relief, trait
 # de côte, météo, mer) ; orange = en ligne, quelque chose charge encore ou va être redemandé ;
 # rouge = hors ligne (pas de réseau, ou commande « hors_ligne »). Moitié bas-droite = origine des
-# données : même couleur que l'autre moitié si tout est réel, bleu si la météo et/ou la mer sont simulées.
+# données (1.8.1) : même couleur que l'autre moitié si tout est réel ; bleu = mer simulée ; blanc = météo
+# simulée ; les deux simulées : quart droit blanc, quart bas bleu (rond en trois couleurs).
 # Le détail de chaque source est donné par la commande « reseau ».
 extends Control
 
@@ -12,7 +13,8 @@ enum { EN_LIGNE, CHARGEMENT, HORS_LIGNE }
 
 var monde: Node                                        # le nœud Monde (lit tuiles, côtes, météo, mer)
 var etat := CHARGEMENT                                 # état du réseau affiché
-var simule := false                                    # vrai : météo et/ou mer simulées (moitié bleue)
+var meteo_simulee := false                             # vrai : météo simulée (part blanche)
+var mer_simulee := false                               # vrai : mer simulée (part bleue)
 var _attente := 0.0                                    # minuterie : on regarde deux fois par seconde
 
 
@@ -37,9 +39,9 @@ static func evaluer(hors_ligne: bool, tuiles_attendues: int, cotes_a_charger: in
 	return EN_LIGNE
 
 
-## Vrai si la météo ou la mer affichées sont simulées (logique pure).
-static func est_simule(meteo_source: String, mer_source: String) -> bool:
-	return meteo_source == "simulée" or mer_source == "simulée"
+## Vrai si une source (météo ou mer) est simulée (logique pure).
+static func est_simule(source: String) -> bool:
+	return source == "simulée"
 
 
 ## Texte de la commande « reseau » : l'état de chaque source.
@@ -57,7 +59,7 @@ static func detail(m: Node) -> String:
 	pas_de_mer += " (Open-Meteo n'a pas de vagues à cet endroit : normal loin de la mer)" if bool(mer.sans_donnees) else ""
 	lignes.append("Mer : %s%s%s" % [mer.source, pas_de_mer, "" if str(mer.erreur) == "" else " ; dernier échec : " + str(mer.erreur)])
 	lignes.append("Voyant, moitié haut-gauche : vert = en ligne et tout est chargé, orange = chargement en cours, rouge = hors ligne.")
-	lignes.append("Voyant, moitié bas-droite : bleue si la météo et/ou la mer sont simulées, sinon de la même couleur.")
+	lignes.append("Voyant, moitié bas-droite : bleue = mer simulée, blanche = météo simulée (les deux : un quart de chaque), sinon de la même couleur.")
 	return "\n".join(lignes)
 
 
@@ -70,10 +72,12 @@ func _process(delta: float) -> void:
 	var meteo: Node = monde.get_node("Meteo")
 	var nouveau := evaluer(bool(tuiles.hors_ligne), int(tuiles.en_attente()), int(monde.get_node("Cotes").en_chargement()),
 		str(meteo.source), str(meteo.erreur), str(monde.get_node("EtatMer").source), bool(monde.get_node("EtatMer").sans_donnees))
-	var sim := est_simule(str(meteo.source), str(monde.get_node("EtatMer").source))
-	if nouveau != etat or sim != simule:
+	var meteo_sim := est_simule(str(meteo.source))
+	var mer_sim := est_simule(str(monde.get_node("EtatMer").source))
+	if nouveau != etat or meteo_sim != meteo_simulee or mer_sim != mer_simulee:
 		etat = nouveau
-		simule = sim
+		meteo_simulee = meteo_sim
+		mer_simulee = mer_sim
 		queue_redraw()
 
 
@@ -82,8 +86,18 @@ func _draw() -> void:
 	var c := size / 2.0                                # centre du rond
 	draw_circle(c, 7.0, Color(0, 0, 0, 0.6))           # liseré sombre : lisible sur un ciel clair
 	draw_circle(c, 5.5, couleurs[etat])                # rond entier : état du réseau
-	if simule:                                         # moitié bas-droite en bleu (coupe à 45°)
-		var demi := PackedVector2Array()
-		for i in 13:                                   # demi-cercle de -45° à 135° (bas-droite à l'écran)
-			demi.append(c + Vector2.from_angle(deg_to_rad(-45.0 + 15.0 * i)) * 5.5)
-		draw_colored_polygon(demi, CHARTE.ETAT_SIMULE)
+	if meteo_simulee and mer_simulee:                  # les deux : quart droit blanc, quart bas bleu
+		_part(c, -45.0, 45.0, CHARTE.ETAT_METEO_SIMULEE)
+		_part(c, 45.0, 135.0, CHARTE.ETAT_MER_SIMULEE)
+	elif meteo_simulee:                                # moitié bas-droite blanche (coupe à 45°)
+		_part(c, -45.0, 135.0, CHARTE.ETAT_METEO_SIMULEE)
+	elif mer_simulee:                                  # moitié bas-droite bleue
+		_part(c, -45.0, 135.0, CHARTE.ETAT_MER_SIMULEE)
+
+
+# Part du rond entre deux angles (degrés, 0 = droite, 90 = bas à l'écran), en une couleur.
+func _part(c: Vector2, debut: float, fin: float, couleur: Color) -> void:
+	var points := PackedVector2Array([c])              # pointe au centre (part de tarte)
+	for i in 13:                                       # bord arrondi en 12 segments
+		points.append(c + Vector2.from_angle(deg_to_rad(lerpf(debut, fin, i / 12.0))) * 5.5)
+	draw_colored_polygon(points, couleur)
