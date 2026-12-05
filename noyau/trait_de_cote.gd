@@ -230,3 +230,45 @@ static func _refermer(morceaux: Array, r: Rect2) -> Variant:
 		if surface.size() >= 3:
 			surfaces.append(surface)
 	return surfaces
+
+
+## Distance (m, chanfrein en deux passes) de chaque point d'une carte n × n où masque = valeur jusqu'au plus
+## proche point où il ne l'est pas ; 0 ailleurs ; bornée à « loin ». px, py = taille d'un point (m).
+## Sert aux berges des lacs et des rivières.
+static func distance(masque: PackedByteArray, valeur: int, n: int, px: float, py: float, loin: float) -> PackedFloat32Array:
+	var d := PackedFloat32Array()
+	d.resize(n * n)
+	for i: int in n * n:
+		d[i] = loin if masque[i] == valeur else 0.0
+	var pd := sqrt(px * px + py * py)                  # pas en diagonale
+	for y: int in n:                                   # aller : depuis le nord-ouest
+		for x: int in n:
+			var i := y * n + x
+			if d[i] == 0.0:
+				continue
+			var v := d[i]
+			if x > 0:
+				v = minf(v, d[i - 1] + px)
+			if y > 0:
+				v = minf(v, d[i - n] + py)
+				if x > 0:
+					v = minf(v, d[i - n - 1] + pd)
+				if x < n - 1:
+					v = minf(v, d[i - n + 1] + pd)
+			d[i] = v
+	for y: int in range(n - 1, -1, -1):                # retour : depuis le sud-est
+		for x: int in range(n - 1, -1, -1):
+			var i := y * n + x
+			if d[i] == 0.0:
+				continue
+			var v := d[i]
+			if x < n - 1:
+				v = minf(v, d[i + 1] + px)
+			if y < n - 1:
+				v = minf(v, d[i + n] + py)
+				if x < n - 1:
+					v = minf(v, d[i + n + 1] + pd)
+				if x > 0:
+					v = minf(v, d[i + n - 1] + pd)
+			d[i] = v
+	return d

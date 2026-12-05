@@ -7,6 +7,9 @@ extends RefCounted
 
 const GEO := preload("res://noyau/geo.gd")         # passage mètres ↔ latitude / longitude
 const LACS := preload("res://noyau/lacs.gd")       # profondeur des lacs
+const RIVIERES := preload("res://noyau/rivieres.gd") # profondeur des rivières
+const MARGE_EAU := 25.0                             # berges retouchées jusqu'à 25 m de l'eau (lacs et rivières)
+const PENTE_BERGE := 0.4                            # une berge monte de 40 cm par mètre au plus
 const PORTEE_RIVAGE := 60.0                         # sous 60 m d'altitude ou de fond, la pente est redressée
 const ZOOM_FOND := 10                               # tuiles qui ont le fond de la mer (bathymétrie)
 const ZOOM := 13                                    # finesse des tuiles demandées (zoom 13 ≈ 12 m à nos latitudes)
@@ -15,6 +18,7 @@ var relief                                          # le relief réel de secours
 var tuiles                                          # les tuiles d'altitude réelles (nœud tuiles.gd), ou null
 var cotes                                           # carte terre / mer d'après le trait de côte (nœud cotes.gd), ou null
 var lacs                                            # lacs réels (nœud lacs.gd), ou null
+var rivieres                                        # rivières réelles (nœud rivieres.gd), ou null
 var _collines: FastNoiseLite                        # grandes collines (5 km)
 var _moyennes: FastNoiseLite                        # collines moyennes (900 m)
 var _bosses: FastNoiseLite                          # bosses (150 m)
@@ -68,21 +72,41 @@ func etat(x: float, z: float, zoom: int = ZOOM) -> int:
 		return 0                                    # et la carte terre / mer de ce lieu
 	if zoom == ZOOM and e == 1 and lacs != null and lacs.etat_point(ll.x, ll.y) == 0:
 		return 0                                    # et la carte des lacs
+	if zoom == ZOOM and e == 1 and rivieres != null and rivieres.etat_point(ll.x, ll.y) == 0:
+		return 0                                    # et celle des rivières
 	return e                                        # mêmes numéros dans tuiles.gd : ABSENTE, PRETE, ECHOUEE
 
 
-## Altitude du sol (mètres) en un point du monde. Dans un lac : le fond, creusé sous le niveau de l'eau.
+## Altitude du sol (mètres) en un point du monde. Près d'un lac ou d'une rivière : le lit creusé sous l'eau
+## et des berges qui suivent le vrai contour de l'eau (sol_eau).
 func hauteur(x: float, z: float) -> float:
-	var h := hauteur_sans_lac(x, z)
+	var h := hauteur_sans_eau(x, z)
 	if lacs != null:
-		var n: float = lacs.niveau_en(x, z)
-		if not is_nan(n):
-			return minf(h, n - LACS.PROFONDEUR)     # fond du lac (le relief des données y est plat, au niveau de l'eau)
+		h = sol_eau(h, lacs.eau_en(x, z), LACS.PROFONDEUR_MAX, LACS.PROFONDEUR_PAR_METRE)
+	if rivieres != null:
+		h = sol_eau(h, rivieres.eau_en(x, z), RIVIERES.PROFONDEUR_MAX, RIVIERES.PROFONDEUR_PAR_METRE)
 	return h
 
 
-## Altitude du sol sans les lacs (horizon lointain : il ne dessine pas l'eau des lacs).
-func hauteur_sans_lac(x: float, z: float) -> float:
+## Logique pure : sol h (relief) près d'une eau douce e = (niveau, dedans), « dedans » = mètres jusqu'au bord
+## de l'eau (négatif sur la terre). Dans l'eau : le lit descend depuis le bord (prof_par_metre, jusqu'à
+## prof_max). Sur la berge : jamais plus bas que l'eau (+ 15 cm : l'eau ne déborde pas du vrai contour),
+## jamais plus haut que la pente de berge (40 cm par mètre), puis retour en douceur au relief vers 25 m.
+## Le bord de l'eau est ainsi là où l'eau croise ce sol : il suit le contour, pas la grille.
+static func sol_eau(h: float, e: Vector2, prof_max: float, prof_par_metre: float) -> float:
+	if is_nan(e.x):
+		return h                                    # loin de l'eau
+	if e.y >= 0.0:
+		return minf(h, e.x - minf(prof_max, prof_par_metre * e.y))   # dans l'eau : le lit
+	var d := -e.y                                   # distance au bord de l'eau (m)
+	if d >= MARGE_EAU:
+		return h
+	var berge := clampf(h, e.x + minf(0.15, PENTE_BERGE * d), e.x + PENTE_BERGE * d)
+	return lerpf(berge, h, smoothstep(0.6 * MARGE_EAU, MARGE_EAU, d))   # fondu vers le vrai relief
+
+
+## Altitude du sol sans les lacs ni les rivières (horizon lointain : il ne dessine pas l'eau douce).
+func hauteur_sans_eau(x: float, z: float) -> float:
 	if tuiles != null:
 		var ll := GEO.lat_lon(x, z)                 # position en degrés
 		var h: float = tuiles.altitude(ZOOM, ll.x, ll.y)

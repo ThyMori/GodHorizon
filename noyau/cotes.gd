@@ -271,7 +271,8 @@ func _recue(resultat: int, code: int, _entetes: PackedStringArray, corps: Packed
 	var traces: Variant = _traces(texte)
 	if traces == null:
 		_serveur = (_serveur + 1) % SERVEURS.size()   # serveur occupé : l'autre la prochaine fois
-		_lot = maxi(1, cases.size() / 2)               # demande trop lourde ? la suivante sera deux fois plus petite
+		if not panne_du_serveur(texte):
+			_lot = maxi(1, cases.size() / 2)           # demande trop lourde ? la suivante sera deux fois plus petite
 		var cause := "Overpass : %s (%d case(s) demandée(s) ; prochain essai avec %d)" % [cause_refus(texte), cases.size(), _lot]
 		for k: Vector2i in cases:
 			_echec(k, cause)
@@ -501,6 +502,16 @@ static func _extrait(texte: String) -> String:
 
 ## Cause d'un refus d'Overpass, en clair : la ligne « Error: … » de la page (ou la remarque d'une réponse
 ## JSON), traduite quand on la connaît. Logique pure (essayée sur les pages d'erreur connues).
+## Logique pure : vrai si le refus vient du serveur lui-même (en panne, occupé, trop de demandes) et pas de
+## la taille de la demande : on change de serveur sans réduire la demande.
+static func panne_du_serveur(texte: String) -> bool:
+	var bas := texte.to_lower()
+	for mot: String in ["open64", "osm3s", "unix_socket", "dispatcher", "too busy", "rate_limited", "too many"]:
+		if bas.contains(mot):
+			return true
+	return false
+
+
 static func cause_refus(texte: String) -> String:
 	var brut := ""
 	var json: Variant = JSON.parse_string(texte) if texte.strip_edges().begins_with("{") else null   # pas d'erreur JSON pour une page HTML
@@ -522,6 +533,8 @@ static func cause_refus(texte: String) -> String:
 		clair = "temps dépassé (serveur chargé ou demande trop lourde)"
 	elif bas.contains("memory"):
 		clair = "mémoire dépassée (demande trop lourde)"
+	elif bas.contains("open64") or bas.contains("osm3s") or bas.contains("unix_socket"):
+		clair = "serveur en panne (sa base de données ne répond pas), on essaie un autre serveur"
 	brut = brut.left(160)                              # message d'origine, raccourci
 	return clair + " [" + brut + "]" if clair != "" else (brut if brut != "" else "réponse vide")
 

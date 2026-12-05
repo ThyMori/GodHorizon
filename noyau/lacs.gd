@@ -1,7 +1,9 @@
 # Lacs, étangs et réservoirs réels : leurs vrais contours d'OpenStreetMap (service Overpass, gratuit,
 # sans compte), par cases de 0,05° autour du personnage, comme le trait de côte (cotes.gd).
 # Chaque case devient une carte de 512 × 512 points (environ 10 m) : 0 = pas de lac, sinon le numéro
-# du lac dans la case ; chaque lac a son niveau d'eau (mètres), le même partout sur le lac.
+# du lac le plus proche (dans le lac ou à moins de 25 m), et la distance au bord du lac (m, négative
+# hors de l'eau), lue en douceur entre deux points : le bord de l'eau suit le contour, pas la grille.
+# Chaque lac a son niveau d'eau (mètres), le même partout sur le lac.
 # Niveau d'un lac : la médiane du relief réel (tuiles zoom 13) sur sa surface (les données de relief
 # ont une surface plate sur les lacs), retenu une fois pour toutes par lac (user://lacs/niveaux.cfg),
 # pour qu'un grand lac partagé entre plusieurs cases ait partout le même niveau.
@@ -19,14 +21,16 @@ signal case_prete(k: Vector2i)                         # une case vient d'arrive
 const CASE := 0.05                                     # côté d'une case (degrés), comme cotes.gd
 const PIXELS := 512                                    # points par côté de la carte d'une case (≈ 10 m)
 const DOSSIER := "user://lacs/"                        # cartes gardées
-const VERSION := "v1"                                  # change si le calcul change (tout est refait)
+const VERSION := "v2"                                  # change si le calcul change (tout est refait) ; v2 : berges
 const FICHIER_NIVEAUX := "user://lacs/niveaux.cfg"     # niveau retenu de chaque lac (par identifiant OSM)
 const RELANCE := 10.0                                  # après un échec : nouvel essai 10 s plus tard, puis 20, 40…
 const RELANCE_MAX := 120.0                             # … jamais plus de 2 minutes
 const ENTRE_DEUX := 1.0                                # 1 s entre deux demandes
 const LOT_MAX := 25                                    # cases au plus dans une même demande
 const ATTENTE_NIVEAU := 20.0                           # on attend le relief 20 s au plus pour le niveau d'un lac
-const PROFONDEUR := 1.5                                # le fond d'un lac est creusé de 1,5 m sous l'eau (greybox)
+const PROFONDEUR_MAX := 4.0                            # fond creusé de 4 m au plus sous l'eau (greybox ; forme dans altitude.sol_eau)
+const PROFONDEUR_PAR_METRE := 0.25                     # le fond descend de 25 cm par mètre depuis le bord
+const MARGE := 25.0                                    # berges : chaque point à moins de 25 m d'un lac connaît ce lac
 const AGENT := "User-Agent: GodHorizon (jeu personnel, Godot ; lacs par cases)"
 # Surfaces d'eau dormante : natural=water (sauf eau qui coule) et réservoirs.
 const FILTRE := "[\"water\"!~\"^(river|canal|stream|ditch|drain|riverbank|fish_pass|moat|wastewater|stream_pool|rapids)$\"]"
@@ -38,6 +42,7 @@ var hors_ligne := false                                # suit la commande « hor
 var erreur := ""                                       # dernier échec, "" si tout va bien
 
 var _cartes := {}                                      # Vector2i → Image L8 (numéro du lac + 1, 0 = rien)
+var _dedans := {}                                      # Vector2i → PackedFloat32Array : distance au bord (m, + dans le lac)
 var _niveaux_case := {}                                # Vector2i → PackedFloat32Array : niveau de chaque lac de la case
 var _etats := {}                                       # Vector2i → ATTENTE, PRETE ou ABSENTE
 var _echecs := {}                                      # Vector2i → instant (s) du prochain essai permis
@@ -76,19 +81,39 @@ func _rayon() -> int:
 	return 1 if absf(lieu.x) < 60.0 else 2
 
 
-## Niveau de l'eau du lac en ce point (mètres), ou NAN s'il n'y a pas de lac (ou pas de carte).
-func niveau(lat: float, lon: float) -> float:
+## Lac près d'un point : Vector2(niveau, dedans) ; niveau NAN loin de tout lac (ou pas de carte).
+## « dedans » > 0 dans l'eau (mètres jusqu'au bord), < 0 sur la berge.
+func eau(lat: float, lon: float) -> Vector2:
 	var k := cle(lat, lon)
 	if _etats.get(k, ABSENTE) != PRETE:
-		return NAN
+		return Vector2(NAN, -INF)
 	var carte: Image = _cartes[k]
-	var x := clampi(int((lon - k.y * CASE) / CASE * PIXELS), 0, PIXELS - 1)
-	var y := clampi(int(((k.x + 1) * CASE - lat) / CASE * PIXELS), 0, PIXELS - 1)   # ligne 0 au nord
-	var i := roundi(carte.get_pixel(x, y).r * 255.0) - 1   # numéro du lac dans la case
+	var fx := (lon - k.y * CASE) / CASE * PIXELS - 0.5    # position dans la carte (en points, centres à .0)
+	var fy := ((k.x + 1) * CASE - lat) / CASE * PIXELS - 0.5   # ligne 0 au nord
+	var i := roundi(carte.get_pixel(clampi(roundi(fx), 0, PIXELS - 1), clampi(roundi(fy), 0, PIXELS - 1)).r * 255.0) - 1   # lac le plus proche
 	var niveaux: PackedFloat32Array = _niveaux_case[k]
-	if i < 0 or i >= niveaux.size():
-		return NAN
-	return niveaux[i]
+	if i < 0 or i >= niveaux.size() or is_nan(niveaux[i]):
+		return Vector2(NAN, -INF)
+	var d: PackedFloat32Array = _dedans[k]
+	var x0 := clampi(floori(fx), 0, PIXELS - 2)        # les 4 points qui entourent le lieu
+	var y0 := clampi(floori(fy), 0, PIXELS - 2)
+	var tx := clampf(fx - x0, 0.0, 1.0)
+	var ty := clampf(fy - y0, 0.0, 1.0)
+	var haut := lerpf(d[y0 * PIXELS + x0], d[y0 * PIXELS + x0 + 1], tx)
+	var bas := lerpf(d[(y0 + 1) * PIXELS + x0], d[(y0 + 1) * PIXELS + x0 + 1], tx)
+	return Vector2(niveaux[i], lerpf(haut, bas, ty))   # distance au bord lue en douceur
+
+
+## Niveau de l'eau du lac en ce point (mètres), ou NAN s'il n'y a pas de lac (ou pas de carte).
+func niveau(lat: float, lon: float) -> float:
+	var e := eau(lat, lon)
+	return e.x if e.y > 0.0 else NAN
+
+
+## Lac près d'un point du monde (x, z en mètres) : Vector2(niveau, dedans).
+func eau_en(x: float, z: float) -> Vector2:
+	var ll := GEO.lat_lon(x, z)
+	return eau(ll.x, ll.y)
 
 
 ## Niveau du lac en un point du monde (x, z en mètres), ou NAN.
@@ -149,12 +174,14 @@ func _occuper(k: Vector2i) -> void:
 		return
 	var f := FileAccess.open(DOSSIER + "%s_%d_%d.bin" % [VERSION, k.x, k.y], FileAccess.READ)
 	if f != null:
-		var donnees: Variant = f.get_var()             # [niveaux, octets de la carte compressés]
-		if donnees is Array and (donnees as Array).size() == 2:
+		var donnees: Variant = f.get_var()             # [niveaux, carte compressée, distances au bord compressées]
+		if donnees is Array and (donnees as Array).size() == 3:
 			var d: Array = donnees
 			var octets: PackedByteArray = (d[1] as PackedByteArray).decompress(PIXELS * PIXELS, FileAccess.COMPRESSION_ZSTD)
-			if octets.size() == PIXELS * PIXELS:
+			var distances: PackedByteArray = (d[2] as PackedByteArray).decompress(PIXELS * PIXELS * 4, FileAccess.COMPRESSION_ZSTD)
+			if octets.size() == PIXELS * PIXELS and distances.size() == PIXELS * PIXELS * 4:
 				_cartes[k] = Image.create_from_data(PIXELS, PIXELS, false, Image.FORMAT_L8, octets)
+				_dedans[k] = distances.to_float32_array()
 				_niveaux_case[k] = d[0] as PackedFloat32Array
 				_etats[k] = PRETE
 				return
@@ -208,7 +235,8 @@ func _recue(resultat: int, code: int, _entetes: PackedStringArray, corps: Packed
 	var lacs: Variant = lire_lacs(texte)
 	if lacs == null:
 		_serveur = (_serveur + 1) % COTES.SERVEURS.size()
-		_lot = maxi(1, cases.size() / 2)               # la suivante deux fois plus petite
+		if not COTES.panne_du_serveur(texte):
+			_lot = maxi(1, cases.size() / 2)           # demande trop lourde : la suivante deux fois plus petite
 		for k: Vector2i in cases:
 			_echec(k, "Overpass : " + COTES.cause_refus(texte))
 		return
@@ -289,10 +317,17 @@ func reponse_lacs(k: Vector2i, lacs: Array) -> void:
 	_taches[k] = [tache, boite_resultat, dans]
 
 
-## Logique pure : carte de la case, 0 = rien, i + 1 = lac numéro i (pair-impair : les îles restent à sec).
-static func peindre_lacs(lacs: Array, r: Rect2, n: int) -> Image:
+## Logique pure : [carte, distances] de la case. Carte : 0 = rien, i + 1 = lac numéro i (pair-impair : les îles
+## restent à sec), étendue à 25 m autour de chaque lac (le lac le plus proche) ; distances : mètres jusqu'au
+## bord du lac, positives dans l'eau, négatives dehors.
+static func peindre_lacs(lacs: Array, r: Rect2, n: int) -> Array:
 	var octets := PackedByteArray()
 	octets.resize(n * n)
+	if lacs.is_empty():                                # pas de lac : carte vide, tout loin de l'eau
+		var loin := PackedFloat32Array()
+		loin.resize(n * n)
+		loin.fill(-4.0 * MARGE)
+		return [Image.create_from_data(n, n, false, Image.FORMAT_L8, octets), loin]
 	for i: int in lacs.size():
 		var lac: Array = lacs[i]
 		var image := TRAIT.peindre(lac[1] as Array, r, n, false)   # 255 dans le lac
@@ -300,7 +335,37 @@ static func peindre_lacs(lacs: Array, r: Rect2, n: int) -> Image:
 		for p: int in n * n:
 			if dedans[p] == 255:
 				octets[p] = i + 1
-	return Image.create_from_data(n, n, false, Image.FORMAT_L8, octets)
+	var masque := PackedByteArray()
+	masque.resize(n * n)
+	for p: int in n * n:
+		masque[p] = 1 if octets[p] > 0 else 0
+	var px := r.size.x * GEO.METRES_PAR_DEGRE * cos(deg_to_rad(r.get_center().y)) / n   # taille d'un point (m)
+	var py := r.size.y * GEO.METRES_PAR_DEGRE / n
+	var d_dedans := TRAIT.distance(masque, 1, n, px, py, 4.0 * MARGE)   # jusqu'au bord, depuis l'eau
+	var d_dehors := TRAIT.distance(masque, 0, n, px, py, 4.0 * MARGE)   # jusqu'à l'eau, depuis la terre
+	var file := PackedInt32Array()                     # berges : numéro du lac le plus proche, de proche en proche
+	for p: int in n * n:
+		if octets[p] > 0:
+			file.append(p)
+	var tete := 0
+	while tete < file.size():
+		var p := file[tete]
+		tete += 1
+		var x := p % n
+		var y := p / n
+		for v: Vector2i in [Vector2i(x - 1, y), Vector2i(x + 1, y), Vector2i(x, y - 1), Vector2i(x, y + 1)]:
+			if v.x < 0 or v.y < 0 or v.x >= n or v.y >= n:
+				continue
+			var q := v.y * n + v.x
+			if octets[q] > 0 or d_dehors[q] >= MARGE:
+				continue
+			octets[q] = octets[p]
+			file.append(q)
+	var distances := PackedFloat32Array()
+	distances.resize(n * n)
+	for p: int in n * n:
+		distances[p] = d_dedans[p] if masque[p] == 1 else -d_dehors[p]
+	return [Image.create_from_data(n, n, false, Image.FORMAT_L8, octets), distances]
 
 
 # Récupère les cartes peintes par les fils ; les niveaux se calculent ensuite (relief).
@@ -313,8 +378,9 @@ func _suivre_taches() -> void:
 		WorkerThreadPool.wait_for_task_completion(tache)
 		_taches.erase(k)
 		var boite: Array = t[1]
-		if boite[0] is Image:
-			_a_niveler[k] = [boite[0], t[2], Time.get_ticks_msec() / 1000.0]
+		if boite[0] is Array:
+			var resultat: Array = boite[0]
+			_a_niveler[k] = [resultat[0], t[2], Time.get_ticks_msec() / 1000.0, resultat[1]]
 		else:
 			_echec(k, "carte des lacs non peinte")
 
@@ -324,6 +390,7 @@ func _niveler(k: Vector2i) -> void:
 	var a: Array = _a_niveler[k]
 	var carte: Image = a[0]
 	var lacs: Array = a[1]
+	var distances: PackedFloat32Array = a[3]           # > 0 dans l'eau
 	var patient := Time.get_ticks_msec() / 1000.0 - float(a[2]) < ATTENTE_NIVEAU
 	var niveaux := PackedFloat32Array()
 	niveaux.resize(lacs.size())
@@ -335,7 +402,7 @@ func _niveler(k: Vector2i) -> void:
 	for y: int in range(4, PIXELS, 8):                 # un point tous les 8 (≈ 85 m) ; les petits lacs ensuite
 		for x: int in range(4, PIXELS, 8):
 			var i := int(octets[y * PIXELS + x]) - 1
-			if i < 0 or _niveaux.has_section_key("niveaux", str((lacs[i] as Array)[0])):
+			if i < 0 or distances[y * PIXELS + x] <= 0.0 or _niveaux.has_section_key("niveaux", str((lacs[i] as Array)[0])):
 				continue
 			manque = _relever(k, x, y, echantillons, i) or manque
 	for i: int in lacs.size():                         # petit lac sans point relevé : son premier point
@@ -343,6 +410,8 @@ func _niveler(k: Vector2i) -> void:
 		if _niveaux.has_section_key("niveaux", id) or not (echantillons[i] as Array).is_empty():
 			continue
 		var p := octets.find(i + 1)
+		while p >= 0 and distances[p] <= 0.0:
+			p = octets.find(i + 1, p + 1)              # un point dans l'eau, pas sur la berge
 		if p >= 0:
 			manque = _relever(k, p % PIXELS, p / PIXELS, echantillons, i) or manque
 	if manque and patient:
@@ -361,7 +430,7 @@ func _niveler(k: Vector2i) -> void:
 		niveaux[i] = float(h[h.size() / 2])            # médiane : le relief plat de la surface du lac
 		_niveaux.set_value("niveaux", id, niveaux[i])
 	_niveaux.save(FICHIER_NIVEAUX)
-	_finir(k, carte, niveaux)
+	_finir(k, carte, niveaux, distances)
 
 
 # Relève l'altitude au point (x, y) de la carte de la case ; vrai si sa tuile n'est pas encore là.
@@ -380,13 +449,14 @@ func _relever(k: Vector2i, x: int, y: int, echantillons: Array, i: int) -> bool:
 
 
 # Une case est prête : gardée sur le disque, sol à refaire.
-func _finir(k: Vector2i, carte: Image, niveaux: PackedFloat32Array) -> void:
+func _finir(k: Vector2i, carte: Image, niveaux: PackedFloat32Array, distances: PackedFloat32Array) -> void:
 	_cartes[k] = carte
+	_dedans[k] = distances
 	_niveaux_case[k] = niveaux
 	_etats[k] = PRETE
 	var f := FileAccess.open(DOSSIER + "%s_%d_%d.bin" % [VERSION, k.x, k.y], FileAccess.WRITE)
 	if f != null:
-		f.store_var([niveaux, carte.get_data().compress(FileAccess.COMPRESSION_ZSTD)])
+		f.store_var([niveaux, carte.get_data().compress(FileAccess.COMPRESSION_ZSTD), distances.to_byte_array().compress(FileAccess.COMPRESSION_ZSTD)])
 	case_prete.emit(k)
 
 

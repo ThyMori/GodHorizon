@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.14.0] - 2026-12-05
+
+- Rivières réelles d'OpenStreetMap (lit creusé, eau en pente), bords des lacs qui suivent le contour, Overpass en panne mieux géré
+
 ## [1.13.0] - 2026-12-05
 
 - Lacs réels d'OpenStreetMap : contours, îles, eau plate au niveau du lac, nage, gardés hors ligne

@@ -60,6 +60,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `mer calme` / `forte` / `tempete` | mer de test ; `mer reel` pour revenir ; `mer maj` pour la redemander tout de suite |
 | `reseau` | état de la connexion, source par source (relief, trait de côte, météo, mer) avec le dernier échec |
 | `lacs` | où en sont les lacs autour de toi (cases, nombre de lacs, dernier échec) et niveau de l'eau du lac où tu es |
+| `rivieres` | où en sont les rivières autour de toi (cases, tracés, profils en calcul, dernier échec) ; ici : niveau de l'eau, distance au bord ou à l'eau |
 | `cotes` (ou `cote`) | où en est la carte terre / mer autour de toi (cases prêtes, en chargement, téléchargement en cours) et si tu es sur terre ou en mer |
 | `profil` | tailles des zones calculées autour de toi ; `profil a_pied` / `cheval` / `voiture` / `paquebot` pour essayer un autre profil de déplacement (non sauvegardé) |
 | `hors_ligne` | fait comme s'il n'y avait pas d'Internet (retaper pour revenir) |
@@ -121,11 +122,18 @@ Le code est rangé en couches qui ne se mélangent pas.
 
 ## Fonctions
 
+### Rivières réelles, bords des lacs lisses (1.14.0, jalon J1)
+- **Rivières, ruisseaux et canaux** d'OpenStreetMap (Overpass, mêmes cases, mêmes demandes regroupées, serveurs et reprises que les lacs) : vrai tracé, vraie largeur (étiquette `width`, sinon 12 m pour une rivière, 10 m pour un canal, 3 m pour un ruisseau) ; les grandes rivières dessinées en surface (Garonne, Loire…) prennent leur vraie forme.
+- **L'eau suit la pente** : relief réel relevé tous les 25 m le long du tracé, lissé, puis toujours en descendant dans le sens du courant, 30 cm sous le relief ; un canal reste plat. Ce profil est retenu par tracé (`rivieres/niveaux.cfg`). **Lit creusé** (jusqu'à 3 m), **berges en pente**, on y **nage**.
+- **Bords des lacs** : avant, le bord de l'eau suivait la grille de 4 m (grosses marches). Maintenant chaque lac connaît la distance au bord en chaque point ; le fond descend depuis le bord (jusqu'à 4 m), la berge remonte doucement et ne descend jamais sous l'eau : le bord visible suit le vrai contour. Les lacs déjà gardés sont retéléchargés une fois (format v2).
+- **Overpass en panne** (« runtime error: open64 … osm3s_osm_base », serveur dont la base ne répond pas) : message clair, on passe tout de suite à un autre serveur sans réduire la demande (avant, la demande était coupée en deux pour rien).
+- Gardées sur le disque (`rivieres/`, purgé avec le reste du cache). Commande `rivieres`. Pas encore de courant (l'eau ne s'écoule pas visiblement), ni de rivière sur l'horizon lointain.
+
 ### Lacs réels (1.13.0, jalon J1)
 - **Lacs, étangs et réservoirs** d'OpenStreetMap (Overpass), avec leurs vrais contours et leurs îles, par cases de 0,05° autour de toi, comme le trait de côte : une seule demande pour toutes les cases manquantes, 3 serveurs essayés tour à tour, demandes plus petites après un refus, nouvel essai 10 s à 2 min plus tard.
-- **Eau plate** au niveau du lac : la médiane du relief réel sur sa surface (les données de relief sont plates sur les lacs), retenue une fois pour toutes par lac (`lacs/niveaux.cfg`) pour qu'un grand lac ait le même niveau partout. Le fond est creusé de 1,5 m sous l'eau ; on y **nage** comme en mer.
+- **Eau plate** au niveau du lac : la médiane du relief réel sur sa surface (les données de relief sont plates sur les lacs), retenue une fois pour toutes par lac (`lacs/niveaux.cfg`) pour qu'un grand lac ait le même niveau partout. Le fond est creusé sous l'eau (voir 1.14.0) ; on y **nage** comme en mer.
 - **Gardés sur le disque** (`lacs/`, purgés avec le reste du cache) : une zone visitée garde ses lacs hors ligne.
-- Les rivières et canaux (eau qui coule) viendront à l'étape suivante. Au-delà de 1,8 km (horizon lointain), les lacs ne sont pas encore dessinés.
+- Les rivières et canaux : voir 1.14.0. Au-delà de 1,8 km (horizon lointain), les lacs ne sont pas encore dessinés.
 
 ### Côte déduite du relief quand Overpass ne répond pas (1.12.1)
 - Une case de trait de côte qui échoue **3 fois de suite** (502, 504, serveur occupé, pas de réseau) n'est plus laissée « inconnue » (la mer partout, chargement bloqué) : sa carte terre / mer est **déduite du relief** (mer là où les tuiles valent 0 pile, mailles de 43 m), en ne gardant que la mer reliée au bord de la case ou assez grande. Les creux des terres à 0 ne deviennent donc plus des flaques de mer.
@@ -272,7 +280,7 @@ Le climat (`donnees/climat.bin`) ne sert pas encore dans la nouvelle base : il r
 
 **Jalons**
 - [x] J0 Base propre (1.0.0 à 1.2.0) : squelette en couches, menu Échap, console ², sauvegarde, heure réelle du lieu (UTC + vrais fuseaux).
-- [ ] J1 Monde greybox : relief réel (tuiles Terrarium zoom 13, secours ETOPO), mer réelle à vagues, marée et nage (1.5.0), terre et mer d'après le vrai trait de côte (1.6.0) ; reste lacs et rivières, sol en aplats de couleur, arbres et maisons en boîtes, hors ligne vérifié.
+- [ ] J1 Monde greybox : relief réel (tuiles Terrarium zoom 13, secours ETOPO), mer réelle à vagues, marée et nage (1.5.0), terre et mer d'après le vrai trait de côte (1.6.0), lacs (1.13.0), rivières (1.14.0) ; reste sol en aplats de couleur, arbres et maisons en boîtes, hors ligne vérifié.
 - [ ] J2 Temps et ciel : soleil, Lune et étoiles réels et carte (1.3.0), météo réelle ou simulée (1.4.0) ; reste saisons et biomes.
 - [ ] J3 Survivre une nuit : jauges faim/soif/fatigue, ramasser, remplir la gourde, feu et cuisson, dormir dans un abri (saut jusqu'au matin), objectifs à l'écran.
 - [ ] J4 Récolte et artisanat.
@@ -280,4 +288,4 @@ Le climat (`donnees/climat.bin`) ne sert pas encore dans la nouvelle base : il r
 - [ ] J6 Agriculture.
 - [ ] Ensuite : faune, PNJ, couche JdR.
 
-**Plus tard** : toutes les villes du monde de plus de 1 000 habitants sur la carte (GeoNames, script à lancer chez Thierry : bloqué depuis le conteneur) ; lacs dessinés sur l'horizon lointain ; profils de déplacement réglés pour chaque véhicule (cheval, voiture, paquebot), avec relief préparé dans un fil à part si la voiture va trop vite pour le budget par image ; relief IGN RGE ALTI 1 m autour du joueur (France), voilier et navigation, annexe, froid et vêtements mouillés, blessures et soins, pêche et chasse, multijoueur en petit cercle, passes de beauté (mer à vagues, maisons détaillées, herbe, textures photo, personnage animé : voir la branche d'archive).
+**Plus tard** : toutes les villes du monde de plus de 1 000 habitants sur la carte (GeoNames, script à lancer chez Thierry : bloqué depuis le conteneur) ; lacs et rivières dessinés sur l'horizon lointain ; courant visible des rivières (et nage emportée) ; profils de déplacement réglés pour chaque véhicule (cheval, voiture, paquebot), avec relief préparé dans un fil à part si la voiture va trop vite pour le budget par image ; relief IGN RGE ALTI 1 m autour du joueur (France), voilier et navigation, annexe, froid et vêtements mouillés, blessures et soins, pêche et chasse, multijoueur en petit cercle, passes de beauté (mer à vagues, maisons détaillées, herbe, textures photo, personnage animé : voir la branche d'archive).

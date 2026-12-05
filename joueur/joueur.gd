@@ -39,6 +39,8 @@ var vol := false
 var mer: Node3D = null
 ## Les lacs (noyau/lacs.gd), réglés par le monde : niveau de l'eau douce en chaque point.
 var lacs: Node = null
+## Les rivières (noyau/rivieres.gd), réglées par le monde : niveau de l'eau qui coule en chaque point.
+var rivieres: Node = null
 ## Vrai quand on nage (l'eau dépasse la poitrine).
 var nage := false
 ## Vrai = accroupi, en discrétion (Ctrl).
@@ -125,6 +127,10 @@ func _physics_process(delta: float) -> void:
 		var n: float = lacs.niveau_en(position.x, position.z)
 		if not is_nan(n):
 			eau = maxf(eau, n)                              # dans un lac : on y nage aussi
+	if rivieres != null:
+		var r: float = rivieres.niveau_en(position.x, position.z)
+		if not is_nan(r):
+			eau = maxf(eau, r)                              # dans une rivière aussi
 	nage = position.y < eau - PROFONDEUR_NAGE + (0.5 if nage else 0.0)   # marge : on ne sort pas de l'eau à chaque vague
 	if nage:
 		_accroupir(false)                                   # on ne nage pas accroupi
