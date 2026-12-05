@@ -1,5 +1,5 @@
-# Carte (commande de console « carte ») : relief réel en couleurs, toutes les communes de France (plus ou moins selon
-# le zoom), lieux remarquables, position du joueur et position réelle approximative de l'ordinateur.
+# Carte (commande de console « carte ») : relief réel en couleurs, zone de nuit à l'heure du jeu, grandes villes du
+# monde et toutes les communes de France (plus ou moins selon le zoom), lieux remarquables, position du joueur et position réelle approximative de l'ordinateur.
 # Molette = zoom, glisser = déplacer, clic = se téléporter à cet endroit (ou à la ville cliquée).
 # La carte utilise les mêmes tuiles d'altitude que le terrain (tuiles.gd), à des zooms plus larges.
 extends Control
@@ -9,9 +9,11 @@ const COMMUNES := preload("res://noyau/communes.gd")           # toutes les comm
 const GEOLOCALISATION := preload("res://noyau/geolocalisation.gd")    # position réelle approximative
 const GEO := preload("res://noyau/geo.gd")                     # passage mètres ↔ latitude / longitude
 const SHADER_CARTE := preload("res://interface/carte.gdshader") # couleurs du relief
+const SHADER_NUIT := preload("res://interface/carte_nuit.gdshader")   # zone de nuit
+const SOLEIL := preload("res://noyau/soleil.gd")                # point où le soleil est au zénith
 const HYDRO := preload("res://noyau/hydro.gd")                 # rivières et lacs (Natural Earth)
 const CHARTE := preload("res://interface/charte.gd")           # polices de l'interface
-const ZOOM_MIN := 3.0             # vue la plus large (l'Europe)
+const ZOOM_MIN := 1.5             # vue la plus large (le monde entier)
 const ZOOM_MAX := 13.0            # vue la plus proche (environ 15 m par point)
 const AIDE := "Carte · molette : zoom · glisser : déplacer · clic : choisir où aller (2e clic ou Entrée : y aller) · P : ma position réelle · Échap : fermer"
 const MAX_NOMS := 250             # noms affichés au plus (lisibilité et vitesse)
@@ -19,6 +21,7 @@ const MAX_NOMS := 250             # noms affichés au plus (lisibilité et vites
 var _centre := Vector2(0.5, 0.5)  # centre de la vue, en coordonnées de carte (0 à 1 sur tout le monde)
 var _zoom := 8.0                  # niveau de zoom (chaque +1 grossit deux fois)
 var _fond := Control.new()        # couche des tuiles en relief
+var _nuit := Control.new()        # couche de la zone de nuit (au-dessus du relief, sous les noms)
 var _calque := Control.new()      # couche des noms, du joueur et des textes
 var _appuye := false              # bouton gauche enfoncé ?
 var _deplacement := 0.0           # pixels parcourus depuis l'appui (pour distinguer clic et glissement)
@@ -42,7 +45,7 @@ func _ready() -> void:
 	visible = false                                 # fermée au départ
 	set_anchors_preset(PRESET_FULL_RECT)            # tout l'écran
 	mouse_filter = MOUSE_FILTER_STOP                # la carte reçoit les clics (pas le joueur)
-	for couche in [_fond, _calque]:
+	for couche: Control in [_fond, _nuit, _calque]:
 		couche.set_anchors_preset(PRESET_FULL_RECT)
 		couche.mouse_filter = MOUSE_FILTER_IGNORE   # les clics vont à la carte elle-même
 		add_child(couche)
@@ -50,6 +53,10 @@ func _ready() -> void:
 	m.shader = SHADER_CARTE                         # le relief est colorié par la carte graphique
 	_fond.material = m
 	_fond.draw.connect(_dessiner_fond)              # le fond se dessine avec _dessiner_fond
+	var mn := ShaderMaterial.new()
+	mn.shader = SHADER_NUIT                         # la nuit est calculée point par point par la carte graphique
+	_nuit.material = mn
+	_nuit.draw.connect(func() -> void: _nuit.draw_rect(Rect2(Vector2.ZERO, _nuit.size), Color.WHITE))   # un rectangle plein écran
 	_calque.draw.connect(_dessiner_calque)          # le calque avec _dessiner_calque
 	add_child(_geo)
 
@@ -62,7 +69,7 @@ static func vers_carte(lat: float, lon: float) -> Vector2:
 
 ## Latitude (x) et longitude (y) d'un point de la carte.
 static func depuis_carte(p: Vector2) -> Vector2:
-	return Vector2(rad_to_deg(atan(sinh(PI * (1.0 - 2.0 * p.y)))), p.x * 360.0 - 180.0)
+	return Vector2(rad_to_deg(atan(sinh(PI * (1.0 - 2.0 * p.y)))), wrapf(p.x * 360.0 - 180.0, -180.0, 180.0))   # longitude ramenée entre -180 et 180 (le monde fait le tour)
 
 
 # Largeur du monde entier à l'écran, en pixels, au zoom actuel.
@@ -170,6 +177,12 @@ func _zoomer(pas: float, e: Vector2) -> void:
 
 # Population minimale des communes affichées à ce zoom (les plus petites apparaissent en se rapprochant).
 func _population_min() -> int:
+	if _zoom < 2.5:
+		return 5000000                              # monde entier : les très grandes villes
+	if _zoom < 3.5:
+		return 2000000
+	if _zoom < 4.5:
+		return 1000000
 	if _zoom < 5.0:
 		return 500000
 	if _zoom < 6.0:
@@ -230,12 +243,23 @@ func _process(_delta: float) -> void:
 		var ecran := get_viewport().get_visible_rect().size   # taille de la fenêtre
 		position = Vector2.ZERO                     # la carte couvre toute la fenêtre
 		size = ecran
-		for couche in [_fond, _calque]:
+		for couche: Control in [_fond, _nuit, _calque]:
 			couche.position = Vector2.ZERO
 			couche.size = ecran
+		var mn := _nuit.material as ShaderMaterial    # zone de nuit à l'heure du jeu (temps de test compris)
+		mn.set_shader_parameter("centre", _centre)
+		mn.set_shader_parameter("largeur_monde", _largeur_monde())
+		mn.set_shader_parameter("taille", ecran)
+		mn.set_shader_parameter("sous_soleil", _sous_le_soleil())
 		queue_redraw()                              # fond uni
 		_fond.queue_redraw()                        # tuiles (elles arrivent peu à peu)
+		_nuit.queue_redraw()                        # zone de nuit
 		_calque.queue_redraw()                      # noms et joueur
+
+
+# Point où le soleil est au zénith (latitude, longitude), à l'heure du jeu.
+func _sous_le_soleil() -> Vector2:
+	return SOLEIL.sous_le_soleil(float(_monde.get_node("Temps").maintenant()))
 
 
 func _draw() -> void:
@@ -327,11 +351,19 @@ func _dessiner_calque() -> void:
 	# Communes, des plus peuplées aux moins peuplées, sans que les noms se chevauchent.
 	var no := depuis_carte(_point(Vector2(-60, -20)))    # un peu au-delà des bords de l'écran
 	var se := depuis_carte(_point(size + Vector2(60, 20)))
-	for c in _communes.dans(se.x, no.x, no.y, se.y, _population_min()):
+	for c: Array in _communes.dans(se.x, no.x, no.y, se.y, _population_min(), _zoom < 7.0):
 		if _etiquettes.size() >= MAX_NOMS:
 			break
 		var taille := 17 if c[3] >= 100000 else (15 if c[3] >= 10000 else 13)   # grandes villes en plus gros
-		_placer_nom(c[0], c[1], c[2], taille, Color.WHITE, occupes, police)
+		var couleur := Color(1.0, 0.93, 0.75) if c[4] else Color.WHITE        # capitales d'un pays : teinte dorée
+		_placer_nom(c[0], c[1], c[2], taille, couleur, occupes, police)
+	# Soleil au zénith : un petit soleil jaune (la nuit est de l'autre côté de la Terre).
+	var ss := _sous_le_soleil()
+	var soleil := _ecran(vers_carte(ss.x, ss.y))
+	for i in 8:                                     # 8 rayons
+		var r := Vector2.from_angle(i * TAU / 8.0)
+		_calque.draw_line(soleil + r * 9.0, soleil + r * 14.0, Color(1.0, 0.85, 0.3), 2.0)
+	_calque.draw_circle(soleil, 7.0, Color(1.0, 0.85, 0.3))
 	# Le joueur : une flèche rouge qui montre où il regarde.
 	var ll := _position_joueur()
 	var j := _ecran(vers_carte(ll.x, ll.y))
@@ -357,6 +389,6 @@ func _dessiner_calque() -> void:
 	if not is_nan(h):
 		texte += " · %d m" % roundi(h) if h > 0.0 else " · mer"
 	_ecrire(texte, Vector2(16, 56), 15, Color(0.9, 0.9, 0.9))
-	_ecrire("Relief : Terrain Tiles (AWS) · Rivières : Natural Earth · Communes : IGN, INSEE (Licence ouverte) · Position : ipwho.is", Vector2(16, size.y - 80), 13, Color(0.85, 0.85, 0.85))   # attributions obligatoires
+	_ecrire("Relief : Terrain Tiles (AWS) · Rivières : Natural Earth · Communes : IGN, INSEE (Licence ouverte) · Villes du monde : Natural Earth · Position : ipwho.is", Vector2(16, size.y - 80), 13, Color(0.85, 0.85, 0.85))   # attributions obligatoires
 	if _message != "":
 		_ecrire(_message, Vector2(16, 82), 17, Color(1.0, 0.6, 0.3))

@@ -77,7 +77,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `noyau/soleil.gd` | vraie position du soleil (instant UTC + lieu) et couleurs du ciel selon sa hauteur |
 | `noyau/astro.gd` | vraie position de la Lune, sa phase, rotation du ciel étoilé (temps sidéral) |
 | `noyau/etoiles.gd` | image des vraies étoiles (`donnees/etoiles.bin`) |
-| `noyau/communes.gd`, `villes.gd`, `hydro.gd`, `geolocalisation.gd` | données de la carte : communes de France, lieux remarquables, rivières et lacs, position réelle approximative |
+| `noyau/communes.gd`, `villes.gd`, `hydro.gd`, `geolocalisation.gd` | données de la carte : communes de France et grandes villes du monde, lieux remarquables, rivières et lacs, position réelle approximative |
 | `noyau/meteo.gd` | météo réelle au lieu du personnage (Open-Meteo), gardée pour le hors ligne, sinon simulée ; météos de test |
 | `noyau/etat_mer.gd` | état réel de la mer au lieu du personnage (Open-Meteo Marine) : houles, mer du vent, marée, eau ; gardé hors ligne, sinon simulé d'après le vent |
 | `noyau/serie_horaire.gd` | lecture d'une série heure par heure d'Open-Meteo, valeur à n'importe quel instant |
@@ -101,17 +101,22 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `persistance/sauvegarde.gd` | sauvegarde de la partie (`sauvegarde.cfg`) : lieu, regard, vol, distance de vue |
 | `interface/` | **ce qui s'affiche par-dessus** |
 | `interface/ecran.gd` | ligne du bas (date, heure, lieu, altitude, version, i/s) et message de chargement |
-| `interface/voyant.gd` | voyant de connexion en bas à gauche (vert, orange, rouge) et commande `reseau` |
+| `interface/voyant.gd` | voyant de connexion en bas à gauche (vert, orange, rouge ; moitié bleue = simulé) et commande `reseau` |
 | `interface/console.gd` | console ² ; chaque partie du jeu y ajoute ses commandes (`ajouter`) |
 | `interface/menu.gd` | menu Échap (pause) ; les étapes suivantes y ajoutent leurs boutons (`ajouter_bouton`) |
-| `interface/carte.gd`, `carte.gdshader` | carte du monde (commande `carte`) et téléportation |
+| `interface/carte.gd`, `carte.gdshader`, `carte_nuit.gdshader` | carte du monde (commande `carte`), zone de nuit et téléportation |
 | `interface/charte.gd` | charte « Brume » : couleurs et polices |
 | `scripts/bump-version.mjs` | change le numéro de version |
 
 ## Fonctions
 
+### Carte du monde : grandes villes, jour et nuit ; voyant en deux couleurs (1.8.0)
+- **Carte** : on peut dézoomer jusqu'au monde entier. Les grandes villes du monde (environ 2 000, Natural Earth, noms en français) s'affichent selon le zoom, les plus peuplées d'abord ; capitales en teinte dorée. De près, en France, les communes prennent le relais.
+- **Zone de nuit** sur la carte à l'heure du jeu (temps de test compris) : dégradé du crépuscule puis nuit noire ; un petit soleil jaune marque l'endroit où il est au zénith.
+- **Voyant coupé en deux à 45°** : moitié haut-gauche = réseau (vert, orange, rouge comme avant) ; moitié bas-droite **bleue** si la météo et/ou la mer sont **simulées**. Vert/bleu = tout est en ligne et chargé, mais une partie est simulée (par exemple à l'intérieur des terres, où Open-Meteo Marine n'a pas de vagues : ce n'est plus compté comme « en chargement »).
+
 ### Voyant de connexion (1.7.0)
-- Un petit rond en bas à gauche : **vert** = en ligne, tout est chargé (relief, trait de côte, météo, mer) ; **orange** = en ligne, quelque chose charge encore (ou va être redemandé) ; **rouge** = hors ligne (pas de réseau, ou commande `hors_ligne`). La commande `reseau` donne le détail, source par source.
+- Un petit rond en bas à gauche : **vert** = en ligne, tout est chargé (relief, trait de côte, météo, mer) ; **orange** = en ligne, quelque chose charge encore (ou va être redemandé) ; **rouge** = hors ligne (pas de réseau, ou commande `hors_ligne`). La commande `reseau` donne le détail, source par source. Depuis 1.8.0, moitié bleue = simulé (voir plus haut).
 - Trait de côte : quand Overpass refuse une demande (serveur trop occupé), le jeu réessaie tout seul 10 s plus tard, puis 20, 40, 80 s, 2 minutes au plus, en alternant les deux serveurs, avec 1 s de pause entre deux demandes. Le début de la réponse refusée est affiché dans `cotes`.
 
 ### Terre et mer d'après le vrai trait de côte (1.6.0)
@@ -186,6 +191,7 @@ Le monde n'est calculé finement qu'autour de toi. À pied (profil par défaut) 
 - Météo : Open-Meteo (https://open-meteo.com, CC BY 4.0), données des services météo nationaux.
 - Fuseaux horaires : carte « timezone-boundary-builder » d'Evan Siroky (ODbL, d'après OpenStreetMap) et base tz de l'IANA (domaine public), voir `donnees/FUSEAUX-LICENCE.txt` ; préparés par `outils/preparer_fuseaux.py`.
 - Rivières et lacs de la carte : Natural Earth (domaine public), préparés par `outils/preparer_hydro.py`.
+- Grandes villes du monde (carte) : Natural Earth « populated places » (domaine public), préparées par `outils/preparer_villes_monde.py`.
 - Climats : carte de Köppen-Geiger (Rubel et al. 2016) via le paquet kgcpy (BSD), voir `donnees/CLIMAT-LICENCE.txt` ; recodée par `outils/preparer_climat.py`.
 - `donnees/relief.bin` : relief mondial de secours (ETOPO, NOAA, domaine public), voir `donnees/RELIEF-LICENCE.txt`.
 - Tuiles d'altitude : Terrain Tiles sur AWS (SRTM, GMTED, ETOPO1, EU-DEM…), téléchargées pendant le jeu.

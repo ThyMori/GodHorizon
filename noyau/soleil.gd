@@ -7,6 +7,27 @@ extends RefCounted
 
 ## Direction vers le soleil (vecteur de longueur 1) vue depuis un lieu, à un instant UTC (s depuis 1970).
 static func direction(instant: float, lat: float, lon: float) -> Vector3:
+	var a := _astres(instant)
+	var dec := a.x                                               # déclinaison
+	var ad := a.y                                                # ascension droite
+	var gmst := a.z                                              # temps sidéral de Greenwich
+	var h := gmst + deg_to_rad(lon) - ad                         # angle horaire : 0 quand le soleil passe plein sud
+	var phi := deg_to_rad(lat)
+	var est := -cos(dec) * sin(h)                                # composante vers l'est
+	var nord := cos(phi) * sin(dec) - sin(phi) * cos(dec) * cos(h)   # composante vers le nord
+	var haut := sin(phi) * sin(dec) + cos(phi) * cos(dec) * cos(h)   # composante vers le haut
+	return Vector3(est, haut, -nord).normalized()                # nord = -z
+
+
+## Point de la Terre où le soleil est au zénith (latitude, longitude en degrés) à un instant UTC :
+## sert à la carte pour dessiner la zone de nuit.
+static func sous_le_soleil(instant: float) -> Vector2:
+	var a := _astres(instant)
+	return Vector2(rad_to_deg(a.x), wrapf(rad_to_deg(a.y - a.z), -180.0, 180.0))   # angle horaire nul à cette longitude
+
+
+# Déclinaison, ascension droite et temps sidéral de Greenwich (radians) à un instant UTC.
+static func _astres(instant: float) -> Vector3:
 	var n := instant / 86400.0 + 2440587.5 - 2451545.0          # jours depuis le 1er janvier 2000 à midi (J2000)
 	var t := n / 36525.0                                         # siècles depuis J2000
 	var l0 := fposmod(280.46646 + t * (36000.76983 + t * 0.0003032), 360.0)   # longitude moyenne du soleil (°)
@@ -20,12 +41,7 @@ static func direction(instant: float, lat: float, lon: float) -> Vector3:
 	var dec := asin(sin(eps) * sin(lambda))                      # déclinaison : hauteur du soleil au-dessus de l'équateur
 	var ad := atan2(cos(eps) * sin(lambda), cos(lambda))         # ascension droite
 	var gmst := deg_to_rad(fposmod(280.46061837 + 360.98564736629 * n, 360.0))   # rotation de la Terre (temps sidéral)
-	var h := gmst + deg_to_rad(lon) - ad                         # angle horaire : 0 quand le soleil passe plein sud
-	var phi := deg_to_rad(lat)
-	var est := -cos(dec) * sin(h)                                # composante vers l'est
-	var nord := cos(phi) * sin(dec) - sin(phi) * cos(dec) * cos(h)   # composante vers le nord
-	var haut := sin(phi) * sin(dec) + cos(phi) * cos(dec) * cos(h)   # composante vers le haut
-	return Vector3(est, haut, -nord).normalized()                # nord = -z
+	return Vector3(dec, ad, gmst)
 
 
 ## Hauteur du soleil au-dessus de l'horizon (degrés, négative la nuit).

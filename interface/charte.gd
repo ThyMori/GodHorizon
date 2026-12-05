@@ -21,6 +21,7 @@ const ROUILLE := Color(0.722, 0.384, 0.184)         # objet abîmé (état bas)
 const ETAT_EN_LIGNE := Color(0.42, 0.72, 0.38)      # vert : en ligne, tout est chargé
 const ETAT_CHARGEMENT := Color(0.90, 0.62, 0.20)    # orange : chargement en cours
 const ETAT_HORS_LIGNE := Color(0.82, 0.27, 0.22)    # rouge : hors ligne
+const ETAT_SIMULE := Color(0.30, 0.55, 0.92)        # bleu : donnée simulée (pas la vraie météo ou la vraie mer)
 
 const DOSSIER := "res://polices/"                   # .gdignore : lues telles quelles, sans import Godot
 

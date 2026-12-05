@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.8.0] - 2026-12-05
+
+- Carte : grandes villes du monde, zone de nuit ; voyant coupé en deux (bleu = simulé) ; mer sans données ≠ chargement
+
 ## [1.7.1] - 2026-12-05
 
 - temps 18:30 reste le même jour ; TEMPS DE TEST affiché en tête de la ligne de l'heure

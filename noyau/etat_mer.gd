@@ -27,6 +27,9 @@ var courant := Vector2.ZERO                            # courant de surface vers
 ## « réelle », « gardée », « simulée » ou « test ».
 var source := "simulée"
 var erreur := ""                                       # dernier échec de la demande, "" si tout va bien
+## Vrai si Open-Meteo Marine a bien répondu pour ce lieu, mais sans vagues (loin dans les terres,
+## lac, polder…) : la mer simulée est alors l'état normal, pas un chargement en retard.
+var sans_donnees := false
 var hors_ligne := false                                # suit la commande « hors_ligne »
 ## Mer de test : "" = réelle, « calme », « forte » ou « tempete ».
 var test := ""
@@ -52,7 +55,8 @@ func _process(delta: float) -> void:
 	_attente += delta
 	var couvert := _serie != null and lieu.distance_to(_serie.lieu) < RAYON
 	var vieille := Time.get_unix_time_from_system() - _recue_a > INTERVALLE
-	if not _en_cours and not hors_ligne and _attente >= RELANCE and (not couvert or vieille):
+	# (lieu encore à zéro = pas encore donné par le monde : on attend, sinon série demandée pour 0 ; 0)
+	if not _en_cours and not hors_ligne and lieu != Vector2.ZERO and _attente >= RELANCE and (not couvert or vieille):
 		demander()
 	_mettre_a_jour()
 
@@ -132,6 +136,7 @@ func _systeme(prefixe: String, t: float) -> Vector3:
 # Recalcule l'état actuel : test, sinon série (réelle ou gardée), sinon simulation d'après le vent.
 func _mettre_a_jour() -> void:
 	var t := _maintenant()
+	sans_donnees = false                               # recalculé plus bas
 	if test != "":
 		_appliquer_test()
 		source = "test"
@@ -156,6 +161,8 @@ func _mettre_a_jour() -> void:
 		return
 	_simuler()
 	source = "simulée"
+	# Réponse reçue pour ce lieu, à jour, mais sans aucune vague : rien de plus à attendre.
+	sans_donnees = _serie != null and lieu.distance_to(_serie.lieu) < RAYON and _serie.couvre(t)
 
 
 # Mer simulée d'après le vent de la météo (mer du vent) et une houle d'ouest modérée ; pas de marée.
