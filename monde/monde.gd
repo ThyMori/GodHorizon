@@ -201,7 +201,7 @@ func _declarer_commandes() -> void:
 		if not m.is_empty() and m[0] == "zero":
 			_chrono.vider()
 			return "Mesures remises à zéro : déplace-toi, puis retape « saccades »."
-		return _chrono.rapport())
+		return _chrono.rapport() + "\n" + _sol.rapport_etapes())
 	_console.ajouter("geoloc", "position réelle de l'ordinateur : redemande à Windows et affiche ce qu'il répond (retape-la 30 s plus tard)", func(_m: PackedStringArray) -> String:
 		_carte._geo.demander(true)                       # nouvelle demande tout de suite (Windows et connexion)
 		return _carte._geo.detail())

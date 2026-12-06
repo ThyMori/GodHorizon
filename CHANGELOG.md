@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.21.1] - 2026-12-06
+
+- Saccades restantes : eau du relief, horizon et envois du sol réel découpés
+
 ## [1.21.0] - 2026-12-06
 
 - Légende des couleurs du sol (commande legende)

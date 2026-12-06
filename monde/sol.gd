@@ -20,6 +20,8 @@ const JUPE := 10.0                                        # hauteur de la jupe d
 const JUPE_LOIN := 500.0                                  # jupe des morceaux grossiers : cache la marche avec l'horizon (montagnes)
 const ATTENTE_MAX := 15.0                                 # secondes d'attente des tuiles avant le secours
 const BUDGET_MS := 6                                      # temps de construction par image (ms)
+const ETAPES := ["altitudes", "maillage", "eau des lacs", "eau des rivières", "collision et pose"]   # noms des étapes (saccades)
+const LENTE_MS := 8.0                                     # une étape plus longue est notée (commande saccades)
 const BUDGET_CHARGEMENT_MS := 30                          # pendant l'écran d'attente (joueur gelé)
 const MAREE_BORD := 10.0                                  # près de la mer, l'eau des rivières déborde de 10 m sur la berge (marée haute)
 const MASQUE := 32                                        # côté du masque des morceaux construits (en morceaux)
@@ -33,6 +35,7 @@ var pas_horizon := 256.0
 
 var _morceaux := {}                                       # Vector2i → {noeud, fin, complet}
 var _attente := {}                                        # Vector2i → instant (s) de la 1re demande de tuiles
+var etapes_lentes: Array = []                             # [instant (s), étape, fin, ms] des étapes > LENTE_MS de la dernière minute
 var _poses := {}                                          # morceaux posés pendant l'image en cours
 var _chantier := {}                                       # morceau en construction (voir _commencer) ; vide = aucun
 var _materiau: ShaderMaterial                             # matière grise quadrillée, commune
@@ -228,7 +231,11 @@ func _process(delta: float) -> void:
 					continue                              # on patiente encore
 			var fin := maxi(absi(cle.x - centre.x), absi(cle.y - centre.y)) <= rayon_fin
 			_commencer(cle, fin, etat == 1)
+		var t_etape := Time.get_ticks_usec()                 # durée de l'étape (commande saccades)
+		var nom_etape: String = ETAPES[int(_chantier["etape"])]
+		var fin_chantier := bool(_chantier["fin"])
 		_avancer_chantier(debut, budget)
+		_noter_etape(nom_etape, fin_chantier, (Time.get_ticks_usec() - t_etape) / 1000.0)
 	if not _masque_a_jour or _bas != _bas_masque:
 		_refaire_masque()                                 # l'horizon saura où le sol proche est prêt
 
@@ -281,6 +288,31 @@ func _commencer(cle: Vector2i, fin: bool, complet: bool) -> void:
 		"pas": TAILLE / (n - 1), "x0": cle.x * TAILLE, "z0": cle.y * TAILLE, "h": h, "j": 0, "etape": 0, "noeud": null}
 
 
+# Note une étape lente (gardée une minute) pour la commande « saccades ».
+func _noter_etape(nom: String, fin: bool, ms: float) -> void:
+	var t := Time.get_ticks_msec() / 1000.0
+	while not etapes_lentes.is_empty() and float(etapes_lentes[0][0]) < t - 60.0:
+		etapes_lentes.pop_front()                         # plus vieille qu'une minute : oubliée
+	if ms > LENTE_MS:
+		etapes_lentes.append([t, nom, fin, ms])
+
+
+## Résumé des étapes lentes de la dernière minute (commande « saccades »).
+func rapport_etapes() -> String:
+	if etapes_lentes.is_empty():
+		return "Relief proche : aucune étape au-dessus de %d ms." % int(LENTE_MS)
+	var pires := {}                                       # « étape (fin/grossier) » → [nombre, pire ms]
+	for e: Array in etapes_lentes:
+		var cle := "%s (%s)" % [str(e[1]), "fin" if bool(e[2]) else "grossier"]
+		var v: Array = pires.get(cle, [0, 0.0])
+		pires[cle] = [int(v[0]) + 1, maxf(float(v[1]), float(e[3]))]
+	var morceaux: PackedStringArray = []
+	for cle: String in pires:
+		var v: Array = pires[cle]
+		morceaux.append("%s : %d fois, jusqu'à %.0f ms" % [cle, int(v[0]), float(v[1])])
+	return "Relief proche, étapes > %d ms : %s." % [int(LENTE_MS), " ; ".join(morceaux)]
+
+
 # Le chantier en cours est jeté (morceau sorti de la zone, ou changé de finesse ou de couture).
 func _abandonner_chantier() -> void:
 	if _chantier.get("noeud") != null:
@@ -314,10 +346,23 @@ func _avancer_chantier(debut: int, budget: int) -> void:
 		c["etape"] = 2
 	elif etape == 2 or etape == 3:                        # eau des lacs (plate), puis des rivières (en pente)
 		var source: Node = altitude.lacs if etape == 2 else altitude.rivieres
-		var eau := _surface_eau(source, x0, z0, n, pas)
-		if eau != null:
-			(c["noeud"] as Node).add_child(eau)
-		c["etape"] = etape + 1
+		if source == null:
+			c["etape"] = etape + 1
+			return
+		if not c.has("eau"):
+			c["eau"] = _commencer_eau(n)                  # relevé neuf pour cette source
+		var r: Dictionary = c["eau"]
+		var j: int = r["j"]
+		while j < n and Time.get_ticks_msec() - debut <= budget:
+			_relever_eau(source, r, j, x0, z0, n, pas)    # une rangée à la fois (≈ 0,2 ms)
+			j += 1
+		r["j"] = j
+		if j >= n:                                        # relevé complet : maillage de l'eau
+			var eau := _maillage_eau(source, r, x0, z0, n, pas)
+			if eau != null:
+				(c["noeud"] as Node).add_child(eau)
+			c.erase("eau")
+			c["etape"] = etape + 1
 	else:
 		_poser(c, n, m, pas)
 		_chantier = {}
@@ -414,24 +459,49 @@ func _poser(c: Dictionary, n: int, m: int, pas: float) -> void:
 # y mène l'eau au niveau de la marée, et la pose un peu sous la mer là où la mer se dessine : les deux eaux
 # se rejoignent sans marche ni trou (pas de cases retirées en escalier). Seules les cases tout à fait en
 # mer sont laissées de côté. null s'il n'y a pas d'eau.
-func _surface_eau(source: Node, x0: float, z0: float, n: int, pas: float) -> MeshInstance3D:
-	if source == null:
-		return null
+## (1.20.4) Relève l'eau d'une rangée j de la grille du morceau dans le relevé r (voir _commencer_eau) ;
+## les grandes grilles d'eau sont relevées rangée par rangée, sur plusieurs images.
+func _relever_eau(source: Node, r: Dictionary, j: int, x0: float, z0: float, n: int, pas: float) -> void:
+	var eaux: PackedVector2Array = r["eaux"]               # (copie : remise à la fin)
+	var mers: PackedFloat32Array = r["mers"]
 	var avec_mer := source.has_method("part_mer_en")   # les rivières rejoignent la mer
-	var eaux: Array[Vector2] = []                         # (niveau, dedans) à chaque point ; niveau NAN loin de l'eau
+	var une: bool = r["une"]
+	for i in n:
+		var e: Vector2 = source.eau_en(x0 + i * pas, z0 + j * pas)
+		eaux[j * n + i] = e
+		if avec_mer and not is_nan(e.x):
+			mers[j * n + i] = float(source.part_mer_en(x0 + i * pas, z0 + j * pas))
+		une = une or e.y + MAREE_BORD * mers[j * n + i] > -0.7 * pas
+	r["eaux"] = eaux
+	r["mers"] = mers
+	r["une"] = une
+
+
+## Relevé vide pour n × n points.
+func _commencer_eau(n: int) -> Dictionary:
+	var eaux := PackedVector2Array()                      # (niveau, dedans) à chaque point ; niveau NAN loin de l'eau
 	eaux.resize(n * n)
 	var mers := PackedFloat32Array()                      # part de mer de la rivière (0 à 1) à chaque point
 	mers.resize(n * n)
-	var une := false
-	for j in n:
-		for i in n:
-			var e: Vector2 = source.eau_en(x0 + i * pas, z0 + j * pas)
-			eaux[j * n + i] = e
-			if avec_mer and not is_nan(e.x):
-				mers[j * n + i] = float(source.part_mer_en(x0 + i * pas, z0 + j * pas))
-			une = une or e.y + MAREE_BORD * mers[j * n + i] > -0.7 * pas
-	if not une:
+	return {"eaux": eaux, "mers": mers, "une": false, "j": 0}
+
+
+# Surface d'eau d'un morceau d'un seul coup (relevé complet puis maillage).
+func _surface_eau(source: Node, x0: float, z0: float, n: int, pas: float) -> MeshInstance3D:
+	if source == null:
 		return null
+	var r := _commencer_eau(n)
+	for j in n:
+		_relever_eau(source, r, j, x0, z0, n, pas)
+	return _maillage_eau(source, r, x0, z0, n, pas)
+
+
+# Maillage de l'eau d'après un relevé complet ; null s'il n'y a pas d'eau.
+func _maillage_eau(source: Node, r: Dictionary, x0: float, z0: float, n: int, pas: float) -> MeshInstance3D:
+	if not bool(r["une"]):
+		return null
+	var eaux: PackedVector2Array = r["eaux"]
+	var mers: PackedFloat32Array = r["mers"]
 	var en_mer := {}                                      # numéro du point → part de mer de la carte des côtes (lue une fois)
 	var sommets := PackedVector3Array()
 	var couleurs := PackedColorArray()

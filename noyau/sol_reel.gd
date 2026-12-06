@@ -158,10 +158,11 @@ func _process(_delta: float) -> void:
 		for dx: int in range(-r, r + 1):
 			_occuper(c + Vector2i(dy, dx))
 	_suivre_taches()
-	_suivre_fenetre()
+	var envoi := _suivre_fenetre()                      # vrai : une grande image est partie à la carte graphique
 	if c != _centre or _fenetre_a_refaire:
 		_refaire_fenetre(c, r)
-	_suivre_nette()
+	if not envoi:
+		_suivre_nette()                                 # pas deux grands envois dans la même image
 	_verifier_nette()
 
 
@@ -361,15 +362,18 @@ func _tache_fenetre(morceaux: Array, cote: int, fond: Color, boite: Array) -> vo
 	for m: Array in morceaux:
 		image.blit_rect(m[0] as Image, Rect2i(0, 0, PIXELS, PIXELS), m[1] as Vector2i)
 		classes.blit_rect(Image.create_from_data(PIXELS, PIXELS, false, Image.FORMAT_RG8, m[2] as PackedByteArray), Rect2i(0, 0, PIXELS, PIXELS), m[1] as Vector2i)
+	# Couleurs de loin à 10 m (1.20.4) : de près c'est la carte des classes qui sert ; la moitié de la taille
+	# = 4 fois moins à envoyer à la carte graphique d'un coup (saccade au changement de case).
+	image.resize(cote / 2, cote / 2, Image.INTERPOLATE_BILINEAR)
 	image.generate_mipmaps()
 	boite.append(image)
 	boite.append(classes)
 
 
 # Fenêtre prête : envoyée à la carte graphique.
-func _suivre_fenetre() -> void:
+func _suivre_fenetre() -> bool:
 	if _fenetre_tache < 0 or not WorkerThreadPool.is_task_completed(_fenetre_tache):
-		return
+		return false
 	WorkerThreadPool.wait_for_task_completion(_fenetre_tache)
 	_fenetre_tache = -1
 	var image: Image = _fenetre_boite[0]
@@ -382,6 +386,7 @@ func _suivre_fenetre() -> void:
 	coin = _fenetre_coin
 	etendue = _fenetre_etendue
 	version += 1
+	return true
 
 
 ## Pour la téléportation et la commande « hors_ligne » : on redemande les cases sans données.

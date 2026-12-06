@@ -126,6 +126,14 @@ Le code est rangé en couches qui ne se mélangent pas.
 
 ## Fonctions
 
+### Saccades restantes (1.21.1)
+
+D'après ta mesure `saccades` en 1.21.0 (relief proche jusqu'à 46 ms, sol réel 32 ms, horizon 25 ms en filant à 100 m/s) :
+- **Relief proche** : l'eau des lacs et des rivières d'un morceau est maintenant relevée rangée par rangée elle aussi (c'était la dernière étape d'un bloc). `saccades` ajoute une ligne « Relief proche, étapes > 8 ms » qui dit quelle étape a été lente.
+- **Horizon** : son calcul se fait par paquets de 16 points (une rangée entière pouvait dépasser le temps permis) et ses sommets, puis sa pose, se font sur des images séparées. Mesuré : 25 → 4 ms.
+- **Sol réel** : la carte des couleurs de loin est à 10 m au lieu de 5 (de près, c'est la carte des classes qui sert) : 4 fois moins à envoyer à la carte graphique au changement de case ; et jamais deux grands envois dans la même image. Mesuré : 31 → 13 ms au pire.
+- Reste connu : à la téléportation ou au lancement, côtes, lacs et rivières font un gros travail d'un coup (jusqu'à 90 ms, ta 1re ligne à « 8293 m/s ») ; c'est pendant l'écran d'attente, pas en marchant.
+
 ### Légende des couleurs du sol (1.21.0)
 
 - Commande `legende` : un panneau en haut à droite montre chaque couleur du sol réel et ce qu'elle veut dire (champ, prairie, forêt, ville, bâtiment, route…). Les couleurs sont lues dans la charte (`interface/charte.gd`, celles que le sol utilise vraiment) et les noms dans `noyau/sol_reel.gd` : rien n'est recopié. Retape `legende` pour la cacher.
