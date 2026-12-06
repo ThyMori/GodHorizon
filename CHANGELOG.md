@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.24.0] - 2026-12-06
+
+- Sous-bois des forêts : herbes hautes, fougères et ronces, plus denses à l'ombre, plus rares sous les conifères
+
 ## [1.23.0] - 2026-12-06
 
 - Herbe des prairies et champs en touffes simples, toujours au même endroit, qui ploie au vent réel ; commande herbe

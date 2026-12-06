@@ -49,6 +49,10 @@ const ARBRE_MORT := Color(0.42, 0.39, 0.35)         # arbre mort : bois gris dé
 const HERBE_PRAIRIE := Color(0.42, 0.56, 0.24)      # herbe de prairie : vert moyen
 const HERBE_CHAMP := Color(0.58, 0.60, 0.30)        # champ en herbes folles : paille verdie
 const HERBE_SECHE := Color(0.62, 0.55, 0.34)        # plaques jaunies (mêlées par endroits)
+# Sous-bois (1.24.0, monde/herbe.gd) : flore tempérée.
+const SOUS_BOIS_HERBE := Color(0.36, 0.46, 0.24)    # herbes hautes des clairières : vert plus sombre
+const SOUS_BOIS_FOUGERE := Color(0.33, 0.50, 0.22)  # fougère : vert franc
+const SOUS_BOIS_RONCE := Color(0.24, 0.31, 0.18)    # ronce : vert sombre
 const PALETTE_SOL: Array[Color] = [SOL_RIEN, SOL_CHAMP, SOL_PRAIRIE, SOL_FORET, SOL_HUMIDE, SOL_SABLE, SOL_ROCHE, SOL_GLACE,
 	SOL_VILLE, SOL_ACTIVITE, SOL_EQUIPEMENT, SOL_BATI, SOL_ROUTE, SOL_CHEMIN, SOL_RAIL, SOL_RIEN]   # 16 couleurs (la dernière : réserve)
 

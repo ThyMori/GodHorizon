@@ -1,5 +1,7 @@
 # Herbe en formes simples (1.23.0, greybox) : des touffes là où la carte du sol réel (OpenStreetMap) dit
-# « prairie » ou « champ ». Même méthode que la forêt (monde/foret.gd) :
+# « prairie » ou « champ ». 1.24.0 : sous-bois des forêts (herbes hautes, fougères, ronces), plus dense
+# à l'ombre des arbres, plus rare sous les conifères ; flore choisie par `flore(lat, lon)` (« tempérée »
+# pour l'instant : les biomes la changeront selon le climat). Même méthode que la forêt (monde/foret.gd) :
 # - Toujours la même touffe au même endroit : grille FIXE en latitude / longitude (une place tous les
 #   PAS mètres, décalée au hasard) ; le hasard ne dépend que du numéro de la place (FORET.alea).
 # - Prairies et champs laissés à eux-mêmes (monde vidé de ses humains) : herbe haute, inégale, plaques
@@ -23,7 +25,13 @@ const GRILLE := 4.0                                       # pas de la grille des
 const BUDGET_MS := 2                                      # temps de plantation par image (ms)
 const BUDGET_CHARGEMENT_MS := 20                          # pendant l'écran d'attente (joueur gelé)
 const ATTENTE_MAX := 15.0                                 # secondes d'attente du relief réel avant de planter quand même
-const DENSITES := {SOL_REEL.PRAIRIE: 0.9, SOL_REEL.CHAMP: 0.75}   # part des places occupées
+const DENSITES := {SOL_REEL.PRAIRIE: 0.9, SOL_REEL.CHAMP: 0.75, SOL_REEL.FORET: 0.6}   # part des places occupées
+enum { TOUFFE, FOUGERE, RONCE }                           # formes de plantes (un MultiMesh chacune par bloc)
+## Sous-bois par flore : parts [touffe, fougère, ronce] à l'ombre et en clairière, couleurs (charte).
+## Une seule flore pour l'instant ; les biomes (climat réel) en ajouteront (boréale, méditerranéenne…).
+const FLORES := {
+	"temperee": {"ombre": [0.15, 0.62, 0.23], "clairiere": [0.65, 0.1, 0.25]},
+}
 
 ## Le nœud du relief (sol.gd) : altitude.
 var sol: Node3D
@@ -39,7 +47,7 @@ var distance_voulue := -1.0
 var _blocs := {}                                          # Vector2i → {noeud, touffes, complet}
 var _chantier := {}                                       # bloc en cours ; vide = aucun
 var _attente := {}                                        # Vector2i → instant (s) de la 1re demande
-var _maillage: ArrayMesh                                  # une touffe (hauteur 1)
+var _maillages: Array[ArrayMesh] = []                    # une plante par forme (hauteur 1)
 var _materiau: ShaderMaterial                             # matière commune
 var _a_refaire := false                                   # vrai : tout replanter (relief changé)
 var duree_bloc := 0.0                                     # temps de calcul du dernier bloc (ms)
@@ -48,7 +56,7 @@ var duree_bloc := 0.0                                     # temps de calcul du d
 func _ready() -> void:
 	_materiau = ShaderMaterial.new()
 	_materiau.shader = SHADER
-	_maillage = _touffe()
+	_maillages = [_touffe(), _fougere(), _ronce()]
 
 
 ## Distance (m) jusqu'où pousse l'herbe.
@@ -159,7 +167,7 @@ func _commencer(cle: Vector2i) -> void:
 		"cle": cle, "x0": x0, "z0": z0, "h": h, "n": n,
 		"i": floori(sud.x / dlat), "i_fin": ceili(nord.x / dlat),
 		"j": 0, "j_fin": 0, "rangee": false,
-		"donnees": PackedFloat32Array(), "complet": true, "duree": 0,
+		"donnees": [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()], "complet": true, "duree": 0,
 		"sol_attendu": int(sol_reel.en_chargement()) > 0,
 	}
 
@@ -176,7 +184,10 @@ func _avancer(fin_us: int) -> void:
 	var j: int = c["j"]
 	var j_fin: int = c["j_fin"]
 	var rangee: bool = c["rangee"]
-	var donnees: PackedFloat32Array = c["donnees"]        # (copie : remise à la fin)
+	var tampons: Array = c["donnees"]
+	var d_touffe: PackedFloat32Array = tampons[TOUFFE]    # (copies : remises à la fin)
+	var d_fougere: PackedFloat32Array = tampons[FOUGERE]
+	var d_ronce: PackedFloat32Array = tampons[RONCE]
 	var nombre := 0
 	while i <= i_fin:
 		var lat_rangee := (i + 0.5) * dlat
@@ -186,7 +197,7 @@ func _avancer(fin_us: int) -> void:
 			j_fin = ceili(GEO.lat_lon(x0 + BLOC + PAS, z0).y / dlon)
 			rangee = true
 		while j <= j_fin:
-			_planter(i, j, dlat, dlon, donnees)
+			_planter(i, j, dlat, dlon, d_touffe, d_fougere, d_ronce)
 			j += 1
 			nombre += 1
 			if nombre % 32 == 0 and Time.get_ticks_usec() > fin_us:
@@ -200,14 +211,19 @@ func _avancer(fin_us: int) -> void:
 	c["j"] = j
 	c["j_fin"] = j_fin
 	c["rangee"] = rangee
-	c["donnees"] = donnees
+	c["donnees"] = [d_touffe, d_fougere, d_ronce]
 	c["duree"] = int(c["duree"]) + Time.get_ticks_usec() - t0
 	if i > i_fin:
 		_poser()
 
 
-# Une place de la grille fixe : une touffe ou rien (ajoutée à « donnees » : 12 de position + 4 de couleur).
-func _planter(i: int, j: int, dlat: float, dlon: float, donnees: PackedFloat32Array) -> void:
+## Flore d'un lieu (sous-bois) : « temperee » partout pour l'instant (Canéjan) ; le climat réel la choisira.
+static func flore(_lat: float, _lon: float) -> String:
+	return "temperee"
+
+
+# Une place de la grille fixe : une plante ou rien (ajoutée aux données de sa forme : 12 de position + 4 de couleur).
+func _planter(i: int, j: int, dlat: float, dlon: float, d_touffe: PackedFloat32Array, d_fougere: PackedFloat32Array, d_ronce: PackedFloat32Array) -> void:
 	var c := _chantier
 	var x0: float = c["x0"]
 	var z0: float = c["z0"]
@@ -225,10 +241,13 @@ func _planter(i: int, j: int, dlat: float, dlon: float, donnees: PackedFloat32Ar
 			c["complet"] = false
 		return
 	if not DENSITES.has(classe):
-		return                                            # ni prairie ni champ
+		return                                            # ni prairie, ni champ, ni forêt
 	var u := lat * GEO.METRES_PAR_DEGRE                   # mètres sur une grille fixe (bruits)
 	var v := lon * GEO.METRES_PAR_DEGRE * cos(deg_to_rad(lat))
 	var plaque := FORET.bruit(u / 9.0, v / 9.0, 24)       # plaques plus denses et plus hautes, ou rases
+	if classe == SOL_REEL.FORET:
+		_sous_bois(i, j, lat, lon, u, v, p, tirage, plaque, d_touffe, d_fougere, d_ronce)
+		return
 	if tirage >= float(DENSITES[classe]) * smoothstep(0.05, 0.4, plaque):
 		return
 	var h := _hauteur(p.x - x0, p.y - z0)
@@ -242,11 +261,62 @@ func _planter(i: int, j: int, dlat: float, dlon: float, donnees: PackedFloat32Ar
 	var couleur: Color = CHARTE.HERBE_CHAMP if champ else CHARTE.HERBE_PRAIRIE
 	couleur = couleur.lerp(CHARTE.HERBE_SECHE, 0.5 * FORET.bruit(u / 23.0, v / 23.0, 28)).srgb_to_linear()   # touffes jaunies par endroits
 	var nuance := lerpf(0.85, 1.1, FORET.alea(i, j, 29))
-	donnees.append_array(PackedFloat32Array([
+	d_touffe.append_array(PackedFloat32Array([
 		base.x.x, base.y.x, base.z.x, o.x,
 		base.x.y, base.y.y, base.z.y, o.y,
 		base.x.z, base.y.z, base.z.z, o.z,
 		couleur.r * nuance, couleur.g * nuance, couleur.b * nuance, FORET.alea(i, j, 30)]))
+
+
+# Sous-bois : l'ombre = densité des arbres au même endroit (mêmes bruits que foret.gd : clairières à 45 m,
+# conifères à 160 m). Ombre : fougères surtout ; clairière : herbes hautes et ronces ; conifères : moins
+# de plantes (aiguilles au sol, peu de lumière).
+func _sous_bois(i: int, j: int, lat: float, lon: float, u: float, v: float, p: Vector2, tirage: float, plaque: float,
+		d_touffe: PackedFloat32Array, d_fougere: PackedFloat32Array, d_ronce: PackedFloat32Array) -> void:
+	var c := _chantier
+	var ombre := smoothstep(0.28, 0.5, FORET.bruit(u / 45.0, v / 45.0, 3))   # 1 sous les arbres, 0 en clairière
+	var conif := smoothstep(0.3, 0.7, FORET.bruit(u / 160.0, v / 160.0, 7))  # part des conifères ici
+	var chance := float(DENSITES[SOL_REEL.FORET]) * (1.0 - 0.65 * conif * ombre) * smoothstep(0.1, 0.5, plaque)
+	if tirage >= chance:
+		return
+	var h := _hauteur(p.x - float(c["x0"]), p.y - float(c["z0"]))
+	if h < 0.3:
+		return
+	var parts: Dictionary = FLORES[flore(lat, lon)]
+	var a_l_ombre: Array = parts["ombre"]
+	var en_clairiere: Array = parts["clairiere"]
+	var t := FORET.alea(i, j, 31)                         # quelle plante
+	var p_touffe := lerpf(float(en_clairiere[0]), float(a_l_ombre[0]), ombre)
+	var p_fougere := lerpf(float(en_clairiere[1]), float(a_l_ombre[1]), ombre)
+	var forme := TOUFFE if t < p_touffe else (FOUGERE if t < p_touffe + p_fougere else RONCE)
+	var taille := 1.0
+	var large := 1.0
+	var couleur: Color
+	match forme:
+		TOUFFE:
+			taille = lerpf(0.6, 1.1, FORET.alea(i, j, 25))
+			large = taille * lerpf(1.0, 1.4, FORET.alea(i, j, 26))
+			couleur = CHARTE.SOUS_BOIS_HERBE
+		FOUGERE:
+			taille = lerpf(0.5, 1.2, plaque) * lerpf(0.8, 1.2, FORET.alea(i, j, 25))
+			large = taille * lerpf(1.1, 1.5, FORET.alea(i, j, 26))
+			couleur = CHARTE.SOUS_BOIS_FOUGERE.lerp(CHARTE.HERBE_SECHE, 0.3 * FORET.bruit(u / 17.0, v / 17.0, 32))
+		_:
+			taille = lerpf(0.5, 1.0, FORET.alea(i, j, 25))
+			large = lerpf(1.2, 2.4, FORET.alea(i, j, 26))
+			couleur = CHARTE.SOUS_BOIS_RONCE
+	var base := Basis(Vector3.UP, FORET.alea(i, j, 27) * TAU) * Basis.from_scale(Vector3(large, taille, large))
+	var o := Vector3(p.x - float(c["x0"]) - BLOC * 0.5, h - 0.05, p.y - float(c["z0"]) - BLOC * 0.5)
+	couleur = couleur.srgb_to_linear() * lerpf(0.8, 1.1, FORET.alea(i, j, 29))
+	var d := PackedFloat32Array([
+		base.x.x, base.y.x, base.z.x, o.x,
+		base.x.y, base.y.y, base.z.y, o.y,
+		base.x.z, base.y.z, base.z.z, o.z,
+		couleur.r, couleur.g, couleur.b, FORET.alea(i, j, 30)])
+	match forme:
+		TOUFFE: d_touffe.append_array(d)
+		FOUGERE: d_fougere.append_array(d)
+		_: d_ronce.append_array(d)
 
 
 # Hauteur du sol en un point du bloc (m, depuis son coin) : interpolée sur la grille de 4 m,
@@ -268,19 +338,24 @@ func _hauteur(x: float, z: float) -> float:
 	return lerpf(lerpf(a, b, fx), lerpf(d, e, fx), fz)
 
 
-# Bloc fini : un MultiMesh au milieu du bloc, sans ombres.
+# Bloc fini : un MultiMesh par forme au milieu du bloc, sans ombres.
 func _poser() -> void:
 	var c := _chantier
 	var cle: Vector2i = c["cle"]
-	var donnees: PackedFloat32Array = c["donnees"]
-	var nombre := donnees.size() / 16
+	var tampons: Array = c["donnees"]
 	var noeud := Node3D.new()
 	noeud.position = Vector3(float(c["x0"]) + BLOC * 0.5, 0.0, float(c["z0"]) + BLOC * 0.5)
-	if nombre > 0:
+	var total := 0
+	for forme: int in 3:
+		var donnees: PackedFloat32Array = tampons[forme]
+		var nombre := donnees.size() / 16
+		if nombre == 0:
+			continue
+		total += nombre
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_custom_data = true                         # couleur et rythme de chaque touffe
-		mm.mesh = _maillage
+		mm.use_custom_data = true                         # couleur et rythme de chaque plante
+		mm.mesh = _maillages[forme]
 		mm.instance_count = nombre
 		mm.buffer = donnees
 		var mi := MultiMeshInstance3D.new()
@@ -291,7 +366,7 @@ func _poser() -> void:
 	if _blocs.has(cle):
 		(_blocs[cle]["noeud"] as Node).queue_free()
 	add_child(noeud)
-	_blocs[cle] = {"noeud": noeud, "touffes": nombre, "complet": bool(c["complet"])}
+	_blocs[cle] = {"noeud": noeud, "touffes": total, "complet": bool(c["complet"])}
 	duree_bloc = int(c["duree"]) / 1000.0
 	_chantier = {}
 
@@ -301,7 +376,7 @@ func detail() -> String:
 	var touffes := 0
 	for cle: Vector2i in _blocs:
 		touffes += int(_blocs[cle]["touffes"])
-	return "Herbe %s : %d blocs de %d m, %d touffes, jusqu'à %.0f m, dernier bloc en %.0f ms de calcul%s." % [
+	return "Herbe et sous-bois %s : %d blocs de %d m, %d plantes, jusqu'à %.0f m, dernier bloc en %.0f ms de calcul%s." % [
 		"affichée" if active else "cachée", _blocs.size(), int(BLOC), touffes, distance(), duree_bloc,
 		" (plantation en cours)" if not _chantier.is_empty() else ""]
 
@@ -323,4 +398,57 @@ func _touffe() -> ArrayMesh:
 			var clarte: float = q[1]
 			st.set_color(Color(clarte, clarte, clarte))
 			st.add_vertex(q[0] as Vector3)
+	return st.commit()
+
+
+# Fougère : 7 frondes en arc (2 triangles chacune) qui montent puis retombent vers l'extérieur.
+func _fougere() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 7:
+		var a := TAU * k / 7.0 + 0.3 * (k % 2)            # direction de la fronde
+		var dehors := Vector3(cos(a), 0.0, sin(a))
+		var travers := Vector3(-sin(a), 0.0, cos(a)) * 0.11   # demi-largeur au milieu
+		var long := 0.8 + 0.25 * float((k * 3) % 4) / 3.0  # frondes inégales
+		var pied := dehors * 0.04 + Vector3(0.0, 0.02, 0.0)
+		var milieu := dehors * 0.35 * long + Vector3(0.0, 0.85 * long, 0.0)
+		var pointe := dehors * 0.8 * long + Vector3(0.0, 0.45 * long, 0.0)
+		for q: Array in [[pied, 0.45], [milieu - travers, 0.85], [milieu + travers, 0.85],
+				[milieu - travers, 0.85], [pointe, 1.0], [milieu + travers, 0.85]]:
+			st.set_normal(Vector3.UP)
+			var clarte: float = q[1]
+			st.set_color(Color(clarte, clarte, clarte))
+			st.add_vertex(q[0] as Vector3)
+	return st.commit()
+
+
+# Ronce : un buisson bas et bosselé (demi-boule de 6 quartiers, sommets décalés au hasard fixe).
+func _ronce() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cotes := 6                                        # (6 × 2 × 2 = 24 triangles : léger)
+	var anneaux := 2
+	var points: Array[PackedVector3Array] = []            # points de chaque anneau (du haut vers le pied)
+	for a in anneaux + 1:
+		var anneau := PackedVector3Array()
+		var phi := PI * 0.5 * a / anneaux                 # 0 au sommet, 90° au pied
+		for k in cotes:
+			var q := TAU * k / cotes
+			var bosse := 0.8 + 0.4 * FORET.alea(a, k, 40)  # bosses du buisson
+			anneau.append(Vector3(sin(phi) * cos(q) * 0.5 * bosse, cos(phi) * 0.9 * bosse, sin(phi) * sin(q) * 0.5 * bosse))
+		points.append(anneau)
+	for a in anneaux:
+		for k in cotes:
+			var k2 := (k + 1) % cotes
+			var p00: Vector3 = points[a][k]
+			var p01: Vector3 = points[a][k2]
+			var p10: Vector3 = points[a + 1][k]
+			var p11: Vector3 = points[a + 1][k2]
+			var c0 := 1.0 - 0.45 * a / anneaux             # plus sombre vers le pied
+			var c1 := 1.0 - 0.45 * (a + 1) / anneaux
+			for q: Array in [[p00, c0], [p10, c1], [p01, c0], [p01, c0], [p10, c1], [p11, c1]]:
+				st.set_normal((q[0] as Vector3).normalized() if (q[0] as Vector3).length() > 0.01 else Vector3.UP)
+				var clarte: float = q[1]
+				st.set_color(Color(clarte, clarte, clarte))
+				st.add_vertex(q[0] as Vector3)
 	return st.commit()
