@@ -123,6 +123,11 @@ Le code est rangé en couches qui ne se mélangent pas.
 
 ## Fonctions
 
+### Sol réel : bords lissés (1.17.1)
+- Retour de Thierry : « un peu pixelisé ». De près, chaque point du sol prend maintenant la couleur qui pèse le plus parmi les 4 points de carte voisins : les bords des maisons, routes, forêts et champs deviennent des courbes nettes au lieu de marches floues, avec un fondu d'un pixel d'écran (pas de dents de scie). De loin, rien ne change (couleurs moyennes, sans scintillement).
+- Coût : une image de plus pour la carte graphique (les classes, 9 Mo), 4 lectures et quelques comparaisons par point ; pas de nouveau calcul au chargement.
+- Limite : la carte reste à environ 5 m par point ; les routes fines ondulent un peu et les petites maisons sont des formes arrondies.
+
 ### Sol réel en aplats de couleur (1.17.0, jalon J1)
 - Le sol n'est plus tout gris : forêts, champs (et vignes, vergers), prairies et parcs, zones humides, sable, roche, glace, quartiers d'habitation, zones d'activité (commerces, industrie, gares), équipements (écoles, hôpitaux, stades, cimetières), bâtiments, routes, chemins et voies ferrées, chacun dans sa couleur, d'après OpenStreetMap.
 - **Source** : les mêmes tuiles vectorielles OpenFreeMap que l'eau (couches landuse, landcover, building, transportation), déjà gardées sur le disque : rien de plus à télécharger. Les tunnels ne marquent pas le sol.

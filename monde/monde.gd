@@ -50,6 +50,8 @@ func _ready() -> void:
 		$Horizon.refaire())
 	_horizon.sol = _sol                                  # l'horizon lit l'altitude et la zone du sol proche
 	_sol_reel.palette = PackedColorArray(CHARTE.PALETTE_SOL)   # couleurs du sol réel (déclarées dans la charte)
+	for m: ShaderMaterial in [_sol.materiau(), _horizon.material_override as ShaderMaterial]:
+		m.set_shader_parameter("sol_palette", PackedColorArray(CHARTE.PALETTE_SOL))   # les mêmes pour les bords lissés de près
 	_horizon.cible = _joueur
 	regler_vue(VUE_DEPART)                               # distance de vue, brume, mer, caméra
 	$Interface/Ecran.monde = self                        # l'écran lit l'état du monde
@@ -97,6 +99,7 @@ func _regler_sol_reel() -> void:
 		m.set_shader_parameter("sol_etendue", _sol_reel.etendue)
 		if _version_sol_reel != _sol_reel.version:
 			m.set_shader_parameter("sol_couleurs", _sol_reel.texture_couleurs)
+			m.set_shader_parameter("sol_classes", _sol_reel.texture_classes)
 	if ok:
 		_version_sol_reel = _sol_reel.version
 

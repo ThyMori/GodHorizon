@@ -48,6 +48,7 @@ var erreur := ""                                        # dernier échec, "" si 
 var palette := PackedColorArray()                       # couleur de chaque classe (charte), réglée par le monde
 ## Fenêtre pour les shaders : couleurs des cases autour du personnage assemblées (ligne 0 au nord), avec mipmaps.
 var texture_couleurs: ImageTexture
+var texture_classes: ImageTexture                       # les classes (un octet par point) : bords lissés de près
 var coin := Vector2.ZERO                                # coin sud-ouest de la fenêtre (latitude, longitude)
 var etendue := 0.0                                      # côté de la fenêtre (degrés)
 var version := 0                                        # augmente à chaque nouvelle fenêtre
@@ -246,7 +247,7 @@ func _refaire_fenetre(c: Vector2i, r: int) -> void:
 		for dx: int in range(-r, r + 1):
 			var k := c + Vector2i(dy, dx)
 			if _etats.get(k, ABSENTE) == PRETE:
-				morceaux.append([_couleurs[k], Vector2i((dx + r) * PIXELS, (r - dy) * PIXELS)])
+				morceaux.append([_couleurs[k], Vector2i((dx + r) * PIXELS, (r - dy) * PIXELS), _classes[k]])
 	var fond: Color = palette[RIEN] if not palette.is_empty() else Color(0.46, 0.46, 0.44)
 	_fenetre_boite = []
 	_fenetre_coin = Vector2((c.x - r) * CASE, (c.y - r) * CASE)
@@ -254,14 +255,17 @@ func _refaire_fenetre(c: Vector2i, r: int) -> void:
 	_fenetre_tache = WorkerThreadPool.add_task(_tache_fenetre.bind(morceaux, (2 * r + 1) * PIXELS, fond, _fenetre_boite))
 
 
-# (Fil) Image de la fenêtre, avec mipmaps (de loin : couleurs moyennées, sans scintiller).
+# (Fil) Images de la fenêtre : couleurs avec mipmaps (de loin : couleurs moyennées, sans scintiller) et classes.
 func _tache_fenetre(morceaux: Array, cote: int, fond: Color, boite: Array) -> void:
 	var image := Image.create(cote, cote, false, Image.FORMAT_RGBA8)
 	image.fill(fond)                                    # case absente : le gris d'avant
+	var classes := Image.create(cote, cote, false, Image.FORMAT_L8)   # tout à 0 : rien de connu
 	for m: Array in morceaux:
 		image.blit_rect(m[0] as Image, Rect2i(0, 0, PIXELS, PIXELS), m[1] as Vector2i)
+		classes.blit_rect(Image.create_from_data(PIXELS, PIXELS, false, Image.FORMAT_L8, m[2] as PackedByteArray), Rect2i(0, 0, PIXELS, PIXELS), m[1] as Vector2i)
 	image.generate_mipmaps()
 	boite.append(image)
+	boite.append(classes)
 
 
 # Fenêtre prête : envoyée à la carte graphique.
@@ -273,8 +277,10 @@ func _suivre_fenetre() -> void:
 	var image: Image = _fenetre_boite[0]
 	if texture_couleurs == null or texture_couleurs.get_width() != image.get_width():
 		texture_couleurs = ImageTexture.create_from_image(image)
+		texture_classes = ImageTexture.create_from_image(_fenetre_boite[1] as Image)
 	else:
 		texture_couleurs.update(image)
+		texture_classes.update(_fenetre_boite[1] as Image)
 	coin = _fenetre_coin
 	etendue = _fenetre_etendue
 	version += 1

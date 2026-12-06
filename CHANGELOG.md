@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.17.1] - 2026-12-06
+
+- Sol réel : bords lissés (contours en courbes au lieu de marches)
+
 ## [1.17.0] - 2026-12-06
 
 - Sol réel en aplats de couleur : forêts, champs, villes, bâtiments, routes… d'après les tuiles OSM
