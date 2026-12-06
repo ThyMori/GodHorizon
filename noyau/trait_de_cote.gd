@@ -272,3 +272,40 @@ static func distance(masque: PackedByteArray, valeur: int, n: int, px: float, py
 					v = minf(v, d[i + n - 1] + pd)
 			d[i] = v
 	return d
+
+
+## Peint une surface (ses anneaux en (longitude, latitude), pair-impair : les trous restent tels quels) dans
+## « octets » (n × n points, ligne 0 au nord) avec « valeur », seulement dans « clip » (longitude, latitude) :
+## un morceau de surface venu d'une tuile vectorielle ne vaut que dans sa tuile (les tuiles se recouvrent un peu).
+## Renvoie les octets modifiés. Le coût suit la taille de la surface, pas celle de la carte.
+static func peindre_dans(octets: PackedByteArray, anneaux: Array, r: Rect2, n: int, valeur: int, clip: Rect2) -> PackedByteArray:
+	var cx0 := (clip.position.x - r.position.x) / r.size.x * n   # bornes du clip en points
+	var cx1 := (clip.end.x - r.position.x) / r.size.x * n
+	var cy0 := (r.end.y - clip.end.y) / r.size.y * n
+	var cy1 := (r.end.y - clip.position.y) / r.size.y * n
+	var par_ligne := {}                                  # ligne → x des bords croisés (seulement les lignes touchées)
+	for anneau: PackedVector2Array in anneaux:
+		var m := anneau.size()
+		for i: int in m:
+			var a := _en_points(anneau[i], r, n)
+			var b := _en_points(anneau[(i + 1) % m], r, n)
+			if a.y == b.y:
+				continue
+			var haut := mini(n - 1, floori(maxf(a.y, b.y) - 0.5))
+			var bas := maxi(0, ceili(minf(a.y, b.y) - 0.5))
+			for ligne: int in range(bas, haut + 1):
+				var y := ligne + 0.5
+				if y < minf(a.y, b.y) or y >= maxf(a.y, b.y) or y < cy0 or y >= cy1:
+					continue                             # demi-ouvert, et hors du clip
+				if not par_ligne.has(ligne):
+					par_ligne[ligne] = []
+				(par_ligne[ligne] as Array).append(a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y))
+	for ligne: int in par_ligne:
+		var xs := PackedFloat32Array(par_ligne[ligne] as Array)
+		xs.sort()
+		for k: int in range(0, xs.size() - 1, 2):
+			var debut := maxi(maxi(0, ceili(xs[k] - 0.5)), ceili(cx0 - 0.5))
+			var fin := mini(mini(n - 1, floori(xs[k + 1] - 0.5)), ceili(cx1 - 0.5) - 1)
+			for x: int in range(debut, fin + 1):
+				octets[ligne * n + x] = valeur
+	return octets

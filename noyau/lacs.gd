@@ -57,6 +57,8 @@ var _derniere_demande := -INF                          # instant (s) de la derni
 var _serveur := 0                                      # serveur Overpass essayé
 var _lot := LOT_MAX                                    # cases par demande (÷ 2 après un refus)
 @onready var _tuiles: Node = get_node_or_null("../Tuiles")   # relief réel (niveau des lacs)
+@onready var _osm: Node = get_node_or_null("../TuilesOsm")   # tuiles vectorielles OSM : source principale (Overpass = secours)
+var _attend_tuiles := {}                               # Vector2i → vrai : ses tuiles vectorielles arrivent (Overpass pas demandé)
 
 
 func _ready() -> void:
@@ -163,6 +165,7 @@ func _process(_delta: float) -> void:
 		for dx: int in range(-r, r + 1):
 			_occuper(c + Vector2i(dy, dx))
 	_suivre_taches()
+	_par_tuiles(c, r)
 	for k: Vector2i in _a_niveler.keys():
 		_niveler(k)
 	_telecharger(c, r)
@@ -185,7 +188,37 @@ func _occuper(k: Vector2i) -> void:
 				_niveaux_case[k] = d[0] as PackedFloat32Array
 				_etats[k] = PRETE
 				return
-	_etats[k] = ABSENTE if hors_ligne else ATTENTE   # hors ligne : pas de lac connu ici
+	_etats[k] = ATTENTE                                # tuiles vectorielles gardées, sinon Overpass (hors ligne : rien, voir _par_tuiles)
+
+
+# Source principale : les tuiles vectorielles OSM (couche « water », classes lake et pond, avec leur numéro OSM).
+# Tuiles en route : Overpass n'est pas demandé ; échouées : Overpass (secours), ou rien hors ligne.
+func _par_tuiles(c: Vector2i, r: int) -> void:
+	for dy: int in range(-r, r + 1):
+		for dx: int in range(-r, r + 1):
+			var k := c + Vector2i(dy, dx)
+			if _etats.get(k, PRETE) == PRETE or _taches.has(k) or _a_niveler.has(k) or k in _demandees:
+				continue
+			if _osm == null:
+				if hors_ligne:
+					_etats[k] = ABSENTE                # hors ligne : pas de lac connu ici
+				continue
+			var zone := _rect(k).grow(MARGE / GEO.METRES_PAR_DEGRE)   # un peu autour : berges des lacs voisins
+			var e: int = _osm.etat_rect(zone)
+			if e == 0:
+				_attend_tuiles[k] = true
+				continue
+			_attend_tuiles.erase(k)
+			if e != 1:
+				if hors_ligne and _etats.get(k, PRETE) == ATTENTE:
+					_etats[k] = ABSENTE                # hors ligne sans tuile gardée : pas de lac connu ici
+				continue
+			var lacs: Array = []
+			for o: Array in _osm.objets(zone, "water"):
+				var classe := str((o[0] as Dictionary).get("class", ""))
+				if (classe == "lake" or classe == "pond") and int(o[1]) == 3:
+					lacs.append(["osm" + str(o[4]), o[2], o[3]])   # morceau de lac et bornes de sa tuile
+			reponse_lacs(k, lacs)
 
 
 # Toutes les cases manquantes autour du personnage en une demande (moins après un refus).
@@ -199,7 +232,7 @@ func _telecharger(c: Vector2i, r: int) -> void:
 	for dy: int in range(-r, r + 1):
 		for dx: int in range(-r, r + 1):
 			var k := c + Vector2i(dy, dx)
-			if _etats.get(k, PRETE) == PRETE or _taches.has(k) or _a_niveler.has(k):
+			if _etats.get(k, PRETE) == PRETE or _taches.has(k) or _a_niveler.has(k) or _attend_tuiles.has(k):
 				continue                               # déjà là, ou en cours de calcul
 			if maintenant < float(_echecs.get(k, -INF)):
 				continue                               # échec récent : on attend son tour
@@ -294,9 +327,13 @@ static func _points(geometrie: Variant) -> PackedVector2Array:
 
 
 ## Peint les lacs qui touchent la case (dans un fil), puis calcule leurs niveaux. Sert aussi aux essais.
+## Chaque élément : [identifiant, anneaux] (Overpass : le lac entier) ou [identifiant, anneaux, bornes]
+## (un morceau venu d'une tuile vectorielle, qui ne vaut que dans les bornes de sa tuile) ; les morceaux
+## d'un même lac sont regroupés : un seul numéro, un seul niveau.
 func reponse_lacs(k: Vector2i, lacs: Array) -> void:
 	var r := _rect(k)
-	var dans: Array = []                               # lacs dont la boîte touche la case
+	var places := {}                                   # identifiant → place dans « dans »
+	var dans: Array = []                               # lacs dont la boîte touche la case : [identifiant, morceaux]
 	for lac: Array in lacs:
 		var boite := Rect2()
 		var premier := true
@@ -307,8 +344,14 @@ func reponse_lacs(k: Vector2i, lacs: Array) -> void:
 					premier = false
 				else:
 					boite = boite.expand(p)
-		if boite.intersects(r, true):
-			dans.append(lac)
+		var bornes: Rect2 = lac[2] if lac.size() > 2 else Rect2(-1000.0, -1000.0, 2000.0, 2000.0)   # sans bornes : partout
+		if not boite.intersects(r, true) or not bornes.intersects(r, true):
+			continue
+		var id: String = lac[0]
+		if not places.has(id):
+			places[id] = dans.size()
+			dans.append([id, []])
+		((dans[int(places[id])] as Array)[1] as Array).append([lac[1], bornes])
 	if dans.size() > 254:
 		dans = dans.slice(0, 254)                      # 254 lacs au plus par case (un octet)
 	var boite_resultat: Array = [null]
@@ -330,11 +373,8 @@ static func peindre_lacs(lacs: Array, r: Rect2, n: int) -> Array:
 		return [Image.create_from_data(n, n, false, Image.FORMAT_L8, octets), loin]
 	for i: int in lacs.size():
 		var lac: Array = lacs[i]
-		var image := TRAIT.peindre(lac[1] as Array, r, n, false)   # 255 dans le lac
-		var dedans := image.get_data()
-		for p: int in n * n:
-			if dedans[p] == 255:
-				octets[p] = i + 1
+		for morceau: Array in lac[1]:                  # [anneaux, bornes] : pair-impair (îles au sec) dans ses bornes
+			octets = TRAIT.peindre_dans(octets, morceau[0] as Array, r, n, i + 1, morceau[1] as Rect2)
 	var masque := PackedByteArray()
 	masque.resize(n * n)
 	for p: int in n * n:

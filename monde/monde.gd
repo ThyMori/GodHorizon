@@ -132,6 +132,7 @@ func teleporter(lat: float, lon: float) -> String:
 	_sol.vider()                                         # tout le sol sera refait autour du nouveau lieu
 	_horizon.vider()                                     # l'horizon aussi
 	_tuiles.oublier_echecs()                             # on redemande les tuiles qui avaient échoué
+	$TuilesOsm.oublier_echecs()                          # et les tuiles vectorielles
 	_poser_joueur()
 	return ""
 
@@ -190,8 +191,10 @@ func _declarer_commandes() -> void:
 		_cotes.hors_ligne = _tuiles.hors_ligne           # et le trait de côte
 		_lacs.hors_ligne = _tuiles.hors_ligne            # et les lacs
 		_rivieres.hors_ligne = _tuiles.hors_ligne        # et les rivières
+		$TuilesOsm.hors_ligne = _tuiles.hors_ligne       # et les tuiles vectorielles OSM
 		if not _tuiles.hors_ligne:
 			_tuiles.oublier_echecs()                     # réseau revenu : on redemande ce qui manquait
+			$TuilesOsm.oublier_echecs()
 		return "Hors ligne : " + ("oui (seules les tuiles et la météo déjà gardées servent ; essaie « tp » vers un lieu jamais visité)." if _tuiles.hors_ligne else "non.")
 	)
 

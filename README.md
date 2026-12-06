@@ -122,6 +122,13 @@ Le code est rangé en couches qui ne se mélangent pas.
 
 ## Fonctions
 
+### Côte, lacs et rivières depuis les tuiles vectorielles OSM (1.15.0, jalon J1)
+- **Nouvelle source** : les tuiles vectorielles d'OpenStreetMap toutes prêtes d'**OpenFreeMap** (schéma OpenMapTiles, gratuites, sans compte), au zoom 14 (≈ 1,7 km, précision ≈ 0,4 m). Elles donnent la mer en polygones déjà fermés, les lacs et étangs avec leur numéro OSM, les rivières (tracés) et les grandes rivières (surfaces). Overpass, souvent occupé ou en panne, ne sert plus que de **secours** si les tuiles échouent (panne d'OpenFreeMap, 4 échecs de suite).
+- **Gardées sur le disque** (`osm/`, telles quelles, toutes les couches : elles serviront aussi au sol réel, forêts, champs, routes, bâtiments) ; purgées avec le reste du cache. Une zone visitée remarche hors ligne.
+- **Rivières des tuiles** : pas de largeur dans les tuiles, donc largeur type (rivière 12 m, canal 10 m, ruisseau 3 m) ; l'eau ne remonte jamais par rapport aux 500 m d'amont (les tracés arrivent coupés par tuile : même résultat d'une case à l'autre).
+- 4 téléchargements à la fois au plus, User-Agent du jeu (règles d'OpenFreeMap). La commande `reseau` montre l'état des tuiles OSM.
+- Testé dans le conteneur avec des tuiles fabriquées au même format (OpenFreeMap y est bloqué) : pas encore avec les vraies.
+
 ### Rivières réelles, bords des lacs lisses (1.14.0, jalon J1)
 - **Rivières, ruisseaux et canaux** d'OpenStreetMap (Overpass, mêmes cases, mêmes demandes regroupées, serveurs et reprises que les lacs) : vrai tracé, vraie largeur (étiquette `width`, sinon 12 m pour une rivière, 10 m pour un canal, 3 m pour un ruisseau) ; les grandes rivières dessinées en surface (Garonne, Loire…) prennent leur vraie forme.
 - **L'eau suit la pente** : relief réel relevé tous les 25 m le long du tracé, lissé, puis toujours en descendant dans le sens du courant, 30 cm sous le relief ; un canal reste plat. Ce profil est retenu par tracé (`rivieres/niveaux.cfg`). **Lit creusé** (jusqu'à 3 m), **berges en pente**, on y **nage**.
@@ -244,7 +251,7 @@ Le monde n'est calculé finement qu'autour de toi. À pied (profil par défaut) 
 - `donnees/relief.bin` : relief mondial de secours (ETOPO, NOAA, domaine public), voir `donnees/RELIEF-LICENCE.txt`.
 - Tuiles d'altitude : Terrain Tiles sur AWS (SRTM, GMTED, ETOPO1, EU-DEM…), téléchargées pendant le jeu.
 - Météo : Open-Meteo (CC BY 4.0).
-- Trait de côte : © les contributeurs d'OpenStreetMap (ODbL, https://www.openstreetmap.org/copyright), lu par le service Overpass.
+- Côte, lacs, rivières : © les contributeurs d'OpenStreetMap (ODbL, https://www.openstreetmap.org/copyright), tuiles vectorielles © OpenMapTiles servies par OpenFreeMap (https://openfreemap.org) ; secours : le service Overpass.
 - Mer : Open-Meteo Marine (CC BY 4.0), modèles de vagues MeteoFrance MFWAM, ECMWF WAM, DWD GWAM/EWAM, et Copernicus Marine pour les marées, la température de l'eau et les courants.
 - Étoiles : Yale Bright Star Catalog, 5e édition (Hoffleit et Warren, NASA ADC, domaine public), via le dépôt GitHub brettonw/YaleBrightStarCatalog ; converti par `outils/preparer_etoiles.py`.
 - Communes : `donnees/communes.txt` (nom, centre, population), préparé par `outils/preparer_communes.py` à partir des contours IGN Admin Express (dépôt gregoiredavid/france-geojson) et des populations INSEE (@etalab/decoupage-administratif), Licence ouverte.

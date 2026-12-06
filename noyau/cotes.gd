@@ -58,6 +58,8 @@ var _provisoires := {}                                 # Vector2i → vrai : car
 var _lot := LOT_MAX                                    # cases par demande : divisé par 2 après un refus, doublé après une réussite
 var _centre := Vector2i(1 << 30, 0)                    # case du personnage lors de la dernière fenêtre
 var _fenetre_a_refaire := true
+var _attend_tuiles := {}                               # Vector2i → vrai : ses tuiles vectorielles arrivent (Overpass pas demandé)
+@onready var _osm: Node = get_node_or_null("../TuilesOsm")   # tuiles vectorielles OSM : source principale (Overpass = secours)
 @onready var _tuiles: Node = get_node_or_null("../Tuiles")   # relief réel (cases sans côte)
 
 
@@ -136,6 +138,7 @@ func _process(_delta: float) -> void:
 		for dx: int in range(-r, r + 1):
 			_occuper(c + Vector2i(dy, dx))
 	_suivre_taches()
+	_par_tuiles(c, r)
 	for k: Vector2i in _a_decider.keys():
 		_decider(k)
 	for k: Vector2i in _a_deduire.keys():
@@ -196,7 +199,7 @@ func _sans_reseau(c: Vector2i, r: int) -> void:
 	for dy: int in range(-r, r + 1):
 		for dx: int in range(-r, r + 1):
 			var k := c + Vector2i(dy, dx)
-			if _etats.get(k, PRETE) != ATTENTE or _a_decider.has(k) or _taches.has(k):
+			if _etats.get(k, PRETE) != ATTENTE or _a_decider.has(k) or _taches.has(k) or _attend_tuiles.has(k):
 				continue
 			var sure := _terre_sure(k)
 			if sure == 1:
@@ -211,6 +214,45 @@ func _finir_terre(k: Vector2i) -> void:
 	var carte := Image.create(PIXELS, PIXELS, false, Image.FORMAT_L8)
 	carte.fill(Color.BLACK)
 	_finir(k, carte)
+
+
+# Source principale : les tuiles vectorielles OSM (la mer y est déjà en polygones fermés, classe « ocean »).
+# Case en attente (ou déduite du relief) : si ses tuiles sont là, sa carte en est peinte ; si elles arrivent,
+# Overpass n'est pas demandé ; si elles ont échoué (panne, hors ligne sans elles), Overpass et le relief prennent le relais.
+func _par_tuiles(c: Vector2i, r: int) -> void:
+	if _osm == null:
+		return
+	for dy: int in range(-r, r + 1):
+		for dx: int in range(-r, r + 1):
+			var k := c + Vector2i(dy, dx)
+			if (_etats.get(k, PRETE) == PRETE and not _provisoires.has(k)) or _taches.has(k) or k in _demandees:
+				continue
+			var zone := _rect(k)
+			var e: int = _osm.etat_rect(zone)
+			if e == 0:
+				_attend_tuiles[k] = true               # elles arrivent : on patiente
+				continue
+			_attend_tuiles.erase(k)
+			if e != 1:
+				continue                               # échec : Overpass (secours)
+			_a_decider.erase(k)
+			var surfaces: Array = []                   # [anneaux, bornes de la tuile] de chaque morceau de mer
+			for o: Array in _osm.objets(zone, "water"):
+				if str((o[0] as Dictionary).get("class", "")) == "ocean" and int(o[1]) == 3:
+					surfaces.append([o[2], o[3]])
+			var boite: Array = [null]
+			var tache := WorkerThreadPool.add_task(func() -> void:
+				boite[0] = peindre_surfaces(surfaces, zone, PIXELS))
+			_taches[k] = [tache, boite]
+
+
+## Logique pure : carte terre / mer d'une case (255 = mer) d'après des morceaux de surface [anneaux, bornes].
+static func peindre_surfaces(surfaces: Array, r: Rect2, n: int) -> Image:
+	var octets := PackedByteArray()
+	octets.resize(n * n)
+	for s: Array in surfaces:
+		octets = TRAIT.peindre_dans(octets, s[0] as Array, r, n, 255, s[1] as Rect2)
+	return Image.create_from_data(n, n, false, Image.FORMAT_L8, octets)
 
 
 # Toutes les cases manquantes autour du personnage en UNE demande (avant : une case à la fois, 1 s entre
@@ -228,7 +270,7 @@ func _telecharger(c: Vector2i, r: int) -> void:
 	for dy: int in range(-r, r + 1):
 		for dx: int in range(-r, r + 1):
 			var k := c + Vector2i(dy, dx)
-			if (_etats.get(k, PRETE) == PRETE and not _provisoires.has(k)) or _a_decider.has(k) or _taches.has(k):
+			if (_etats.get(k, PRETE) == PRETE and not _provisoires.has(k)) or _a_decider.has(k) or _taches.has(k) or _attend_tuiles.has(k):
 				continue                               # déjà là (pour de bon), ou en cours de calcul
 			if maintenant < float(_echecs.get(k, -INF)):
 				continue                               # échec récent : on attend son tour

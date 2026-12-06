@@ -28,6 +28,9 @@ const SOUS_RELIEF := 0.3                               # l'eau coule 30 cm sous 
 const PAS_RELEVE := 25.0                               # un relevé du relief tous les 25 m le long du tracé
 const ATTENTE_NIVEAU := 20.0                           # on attend le relief 20 s au plus pour un profil
 const BUDGET_MS := 3                                   # temps des profils par image (ms)
+const FENETRE_TUILES := 20                            # tuiles : l'eau ne remonte jamais par rapport aux 500 m d'amont (20 relevés)
+const AUTOUR_TUILES := 600.0                           # tuiles : on lit 600 m autour de la case (assez d'amont)
+const RACCORD := 3.0                                   # tuiles : deux morceaux d'un tracé se suivent s'ils se touchent à 3 m près
 const AGENT_RIVIERES := "User-Agent: GodHorizon (jeu personnel, Godot ; rivières par cases)"
 
 var _donnees := {}                                     # Vector2i → PackedFloat32Array (3 nombres par point), absente = pas de rivière
@@ -272,13 +275,14 @@ func _profiler() -> void:
 			_file.append(id)                           # relief en route : plus tard
 			continue
 		var r: Array = releves
-		var niveaux := profil(r[0] as PackedFloat32Array, r[1] as PackedInt32Array, str(l[1]) == "canal")
+		var tuiles := id.begins_with("t")              # tracé venu des tuiles : profil sur 500 m d'amont (même résultat d'une case à l'autre)
+		var niveaux := profil(r[0] as PackedFloat32Array, r[1] as PackedInt32Array, str(l[1]) == "canal", FENETRE_TUILES if tuiles else 0)
 		niveaux = _raccorder(l, niveaux)
 		_profils[id] = niveaux
 		_fins[id] = (l[3] as PackedVector2Array)[(l[3] as PackedVector2Array).size() - 1]
 		_lignes.erase(id)
 		_debut.erase(id)
-		if not niveaux.is_empty():
+		if not niveaux.is_empty() and not tuiles:
 			_retenus.set_value("niveaux", id, niveaux)
 			_retenus.save(FICHIER_NIVEAUX)
 
@@ -315,8 +319,9 @@ func _relever(points: PackedVector2Array, patient: bool) -> Variant:
 ## Logique pure : niveaux de l'eau aux points d'un tracé d'après le relief relevé le long du tracé
 ## (places = numéro du relevé de chaque point). Rivière : lissé, puis toujours en descendant dans le sens
 ## du courant (le sens du tracé, retourné s'il monte nettement) ; canal : plat (médiane).
-## Vide si aucun relief n'est connu.
-static func profil(hauteurs: PackedFloat32Array, places: PackedInt32Array, canal: bool) -> PackedFloat32Array:
+## fenetre > 0 : seulement par rapport aux « fenetre » relevés d'amont (tracé coupé en morceaux par les tuiles :
+## le résultat ne dépend pas de la longueur du morceau). Vide si aucun relief n'est connu.
+static func profil(hauteurs: PackedFloat32Array, places: PackedInt32Array, canal: bool, fenetre_amont: int = 0) -> PackedFloat32Array:
 	var n := hauteurs.size()
 	var lisse := PackedFloat32Array()
 	lisse.resize(n)
@@ -353,10 +358,16 @@ static func profil(hauteurs: PackedFloat32Array, places: PackedInt32Array, canal
 		lisse.fill(float(tous[n / 2]))                 # canal : eau plate
 	else:
 		var sens := 1 if lisse[n - 1] <= lisse[0] + 2.0 else -1   # tracé à l'envers (il monte) : on descend depuis la fin
+		var source := lisse.duplicate()
 		var bas := INF
 		for j: int in n:
 			var i := j if sens == 1 else n - 1 - j
-			bas = minf(bas, lisse[i])                  # jamais plus haut qu'en amont
+			if fenetre_amont > 0:
+				bas = INF
+				for a: int in range(maxi(0, j - fenetre_amont), j + 1):   # les relevés d'amont dans la fenêtre
+					bas = minf(bas, source[a if sens == 1 else n - 1 - a])
+			else:
+				bas = minf(bas, source[i])             # jamais plus haut qu'en amont
 			lisse[i] = bas
 	for p: int in places:
 		sortie.append(maxf(0.0, lisse[p] - SOUS_RELIEF))   # 30 cm sous le relief, jamais sous la mer
@@ -365,8 +376,8 @@ static func profil(hauteurs: PackedFloat32Array, places: PackedInt32Array, canal
 
 # Un tracé qui part de la fin d'un tracé déjà profilé ne commence pas plus haut que lui (confluents, suites).
 func _raccorder(l: Array, niveaux: PackedFloat32Array) -> PackedFloat32Array:
-	if niveaux.is_empty() or str(l[1]) == "canal":
-		return niveaux
+	if niveaux.is_empty() or str(l[1]) == "canal" or str(l[0]).begins_with("t"):
+		return niveaux                                 # canal plat ; tracé des tuiles : profil sur sa fenêtre seulement
 	var debut: Vector2 = (l[3] as PackedVector2Array)[0]
 	for autre: String in _fins:
 		var a: PackedFloat32Array = _profils.get(autre, PackedFloat32Array())
@@ -394,7 +405,7 @@ func _lancer_peinture(k: Vector2i) -> void:
 	_a_peindre.erase(k)
 	var surfaces: Array = []
 	for s: Array in a[1]:
-		surfaces.append(s[1])
+		surfaces.append([s[1], s[2] if (s as Array).size() > 2 else Rect2(-1000.0, -1000.0, 2000.0, 2000.0)])   # anneaux, bornes (tuile)
 	var nombre: int = (a[0] as Array).size() + surfaces.size()
 	if lignes.is_empty() and surfaces.is_empty():
 		_finir(k, PackedFloat32Array(), nombre)        # pas de rivière dans la case
@@ -422,7 +433,7 @@ func _suivre_taches() -> void:
 
 
 ## Logique pure : carte d'une case (n × n points, 3 nombres par point, voir en tête du fichier).
-## lignes = [points (lon, lat), niveaux aux points, demi-largeur] ; surfaces = listes d'anneaux (lon, lat).
+## lignes = [points (lon, lat), niveaux aux points, demi-largeur] ; surfaces = [anneaux (lon, lat), bornes].
 static func peindre(lignes: Array, surfaces: Array, r: Rect2, n: int) -> PackedFloat32Array:
 	var carte := PackedFloat32Array()
 	carte.resize(n * n * 3)
@@ -467,11 +478,8 @@ static func peindre(lignes: Array, surfaces: Array, r: Rect2, n: int) -> PackedF
 	# niveau pris au tracé le plus proche (propagé dans la surface).
 	var masque := PackedByteArray()
 	masque.resize(n * n)
-	for anneaux: Array in surfaces:
-		var dedans_img := TRAIT.peindre(anneaux, r, n, false).get_data()   # 255 dans l'eau
-		for i: int in n * n:
-			if dedans_img[i] == 255:
-				masque[i] = 1
+	for s: Array in surfaces:                          # [anneaux, bornes] : pair-impair (îles au sec) dans ses bornes
+		masque = TRAIT.peindre_dans(masque, s[0] as Array, r, n, 1, s[1] as Rect2)
 	var d_dedans := TRAIT.distance(masque, 1, n, px, py, 4.0 * MARGE)    # jusqu'au bord, depuis l'eau
 	var d_dehors := TRAIT.distance(masque, 0, n, px, py, 4.0 * MARGE)    # jusqu'à l'eau, depuis la terre
 	var niveaux := PackedFloat32Array()                # niveau propagé depuis les tracés
@@ -529,3 +537,87 @@ func reponse(k: Vector2i, texte: String) -> void:
 		_occupees[k] = true
 		_etats[k] = ATTENTE
 		_traiter(k, donnees)
+
+
+# --- Source principale : tuiles vectorielles (couches « waterway » et « water », classe river) ---
+
+func _zone_tuiles(k: Vector2i) -> Rect2:
+	return rect(k).grow(AUTOUR_TUILES / GEO.METRES_PAR_DEGRE)   # la case et 600 m autour (amont des tracés)
+
+
+# Tracés et surfaces des tuiles de la zone, au même format que la réponse d'Overpass.
+func _traiter_tuiles(k: Vector2i, zone: Rect2) -> void:
+	var morceaux: Array = []                           # [genre, points coupés aux bornes de leur tuile]
+	var surfaces: Array = []
+	for o: Array in _osm.objets(zone, "waterway"):
+		var genre := str((o[0] as Dictionary).get("class", ""))
+		if not LARGEURS.has(genre) or int(o[1]) != 2:
+			continue                                   # fossés, drains : trop petits
+		for trace: PackedVector2Array in o[2]:
+			for m: PackedVector2Array in couper_ligne(trace, o[3] as Rect2):
+				morceaux.append([genre, m])
+	for o: Array in _osm.objets(zone, "water"):
+		if str((o[0] as Dictionary).get("class", "")) == "river" and int(o[1]) == 3:
+			surfaces.append(["osm" + str(o[4]), o[2], o[3]])   # surface d'une grande rivière, bornes de sa tuile
+	var lignes: Array = []
+	for t: Array in recoller(morceaux, RACCORD / GEO.METRES_PAR_DEGRE):
+		var pts: PackedVector2Array = t[1]
+		var id := "t%d_%d_%d_%d" % [roundi(pts[0].x * 1e5), roundi(pts[0].y * 1e5), roundi(pts[pts.size() - 1].x * 1e5), roundi(pts[pts.size() - 1].y * 1e5)]
+		lignes.append([id, t[0], float(LARGEURS[t[0]]) / 2.0, pts])
+	_traiter(k, [lignes, surfaces])
+
+
+## Logique pure : parties d'un tracé dans un rectangle (les tuiles se recouvrent un peu : chaque morceau
+## n'est gardé que dans sa tuile, pour que les morceaux voisins se suivent sans doublon).
+static func couper_ligne(pts: PackedVector2Array, r: Rect2) -> Array:
+	var parties: Array = []
+	var courant := PackedVector2Array()
+	for i: int in range(1, pts.size()):
+		var t := TRAIT._traverse(pts[i - 1], pts[i], r)   # (entrée, sortie) le long du segment, ou (-1, -1)
+		if t.x < 0.0:
+			if courant.size() >= 2:
+				parties.append(courant)
+			courant = PackedVector2Array()
+			continue
+		var a := pts[i - 1].lerp(pts[i], t.x)
+		var b := pts[i - 1].lerp(pts[i], t.y)
+		if courant.is_empty() or not courant[courant.size() - 1].is_equal_approx(a):
+			if courant.size() >= 2:
+				parties.append(courant)
+			courant = PackedVector2Array([a])
+		courant.append(b)
+	if courant.size() >= 2:
+		parties.append(courant)
+	return parties
+
+
+## Logique pure : recolle bout à bout les morceaux [genre, points] d'un même genre dont la fin touche
+## le début d'un autre (à « tolerance » degrés près) ; renvoie les tracés recollés.
+static func recoller(morceaux: Array, tolerance: float) -> Array:
+	var restants: Array = morceaux.duplicate()
+	var traces: Array = []
+	while not restants.is_empty():
+		var m: Array = restants.pop_back()
+		var genre: String = m[0]
+		var pts: PackedVector2Array = m[1]
+		var progres := true
+		while progres:
+			progres = false
+			for i: int in restants.size():
+				var autre: Array = restants[i]
+				var p: PackedVector2Array = autre[1]
+				if str(autre[0]) != genre:
+					continue
+				if p[0].distance_to(pts[pts.size() - 1]) <= tolerance:     # continue après la fin
+					pts.append_array(p.slice(1))
+				elif p[p.size() - 1].distance_to(pts[0]) <= tolerance:   # vient avant le début
+					var avant := p.slice(0, p.size() - 1)
+					avant.append_array(pts)
+					pts = avant
+				else:
+					continue
+				restants.remove_at(i)
+				progres = true
+				break
+		traces.append([genre, pts])
+	return traces

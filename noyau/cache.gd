@@ -1,4 +1,4 @@
-# Cache sur le disque : relief (user://tuiles), carte terre / mer (user://cotes) et lacs (user://lacs), rivières (user://rivieres) des zones visitées,
+# Cache sur le disque : relief (user://tuiles), carte terre / mer (user://cotes) et lacs (user://lacs), rivières (user://rivieres), tuiles vectorielles OSM (user://osm) des zones visitées,
 # gardés pour revenir hors ligne sans rien retélécharger. Pour qu'il ne grossisse pas sans fin :
 # taille maximale réglable (2 Go par défaut) et, si on le veut, oubli des zones pas visitées depuis
 # N jours. On efface d'abord les zones visitées il y a le plus longtemps ; jamais celle où l'on est.
@@ -7,7 +7,7 @@ extends Node
 
 const GEO := preload("res://noyau/geo.gd")              # lieu de départ (avant que le monde donne le lieu)
 const REGLAGES := "user://cache.cfg"                   # réglages et dates de visite des zones
-const DOSSIERS := ["user://tuiles/", "user://cotes/", "user://lacs/", "user://rivieres/"]  # ce qui est gardé (et peut être purgé)
+const DOSSIERS := ["user://tuiles/", "user://cotes/", "user://lacs/", "user://rivieres/", "user://osm/"]  # ce qui est gardé (et peut être purgé)
 const ZONE := 1.0                                      # côté d'une zone (degrés)
 const MAX_GO := 2.0                                    # taille maximale par défaut (Go)
 const VERIFIER := 10.0                                 # la zone du personnage est notée toutes les 10 s
@@ -57,7 +57,7 @@ static func zone(lat: float, lon: float) -> String:
 ## Zone d'un fichier du cache d'après son nom ; "" si on ne sait pas (fichier jamais purgé par zone).
 static func zone_fichier(dossier: String, nom: String) -> String:
 	var m := nom.get_basename().split("_")
-	if dossier.ends_with("tuiles/") and m.size() == 3:   # « z_x_y » : centre de la tuile
+	if (dossier.ends_with("tuiles/") or dossier.ends_with("osm/")) and m.size() == 3:   # « z_x_y » : centre de la tuile
 		var n := float(1 << m[0].to_int())
 		var lon := (m[1].to_int() + 0.5) / n * 360.0 - 180.0
 		var lat := rad_to_deg(atan(sinh(PI * (1.0 - 2.0 * (m[2].to_int() + 0.5) / n))))

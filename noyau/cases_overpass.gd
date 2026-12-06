@@ -1,5 +1,6 @@
-# Base commune des données d'OpenStreetMap demandées à Overpass par cases de 0,05° autour du personnage
-# (lacs, rivières… ; le trait de côte, plus ancien, a sa propre version dans cotes.gd).
+# Base commune des données d'OpenStreetMap par cases de 0,05° autour du personnage (rivières… ; le trait
+# de côte et les lacs, plus anciens, ont leur propre version). Source principale : les tuiles vectorielles
+# (tuiles_osm.gd) si le système écrit _zone_tuiles et _traiter_tuiles ; secours : Overpass.
 # Elle s'occupe de tout ce qui touche au réseau : une seule demande pour toutes les cases manquantes,
 # 3 serveurs essayés tour à tour, demandes deux fois plus petites après un refus, nouvel essai
 # 10 s à 2 min plus tard, rien demandé hors ligne. Chaque système hérite d'elle et écrit :
@@ -7,7 +8,8 @@
 #   _lire(texte) : ce qu'il retient de la réponse (null si la réponse est refusée) ;
 #   _traiter(k, donnees) : la carte de la case k d'après ces données (puis _marquer_prete(k)) ;
 #   _charger(k) : relit la case gardée sur le disque (vrai si elle y était) ;
-#   _avancer() : appelée à chaque image (calculs en cours).
+#   _avancer() : appelée à chaque image (calculs en cours) ;
+#   _zone_tuiles(k) et _traiter_tuiles(k, zone) : la même chose depuis les tuiles vectorielles.
 extends Node
 
 const COTES := preload("res://noyau/cotes.gd")           # serveurs Overpass et lecture des refus
@@ -36,6 +38,8 @@ var _demandees: Array[Vector2i] = []                   # cases du téléchargeme
 var _derniere_demande := -INF                          # instant (s) de la dernière demande
 var _serveur := 0                                      # serveur Overpass essayé
 var _lot := LOT_MAX                                    # cases par demande (÷ 2 après un refus)
+var _attend_tuiles := {}                               # Vector2i → vrai : ses tuiles vectorielles arrivent (Overpass pas demandé)
+@onready var _osm: Node = get_node_or_null("../TuilesOsm")   # tuiles vectorielles OSM, ou null
 
 
 func _ready() -> void:
@@ -82,6 +86,7 @@ func _process(_delta: float) -> void:
 		for dx: int in range(-r, r + 1):
 			_occuper(c + Vector2i(dy, dx))
 	_avancer()
+	_par_tuiles(c, r)
 	_telecharger(c, r)
 
 
@@ -92,7 +97,7 @@ func _occuper(k: Vector2i) -> void:
 	if _charger(k):
 		_etats[k] = PRETE
 		return
-	_etats[k] = ABSENTE if hors_ligne else ATTENTE     # hors ligne : rien de connu ici
+	_etats[k] = ATTENTE                                # tuiles vectorielles, sinon Overpass (hors ligne : voir _par_tuiles)
 
 
 # Toutes les cases manquantes autour du personnage en une demande (moins après un refus).
@@ -106,7 +111,7 @@ func _telecharger(c: Vector2i, r: int) -> void:
 	for dy: int in range(-r, r + 1):
 		for dx: int in range(-r, r + 1):
 			var k := c + Vector2i(dy, dx)
-			if _etats.get(k, PRETE) == PRETE or _occupees.has(k):
+			if _etats.get(k, PRETE) == PRETE or _occupees.has(k) or _attend_tuiles.has(k):
 				continue                               # déjà là, ou en cours de calcul
 			if maintenant < float(_echecs.get(k, -INF)):
 				continue                               # échec récent : on attend son tour
@@ -170,7 +175,38 @@ func _echec(k: Vector2i, cause: String) -> void:
 		_etats[k] = ABSENTE                            # le sol n'attend plus : il fait sans en attendant
 
 
+# Source principale : tuiles en route → on patiente (pas d'Overpass) ; prêtes → la case en est faite ;
+# échouées → Overpass (secours), ou rien de connu hors ligne.
+func _par_tuiles(c: Vector2i, r: int) -> void:
+	for dy: int in range(-r, r + 1):
+		for dx: int in range(-r, r + 1):
+			var k := c + Vector2i(dy, dx)
+			if _etats.get(k, PRETE) == PRETE or _occupees.has(k) or k in _demandees:
+				continue
+			var zone := _zone_tuiles(k)
+			var e: int = 2 if _osm == null or zone.size == Vector2.ZERO else _osm.etat_rect(zone)
+			if e == 0:
+				_attend_tuiles[k] = true
+				continue
+			_attend_tuiles.erase(k)
+			if e == 1:
+				_occupees[k] = true
+				_etats[k] = ATTENTE
+				_traiter_tuiles(k, zone)
+			elif hors_ligne and _etats.get(k, PRETE) == ATTENTE:
+				_etats[k] = ABSENTE                    # hors ligne, rien de gardé : on fait sans
+
+
 # --- À écrire par chaque système ---
+
+func _zone_tuiles(_k: Vector2i) -> Rect2:
+	return Rect2()                                     # vide : pas de tuiles vectorielles pour ce système
+
+
+func _traiter_tuiles(k: Vector2i, _zone: Rect2) -> void:
+	_echec(k, "rien à faire")
+
+
 
 func _requete_overpass(_boite: String) -> String:
 	return ""

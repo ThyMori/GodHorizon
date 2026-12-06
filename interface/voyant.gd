@@ -66,6 +66,7 @@ static func detail(m: Node) -> String:
 	var mer: Node = m.get_node("EtatMer")
 	var lignes := PackedStringArray()
 	lignes.append("Relief : %s" % ("tout est là" if int(tuiles.en_attente()) == 0 else "%d tuile(s) en chargement" % int(tuiles.en_attente())))
+	lignes.append(str(m.get_node("TuilesOsm").detail()))   # tuiles vectorielles OSM : source de la côte, des lacs et des rivières
 	var c: int = cotes.en_chargement()
 	lignes.append("Trait de côte : %s%s" % [("tout est là" if c == 0 else "%d case(s) pas encore chargée(s)" % c) + ("" if int(cotes.provisoires()) == 0 else " (%d déduite(s) du relief en attendant Overpass)" % int(cotes.provisoires())), "" if str(cotes.erreur) == "" else " ; dernier échec : " + str(cotes.erreur)])
 	lignes.append(str(m.get_node("Lacs").detail()))   # lacs : cases, nombre, dernier échec

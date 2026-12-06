@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.15.0] - 2026-12-06
+
+- Côte, lacs et rivières depuis les tuiles vectorielles OpenStreetMap d'OpenFreeMap (Overpass en secours)
+
 ## [1.14.0] - 2026-12-05
 
 - Rivières réelles d'OpenStreetMap (lit creusé, eau en pente), bords des lacs qui suivent le contour, Overpass en panne mieux géré
