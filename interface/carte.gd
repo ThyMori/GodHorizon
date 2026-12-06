@@ -318,15 +318,21 @@ func _dessiner_calque() -> void:
 	_calque.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)   # retour aux pixels pour le reste
 	var occupes: Array[Rect2] = []                  # places déjà prises par un nom (pas de chevauchement)
 	var police := CHARTE.texte()
-	# Position réelle approximative (bleu), en premier pour qu'aucun nom ne la cache.
+	# Position réelle (bleu), en premier pour qu'aucun nom ne la cache ; halo = incertitude (1.19.0).
 	if not is_nan(_geo.position.x):
 		var g := _ecran(vers_carte(_geo.position.x, _geo.position.y))
-		_calque.draw_circle(g, 9.0, Color(0.25, 0.55, 1.0, 0.35))   # halo : la position est approximative
+		var halo := 9.0                                 # position d'après la connexion : petit halo fixe
+		if is_finite(_geo.precision):                   # Windows : rayon d'incertitude à l'échelle de la carte
+			var metres_par_pixel := 40075016.0 * cos(deg_to_rad(_geo.position.x)) / _largeur_monde()
+			halo = clampf(_geo.precision / metres_par_pixel, 7.0, 400.0)
+		_calque.draw_circle(g, halo, Color(0.25, 0.55, 1.0, 0.25))
 		_calque.draw_circle(g, 5.0, Color(0.25, 0.55, 1.0))
-		var texte := "Toi (≈ " + _geo.ville + ", d'après ta connexion)" if _geo.ville != "" else "Toi (approximatif)"
+		var texte: String = _geo.libelle()
 		_ecrire(texte, g + Vector2(10, -8), 14, Color(0.6, 0.8, 1.0))
 		occupes.append(Rect2(g + Vector2(-10, -22), Vector2(police.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 24, 28)))
-		_etiquettes.append(["Chez toi (≈ " + _geo.ville + ")", _geo.position.x, _geo.position.y, g])
+		_etiquettes.append(["Chez toi" + (" (≈ " + _geo.ville + ")" if _geo.source != "windows" and _geo.ville != "" else ""), _geo.position.x, _geo.position.y, g])
+	elif _geo.etat_windows == "en cours":
+		_ecrire("Ta position : Windows cherche…", Vector2(16, size.y - 104), 13, Color(0.6, 0.8, 1.0))
 	# Lieux remarquables (bleu clair), visibles dès que l'on voit une région.
 	if _zoom >= 6.0:
 		for v in VILLES.LISTE:
@@ -392,6 +398,6 @@ func _dessiner_calque() -> void:
 	if not is_nan(h):
 		texte += " · %d m" % roundi(h) if h > 0.0 else " · mer"
 	_ecrire(texte, Vector2(16, 56), 15, Color(0.9, 0.9, 0.9))
-	_ecrire("Relief : Terrain Tiles (AWS) · Rivières : Natural Earth · Communes : IGN, INSEE (Licence ouverte) · Villes du monde : Natural Earth · Position : ipwho.is", Vector2(16, size.y - 80), 13, Color(0.85, 0.85, 0.85))   # attributions obligatoires
+	_ecrire("Relief : Terrain Tiles (AWS) · Rivières : Natural Earth · Communes : IGN, INSEE (Licence ouverte) · Villes du monde : Natural Earth · Position : Windows, sinon ipwho.is", Vector2(16, size.y - 80), 13, Color(0.85, 0.85, 0.85))   # attributions obligatoires
 	if _message != "":
 		_ecrire(_message, Vector2(16, 82), 17, Color(1.0, 0.6, 0.3))

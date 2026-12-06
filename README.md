@@ -42,7 +42,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `tp 44,76 -0,64` | se téléporter à une latitude / longitude (virgule ou point) |
 | `tp lannion` | se téléporter à un lieu connu (base, canejan, lannion, ploumanach, arcachon, bordeaux, chamonix) |
 | `base` | retour à Canéjan |
-| `carte` | ouvre la carte du monde : molette = zoom, glisser = déplacer, clic sur un lieu puis 2e clic ou Entrée = s'y téléporter, P = ta position réelle, Échap = fermer |
+| `carte` | ouvre la carte du monde : molette = zoom, glisser = déplacer, clic sur un lieu puis 2e clic ou Entrée = s'y téléporter, P = ta position réelle (localisation de Windows, sinon d'après ta connexion), Échap = fermer |
 | `soleil` | hauteur et direction du soleil |
 | `lune` | hauteur, direction et phase de la Lune |
 | `position` | latitude, longitude et altitude du joueur |
@@ -89,7 +89,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `noyau/soleil.gd` | vraie position du soleil (instant UTC + lieu) et couleurs du ciel selon sa hauteur |
 | `noyau/astro.gd` | vraie position de la Lune, sa phase, rotation du ciel étoilé (temps sidéral) |
 | `noyau/etoiles.gd` | image des vraies étoiles (`donnees/etoiles.bin`) |
-| `noyau/communes.gd`, `villes.gd`, `hydro.gd`, `geolocalisation.gd` | données de la carte : communes de France et grandes villes du monde, lieux remarquables, rivières et lacs, position réelle approximative |
+| `noyau/communes.gd`, `villes.gd`, `hydro.gd`, `geolocalisation.gd` | données de la carte : communes de France et grandes villes du monde, lieux remarquables, rivières et lacs, position réelle (localisation de Windows, sinon connexion) |
 | `noyau/meteo.gd` | météo réelle au lieu du personnage (Open-Meteo), gardée pour le hors ligne, sinon simulée ; météos de test |
 | `noyau/etat_mer.gd` | état réel de la mer au lieu du personnage (Open-Meteo Marine) : houles, mer du vent, marée, eau ; gardé hors ligne, sinon simulé d'après le vent |
 | `noyau/serie_horaire.gd` | lecture d'une série heure par heure d'Open-Meteo, valeur à n'importe quel instant |
@@ -122,6 +122,12 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `scripts/bump-version.mjs` | change le numéro de version |
 
 ## Fonctions
+
+### Ta vraie position sur la carte : localisation de Windows (1.19.0)
+- Choix de Thierry : la carte montre ta position réelle, demandée d'abord à **Windows** (Wi-Fi, parfois GPS : quelques dizaines de mètres), sans service extérieur. Le point bleu « Toi (Windows, ± 35 m) » a un halo à la taille de l'incertitude. P centre la carte dessus.
+- Redemandée à chaque ouverture de la carte (au plus une fois par minute) : un portable qui se déplace est suivi.
+- **Pour que ça marche** : Paramètres Windows > Confidentialité et sécurité > Localisation : « Services de localisation » activé, et « Autoriser les applications de bureau à accéder à votre position » activé. Le jeu passe par PowerShell (fourni avec Windows).
+- **Sans localisation de Windows** (désactivée, refusée, pas trouvée en 15 s) : la position d'après la connexion Internet (ipwho.is, à la ville près), comme avant ; l'étiquette dit pourquoi Windows n'a pas servi.
 
 ### Sol réel : bords qui ne dansent plus (1.18.1)
 - Retour de Thierry : bords des routes et des zones « dansants » (festons réguliers). Cause : le lissage ne regardait que les 2 × 2 points voisins ; un bord en biais suivait alors l'escalier des points de la carte (une bosse par point, qui glisse quand on bouge). Maintenant 4 × 4 points pesés par une B-spline cubique (qui efface justement les marches d'un point) : bords droits, coins arrondis d'environ 1 m.
