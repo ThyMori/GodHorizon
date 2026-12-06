@@ -4,6 +4,7 @@ extends Node3D
 
 const GEO := preload("res://noyau/geo.gd")             # latitude / longitude ↔ mètres
 const PROFIL := preload("res://noyau/profil.gd")       # tailles des zones selon le déplacement
+const RIVIERES := preload("res://noyau/rivieres.gd")     # courant de marée des estuaires
 
 @onready var _joueur: CharacterBody3D = $Joueur
 @onready var _sol: Node3D = $Sol
@@ -68,6 +69,8 @@ func _process(_delta: float) -> void:
 	_lacs.lieu = _temps.lieu                             # et les lacs
 	_rivieres.lieu = _temps.lieu                         # et les rivières
 	_rivieres.niveau_mer = _mer.niveau()                 # les rivières rejoignent la mer à la marée (nage)
+	_rivieres.courant_maree = RIVIERES.courant_de_maree(_etat_mer.montee)   # la marée remonte ou descend les estuaires
+	_sol.regler_courant_maree(_rivieres.courant_maree)
 	_sol.regler_niveau_mer(_mer.niveau())                # (eau dessinée)
 	_cache.lieu = _temps.lieu                            # et la zone visitée (gardée sur le disque)
 	_mur_invisible()
@@ -182,6 +185,8 @@ func _declarer_commandes() -> void:
 		var ici := "\nIci : pas de rivière."
 		if not is_nan(e.x):
 			ici = "\nIci : rivière, eau à %.1f m, %s." % [e.x, "dans l'eau (%.1f m du bord)" % e.y if e.y > 0.0 else "berge (%.1f m de l'eau)" % -e.y]
+			var v: Vector2 = _rivieres.courant_en(_joueur.position.x, _joueur.position.z)
+			ici += "\nCourant : %.2f m/s vers %s (marée %+.2f m/s, part de mer %d %%)." % [v.length(), GEO.cap_texte(v), _rivieres.courant_maree, roundi(100.0 * float(_rivieres.part_mer_en(_joueur.position.x, _joueur.position.z)))]
 		return _rivieres.detail() + ici)
 	_console.ajouter("cote", "comme « cotes »", func(_m: PackedStringArray) -> String:
 		return _cotes.detail())

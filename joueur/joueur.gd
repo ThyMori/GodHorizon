@@ -175,8 +175,11 @@ func _accroupir(oui: bool) -> void:
 # l'eau, qui suit les vagues) sauf si on plonge (Ctrl) ; Espace = remonter plus vite ; sprint = crawl.
 func _nager(direction: Vector3, sprint: bool, actif: bool, eau: float, delta: float) -> void:
 	var v := vitesse_nage * (2.0 if sprint else 1.0)
-	velocity.x = direction.x * v
-	velocity.z = direction.z * v
+	var flot := Vector2.ZERO                                # courant de la rivière (et de la marée dans un estuaire)
+	if rivieres != null and not is_nan(float(rivieres.niveau_en(position.x, position.z))):
+		flot = rivieres.courant_en(position.x, position.z)
+	velocity.x = direction.x * v + flot.x                   # le courant emporte le nageur
+	velocity.z = direction.z * v + flot.y
 	var plonge := actif and Input.is_action_pressed("discretion")
 	var cible := eau + TETE_HORS_DE_L_EAU - _tete.position.y  # pieds pour avoir les yeux juste hors de l'eau
 	velocity.y = maxf(velocity.y, -2.0)                     # l'eau freine aussitôt une chute (plongeon)

@@ -21,7 +21,7 @@ const GEO := preload("res://noyau/geo.gd")               # mètres ↔ latitude 
 
 const PIXELS := 512                                    # points par côté de la carte d'une case (≈ 10 m)
 const DOSSIER := "user://rivieres/"                    # cartes gardées
-const VERSION := "v2"                                  # change si le calcul change (tout est refait)
+const VERSION := "v3"                                  # change si le calcul change (tout est refait)
 const FICHIER_NIVEAUX := "user://rivieres/niveaux.cfg" # profil retenu de chaque tracé (par identifiant OSM)
 const LARGEURS := {"river": 12.0, "canal": 10.0, "stream": 3.0}   # largeur type sans étiquette « width » (m)
 const MARGE := 25.0                                    # berges peintes jusqu'à 25 m du bord de l'eau
@@ -41,6 +41,9 @@ const POINTS_MER := 256                                # points par côté de la
 const AGENT_RIVIERES := "User-Agent: GodHorizon (jeu personnel, Godot ; rivières par cases)"
 
 var _donnees := {}                                     # Vector2i → PackedFloat32Array (3 nombres par point), absente = pas de rivière
+var _courant := {}                                     # Vector2i → PackedFloat32Array : courant de chaque point (est, sud ; m/s, sans la marée)
+## Courant de marée dans les estuaires (m/s, > 0 vers l'aval : la mer descend), réglé par le monde.
+var courant_maree := 0.0
 var _mer := {}                                         # Vector2i → PackedFloat32Array : part de mer de chaque point (absente = loin de la mer)
 ## Niveau de la mer affiché (marée), réglé par le monde : la rivière y rejoint la mer.
 var niveau_mer := 0.0
@@ -116,6 +119,47 @@ func part_mer(lat: float, lon: float) -> float:
 	var ty := clampf(fy - y0, 0.0, 1.0)
 	var i := y0 * PIXELS + x0
 	return lerpf(lerpf(d[i], d[i + 1], tx), lerpf(d[i + PIXELS], d[i + PIXELS + 1], tx), ty)
+
+
+## Courant de l'eau en un point du monde (x, z en mètres) : Vector2(vers l'est, vers le sud) en m/s.
+## Près de la mer, la marée s'y ajoute : elle remonte la rivière quand la mer monte, la descend quand
+## elle baisse (même calcul que eau_douce.gdshader, qui fait défiler la surface).
+func courant_en(x: float, z: float) -> Vector2:
+	return avec_maree(courant_riviere_en(x, z), part_mer_en(x, z), courant_maree)
+
+
+## Courant de la rivière seule (sans la marée) en un point du monde : Vector2(est, sud) en m/s.
+func courant_riviere_en(x: float, z: float) -> Vector2:
+	var ll := GEO.lat_lon(x, z)
+	var k := cle(ll.x, ll.y)
+	if not _courant.has(k):
+		return Vector2.ZERO
+	var d: PackedFloat32Array = _courant[k]
+	var fx := (ll.y - k.y * CASE) / CASE * PIXELS - 0.5    # même lecture que eau()
+	var fy := ((k.x + 1) * CASE - ll.x) / CASE * PIXELS - 0.5
+	var x0 := clampi(floori(fx), 0, PIXELS - 2)
+	var y0 := clampi(floori(fy), 0, PIXELS - 2)
+	var tx := clampf(fx - x0, 0.0, 1.0)
+	var ty := clampf(fy - y0, 0.0, 1.0)
+	var i := y0 * PIXELS + x0
+	var v := Vector2(d[i * 2], d[i * 2 + 1]).lerp(Vector2(d[i * 2 + 2], d[i * 2 + 3]), tx).lerp(
+		Vector2(d[(i + PIXELS) * 2], d[(i + PIXELS) * 2 + 1]).lerp(Vector2(d[(i + PIXELS + 1) * 2], d[(i + PIXELS + 1) * 2 + 1]), tx), ty)
+	return v
+
+
+## Logique pure : courant de marée d'un estuaire (m/s, > 0 vers l'aval) d'après la vitesse de la marée
+## (m/h, > 0 montante) : la mer qui monte remonte l'estuaire, la mer qui baisse le vide. Environ 1 m/s
+## pour 0,5 m/h (marée moyenne), 2,5 m/s au plus.
+static func courant_de_maree(montee: float) -> float:
+	return clampf(-2.0 * montee, -2.5, 2.5)
+
+
+## Logique pure : courant de la rivière v (m/s) avec la marée, selon la part de mer : au contact de la mer,
+## il ne reste que 30 % du courant de la rivière, plus la marée dans l'axe du lit (« maree » > 0 vers l'aval).
+static func avec_maree(v: Vector2, part: float, maree: float) -> Vector2:
+	if part <= 0.0 or v.length_squared() < 1e-6:
+		return v
+	return v.lerp(v * 0.3 + v.normalized() * maree, part)
 
 
 ## Même chose en un point du monde (x, z en mètres).
@@ -280,10 +324,14 @@ func _charger(k: Vector2i) -> bool:
 		if octets.size() != PIXELS * PIXELS * 12:
 			return false
 		_donnees[k] = octets.to_float32_array()
-	if a.size() >= 3:
+	if a.size() >= 3 and not (a[2] as PackedByteArray).is_empty():
 		var mer: PackedByteArray = (a[2] as PackedByteArray).decompress(PIXELS * PIXELS * 4, FileAccess.COMPRESSION_ZSTD)
 		if mer.size() == PIXELS * PIXELS * 4:
 			_mer[k] = mer.to_float32_array()
+	if a.size() >= 4:
+		var courant: PackedByteArray = (a[3] as PackedByteArray).decompress(PIXELS * PIXELS * 8, FileAccess.COMPRESSION_ZSTD)
+		if courant.size() == PIXELS * PIXELS * 8:
+			_courant[k] = courant.to_float32_array()
 	return true
 
 
@@ -440,7 +488,7 @@ func _lancer_peinture(k: Vector2i) -> void:
 			return                                     # un profil manque encore
 		var niveaux: PackedFloat32Array = _profils[id]
 		if not niveaux.is_empty():
-			lignes.append([l[3], niveaux, l[2]])       # points, niveaux, demi-largeur
+			lignes.append([l[3], niveaux, l[2], l[1]])   # points, niveaux, demi-largeur, genre
 	var surfaces: Array = []
 	for s: Array in a[1]:
 		surfaces.append([s[1], _bornes(s)])            # anneaux, bornes (tuile)
@@ -474,7 +522,7 @@ func _lancer_peinture(k: Vector2i) -> void:
 	var r := rect(k)
 	var boite: Array = [null, null]
 	var tache := WorkerThreadPool.add_task(func() -> void:
-		boite[0] = peindre(lignes, surfaces, r, PIXELS, mers.get(k, PackedByteArray()) as PackedByteArray)
+		boite[0] = peindre(lignes, surfaces, r, PIXELS, mers.get(k, PackedByteArray()) as PackedByteArray)   # [carte, courant]
 		boite[1] = carte_part_mer(traces, etendues, mers, k, PIXELS))
 	_taches[k] = [tache, boite, nombre]
 
@@ -493,18 +541,25 @@ func _suivre_taches() -> void:
 		WorkerThreadPool.wait_for_task_completion(tache)
 		_taches.erase(k)
 		var boite: Array = t[1]
-		if boite[0] is PackedFloat32Array:
-			_finir(k, boite[0] as PackedFloat32Array, int(t[2]), boite[1] as PackedFloat32Array)
+		if boite[0] is Array:
+			var cartes: Array = boite[0]
+			_finir(k, cartes[0] as PackedFloat32Array, int(t[2]), boite[1] as PackedFloat32Array, cartes[1] as PackedFloat32Array)
 		else:
 			_echec(k, "carte des rivières non peinte")
 
 
-## Logique pure : carte d'une case (n × n points, 3 nombres par point, voir en tête du fichier).
-## lignes = [points (lon, lat), niveaux aux points, demi-largeur] ; surfaces = [anneaux (lon, lat), bornes].
-static func peindre(lignes: Array, surfaces: Array, r: Rect2, n: int, mer: PackedByteArray = PackedByteArray()) -> PackedFloat32Array:
+## Logique pure : cartes d'une case : [carte (n × n points, 3 nombres par point, voir en tête du fichier),
+## courant (n × n points, 2 nombres : vitesse vers l'est et vers le sud, m/s, sans la marée)].
+## lignes = [points (lon, lat), niveaux aux points, demi-largeur, genre] ; surfaces = [anneaux (lon, lat), bornes].
+## Sens du courant : vers où les niveaux descendent (le sens du tracé OSM si l'eau est plate).
+static func peindre(lignes: Array, surfaces: Array, r: Rect2, n: int, mer: PackedByteArray = PackedByteArray()) -> Array:
 	var carte := PackedFloat32Array()
 	carte.resize(n * n * 3)
 	carte.fill(NAN)
+	var courant := PackedFloat32Array()                # vitesse de l'eau (est, sud) en chaque point
+	courant.resize(n * n * 2)
+	var plein := PackedFloat32Array()                  # même chose sans le ralentissement des berges (pour les surfaces)
+	plein.resize(n * n * 2)
 	var meilleur := PackedFloat32Array()               # « dedans » retenu en chaque point
 	meilleur.resize(n * n)
 	meilleur.fill(-INF)
@@ -516,6 +571,9 @@ static func peindre(lignes: Array, surfaces: Array, r: Rect2, n: int, mer: Packe
 		var pts: PackedVector2Array = ligne[0]
 		var niv: PackedFloat32Array = ligne[1]
 		var dl: float = ligne[2]
+		var genre: String = ligne[3] if ligne.size() > 3 else "river"
+		var vitesse := vitesse_type(genre, dl)        # vitesse au milieu du lit (m/s)
+		var sens := -1.0 if niv[niv.size() - 1] > niv[0] else 1.0   # l'eau va vers le bas (sinon dans le sens du tracé)
 		for s: int in pts.size() - 1:
 			var a := Vector2((pts[s].x - r.position.x) * mx, (r.end.y - pts[s].y) * my)   # en mètres, depuis le coin nord-ouest
 			var b := Vector2((pts[s + 1].x - r.position.x) * mx, (r.end.y - pts[s + 1].y) * my)
@@ -539,8 +597,14 @@ static func peindre(lignes: Array, surfaces: Array, r: Rect2, n: int, mer: Packe
 					carte[i * 3] = lerpf(niv[s], niv[s + 1], t)
 					carte[i * 3 + 1] = ecart * (1.0 if ab.cross(p - a) >= 0.0 else -1.0)   # signé : se lisse bien d'un point à l'autre
 					carte[i * 3 + 2] = dl
+					var milieu := 1.0 - 0.7 * clampf(ecart / maxf(dl, 0.1), 0.0, 1.0) ** 2   # plus lent près des berges
+					var v := ab.normalized() * sens * vitesse
+					courant[i * 2] = v.x * milieu
+					courant[i * 2 + 1] = v.y * milieu
+					plein[i * 2] = v.x
+					plein[i * 2 + 1] = v.y
 	if surfaces.is_empty():
-		return carte
+		return [carte, courant]
 	# Surfaces des grandes rivières : masque (pair-impair, îles au sec), distance au bord des deux côtés,
 	# niveau pris au tracé le plus proche (propagé dans la surface).
 	var masque := PackedByteArray()
@@ -563,10 +627,14 @@ static func peindre(lignes: Array, surfaces: Array, r: Rect2, n: int, mer: Packe
 	var niveaux := PackedFloat32Array()                # niveau propagé depuis les tracés
 	niveaux.resize(n * n)
 	niveaux.fill(NAN)
+	var courants := PackedFloat32Array()               # courant propagé depuis les tracés (pleine vitesse)
+	courants.resize(n * n * 2)
 	var file := PackedInt32Array()
 	for i: int in n * n:
 		if (masque[i] == 1 or d_dehors[i] < MARGE) and not is_nan(carte[i * 3]):
 			niveaux[i] = carte[i * 3]
+			courants[i * 2] = plein[i * 2]
+			courants[i * 2 + 1] = plein[i * 2 + 1]
 			file.append(i)
 	var tete := 0
 	while tete < file.size():                          # de proche en proche dans l'eau et sur ses berges
@@ -581,6 +649,8 @@ static func peindre(lignes: Array, surfaces: Array, r: Rect2, n: int, mer: Packe
 			if not is_nan(niveaux[j]) or not (masque[j] == 1 or d_dehors[j] < MARGE):
 				continue
 			niveaux[j] = niveaux[i]
+			courants[j * 2] = courants[i * 2]
+			courants[j * 2 + 1] = courants[i * 2 + 1]
 			file.append(j)
 	for i: int in n * n:
 		if is_nan(niveaux[i]):
@@ -592,7 +662,21 @@ static func peindre(lignes: Array, surfaces: Array, r: Rect2, n: int, mer: Packe
 		carte[i * 3] = niveaux[i]
 		carte[i * 3 + 1] = 0.0
 		carte[i * 3 + 2] = dedans
-	return carte
+		var bord := clampf(dedans / 15.0, 0.3, 1.0)    # plus lent près des berges
+		courant[i * 2] = courants[i * 2] * bord
+		courant[i * 2 + 1] = courants[i * 2 + 1] * bord
+	return [carte, courant]
+
+
+## Logique pure : vitesse type du courant au milieu du lit (m/s) d'après le genre et la demi-largeur :
+## un ruisseau court vite mais pas fort, une grande rivière à environ 1 m/s, un canal presque pas.
+static func vitesse_type(genre: String, demi_largeur: float) -> float:
+	match genre:
+		"canal":
+			return 0.15
+		"stream":
+			return 0.5
+	return clampf(0.6 + 0.02 * demi_largeur, 0.6, 1.2)  # rivière : plus large, plus fort
 
 
 ## Logique pure : part de mer de chaque point de la case k (n × n, ligne 0 au nord) : 1 là où l'eau touche
@@ -710,7 +794,7 @@ static func carte_part_mer(traces: Array, surfaces: Array, mers: Dictionary, k: 
 
 
 # Une case est prête : gardée sur le disque, sol à refaire.
-func _finir(k: Vector2i, carte: PackedFloat32Array, nombre: int, mer: PackedFloat32Array = PackedFloat32Array()) -> void:
+func _finir(k: Vector2i, carte: PackedFloat32Array, nombre: int, mer: PackedFloat32Array = PackedFloat32Array(), courant: PackedFloat32Array = PackedFloat32Array()) -> void:
 	_nombre[k] = nombre
 	if carte.is_empty():
 		_donnees.erase(k)
@@ -720,13 +804,17 @@ func _finir(k: Vector2i, carte: PackedFloat32Array, nombre: int, mer: PackedFloa
 		_mer.erase(k)
 	else:
 		_mer[k] = mer
+	if courant.is_empty() or carte.is_empty():
+		_courant.erase(k)
+	else:
+		_courant[k] = courant
 	var f := FileAccess.open(DOSSIER + "%s_%d_%d.bin" % [VERSION, k.x, k.y], FileAccess.WRITE)
 	if f != null:
-		var a: Array = [nombre]                        # [nombre, carte compressée, part de mer compressée]
+		var a: Array = [nombre]                        # [nombre, carte, part de mer (vide si loin de la mer), courant], compressés
 		if not carte.is_empty():
 			a.append(carte.to_byte_array().compress(FileAccess.COMPRESSION_ZSTD))
-			if not mer.is_empty():
-				a.append(mer.to_byte_array().compress(FileAccess.COMPRESSION_ZSTD))
+			a.append(PackedByteArray() if mer.is_empty() else mer.to_byte_array().compress(FileAccess.COMPRESSION_ZSTD))
+			a.append(courant.to_byte_array().compress(FileAccess.COMPRESSION_ZSTD))
 		f.store_var(a)
 	_marquer_prete(k)
 

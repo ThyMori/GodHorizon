@@ -41,3 +41,12 @@ static func texte(ll: Vector2) -> String:
 	var lat := ("%.4f %s" % [absf(ll.x), "N" if ll.x >= 0.0 else "S"]).replace(".", ",")   # virgule à la française
 	var lon := ("%.4f %s" % [absf(ll.y), "E" if ll.y >= 0.0 else "O"]).replace(".", ",")
 	return lat + " ; " + lon
+
+
+## Direction d'un déplacement (x = est, y = sud) en mots : « le nord », « le sud-ouest »… ; « nulle part » s'il est nul.
+static func cap_texte(v: Vector2) -> String:
+	if v.length_squared() < 1e-6:
+		return "nulle part"
+	var noms := ["le nord", "le nord-est", "l'est", "le sud-est", "le sud", "le sud-ouest", "l'ouest", "le nord-ouest"]
+	var angle := fposmod(rad_to_deg(atan2(v.x, -v.y)), 360.0)   # 0 = nord, 90 = est
+	return str(noms[roundi(angle / 45.0) % 8])

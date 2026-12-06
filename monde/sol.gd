@@ -353,6 +353,8 @@ func _surface_eau(source: Node, x0: float, z0: float, n: int, pas: float) -> Mes
 	var en_mer := {}                                      # numéro du point → part de mer de la carte des côtes (lue une fois)
 	var sommets := PackedVector3Array()
 	var couleurs := PackedColorArray()
+	var flots := PackedVector2Array()                     # courant de la rivière en chaque sommet (est, sud ; m/s), pour le défilement
+	var avec_courant := source.has_method("courant_riviere_en")
 	var indices := PackedInt32Array()
 	var places := {}                                      # numéro du point de la grille → numéro du sommet
 	for j in n - 1:
@@ -383,6 +385,7 @@ func _surface_eau(source: Node, x0: float, z0: float, n: int, pas: float) -> Mes
 					sommets.append(Vector3((c % n) * pas, y, (c / n) * pas))
 					var sous := 1.0 if _part_mer_point(en_mer, c, x0, z0, n, pas) >= 0.5 else 0.0
 					couleurs.append(Color(maxf(mers[c], sous), sous, 0.0, 1.0))   # part de mer, sous la mer
+					flots.append(source.courant_riviere_en(x0 + (c % n) * pas, z0 + (c / n) * pas) if avec_courant else Vector2.ZERO)
 				numeros.append(int(places[c]))
 			indices.append_array([numeros[0], numeros[1], numeros[2], numeros[1], numeros[3], numeros[2]])   # deux triangles, vus du ciel
 	if indices.is_empty():
@@ -395,6 +398,7 @@ func _surface_eau(source: Node, x0: float, z0: float, n: int, pas: float) -> Mes
 	tableaux[Mesh.ARRAY_VERTEX] = sommets
 	tableaux[Mesh.ARRAY_NORMAL] = normales
 	tableaux[Mesh.ARRAY_COLOR] = couleurs
+	tableaux[Mesh.ARRAY_TEX_UV] = flots                   # le courant passe par les UV (eau_douce.gdshader)
 	tableaux[Mesh.ARRAY_INDEX] = indices
 	var maillage := ArrayMesh.new()
 	maillage.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tableaux)
@@ -417,6 +421,11 @@ func _part_mer_point(memo: Dictionary, c: int, x0: float, z0: float, n: int, pas
 		v = maxf(0.0, float(altitude.cotes.part_mer(ll.x, ll.y)))
 	memo[c] = v
 	return v
+
+
+## Courant de marée des estuaires (m/s, > 0 vers l'aval), pour le défilement de l'eau (réglé par le monde).
+func regler_courant_maree(vitesse: float) -> void:
+	_materiau_eau.set_shader_parameter("courant_maree", vitesse)
 
 
 ## Niveau de la mer affiché (marée), pour l'eau des rivières près de la mer (réglé par le monde).

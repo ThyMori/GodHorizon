@@ -60,7 +60,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `mer calme` / `forte` / `tempete` | mer de test ; `mer reel` pour revenir ; `mer maj` pour la redemander tout de suite |
 | `reseau` | état de la connexion, source par source (relief, trait de côte, météo, mer) avec le dernier échec |
 | `lacs` | où en sont les lacs autour de toi (cases, nombre de lacs, dernier échec) et niveau de l'eau du lac où tu es |
-| `rivieres` | où en sont les rivières autour de toi (cases, tracés, profils en calcul, dernier échec) ; ici : niveau de l'eau, distance au bord ou à l'eau |
+| `rivieres` | où en sont les rivières autour de toi (cases, tracés, profils en calcul, dernier échec) ; ici : niveau de l'eau, distance au bord ou à l'eau, courant (vitesse, direction, part de la marée) |
 | `cotes` (ou `cote`) | où en est la carte terre / mer autour de toi (cases prêtes, en chargement, téléchargement en cours) et si tu es sur terre ou en mer |
 | `profil` | tailles des zones calculées autour de toi ; `profil a_pied` / `cheval` / `voiture` / `paquebot` pour essayer un autre profil de déplacement (non sauvegardé) |
 | `hors_ligne` | fait comme s'il n'y avait pas d'Internet (retaper pour revenir) |
@@ -122,6 +122,14 @@ Le code est rangé en couches qui ne se mélangent pas.
 
 ## Fonctions
 
+### Courant des rivières (1.16.0, jalon J1)
+- **Sens** : l'eau coule vers où son niveau descend (relief réel le long du tracé), sinon dans le sens du tracé OSM (qui est par convention celui du courant). Vérifié sur la Garonne et la Dordogne au Bec d'Ambès : les deux coulent vers la Gironde.
+- **Vitesse** au milieu du lit : ruisseau 0,5 m/s, rivière 0,6 à 1,2 m/s selon sa largeur (≈ 0,7 m/s pour la Garonne), canal 0,15 m/s ; plus lent près des berges. Dans une grande rivière dessinée en surface, chaque point prend le courant du tracé le plus proche.
+- **Marée** dans les estuaires (là où la rivière rejoint la mer, sur 600 m) : quand la mer monte, le courant remonte la rivière ; quand elle baisse, il la descend plus vite (environ 1 m/s pour une marée moyenne, 2,5 m/s au plus) ; il ne reste que 30 % du courant de la rivière au contact de la mer. Même calcul pour ce qu'on voit et pour le nageur.
+- **On le voit** : des rides défilent à la surface dans le sens et à la vitesse du courant (deux motifs qui se relaient, technique des cartes de flux), les reflets bougent avec. Les lacs restent immobiles.
+- **Le nageur est emporté** par le courant (il nage plus vite que la Garonne, pas qu'un estuaire en pleine marée).
+- La commande `rivieres` donne le courant là où tu es. Les cartes des rivières déjà gardées sont refaites une fois (v3).
+
 ### Estuaires : rivière et mer qui se rejoignent (1.15.1, jalon J1)
 Retour de Thierry sur l'estuaire de la Gironde (Bec d'Ambès). Scène reproduite dans le conteneur avec les vraies données OSM de l'endroit (Overture Maps, même source OSM) et le vrai relief ; les quatre défauts avaient chacun leur cause :
 - **Bandes grises en quadrillage dans l'eau** : ce n'étaient pas les bords des tuiles, mais les **tracés des rivières qui continuent dans la mer** (OSM dessine la Garonne et la Gironde jusqu'au large) et le bord des surfaces de rivière contre la mer : leurs « berges » relevaient le fond de la mer au-dessus de l'eau. Maintenant, **en mer, ni lit ni berge** de lac ou de rivière : le fond de la mer seul.
@@ -143,7 +151,7 @@ Retour de Thierry sur l'estuaire de la Gironde (Bec d'Ambès). Scène reproduite
 - **L'eau suit la pente** : relief réel relevé tous les 25 m le long du tracé, lissé, puis toujours en descendant dans le sens du courant, 30 cm sous le relief ; un canal reste plat. Ce profil est retenu par tracé (`rivieres/niveaux.cfg`). **Lit creusé** (jusqu'à 3 m), **berges en pente**, on y **nage**.
 - **Bords des lacs** : avant, le bord de l'eau suivait la grille de 4 m (grosses marches). Maintenant chaque lac connaît la distance au bord en chaque point ; le fond descend depuis le bord (jusqu'à 4 m), la berge remonte doucement et ne descend jamais sous l'eau : le bord visible suit le vrai contour. Les lacs déjà gardés sont retéléchargés une fois (format v2).
 - **Overpass en panne** (« runtime error: open64 … osm3s_osm_base », serveur dont la base ne répond pas) : message clair, on passe tout de suite à un autre serveur sans réduire la demande (avant, la demande était coupée en deux pour rien).
-- Gardées sur le disque (`rivieres/`, purgé avec le reste du cache). Commande `rivieres`. Pas encore de courant (l'eau ne s'écoule pas visiblement), ni de rivière sur l'horizon lointain.
+- Gardées sur le disque (`rivieres/`, purgé avec le reste du cache). Commande `rivieres`. Courant : voir 1.16.0. Pas encore de rivière sur l'horizon lointain.
 
 ### Lacs réels (1.13.0, jalon J1)
 - **Lacs, étangs et réservoirs** d'OpenStreetMap (Overpass), avec leurs vrais contours et leurs îles, par cases de 0,05° autour de toi, comme le trait de côte : une seule demande pour toutes les cases manquantes, 3 serveurs essayés tour à tour, demandes plus petites après un refus, nouvel essai 10 s à 2 min plus tard.
@@ -304,4 +312,4 @@ Le climat (`donnees/climat.bin`) ne sert pas encore dans la nouvelle base : il r
 - [ ] J6 Agriculture.
 - [ ] Ensuite : faune, PNJ, couche JdR.
 
-**Plus tard** : toutes les villes du monde de plus de 1 000 habitants sur la carte (GeoNames, script à lancer chez Thierry : bloqué depuis le conteneur) ; lacs et rivières dessinés sur l'horizon lointain ; courant visible des rivières (et nage emportée) ; profils de déplacement réglés pour chaque véhicule (cheval, voiture, paquebot), avec relief préparé dans un fil à part si la voiture va trop vite pour le budget par image ; relief IGN RGE ALTI 1 m autour du joueur (France), voilier et navigation, annexe, froid et vêtements mouillés, blessures et soins, pêche et chasse, multijoueur en petit cercle, passes de beauté (mer à vagues, maisons détaillées, herbe, textures photo, personnage animé : voir la branche d'archive).
+**Plus tard** : toutes les villes du monde de plus de 1 000 habitants sur la carte (GeoNames, script à lancer chez Thierry : bloqué depuis le conteneur) ; lacs et rivières dessinés sur l'horizon lointain ; profils de déplacement réglés pour chaque véhicule (cheval, voiture, paquebot), avec relief préparé dans un fil à part si la voiture va trop vite pour le budget par image ; relief IGN RGE ALTI 1 m autour du joueur (France), voilier et navigation, annexe, froid et vêtements mouillés, blessures et soins, pêche et chasse, multijoueur en petit cercle, passes de beauté (mer à vagues, maisons détaillées, herbe, textures photo, personnage animé : voir la branche d'archive).

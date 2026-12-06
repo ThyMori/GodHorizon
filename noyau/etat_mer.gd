@@ -23,6 +23,7 @@ var hauteur_vagues := 0.9                              # hauteur significative d
 var niveau := 0.0
 var montante := true
 var temperature_eau := NAN                             # °C (NAN si inconnue)
+var montee := 0.0                                  # vitesse de la marée (m/h ; > 0 montante) : courant des estuaires
 var courant := Vector2.ZERO                            # courant de surface vers où il va (m/s, x = est, y = sud)
 ## « réelle », « gardée », « simulée », « test », ou « aucune ici » (Open-Meteo Marine a bien répondu :
 ## pas de mer à cet endroit ; c'est une vraie réponse, pas une simulation).
@@ -153,6 +154,9 @@ func _mettre_a_jour() -> void:
 		niveau = 0.0 if is_nan(n) else n
 		var n2 := _serie.valeur("sea_level_height_msl", t + 600.0)   # dans 10 minutes
 		montante = is_nan(n2) or n2 >= niveau
+		var avant := _serie.valeur("sea_level_height_msl", t - 900.0)   # un quart d'heure avant…
+		var apres := _serie.valeur("sea_level_height_msl", t + 900.0)   # …et après
+		montee = 0.0 if is_nan(avant) or is_nan(apres) else (apres - avant) * 2.0   # mètres par heure
 		temperature_eau = _serie.valeur("sea_surface_temperature", t)
 		var v := _serie.valeur("ocean_current_velocity", t) / 3.6     # km/h → m/s
 		var vers := deg_to_rad(_serie.proche("ocean_current_direction", t))   # direction VERS où il va
@@ -182,6 +186,7 @@ func _simuler() -> void:
 	hauteur_vagues = sqrt(mer_vent.x * mer_vent.x + houle.x * houle.x)
 	niveau = 0.0
 	montante = true
+	montee = 0.0
 	temperature_eau = maxf(-1.8, 0.5 * air + 6.0)
 	courant = Vector2.ZERO
 
@@ -190,6 +195,7 @@ func _simuler() -> void:
 func _appliquer_test() -> void:
 	niveau = 0.0
 	montante = true
+	montee = 0.0
 	temperature_eau = 14.0
 	courant = Vector2.ZERO
 	houle2 = Vector3(0.0, 7.0, 240.0)
