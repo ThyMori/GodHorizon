@@ -13,6 +13,7 @@ const MVT := preload("res://noyau/mvt.gd")              # lecture des tuiles vec
 const TUILES_OSM := preload("res://noyau/tuiles_osm.gd")   # tuile ↔ latitude / longitude
 const TRAIT := preload("res://noyau/trait_de_cote.gd")  # remplissage des surfaces dans une carte
 const GEO := preload("res://noyau/geo.gd")              # mètres par degré
+const PROFIL := preload("res://noyau/profil.gd")        # taille de la carte nette autour du joueur (sol_net)
 
 signal case_prete(k: Vector2i)                          # une case vient d'arriver
 
@@ -64,6 +65,19 @@ var _fenetre_tache := -1                                # tâche qui assemble la
 var _fenetre_boite: Array = []                          # son résultat
 var _fenetre_coin := Vector2.ZERO                       # coin et côté de la fenêtre en cours d'assemblage
 var _fenetre_etendue := 0.0
+# Carte nette (1.18.0) : classes à 1 m sur 2 × sol_net mètres autour du personnage, repeinte depuis les tuiles
+# quand il s'éloigne de son centre ; seulement en mémoire (pas gardée sur le disque).
+var texture_nette: ImageTexture                         # classes à 1 m (un octet par point), nulle tant que pas peinte
+var net_coin := Vector2.ZERO                            # coin sud-ouest (latitude, longitude)
+var net_etendue := Vector2.ZERO                         # côtés (degrés de latitude, de longitude)
+var version_nette := 0                                  # augmente à chaque nouvelle carte nette
+var duree_nette := 0.0                                  # durée de la dernière peinture (s), pour « sol »
+var _net_centre := Vector2(INF, INF)                    # lieu (latitude, longitude) au centre de la carte en cours
+var _net_tache := -1                                    # tâche qui peint la carte nette (-1 : aucune)
+var _net_boite: Array = []                              # son résultat
+var _net_demande: Array = []                            # [centre, coin, étendue, côté] de la peinture en cours
+var _net_debut := 0                                     # début de la peinture (ms)
+var _net_a_refaire := false                             # vrai : repeindre même sans bouger (tuiles revenues)
 @onready var _osm: Node = get_node_or_null("../TuilesOsm")   # tuiles vectorielles OSM
 
 
@@ -125,6 +139,10 @@ func detail() -> String:
 		texte += ", %d sans données (sol gris en attendant)" % absentes
 	if not _taches.is_empty():
 		texte += ", %d en peinture" % _taches.size()
+	if texture_nette != null:
+		texte += "\nCarte nette (1 m) : %d × %d m autour de toi, peinte en %.1f s" % [texture_nette.get_width(), texture_nette.get_width(), duree_nette]
+	elif _net_tache >= 0:
+		texte += "\nCarte nette (1 m) : en peinture"
 	if erreur != "":
 		texte += " ; dernier échec : " + erreur
 	return texte
@@ -140,6 +158,73 @@ func _process(_delta: float) -> void:
 	_suivre_fenetre()
 	if c != _centre or _fenetre_a_refaire:
 		_refaire_fenetre(c, r)
+	_suivre_nette()
+	_verifier_nette()
+
+
+## Logique pure : rectangle (longitude, latitude) d'un carré de « cote » mètres centré sur un lieu.
+static func rect_net(centre: Vector2, cote: float) -> Rect2:
+	var my := GEO.METRES_PAR_DEGRE                      # mètres par degré de latitude
+	var mx := my * maxf(0.01, cos(deg_to_rad(centre.x)))   # mètres par degré de longitude
+	return Rect2(centre.y - cote * 0.5 / mx, centre.x - cote * 0.5 / my, cote / mx, cote / my)
+
+
+# Carte nette : repeinte quand le personnage s'est éloigné d'un tiers du demi-côté de son centre (il reste
+# alors au moins 2/3 de sol net devant lui), ou quand le profil change de taille ; attend ses tuiles.
+func _verifier_nette() -> void:
+	if _net_tache >= 0 or _osm == null:
+		return                                          # une peinture est déjà en cours
+	var demi := PROFIL.valeur("sol_net")               # demi-côté voulu (m)
+	var cote := 2 * int(demi)                           # points par côté (1 m chacun)
+	var ecart := Vector2((lieu.x - _net_centre.x) * GEO.METRES_PAR_DEGRE,
+		(lieu.y - _net_centre.y) * GEO.METRES_PAR_DEGRE * cos(deg_to_rad(lieu.x)))   # écart au centre (m)
+	var taille_ok := texture_nette != null and texture_nette.get_width() == cote
+	if not _net_a_refaire and taille_ok and is_finite(ecart.x) and ecart.length() < demi / 3.0:
+		return
+	var r := rect_net(lieu, float(cote))
+	var e: int = _osm.etat_rect(r)                      # 0 en route, 1 toutes là, 2 au moins une échouée
+	if e == 0:
+		return                                          # tuiles en route : on attend (le sol garde la carte d'avant)
+	_net_a_refaire = false
+	var fichiers: Array = []                            # [tuile, fichier] de chaque tuile qui touche le carré
+	for t: Vector2i in TUILES_OSM.tuiles_de(r):
+		fichiers.append([t, TUILES_OSM.DOSSIER + "%d_%d_%d.pbf" % [TUILES_OSM.ZOOM, t.x, t.y]])
+	_net_boite = []
+	_net_demande = [lieu, Vector2(r.position.y, r.position.x), Vector2(r.size.y, r.size.x), cote]
+	_net_debut = Time.get_ticks_msec()
+	_net_tache = WorkerThreadPool.add_task(_tache_nette.bind(fichiers, r, cote, _net_boite))
+
+
+# (Fil) Peinture de la carte nette depuis les tuiles gardées (les tuiles échouées laissent « rien de connu »).
+func _tache_nette(fichiers: Array, r: Rect2, cote: int, boite: Array) -> void:
+	var tuiles: Array = []
+	for f: Array in fichiers:
+		var octets := FileAccess.get_file_as_bytes(str(f[1]))
+		if octets.is_empty():
+			continue                                    # tuile vide ou absente : rien à peindre là
+		tuiles.append([f[0], MVT.lire(octets, PackedStringArray(COUCHES))])
+	boite.append(Image.create_from_data(cote, cote, false, Image.FORMAT_L8, peindre(tuiles, r, cote)))
+
+
+# Carte nette peinte : envoyée à la carte graphique.
+func _suivre_nette() -> void:
+	if _net_tache < 0 or not WorkerThreadPool.is_task_completed(_net_tache):
+		return
+	WorkerThreadPool.wait_for_task_completion(_net_tache)
+	_net_tache = -1
+	if _net_boite.is_empty():
+		return
+	var image: Image = _net_boite[0]
+	if texture_nette == null or texture_nette.get_width() != image.get_width():
+		texture_nette = ImageTexture.create_from_image(image)
+	else:
+		texture_nette.update(image)
+	_net_centre = _net_demande[0]
+	net_coin = _net_demande[1]
+	net_etendue = _net_demande[2]
+	duree_nette = (Time.get_ticks_msec() - _net_debut) / 1000.0
+	_net_boite = []                                     # l'image est sur la carte graphique : la mémoire est rendue
+	version_nette += 1
 
 
 # Une case autour du personnage : gardée sur le disque, sinon peinte depuis les tuiles (quand elles sont là).
@@ -291,6 +376,8 @@ func oublier_echecs() -> void:
 	for k: Vector2i in _etats.keys():
 		if _etats[k] == ABSENTE:
 			_revoir[k] = 0.0
+	_net_a_refaire = true                               # carte nette repeinte (nouveau lieu ou tuiles revenues)
+	_net_centre = Vector2(INF, INF)
 
 
 ## Logique pure : carte des classes d'une case (n × n, ligne 0 au nord) depuis ses tuiles

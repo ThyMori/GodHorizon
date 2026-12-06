@@ -34,6 +34,7 @@ var avertissement := ""
 var _avertissement_fin := 0.0                            # instant (s) où le message s'efface
 var _dernier_bon := Vector3.INF                          # dernière position où le relief réel était là
 var _version_sol_reel := -1                              # fenêtre du sol réel déjà envoyée aux shaders
+var _version_nette := -1                                 # carte nette (1 m) déjà envoyée aux shaders
 
 
 func _ready() -> void:
@@ -102,6 +103,17 @@ func _regler_sol_reel() -> void:
 			m.set_shader_parameter("sol_classes", _sol_reel.texture_classes)
 	if ok:
 		_version_sol_reel = _sol_reel.version
+	var net: bool = _sol_reel.texture_nette != null      # carte nette (1 m) autour du joueur
+	for m: ShaderMaterial in [_sol.materiau(), _horizon.material_override as ShaderMaterial]:
+		m.set_shader_parameter("sol_net_actif", net)
+		if not net:
+			continue
+		m.set_shader_parameter("sol_net_coin", _sol_reel.net_coin - GEO.origine)   # depuis l'origine (degrés)
+		m.set_shader_parameter("sol_net_etendue", _sol_reel.net_etendue)
+		if _version_nette != _sol_reel.version_nette:
+			m.set_shader_parameter("sol_nette", _sol_reel.texture_nette)
+	if net:
+		_version_nette = _sol_reel.version_nette
 
 
 # Mur invisible : là où le relief réel n'a jamais été téléchargé et ne peut pas l'être (hors ligne),
@@ -339,8 +351,8 @@ func _cmd_profil(mots: PackedStringArray) -> String:
 	if not mots.is_empty() and not PROFIL.choisir(mots[0].to_lower()):
 		return "Profils : " + ", ".join(PROFIL.PROFILS.keys()) + "."
 	var p: Dictionary = PROFIL.PROFILS[PROFIL.actuel]  # réglages du profil en cours
-	return "Profil %s : sol fin sur %d morceau(x) de 256 m autour de toi, sol jusqu'à %d morceaux, préchargement %d s devant, mer à vagues %d m (vagues jusqu'à %d m)." % [
-		PROFIL.actuel, int(p["rayon_fin"]), int(p["rayon"]), int(p["avance"]), int(p["mer"]), int(p["vagues_fin"])]
+	return "Profil %s : sol fin sur %d morceau(x) de 256 m autour de toi, sol jusqu'à %d morceaux, préchargement %d s devant, mer à vagues %d m (vagues jusqu'à %d m), sol réel net (1 m) sur %d m autour de toi." % [
+		PROFIL.actuel, int(p["rayon_fin"]), int(p["rayon"]), int(p["avance"]), int(p["mer"]), int(p["vagues_fin"]), int(p["sol_net"])]
 
 
 # « vue 60 ».

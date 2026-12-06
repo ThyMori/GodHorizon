@@ -7,12 +7,13 @@ extends RefCounted
 
 ## Les profils. rayon_fin : morceaux de 256 m fins (4 m, collision) autour du joueur ; rayon : morceaux
 ## affichés (12 au plus, à cause du masque de l'horizon) ; avance : secondes de trajet préchargées devant ;
-## mer : côté de la mer à vagues (m, 300 points par côté) ; vagues_fin : distance où les vagues sont effacées (m).
+## mer : côté de la mer à vagues (m, 300 points par côté) ; vagues_fin : distance où les vagues sont effacées (m) ;
+## sol_net : demi-côté (m) de la carte du sol réel à 1 m autour du joueur (noyau/sol_reel.gd, 2 × sol_net points par côté).
 const PROFILS := {
-	"a_pied": {"rayon_fin": 1, "rayon": 7, "avance": 0.0, "mer": 1200.0, "vagues_fin": 560.0},     # marche, course, voilier
-	"cheval": {"rayon_fin": 2, "rayon": 7, "avance": 3.0, "mer": 1200.0, "vagues_fin": 560.0},     # galop, jetski (≈ 15 m/s)
-	"voiture": {"rayon_fin": 2, "rayon": 10, "avance": 5.0, "mer": 1200.0, "vagues_fin": 560.0},   # voiture rapide (jusqu'à 80 m/s)
-	"paquebot": {"rayon_fin": 1, "rayon": 7, "avance": 0.0, "mer": 3000.0, "vagues_fin": 1400.0},  # yeux à 30 m, lent
+	"a_pied": {"rayon_fin": 1, "rayon": 7, "avance": 0.0, "mer": 1200.0, "vagues_fin": 560.0, "sol_net": 1536.0},     # marche, course, voilier
+	"cheval": {"rayon_fin": 2, "rayon": 7, "avance": 3.0, "mer": 1200.0, "vagues_fin": 560.0, "sol_net": 1536.0},     # galop, jetski (≈ 15 m/s)
+	"voiture": {"rayon_fin": 2, "rayon": 10, "avance": 5.0, "mer": 1200.0, "vagues_fin": 560.0, "sol_net": 2048.0},   # voiture rapide (jusqu'à 80 m/s)
+	"paquebot": {"rayon_fin": 1, "rayon": 7, "avance": 0.0, "mer": 3000.0, "vagues_fin": 1400.0, "sol_net": 1536.0},  # yeux à 30 m, lent
 }
 
 ## Nom du profil en cours (le même pour tout le jeu).

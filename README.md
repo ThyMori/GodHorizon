@@ -60,7 +60,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `mer calme` / `forte` / `tempete` | mer de test ; `mer reel` pour revenir ; `mer maj` pour la redemander tout de suite |
 | `reseau` | état de la connexion, source par source (relief, trait de côte, météo, mer) avec le dernier échec |
 | `lacs` | où en sont les lacs autour de toi (cases, nombre de lacs, dernier échec) et niveau de l'eau du lac où tu es |
-| `sol` | où en est le sol réel autour de toi (cases prêtes, sans données, en peinture) ; ce qu'il y a sous tes pieds (forêt, champ, route…) |
+| `sol` | où en est le sol réel autour de toi (cases prêtes, sans données, en peinture, carte nette à 1 m et durée de sa peinture) ; ce qu'il y a sous tes pieds (forêt, champ, route…) |
 | `rivieres` | où en sont les rivières autour de toi (cases, tracés, profils en calcul, dernier échec) ; ici : niveau de l'eau, distance au bord ou à l'eau, courant (vitesse, direction, part de la marée) |
 | `cotes` (ou `cote`) | où en est la carte terre / mer autour de toi (cases prêtes, en chargement, téléchargement en cours) et si tu es sur terre ou en mer |
 | `profil` | tailles des zones calculées autour de toi ; `profil a_pied` / `cheval` / `voiture` / `paquebot` pour essayer un autre profil de déplacement (non sauvegardé) |
@@ -122,6 +122,12 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `scripts/bump-version.mjs` | change le numéro de version |
 
 ## Fonctions
+
+### Sol réel net à 1 m autour du joueur (1.18.0)
+- Retour de Thierry sur 1.17.1 : routes encore en escalier. Autour du joueur, une 2e carte des classes du sol à **1 m par point** (au lieu d'environ 5 m) est peinte depuis les mêmes tuiles OSM : maisons rectangulaires, routes et ronds-points nets, chemins fins. Elle couvre 3 km × 3 km (profil à pied ; 4 km en profil voiture, réglage `sol_net` dans `noyau/profil.gd`) et se repeint, dans un fil, quand on s'est éloigné de 500 m de son centre ; au-delà, la carte à 5 m reprend, avec un fondu sur 64 m.
+- Coût mesuré dans le conteneur : peinture 1,6 s hors jeu (bien plus quand le rendu logiciel occupe le processeur) ; mémoire de la carte graphique +9 Mo (3072 × 3072, un octet par point, sans mipmaps), rien de plus en mémoire vive une fois envoyée. Carte graphique : les mêmes 4 lectures qu'en 1.17.1 près du joueur (les deux cartes ne sont lues ensemble que dans la bande de fondu).
+- Commande `sol` : taille de la carte nette et durée de sa dernière peinture. Pas gardée sur le disque (repeinte au lancement).
+- Limite : de très près (yeux à moins de ~20 m du sol), les bords gardent une petite ondulation au mètre.
 
 ### Sol réel : bords lissés (1.17.1)
 - Retour de Thierry : « un peu pixelisé ». De près, chaque point du sol prend maintenant la couleur qui pèse le plus parmi les 4 points de carte voisins : les bords des maisons, routes, forêts et champs deviennent des courbes nettes au lieu de marches floues, avec un fondu d'un pixel d'écran (pas de dents de scie). De loin, rien ne change (couleurs moyennes, sans scintillement).
