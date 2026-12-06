@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.22.0] - 2026-12-06
+
+- Forêt en formes simples : arbres là où le sol réel dit forêt, toujours au même endroit, commande foret
+
 ## [1.21.2] - 2026-12-06
 
 - Images subliminales : carte du sol et sa position changées dans la même image ; relief découpé par points ; saccades plus précises

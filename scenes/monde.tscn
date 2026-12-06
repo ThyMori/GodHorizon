@@ -1,4 +1,4 @@
-[gd_scene load_steps=30 format=3]
+[gd_scene load_steps=31 format=3]
 
 [ext_resource type="Script" path="res://monde/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://noyau/temps.gd" id="2_temps"]
@@ -23,6 +23,7 @@
 [ext_resource type="Script" path="res://noyau/rivieres.gd" id="21_rivieres"]
 [ext_resource type="Script" path="res://noyau/tuiles_osm.gd" id="22_tuiles_osm"]
 [ext_resource type="Script" path="res://noyau/sol_reel.gd" id="23_sol_reel"]
+[ext_resource type="Script" path="res://monde/foret.gd" id="24_foret"]
 
 [sub_resource type="ShaderMaterial" id="Ciel_materiau"]
 shader = ExtResource("14_ciel")
@@ -99,6 +100,9 @@ script = ExtResource("10_mer")
 
 [node name="Horizon" type="MeshInstance3D" parent="."]
 script = ExtResource("9_horizon")
+
+[node name="Foret" type="Node3D" parent="."]
+script = ExtResource("24_foret")
 
 [node name="Soleil" type="DirectionalLight3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 0.5, 0.866025, 0, -0.866025, 0.5, 0, 0, 0)

@@ -40,6 +40,11 @@ const SOL_BATI := Color(0.45, 0.30, 0.27)           # bâtiment : brique sombre
 const SOL_ROUTE := Color(0.24, 0.24, 0.25)          # route : asphalte
 const SOL_CHEMIN := Color(0.55, 0.45, 0.32)         # chemin, piste : terre
 const SOL_RAIL := Color(0.33, 0.27, 0.32)           # voie ferrée : ballast sombre
+# Arbres en formes simples (1.22.0, monde/foret.gd) : désaturés, comme le reste du greybox.
+const ARBRE_TRONC := Color(0.30, 0.25, 0.20)        # tronc : brun gris
+const ARBRE_FEUILLU := Color(0.27, 0.36, 0.20)      # boule d'un feuillu : vert olive
+const ARBRE_CONIFERE := Color(0.17, 0.26, 0.19)     # cône d'un conifère : vert sombre bleuté
+const ARBRE_MORT := Color(0.42, 0.39, 0.35)         # arbre mort : bois gris délavé
 const PALETTE_SOL: Array[Color] = [SOL_RIEN, SOL_CHAMP, SOL_PRAIRIE, SOL_FORET, SOL_HUMIDE, SOL_SABLE, SOL_ROCHE, SOL_GLACE,
 	SOL_VILLE, SOL_ACTIVITE, SOL_EQUIPEMENT, SOL_BATI, SOL_ROUTE, SOL_CHEMIN, SOL_RAIL, SOL_RIEN]   # 16 couleurs (la dernière : réserve)
 

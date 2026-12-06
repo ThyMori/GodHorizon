@@ -46,6 +46,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `soleil` | hauteur et direction du soleil |
 | `lune` | hauteur, direction et phase de la Lune |
 | `position` | latitude, longitude et altitude du joueur |
+| `foret` | où en est la forêt (blocs, arbres) ; `foret non` / `foret oui` : la cacher / la montrer (comparer les i/s) ; `foret distance <m>` ou `foret distance profil` : jusqu'où planter |
 | `legende` | montre ou cache la légende des couleurs du sol (en haut à droite) |
 | `saccades` | images lentes de la dernière minute et quel système les a ralenties (relief, horizon, sol réel…, dessin) ; `saccades zero` : repartir de zéro |
 | `geoloc` | position réelle de l'ordinateur : redemande à Windows (GPS, Wi-Fi…) et montre ce qu'il répond ; retape-la 30 s plus tard |
@@ -105,6 +106,8 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `monde/` | **ce qu'on voit** |
 | `monde/monde.gd` | chef d'orchestre : pose le joueur, téléportation, commandes de console |
 | `monde/sol.gd` | sol par morceaux de 256 m autour du joueur, collision près de lui |
+| `monde/foret.gd` | arbres en formes simples dans les forêts du sol réel (blocs de 128 m, toujours au même endroit) |
+| `monde/arbre.gdshader` | couleur des arbres (pièce × nuance de chaque arbre) |
 | `monde/horizon.gd` | horizon lointain : une nappe de relief jusqu'à la distance de vue |
 | `monde/horizon.gdshader` | horizon gris, effacé sous le sol proche, abaissé par la courbure de la Terre |
 | `monde/ciel.gd` | ciel réel : place le soleil, la Lune et les étoiles, couleurs, brume, clair de lune |
@@ -125,6 +128,15 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `scripts/bump-version.mjs` | change le numéro de version |
 
 ## Fonctions
+
+### Forêt en formes simples (1.22.0)
+Première classe du sol réel peuplée (choix de Thierry : une classe de la légende à la fois, formes simples greybox).
+- **Où** : seulement là où la carte du sol réel (OpenStreetMap) dit « forêt ». Les chemins et routes qui traversent la forêt restent dégagés.
+- **Toujours le même arbre au même endroit** : les arbres sont tirés sur une grille fixe en latitude / longitude (une place tous les 6 m environ, décalée au hasard) ; le hasard ne dépend que de la place. Téléportation ou retour : la même forêt.
+- **Forêt laissée à elle-même** : clairières, bosquets de conifères (cônes) ou de feuillus (boules), jeunes pousses (18 %) et arbres morts (6 %), légèrement penchés, pas d'alignement.
+- **Léger** : blocs de 128 m, un dessin par forme et par bloc (instancing). Formes à 8 côtés avec ombres jusqu'à 150 m, simplifiées (3-4 côtés, sans ombre) jusqu'à 400 m, rien au-delà (distances dans le profil : `arbres`, `arbres_detail`). Plantation étalée : 2 ms par image au plus.
+- **Mesuré dans le conteneur** (forêt de Canéjan) : +100 000 triangles, +56 appels de dessin, plantation ≤ 3 ms par image en filant à 4 m/s. Les i/s réels se mesurent sur ton portable (`saccades`, puis `foret non` / `foret oui` pour comparer).
+- **Pas encore** : collision (on traverse les arbres), saisons, vent, arbres au-delà de 400 m (l'horizon garde la couleur forêt).
 
 ### Images subliminales (1.21.2)
 D'après ta mesure `saccades` en 1.21.1 et les « sautes d'images » :
@@ -384,7 +396,7 @@ Le climat (`donnees/climat.bin`) ne sert pas encore dans la nouvelle base : il r
 
 **Jalons**
 - [x] J0 Base propre (1.0.0 à 1.2.0) : squelette en couches, menu Échap, console ², sauvegarde, heure réelle du lieu (UTC + vrais fuseaux).
-- [ ] J1 Monde greybox : relief réel (tuiles Terrarium zoom 13, secours ETOPO), mer réelle à vagues, marée et nage (1.5.0), terre et mer d'après le vrai trait de côte (1.6.0), lacs (1.13.0), rivières (1.14.0) ; sol en aplats de couleur (1.17.0) ; reste arbres et maisons en boîtes, hors ligne vérifié.
+- [ ] J1 Monde greybox : relief réel (tuiles Terrarium zoom 13, secours ETOPO), mer réelle à vagues, marée et nage (1.5.0), terre et mer d'après le vrai trait de côte (1.6.0), lacs (1.13.0), rivières (1.14.0) ; sol en aplats de couleur (1.17.0) ; forêt en formes simples (1.22.0) ; reste herbe des champs et prairies, puis les autres classes du sol une à une, maisons en boîtes, hors ligne vérifié.
 - [ ] J2 Temps et ciel : soleil, Lune et étoiles réels et carte (1.3.0), météo réelle ou simulée (1.4.0) ; reste saisons et biomes.
 - [ ] J3 Survivre une nuit : jauges faim/soif/fatigue, ramasser, remplir la gourde, feu et cuisson, dormir dans un abri (saut jusqu'au matin), objectifs à l'écran.
 - [ ] J4 Récolte et artisanat.
