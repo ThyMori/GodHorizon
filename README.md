@@ -123,6 +123,11 @@ Le code est rangé en couches qui ne se mélangent pas.
 
 ## Fonctions
 
+### Sol réel : bords qui ne dansent plus (1.18.1)
+- Retour de Thierry : bords des routes et des zones « dansants » (festons réguliers). Cause : le lissage ne regardait que les 2 × 2 points voisins ; un bord en biais suivait alors l'escalier des points de la carte (une bosse par point, qui glisse quand on bouge). Maintenant 4 × 4 points pesés par une B-spline cubique (qui efface justement les marches d'un point) : bords droits, coins arrondis d'environ 1 m.
+- La carte nette (1 m) est gardée jusqu'à 1,5-3 points de carte par pixel au lieu de 0,8-2 : en vue rasante, elle sert plus loin avant de passer à la carte à 5 m.
+- Coût : 16 lectures par point de sol proche au lieu de 4 (seulement là où la carte est lisible ; les i/s sont à vérifier chez toi).
+
 ### Sol réel net à 1 m autour du joueur (1.18.0)
 - Retour de Thierry sur 1.17.1 : routes encore en escalier. Autour du joueur, une 2e carte des classes du sol à **1 m par point** (au lieu d'environ 5 m) est peinte depuis les mêmes tuiles OSM : maisons rectangulaires, routes et ronds-points nets, chemins fins. Elle couvre 3 km × 3 km (profil à pied ; 4 km en profil voiture, réglage `sol_net` dans `noyau/profil.gd`) et se repeint, dans un fil, quand on s'est éloigné de 500 m de son centre ; au-delà, la carte à 5 m reprend, avec un fondu sur 64 m.
 - Coût mesuré dans le conteneur : peinture 1,6 s hors jeu (bien plus quand le rendu logiciel occupe le processeur) ; mémoire de la carte graphique +9 Mo (3072 × 3072, un octet par point, sans mipmaps), rien de plus en mémoire vive une fois envoyée. Carte graphique : les mêmes 4 lectures qu'en 1.17.1 près du joueur (les deux cartes ne sont lues ensemble que dans la bande de fondu).

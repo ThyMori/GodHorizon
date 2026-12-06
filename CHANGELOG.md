@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.18.1] - 2026-12-06
+
+- Sol réel : bords qui ne dansent plus (lissage B-spline 4 × 4)
+
 ## [1.18.0] - 2026-12-06
 
 - Sol réel net à 1 m autour du joueur
