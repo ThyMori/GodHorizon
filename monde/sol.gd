@@ -20,6 +20,7 @@ const JUPE := 10.0                                        # hauteur de la jupe d
 const JUPE_LOIN := 500.0                                  # jupe des morceaux grossiers : cache la marche avec l'horizon (montagnes)
 const ATTENTE_MAX := 15.0                                 # secondes d'attente des tuiles avant le secours
 const BUDGET_MS := 6                                      # temps de construction par image (ms)
+const BUDGET_CHARGEMENT_MS := 30                          # pendant l'écran d'attente (joueur gelé)
 const MAREE_BORD := 10.0                                  # près de la mer, l'eau des rivières déborde de 10 m sur la berge (marée haute)
 const MASQUE := 32                                        # côté du masque des morceaux construits (en morceaux)
 
@@ -32,6 +33,8 @@ var pas_horizon := 256.0
 
 var _morceaux := {}                                       # Vector2i → {noeud, fin, complet}
 var _attente := {}                                        # Vector2i → instant (s) de la 1re demande de tuiles
+var _poses := {}                                          # morceaux posés pendant l'image en cours
+var _chantier := {}                                       # morceau en construction (voir _commencer) ; vide = aucun
 var _materiau: ShaderMaterial                             # matière grise quadrillée, commune
 var _materiau_eau: ShaderMaterial                         # matière des lacs et des rivières, commune
 var _revoir := 0.0                                        # minuterie : on regarde si des tuiles sont arrivées
@@ -116,6 +119,8 @@ func _couture(cle: Vector2i, fin: bool) -> int:
 
 ## Efface tout (téléportation) : les morceaux seront reconstruits autour de la nouvelle origine.
 func vider() -> void:
+	if not _chantier.is_empty():
+		_abandonner_chantier()                            # téléportation : le morceau en cours n'a plus lieu d'être
 	for cle: Vector2i in _morceaux:
 		(_morceaux[cle]["noeud"] as Node).queue_free()    # retire le morceau de la scène
 	_morceaux.clear()
@@ -197,19 +202,33 @@ func _process(delta: float) -> void:
 				a_faire.append(cle)                       # fait avec le secours, tuiles enfin là
 	a_faire.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 		return (a - centre).length_squared() < (b - centre).length_squared())
-	# 3. On construit dans le temps permis.
+	# 3. On construit dans le temps permis, un morceau à la fois, par petites étapes (1.20.2 : un morceau
+	# fin d'un bloc prenait 40 à 100 ms, d'où les saccades en se déplaçant vite).
+	if not _chantier.is_empty():
+		var c_cle: Vector2i = _chantier["cle"]
+		var c_fin := maxi(absi(c_cle.x - centre.x), absi(c_cle.y - centre.y)) <= rayon_fin
+		if not _dans_zone(c_cle) or bool(_chantier["fin"]) != c_fin or int(_chantier["couture"]) != _couture(c_cle, c_fin):
+			_abandonner_chantier()                        # le joueur a bougé : ce morceau n'est plus voulu ainsi
+	var budget := BUDGET_CHARGEMENT_MS if bool(cible.get("gele")) else BUDGET_MS   # écran d'attente : plus vite
 	var debut := Time.get_ticks_msec()
-	for cle in a_faire:
-		if Time.get_ticks_msec() - debut > BUDGET_MS:
-			break                                         # la suite à l'image d'après
-		var etat := _etat_tuiles(cle)
-		if etat == 0:                                     # tuiles demandées, pas encore là
-			var t0: float = _attente.get_or_add(cle, Time.get_ticks_msec() / 1000.0)
-			if Time.get_ticks_msec() / 1000.0 - t0 < ATTENTE_MAX:
-				continue                                  # on patiente encore
-		var fin := maxi(absi(cle.x - centre.x), absi(cle.y - centre.y)) <= rayon_fin
-		_construire(cle, fin, etat == 1)
-		_masque_a_jour = false
+	var suivant := 0                                      # prochain morceau de la liste à regarder
+	_poses.clear()
+	while Time.get_ticks_msec() - debut <= budget:
+		if _chantier.is_empty():
+			if suivant >= a_faire.size():
+				break                                     # plus rien à construire
+			var cle: Vector2i = a_faire[suivant]
+			suivant += 1
+			if _poses.has(cle):
+				continue                                  # fini à l'instant (la liste date du début de l'image)
+			var etat := _etat_tuiles(cle)
+			if etat == 0:                                 # tuiles demandées, pas encore là
+				var t0: float = _attente.get_or_add(cle, Time.get_ticks_msec() / 1000.0)
+				if Time.get_ticks_msec() / 1000.0 - t0 < ATTENTE_MAX:
+					continue                              # on patiente encore
+			var fin := maxi(absi(cle.x - centre.x), absi(cle.y - centre.y)) <= rayon_fin
+			_commencer(cle, fin, etat == 1)
+		_avancer_chantier(debut, budget)
 	if not _masque_a_jour or _bas != _bas_masque:
 		_refaire_masque()                                 # l'horizon saura où le sol proche est prêt
 
@@ -250,21 +269,62 @@ func regler_courbure(oui: bool) -> void:
 	_materiau_eau.set_shader_parameter("courbure", oui)
 
 
-# Construit (ou refait) un morceau : maillage, matière, collision s'il est fin.
-func _construire(cle: Vector2i, fin: bool, complet: bool) -> void:
+# Construction d'un morceau en plusieurs étapes, réparties sur plusieurs images (1.20.2) :
+# 0 altitudes, une rangée à la fois ; 1 maillage ; 2 eau des lacs ; 3 eau des rivières ; 4 collision et pose.
+# L'ancienne version du morceau reste affichée jusqu'à la pose de la nouvelle.
+func _commencer(cle: Vector2i, fin: bool, complet: bool) -> void:
 	var n := POINTS_FIN if fin else POINTS_GROSSIER       # points par côté
-	var pas := TAILLE / (n - 1)                           # écart entre deux points (m)
-	var x0 := cle.x * TAILLE                              # coin nord-ouest du morceau
-	var z0 := cle.y * TAILLE
 	var m := n + 2                                        # une rangée de plus autour, pour les normales
 	var h := PackedFloat32Array()
 	h.resize(m * m)
-	var couture := _couture(cle, fin)
-	for j in m:
-		for i in m:
-			var x := x0 + (i - 1) * pas
-			var z := z0 + (j - 1) * pas
-			h[j * m + i] = _hauteur_cousue(x, z, couture)
+	_chantier = {"cle": cle, "fin": fin, "complet": complet, "couture": _couture(cle, fin), "n": n, "m": m,
+		"pas": TAILLE / (n - 1), "x0": cle.x * TAILLE, "z0": cle.y * TAILLE, "h": h, "j": 0, "etape": 0, "noeud": null}
+
+
+# Le chantier en cours est jeté (morceau sorti de la zone, ou changé de finesse ou de couture).
+func _abandonner_chantier() -> void:
+	if _chantier.get("noeud") != null:
+		(_chantier["noeud"] as Node).free()               # jamais posé dans la scène : libéré tout de suite
+	_chantier = {}
+
+
+# Fait avancer le chantier jusqu'à épuisement du temps permis (étape 0) ou d'une étape (les autres).
+func _avancer_chantier(debut: int, budget: int) -> void:
+	var c := _chantier
+	var n: int = c["n"]
+	var m: int = c["m"]
+	var pas: float = c["pas"]
+	var x0: float = c["x0"]
+	var z0: float = c["z0"]
+	var etape: int = c["etape"]
+	if etape == 0:                                        # altitudes : le plus long (≈ 1 ms par rangée de 67 points)
+		var h: PackedFloat32Array = c["h"]                # (copie : remise dans le chantier à la fin)
+		var couture: int = c["couture"]
+		var j: int = c["j"]
+		while j < m and Time.get_ticks_msec() - debut <= budget:
+			for i in m:
+				h[j * m + i] = _hauteur_cousue(x0 + (i - 1) * pas, z0 + (j - 1) * pas, couture)
+			j += 1
+		c["h"] = h
+		c["j"] = j
+		if j >= m:
+			c["etape"] = 1
+	elif etape == 1:
+		c["noeud"] = _maillage(c["h"], n, m, pas, bool(c["fin"]), x0, z0)
+		c["etape"] = 2
+	elif etape == 2 or etape == 3:                        # eau des lacs (plate), puis des rivières (en pente)
+		var source: Node = altitude.lacs if etape == 2 else altitude.rivieres
+		var eau := _surface_eau(source, x0, z0, n, pas)
+		if eau != null:
+			(c["noeud"] as Node).add_child(eau)
+		c["etape"] = etape + 1
+	else:
+		_poser(c, n, m, pas)
+		_chantier = {}
+
+
+# Maillage d'un morceau d'après ses altitudes (grille élargie m × m), avec sa jupe.
+func _maillage(h: PackedFloat32Array, n: int, m: int, pas: float, fin: bool, x0: float, z0: float) -> MeshInstance3D:
 	var sommets := PackedVector3Array()                   # positions des points (repère du morceau)
 	var normales := PackedVector3Array()                  # orientation du sol en chaque point
 	var indices := PackedInt32Array()                     # triangles (3 numéros de points chacun)
@@ -304,26 +364,45 @@ func _construire(cle: Vector2i, fin: bool, complet: bool) -> void:
 	tableaux[Mesh.ARRAY_INDEX] = indices
 	var maillage := ArrayMesh.new()
 	maillage.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tableaux)
-	var noeud := MeshInstance3D.new()                     # le morceau dans la scène
+	var noeud := MeshInstance3D.new()                     # le morceau (pas encore dans la scène)
 	noeud.mesh = maillage
 	noeud.material_override = _materiau
 	noeud.position = Vector3(x0, 0.0, z0)
 	noeud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if fin else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for source: Node in [altitude.lacs, altitude.rivieres]:
-		var eau := _surface_eau(source, x0, z0, n, pas)   # lacs (eau plate) et rivières (eau qui suit la pente)
-		if eau != null:
-			noeud.add_child(eau)
-	if fin:                                               # collision : seulement près du joueur
+	return noeud
+
+
+# Dernière étape : collision (morceaux fins) puis pose du morceau à la place de l'ancien.
+func _poser(c: Dictionary, n: int, m: int, pas: float) -> void:
+	var cle: Vector2i = c["cle"]
+	var noeud: MeshInstance3D = c["noeud"]
+	if bool(c["fin"]):                                    # collision : seulement près du joueur
+		# Carte de hauteurs (1.20.2) au lieu de la forme exacte du maillage : mêmes triangles (écart mesuré
+		# < 1 mm avec Jolt), 25 fois moins de temps à créer. Elle est à l'échelle du pas : hauteurs ÷ pas.
+		var h: PackedFloat32Array = c["h"]
+		var donnees := PackedFloat32Array()
+		donnees.resize(n * n)
+		for j in n:
+			for i in n:
+				donnees[j * n + i] = h[(j + 1) * m + (i + 1)] / pas
+		var carte := HeightMapShape3D.new()
+		carte.map_width = n
+		carte.map_depth = n
+		carte.map_data = donnees
 		var corps := StaticBody3D.new()
 		var forme := CollisionShape3D.new()
-		forme.shape = maillage.create_trimesh_shape()     # la forme exacte du maillage
+		forme.shape = carte
+		forme.position = Vector3(TAILLE * 0.5, 0.0, TAILLE * 0.5)   # la carte est centrée sur sa forme
+		forme.scale = Vector3(pas, pas, pas)              # 1 case = 1 pas (uniforme : hauteurs déjà ÷ pas)
 		corps.add_child(forme)
 		noeud.add_child(corps)
 	if _morceaux.has(cle):                                # remplace l'ancienne version
 		(_morceaux[cle]["noeud"] as Node).queue_free()
 	add_child(noeud)
-	_morceaux[cle] = {"noeud": noeud, "fin": fin, "complet": complet, "couture": couture}
+	_morceaux[cle] = {"noeud": noeud, "fin": c["fin"], "complet": c["complet"], "couture": c["couture"]}
 	_attente.erase(cle)
+	_poses[cle] = true
+	_masque_a_jour = false
 
 
 # Surface des lacs ou des rivières d'un morceau (source = nœud lacs.gd ou rivieres.gd, qui donne

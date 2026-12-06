@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.20.2] - 2026-12-06
+
+- Saccades en se déplaçant : relief proche construit par petites étapes, collision par carte de hauteurs, commande saccades
+
 ## [1.20.1] - 2026-12-06
 
 - Sol à 5 m seulement (plus de chutes d'i/s en marchant), position réelle par le GPS de Windows, commande geoloc

@@ -6,6 +6,7 @@ const GEO := preload("res://noyau/geo.gd")             # latitude / longitude �
 const PROFIL := preload("res://noyau/profil.gd")       # tailles des zones selon le déplacement
 const RIVIERES := preload("res://noyau/rivieres.gd")     # courant de marée des estuaires
 const CHARTE := preload("res://interface/charte.gd")     # couleurs du sol réel (déclarées une seule fois, dans la charte)
+const CHRONO := preload("res://monde/chrono.gd")         # mesure des saccades
 
 @onready var _joueur: CharacterBody3D = $Joueur
 @onready var _sol: Node3D = $Sol
@@ -22,6 +23,7 @@ const CHARTE := preload("res://interface/charte.gd")     # couleurs du sol réel
 @onready var _console: Control = $Interface/Console
 @onready var _menu: Control = $Interface/Menu
 @onready var _carte: Control = $Interface/Carte
+var _chrono := CHRONO.new()                              # temps de chaque système par image (commande saccades)
 @onready var _horizon: MeshInstance3D = $Horizon
 @onready var _camera: Camera3D = $Joueur/Tete/Camera3D
 @onready var _ambiance: Environment = ($Ambiance as WorldEnvironment).environment
@@ -59,6 +61,9 @@ func _ready() -> void:
 	_console.ouverte_change.connect(_fenetre_change)     # console ouverte : le joueur ne bouge plus
 	_menu.ouvert_change.connect(_fenetre_change)
 	_carte.ouvert_change.connect(_fenetre_change)
+	_chrono.name = "Chrono"
+	add_child(_chrono)                                   # mesure des saccades (commande saccades)
+	_chrono.installer(self, _joueur)
 	_declarer_commandes()
 	_poser_joueur()                                      # attend le sol, puis pose le joueur
 
@@ -187,6 +192,11 @@ func _declarer_commandes() -> void:
 	_console.ajouter("carte", "ouvre la carte du monde (clic sur un lieu pour s'y téléporter)", func(_m: PackedStringArray) -> String:
 		_ouvrir_carte.call_deferred()                    # après la commande : la console se ferme, la carte s'ouvre
 		return "Ouverture de la carte…")
+	_console.ajouter("saccades", "saccades : images lentes de la dernière minute et quel système les a ralenties ; saccades zero : repartir de zéro", func(m: PackedStringArray) -> String:
+		if not m.is_empty() and m[0] == "zero":
+			_chrono.vider()
+			return "Mesures remises à zéro : déplace-toi, puis retape « saccades »."
+		return _chrono.rapport())
 	_console.ajouter("geoloc", "position réelle de l'ordinateur : redemande à Windows et affiche ce qu'il répond (retape-la 30 s plus tard)", func(_m: PackedStringArray) -> String:
 		_carte._geo.demander(true)                       # nouvelle demande tout de suite (Windows et connexion)
 		return _carte._geo.detail())

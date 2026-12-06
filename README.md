@@ -46,6 +46,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `soleil` | hauteur et direction du soleil |
 | `lune` | hauteur, direction et phase de la Lune |
 | `position` | latitude, longitude et altitude du joueur |
+| `saccades` | images lentes de la dernière minute et quel système les a ralenties (relief, horizon, sol réel…, dessin) ; `saccades zero` : repartir de zéro |
 | `geoloc` | position réelle de l'ordinateur : redemande à Windows (GPS, Wi-Fi…) et montre ce qu'il répond ; retape-la 30 s plus tard |
 | `vol` | vol libre (on traverse tout ; Espace monte, Ctrl descend, Maj ×5) ; retaper pour arrêter |
 | `temps` | date, heure locale du lieu du personnage, fuseau horaire et heure universelle (UTC) |
@@ -123,6 +124,12 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `scripts/bump-version.mjs` | change le numéro de version |
 
 ## Fonctions
+
+### Saccades en se déplaçant : cause trouvée (1.20.2)
+
+- **Cause mesurée** : chaque fois que tu passes d'un morceau de sol de 256 m à l'autre, les 3 morceaux fins (65 × 65 points, avec collision) qui entrent autour de toi étaient construits chacun d'un seul bloc : 40 à 65 ms pour les altitudes (4 500 points, avec lacs, rivières et côtes), 7 à 10 ms pour l'eau, 10 à 13 ms pour la collision. Soit 3 images de 60 à 100 ms à la suite, tous les 256 m, et autant quand une carte de côtes, de lacs ou de rivières arrive (tout le sol est refait). Le reste (horizon, sol réel, côtes, lacs, rivières, mer) restait sous 7 ms.
+- **Correctif** : un morceau se construit maintenant en petites étapes sur plusieurs images (altitudes une rangée à la fois, puis maillage, eau des lacs, eau des rivières, collision), dans les 6 ms permises par image ; l'ancien morceau reste affiché jusqu'à ce que le nouveau soit prêt. La collision est une carte de hauteurs (25 fois plus rapide à créer, mêmes triangles au millimètre près). Mesuré dans le conteneur en filant tout droit : pire image du sol 98 ms → 15 ms.
+- **Commande `saccades`** : garde la dernière minute d'images et montre les plus lentes, avec le système qui les a ralenties (relief, horizon, sol réel, côtes…), la physique, et le reste (dessin par la carte graphique, envois de textures). `saccades zero` repart de zéro.
 
 ### Sol plus léger, position par GPS (1.20.1)
 
