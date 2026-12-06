@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.21.0] - 2026-12-06
+
+- Légende des couleurs du sol (commande legende)
+
 ## [1.20.3] - 2026-12-06
 
 - Bâtiments à leur vraie forme : carte du sol à 1 m remise, sur 2 km autour du joueur

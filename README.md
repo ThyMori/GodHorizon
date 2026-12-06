@@ -46,6 +46,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `soleil` | hauteur et direction du soleil |
 | `lune` | hauteur, direction et phase de la Lune |
 | `position` | latitude, longitude et altitude du joueur |
+| `legende` | montre ou cache la légende des couleurs du sol (en haut à droite) |
 | `saccades` | images lentes de la dernière minute et quel système les a ralenties (relief, horizon, sol réel…, dessin) ; `saccades zero` : repartir de zéro |
 | `geoloc` | position réelle de l'ordinateur : redemande à Windows (GPS, Wi-Fi…) et montre ce qu'il répond ; retape-la 30 s plus tard |
 | `vol` | vol libre (on traverse tout ; Espace monte, Ctrl descend, Maj ×5) ; retaper pour arrêter |
@@ -124,6 +125,11 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `scripts/bump-version.mjs` | change le numéro de version |
 
 ## Fonctions
+
+### Légende des couleurs du sol (1.21.0)
+
+- Commande `legende` : un panneau en haut à droite montre chaque couleur du sol réel et ce qu'elle veut dire (champ, prairie, forêt, ville, bâtiment, route…). Les couleurs sont lues dans la charte (`interface/charte.gd`, celles que le sol utilise vraiment) et les noms dans `noyau/sol_reel.gd` : rien n'est recopié. Retape `legende` pour la cacher.
+- L'eau (lacs, rivières, mer) n'en fait pas partie : c'est sa propre surface, pas une couleur du sol.
 
 ### Bâtiments à leur vraie forme (1.20.3)
 

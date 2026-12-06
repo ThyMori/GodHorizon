@@ -23,6 +23,7 @@ const CHRONO := preload("res://monde/chrono.gd")         # mesure des saccades
 @onready var _console: Control = $Interface/Console
 @onready var _menu: Control = $Interface/Menu
 @onready var _carte: Control = $Interface/Carte
+var _legende: Control = preload("res://interface/legende_sol.gd").new()   # couleurs du sol (commande legende)
 var _chrono := CHRONO.new()                              # temps de chaque système par image (commande saccades)
 @onready var _horizon: MeshInstance3D = $Horizon
 @onready var _camera: Camera3D = $Joueur/Tete/Camera3D
@@ -61,6 +62,8 @@ func _ready() -> void:
 	_console.ouverte_change.connect(_fenetre_change)     # console ouverte : le joueur ne bouge plus
 	_menu.ouvert_change.connect(_fenetre_change)
 	_carte.ouvert_change.connect(_fenetre_change)
+	_legende.name = "LegendeSol"
+	$Interface/Ecran.add_child(_legende)                 # panneau des couleurs du sol, fermé au départ
 	_chrono.name = "Chrono"
 	add_child(_chrono)                                   # mesure des saccades (commande saccades)
 	_chrono.installer(self, _joueur)
@@ -192,6 +195,8 @@ func _declarer_commandes() -> void:
 	_console.ajouter("carte", "ouvre la carte du monde (clic sur un lieu pour s'y téléporter)", func(_m: PackedStringArray) -> String:
 		_ouvrir_carte.call_deferred()                    # après la commande : la console se ferme, la carte s'ouvre
 		return "Ouverture de la carte…")
+	_console.ajouter("legende", "montre ou cache la légende des couleurs du sol (en haut à droite)", func(_m: PackedStringArray) -> String:
+		return "Légende du sol affichée (retape « legende » pour la cacher)." if _legende.basculer() else "Légende du sol cachée.")
 	_console.ajouter("saccades", "saccades : images lentes de la dernière minute et quel système les a ralenties ; saccades zero : repartir de zéro", func(m: PackedStringArray) -> String:
 		if not m.is_empty() and m[0] == "zero":
 			_chrono.vider()
