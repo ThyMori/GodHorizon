@@ -19,6 +19,7 @@ const JUPE := 10.0                                        # hauteur de la jupe d
 const JUPE_LOIN := 500.0                                  # jupe des morceaux grossiers : cache la marche avec l'horizon (montagnes)
 const ATTENTE_MAX := 15.0                                 # secondes d'attente des tuiles avant le secours
 const BUDGET_MS := 6                                      # temps de construction par image (ms)
+const MAREE_BORD := 10.0                                  # près de la mer, l'eau des rivières déborde de 10 m sur la berge (marée haute)
 const MASQUE := 32                                        # côté du masque des morceaux construits (en morceaux)
 
 ## Calcul de l'altitude (altitude.gd), partagé avec le reste du jeu (monde.gd, joueur).
@@ -327,40 +328,52 @@ func _construire(cle: Vector2i, fin: bool, complet: bool) -> void:
 # proche (plat sur un lac, en pente sur une rivière). Seules les cases près de l'eau sont gardées (un coin
 # à moins de 0,7 pas du bord de l'eau : les ruisseaux plus étroits que la grille restent visibles) ;
 # la berge, plus haute que l'eau (altitude.sol_eau), cache le surplus : le bord visible de l'eau suit le
-# contour. Rien en mer. null s'il n'y a pas d'eau.
+# contour. Près de la mer (rivières) : couleur des points = (part de mer, sous la mer) ; eau_douce.gdshader
+# y mène l'eau au niveau de la marée, et la pose un peu sous la mer là où la mer se dessine : les deux eaux
+# se rejoignent sans marche ni trou (pas de cases retirées en escalier). Seules les cases tout à fait en
+# mer sont laissées de côté. null s'il n'y a pas d'eau.
 func _surface_eau(source: Node, x0: float, z0: float, n: int, pas: float) -> MeshInstance3D:
 	if source == null:
 		return null
+	var avec_mer := source.has_method("part_mer_en")   # les rivières rejoignent la mer
 	var eaux: Array[Vector2] = []                         # (niveau, dedans) à chaque point ; niveau NAN loin de l'eau
 	eaux.resize(n * n)
+	var mers := PackedFloat32Array()                      # part de mer de la rivière (0 à 1) à chaque point
+	mers.resize(n * n)
 	var une := false
 	for j in n:
 		for i in n:
 			var e: Vector2 = source.eau_en(x0 + i * pas, z0 + j * pas)
 			eaux[j * n + i] = e
-			une = une or e.y > -0.7 * pas
+			if avec_mer and not is_nan(e.x):
+				mers[j * n + i] = float(source.part_mer_en(x0 + i * pas, z0 + j * pas))
+			une = une or e.y + MAREE_BORD * mers[j * n + i] > -0.7 * pas
 	if not une:
 		return null
+	var en_mer := {}                                      # numéro du point → part de mer de la carte des côtes (lue une fois)
 	var sommets := PackedVector3Array()
+	var couleurs := PackedColorArray()
 	var indices := PackedInt32Array()
 	var places := {}                                      # numéro du point de la grille → numéro du sommet
 	for j in n - 1:
 		for i in n - 1:
 			var coins: Array[int] = [j * n + i, j * n + i + 1, (j + 1) * n + i, (j + 1) * n + i + 1]
-			var proche := -INF                            # le coin le plus « dans l'eau »
+			var proche := -INF                            # le coin le plus « dans l'eau » (plus large près de la mer : la marée monte)
 			var moyen := 0.0                              # niveau moyen des coins connus (pour les autres)
 			var connus := 0
 			for c in coins:
-				proche = maxf(proche, eaux[c].y)
+				proche = maxf(proche, eaux[c].y + MAREE_BORD * mers[c])
 				if not is_nan(eaux[c].x):
 					moyen += eaux[c].x
 					connus += 1
 			if proche <= -0.7 * pas or connus == 0:
 				continue                                  # case loin de l'eau
-			if altitude.cotes != null:
-				var ll := GEO.lat_lon(x0 + (i + 0.5) * pas, z0 + (j + 0.5) * pas)
-				if altitude.cotes.est_mer(ll.x, ll.y) == 1:
-					continue                              # en mer : c'est la mer qui se dessine
+			var dans_la_mer := 0                          # coins bien en mer
+			for c in coins:
+				if _part_mer_point(en_mer, c, x0, z0, n, pas) >= 0.75:
+					dans_la_mer += 1
+			if dans_la_mer == 4:
+				continue                                  # tout à fait en mer : c'est la mer qui se dessine
 			moyen /= connus
 			var numeros: Array[int] = []
 			for c in coins:
@@ -368,6 +381,8 @@ func _surface_eau(source: Node, x0: float, z0: float, n: int, pas: float) -> Mes
 					places[c] = sommets.size()
 					var y: float = moyen if is_nan(eaux[c].x) else eaux[c].x
 					sommets.append(Vector3((c % n) * pas, y, (c / n) * pas))
+					var sous := 1.0 if _part_mer_point(en_mer, c, x0, z0, n, pas) >= 0.5 else 0.0
+					couleurs.append(Color(maxf(mers[c], sous), sous, 0.0, 1.0))   # part de mer, sous la mer
 				numeros.append(int(places[c]))
 			indices.append_array([numeros[0], numeros[1], numeros[2], numeros[1], numeros[3], numeros[2]])   # deux triangles, vus du ciel
 	if indices.is_empty():
@@ -379,6 +394,7 @@ func _surface_eau(source: Node, x0: float, z0: float, n: int, pas: float) -> Mes
 	tableaux.resize(Mesh.ARRAY_MAX)
 	tableaux[Mesh.ARRAY_VERTEX] = sommets
 	tableaux[Mesh.ARRAY_NORMAL] = normales
+	tableaux[Mesh.ARRAY_COLOR] = couleurs
 	tableaux[Mesh.ARRAY_INDEX] = indices
 	var maillage := ArrayMesh.new()
 	maillage.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tableaux)
@@ -387,4 +403,22 @@ func _surface_eau(source: Node, x0: float, z0: float, n: int, pas: float) -> Mes
 	eau.mesh = maillage
 	eau.material_override = _materiau_eau
 	eau.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	eau.extra_cull_margin = MAREE_BORD                    # la marée déplace l'eau dans le shader
 	return eau
+
+
+# Part de mer (carte des côtes) d'un point de la grille d'un morceau, lue une seule fois ; 0 si inconnue.
+func _part_mer_point(memo: Dictionary, c: int, x0: float, z0: float, n: int, pas: float) -> float:
+	if memo.has(c):
+		return memo[c]
+	var v := 0.0
+	if altitude.cotes != null:
+		var ll := GEO.lat_lon(x0 + (c % n) * pas, z0 + (c / n) * pas)
+		v = maxf(0.0, float(altitude.cotes.part_mer(ll.x, ll.y)))
+	memo[c] = v
+	return v
+
+
+## Niveau de la mer affiché (marée), pour l'eau des rivières près de la mer (réglé par le monde).
+func regler_niveau_mer(niveau: float) -> void:
+	_materiau_eau.set_shader_parameter("niveau_mer", niveau)

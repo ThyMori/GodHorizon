@@ -12,6 +12,8 @@ const MARGE_EAU := 25.0                             # berges retouchées jusqu'�
 const PENTE_BERGE := 0.4                            # une berge monte de 40 cm par mètre au plus
 const PORTEE_RIVAGE := 60.0                         # sous 60 m d'altitude ou de fond, la pente est redressée
 const ZOOM_FOND := 10                               # tuiles qui ont le fond de la mer (bathymétrie)
+const SEUIL_MER := 0.25                           # part de mer d'où le fond commence à descendre (carte des côtes)
+const FOND_MER_MIN := -1.5                          # en mer, le sol est au moins à 1,5 m sous le niveau moyen
 const ZOOM := 13                                    # finesse des tuiles demandées (zoom 13 ≈ 12 m à nos latitudes)
 
 var relief                                          # le relief réel de secours (relief.gd)
@@ -78,26 +80,34 @@ func etat(x: float, z: float, zoom: int = ZOOM) -> int:
 
 
 ## Altitude du sol (mètres) en un point du monde. Près d'un lac ou d'une rivière : le lit creusé sous l'eau
-## et des berges qui suivent le vrai contour de l'eau (sol_eau).
+## et des berges qui suivent le vrai contour de l'eau (sol_eau). En mer (trait de côte), ni lit ni berge :
+## un tracé de rivière qui traverse un estuaire ne doit pas y relever le fond en bandes de terre.
 func hauteur(x: float, z: float) -> float:
 	var h := hauteur_sans_eau(x, z)
+	if cotes != null:
+		var ll := GEO.lat_lon(x, z)
+		if cotes.part_mer(ll.x, ll.y) >= 0.5:
+			return h                                    # en mer : le fond de la mer seul
 	if lacs != null:
 		h = sol_eau(h, lacs.eau_en(x, z), LACS.PROFONDEUR_MAX, LACS.PROFONDEUR_PAR_METRE)
 	if rivieres != null:
-		h = sol_eau(h, rivieres.eau_en(x, z), RIVIERES.PROFONDEUR_MAX, RIVIERES.PROFONDEUR_PAR_METRE)
+		# Près de la mer, le lit descend sous la marée basse (la rivière y suit la marée).
+		var abaisse := RIVIERES.MAREE_BASSE * float(rivieres.part_mer_en(x, z))
+		h = sol_eau(h, rivieres.eau_en(x, z), RIVIERES.PROFONDEUR_MAX, RIVIERES.PROFONDEUR_PAR_METRE, abaisse)
 	return h
 
 
 ## Logique pure : sol h (relief) près d'une eau douce e = (niveau, dedans), « dedans » = mètres jusqu'au bord
 ## de l'eau (négatif sur la terre). Dans l'eau : le lit descend depuis le bord (prof_par_metre, jusqu'à
-## prof_max). Sur la berge : jamais plus bas que l'eau (+ 15 cm : l'eau ne déborde pas du vrai contour),
+## prof_max, et encore « abaisse » plus bas près de la mer). Sur la berge : jamais plus bas que l'eau (+ 15 cm : l'eau ne déborde pas du vrai contour),
 ## jamais plus haut que la pente de berge (40 cm par mètre), puis retour en douceur au relief vers 25 m.
 ## Le bord de l'eau est ainsi là où l'eau croise ce sol : il suit le contour, pas la grille.
-static func sol_eau(h: float, e: Vector2, prof_max: float, prof_par_metre: float) -> float:
+static func sol_eau(h: float, e: Vector2, prof_max: float, prof_par_metre: float, abaisse: float = 0.0) -> float:
 	if is_nan(e.x):
 		return h                                    # loin de l'eau
 	if e.y >= 0.0:
-		return minf(h, e.x - minf(prof_max, prof_par_metre * e.y))   # dans l'eau : le lit
+		var plus_bas := abaisse * smoothstep(0.0, 4.0 * abaisse, e.y)   # près de la mer : plus bas, en pente douce depuis le bord
+		return minf(h, e.x - plus_bas - minf(prof_max, prof_par_metre * e.y))   # dans l'eau : le lit
 	var d := -e.y                                   # distance au bord de l'eau (m)
 	if d >= MARGE_EAU:
 		return h
@@ -111,19 +121,26 @@ func hauteur_sans_eau(x: float, z: float) -> float:
 		var ll := GEO.lat_lon(x, z)                 # position en degrés
 		var h: float = tuiles.altitude(ZOOM, ll.x, ll.y)
 		if not is_nan(h):                           # tuile disponible
-			if h < 1.0 and cotes != null and cotes.est_mer(ll.x, ll.y) == 0:
+			var s := -1.0 if cotes == null else float(cotes.part_mer(ll.x, ll.y))   # part de mer (-1 : inconnue)
+			if h < 1.0 and s >= 0.0 and s < 0.5:
 				return h                                # à terre (même sous le niveau de la mer : polder) : relief tel quel
+			var sol: float
 			if h < 1.0:
 				# Au ras de l'eau, les données mettent souvent la mer à 0 m pile : on la creuse un peu
 				# pour que le sol ne se confonde pas avec la surface de l'eau.
-				var creuse := h - 2.5 * (1.0 - clampf(h, 0.0, 1.0))
+				sol = h - 2.5 * (1.0 - clampf(h, 0.0, 1.0))
 				if h <= 0.0:
 					# Les tuiles fines n'ont pas le fond de la mer (0 m pile) ; celles du zoom 10 l'ont.
 					var fond: float = tuiles.altitude(ZOOM_FOND, ll.x, ll.y)
 					if not is_nan(fond):
-						return minf(creuse, fond)       # le vrai fond, jamais moins creux qu'au bord
-				return creuse
-			return h + 1.5 * _fines.get_noise_2d(x, z) * smoothstep(1.0, 4.0, h)  # bosses de 1,5 m à terre
+						sol = minf(sol, fond)           # le vrai fond, jamais moins creux qu'au bord
+			else:
+				sol = h + 1.5 * _fines.get_noise_2d(x, z) * smoothstep(1.0, 4.0, h)  # bosses de 1,5 m à terre
+			if s > SEUIL_MER and sol > FOND_MER_MIN:
+				# Mer d'après le trait de côte mais terre d'après le relief (bras de mer étroit, chenal, bassin
+				# de port, que le relief à 12 m ne voit pas) : le sol descend sous l'eau, en douceur vers le bord.
+				sol = lerpf(sol, FOND_MER_MIN, smoothstep(SEUIL_MER, 0.6, s))
+			return sol
 	return hauteur_inventee(x, z)                   # sinon : relief de secours
 
 

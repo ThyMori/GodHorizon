@@ -21,7 +21,7 @@ signal case_prete(k: Vector2i)                         # une case vient d'arrive
 const CASE := 0.05                                     # côté d'une case (degrés), comme cotes.gd
 const PIXELS := 512                                    # points par côté de la carte d'une case (≈ 10 m)
 const DOSSIER := "user://lacs/"                        # cartes gardées
-const VERSION := "v2"                                  # change si le calcul change (tout est refait) ; v2 : berges
+const VERSION := "v3"                                  # change si le calcul change (tout est refait) ; v2 : berges ; v3 : berges exactes
 const FICHIER_NIVEAUX := "user://lacs/niveaux.cfg"     # niveau retenu de chaque lac (par identifiant OSM)
 const RELANCE := 10.0                                  # après un échec : nouvel essai 10 s plus tard, puis 20, 40…
 const RELANCE_MAX := 120.0                             # … jamais plus de 2 minutes
@@ -405,6 +405,10 @@ static func peindre_lacs(lacs: Array, r: Rect2, n: int) -> Array:
 	distances.resize(n * n)
 	for p: int in n * n:
 		distances[p] = d_dedans[p] if masque[p] == 1 else -d_dehors[p]
+	var morceaux: Array = []                           # tous les morceaux de tous les lacs
+	for lac: Array in lacs:
+		morceaux.append_array(lac[1] as Array)
+	distances = TRAIT.affiner_bords(distances, morceaux, masque, r, n, MARGE)   # exact près des vrais bords (pas d'escalier)
 	return [Image.create_from_data(n, n, false, Image.FORMAT_L8, octets), distances]
 
 

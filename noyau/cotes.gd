@@ -96,6 +96,49 @@ func est_mer(lat: float, lon: float) -> int:
 	return 1 if carte.get_pixel(x, y).r > 0.5 else 0
 
 
+## Part de mer en un lieu, de 0 (terre) à 1 (mer), lissée entre les points de la carte (même lecture
+## que la carte graphique, qui coupe la mer à 0,5) ; -1 si une carte voisine manque. Les cases voisines
+## se suivent sans couture : les 4 points lus peuvent venir de 2 ou 4 cases.
+func part_mer(lat: float, lon: float) -> float:
+	var u := lon / CASE * PIXELS - 0.5                  # colonne continue (tous les points du monde, d'ouest en est)
+	var v := -lat / CASE * PIXELS - 0.5                 # ligne continue (du nord vers le sud)
+	var x0 := floori(u)
+	var y0 := floori(v)
+	var fx := u - x0                                    # place entre les 4 points
+	var fy := v - y0
+	var a := _point_mer(x0, y0)
+	var b := _point_mer(x0 + 1, y0)
+	var c := _point_mer(x0, y0 + 1)
+	var d := _point_mer(x0 + 1, y0 + 1)
+	if a < 0.0 or b < 0.0 or c < 0.0 or d < 0.0:
+		return -1.0                                     # une carte manque : inconnu
+	return lerpf(lerpf(a, b, fx), lerpf(c, d, fx), fy)
+
+
+# Valeur (0 à 1) d'un point de la grille mondiale des cartes (colonne gx d'ouest en est, ligne gy du
+# nord vers le sud), -1 si sa case n'est pas prête.
+func _point_mer(gx: int, gy: int) -> float:
+	var k := Vector2i(-floori(float(gy) / PIXELS) - 1, floori(float(gx) / PIXELS))   # case (latitude, longitude)
+	if _etats.get(k, ABSENTE) != PRETE:
+		return -1.0
+	var carte: Image = _cartes[k]
+	return carte.get_pixel(gx - k.y * PIXELS, gy + (k.x + 1) * PIXELS).r
+
+
+## Octets de la carte d'une case (PIXELS × PIXELS, ligne 0 au nord, 255 = mer), vide si elle n'est pas prête.
+## Sert aux rivières : une rivière qui touche la mer la rejoint à son niveau.
+func octets_case(k: Vector2i) -> PackedByteArray:
+	if _etats.get(k, ABSENTE) != PRETE:
+		return PackedByteArray()
+	var carte: Image = _cartes[k]
+	if carte.get_format() != Image.FORMAT_L8 or carte.get_width() != PIXELS:
+		var copie := carte.duplicate() as Image         # autre format : converti (sans toucher l'original)
+		copie.convert(Image.FORMAT_L8)
+		copie.resize(PIXELS, PIXELS, Image.INTERPOLATE_BILINEAR)
+		return copie.get_data()
+	return carte.get_data()
+
+
 ## État de la carte d'un lieu : 0 = attendue (on patiente), 1 = prête, 2 = inconnue (on fait sans).
 func etat_point(lat: float, lon: float) -> int:
 	return int(_etats.get(cle(lat, lon), ABSENTE))

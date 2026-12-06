@@ -145,16 +145,21 @@ func _regler_cotes() -> void:
 		_version_cotes = _cotes.version
 
 
+## Niveau de la mer affiché (marée lissée, sans vague) ; 0 tant qu'aucun état de la mer n'est connu.
+func niveau() -> float:
+	return 0.0 if is_nan(_niveau) else _niveau
+
+
 ## Hauteur de la surface de la mer en (x, z) : marée + vague (sans vague au-delà de la mer proche).
 ## -INF sur la terre (d'après le trait de côte) : on n'y nage pas.
 func surface(x: float, z: float) -> float:
 	var ll := GEO.lat_lon(x, z)
 	if _cotes.est_mer(ll.x, ll.y) == 0:
 		return -INF
-	var niveau := 0.0 if is_nan(_niveau) else _niveau
+	var n := niveau()                                  # marée, sans vague
 	if absf(x - _proche.global_position.x) > _debut_fondu or absf(z - _proche.global_position.z) > _debut_fondu:
-		return niveau
-	return niveau + VAGUES.hauteur(_liste, _phases, x, z)
+		return n
+	return n + VAGUES.hauteur(_liste, _phases, x, z)
 
 
 ## Vrai si ce point est sous la surface de la mer.

@@ -67,6 +67,8 @@ func _process(_delta: float) -> void:
 	_cotes.lieu = _temps.lieu                            # et la carte terre / mer autour de lui
 	_lacs.lieu = _temps.lieu                             # et les lacs
 	_rivieres.lieu = _temps.lieu                         # et les rivières
+	_rivieres.niveau_mer = _mer.niveau()                 # les rivières rejoignent la mer à la marée (nage)
+	_sol.regler_niveau_mer(_mer.niveau())                # (eau dessinée)
 	_cache.lieu = _temps.lieu                            # et la zone visitée (gardée sur le disque)
 	_mur_invisible()
 	if avertissement != "" and Time.get_ticks_msec() / 1000.0 > _avertissement_fin:

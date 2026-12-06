@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.15.1] - 2026-12-06
+
+- Estuaires : plus de bandes grises en mer, rivière et mer au même niveau (marée), bords d'eau sans escalier, bras de mer en eau
+
 ## [1.15.0] - 2026-12-06
 
 - Côte, lacs et rivières depuis les tuiles vectorielles OpenStreetMap d'OpenFreeMap (Overpass en secours)

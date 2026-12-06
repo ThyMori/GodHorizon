@@ -10,6 +10,9 @@
 #   demi-largeur (m) ; dans une surface : distance au bord (négative hors de l'eau).
 # « Dedans » = demi-largeur − |écart| : > 0 dans l'eau, < 0 sur la berge. Le lit est creusé (altitude.gd),
 # l'eau suit la pente (sol.gd). Cartes gardées sur le disque (user://rivieres) pour le hors ligne.
+# Près de la mer (1.15.1) : une 2e carte, la « part de mer » (1 au contact de la mer, 0 à 600 m en
+# remontant l'eau), fait rejoindre la mer à son niveau (la marée) ; le bord d'une surface de rivière
+# contre la mer n'est pas une berge (distance au bord comptée jusqu'à la terre seulement).
 extends "res://noyau/cases_overpass.gd"
 
 const TRAIT := preload("res://noyau/trait_de_cote.gd")   # peinture pair-impair et recollage des tracés
@@ -18,7 +21,7 @@ const GEO := preload("res://noyau/geo.gd")               # mètres ↔ latitude 
 
 const PIXELS := 512                                    # points par côté de la carte d'une case (≈ 10 m)
 const DOSSIER := "user://rivieres/"                    # cartes gardées
-const VERSION := "v1"                                  # change si le calcul change (tout est refait)
+const VERSION := "v2"                                  # change si le calcul change (tout est refait)
 const FICHIER_NIVEAUX := "user://rivieres/niveaux.cfg" # profil retenu de chaque tracé (par identifiant OSM)
 const LARGEURS := {"river": 12.0, "canal": 10.0, "stream": 3.0}   # largeur type sans étiquette « width » (m)
 const MARGE := 25.0                                    # berges peintes jusqu'à 25 m du bord de l'eau
@@ -31,9 +34,17 @@ const BUDGET_MS := 3                                   # temps des profils par i
 const FENETRE_TUILES := 20                            # tuiles : l'eau ne remonte jamais par rapport aux 500 m d'amont (20 relevés)
 const AUTOUR_TUILES := 600.0                           # tuiles : on lit 600 m autour de la case (assez d'amont)
 const RACCORD := 3.0                                   # tuiles : deux morceaux d'un tracé se suivent s'ils se touchent à 3 m près
+const PORTEE_MER := 600.0                             # la marée remonte l'eau sur 600 m (fondu vers le niveau de la rivière)
+const MAREE_BASSE := 2.5                               # près de la mer, le lit descend encore de 2,5 m (marée basse)
+const ATTENTE_COTES := 30.0                            # on attend la carte terre / mer 30 s au plus avant de peindre
+const POINTS_MER := 256                                # points par côté de la grille de la part de mer (≈ 20 m)
 const AGENT_RIVIERES := "User-Agent: GodHorizon (jeu personnel, Godot ; rivières par cases)"
 
 var _donnees := {}                                     # Vector2i → PackedFloat32Array (3 nombres par point), absente = pas de rivière
+var _mer := {}                                         # Vector2i → PackedFloat32Array : part de mer de chaque point (absente = loin de la mer)
+## Niveau de la mer affiché (marée), réglé par le monde : la rivière y rejoint la mer.
+var niveau_mer := 0.0
+var _attente_cotes := {}                               # Vector2i → instant (s) où la case a commencé d'attendre la carte terre / mer
 var _nombre := {}                                      # Vector2i → nombre de tracés et de surfaces de la case
 var _profils := {}                                     # identifiant du tracé → niveaux à ses points (vide = ignoré)
 var _lignes := {}                                      # identifiant → tracé [id, genre, demi-largeur, points (lon, lat)] dont le profil est à faire
@@ -44,6 +55,7 @@ var _a_peindre := {}                                   # Vector2i → [tracés, 
 var _taches := {}                                      # Vector2i → [numéro de tâche, boîte du résultat, nombre]
 var _retenus := ConfigFile.new()                       # profils retenus (identifiant → niveaux)
 @onready var _tuiles: Node = get_node_or_null("../Tuiles")   # relief réel (niveau de l'eau)
+@onready var _cotes: Node = get_node_or_null("../Cotes")     # carte terre / mer (embouchures)
 
 
 func _ready() -> void:
@@ -90,10 +102,33 @@ func eau_en(x: float, z: float) -> Vector2:
 	return eau(ll.x, ll.y)
 
 
+## Part de mer en un point (0 à 1) : 1 là où la rivière touche la mer, 0 à PORTEE_MER en amont ou loin.
+func part_mer(lat: float, lon: float) -> float:
+	var k := cle(lat, lon)
+	if not _mer.has(k):
+		return 0.0
+	var d: PackedFloat32Array = _mer[k]
+	var fx := (lon - k.y * CASE) / CASE * PIXELS - 0.5    # même lecture que eau()
+	var fy := ((k.x + 1) * CASE - lat) / CASE * PIXELS - 0.5
+	var x0 := clampi(floori(fx), 0, PIXELS - 2)
+	var y0 := clampi(floori(fy), 0, PIXELS - 2)
+	var tx := clampf(fx - x0, 0.0, 1.0)
+	var ty := clampf(fy - y0, 0.0, 1.0)
+	var i := y0 * PIXELS + x0
+	return lerpf(lerpf(d[i], d[i + 1], tx), lerpf(d[i + PIXELS], d[i + PIXELS + 1], tx), ty)
+
+
+## Même chose en un point du monde (x, z en mètres).
+func part_mer_en(x: float, z: float) -> float:
+	var ll := GEO.lat_lon(x, z)
+	return part_mer(ll.x, ll.y)
+
+
 ## Niveau de l'eau de la rivière en ce point, ou NAN s'il n'y a pas d'eau (berge ou loin).
+## Près de la mer, il suit la marée (comme l'eau dessinée, eau_douce.gdshader).
 func niveau(lat: float, lon: float) -> float:
 	var e := eau(lat, lon)
-	return e.x if e.y > 0.0 else NAN
+	return lerpf(e.x, niveau_mer, part_mer(lat, lon)) if e.y > 0.0 else NAN
 
 
 ## Même chose en un point du monde (x, z en mètres).
@@ -219,7 +254,7 @@ func _traiter(k: Vector2i, donnees: Variant) -> void:
 			premier = false
 		if boite.intersects(r, true):
 			surfaces.append(s)
-	_a_peindre[k] = [lignes, surfaces]
+	_a_peindre[k] = [lignes, surfaces, tout[0], tout[1]]   # + tout ce qui a été lu (chemin de l'eau vers la mer)
 
 
 # Boîte (longitude, latitude) de points, agrandie de « marge » mètres.
@@ -240,11 +275,15 @@ func _charger(k: Vector2i) -> bool:
 		return false
 	var a: Array = lu
 	_nombre[k] = int(a[0])
-	if a.size() == 2:
+	if a.size() >= 2:
 		var octets: PackedByteArray = (a[1] as PackedByteArray).decompress(PIXELS * PIXELS * 12, FileAccess.COMPRESSION_ZSTD)
 		if octets.size() != PIXELS * PIXELS * 12:
 			return false
 		_donnees[k] = octets.to_float32_array()
+	if a.size() >= 3:
+		var mer: PackedByteArray = (a[2] as PackedByteArray).decompress(PIXELS * PIXELS * 4, FileAccess.COMPRESSION_ZSTD)
+		if mer.size() == PIXELS * PIXELS * 4:
+			_mer[k] = mer.to_float32_array()
 	return true
 
 
@@ -402,19 +441,47 @@ func _lancer_peinture(k: Vector2i) -> void:
 		var niveaux: PackedFloat32Array = _profils[id]
 		if not niveaux.is_empty():
 			lignes.append([l[3], niveaux, l[2]])       # points, niveaux, demi-largeur
-	_a_peindre.erase(k)
 	var surfaces: Array = []
 	for s: Array in a[1]:
-		surfaces.append([s[1], s[2] if (s as Array).size() > 2 else Rect2(-1000.0, -1000.0, 2000.0, 2000.0)])   # anneaux, bornes (tuile)
+		surfaces.append([s[1], _bornes(s)])            # anneaux, bornes (tuile)
 	var nombre: int = (a[0] as Array).size() + surfaces.size()
 	if lignes.is_empty() and surfaces.is_empty():
+		_a_peindre.erase(k)
 		_finir(k, PackedFloat32Array(), nombre)        # pas de rivière dans la case
 		return
+	# Cartes terre / mer de la case et de ses voisines : la rivière rejoint-elle la mer ?
+	var mers := {}                                     # Vector2i → octets de la carte (255 = mer)
+	if _cotes != null:
+		var maintenant := Time.get_ticks_msec() / 1000.0
+		var patient: bool = maintenant - float(_attente_cotes.get_or_add(k, maintenant)) < ATTENTE_COTES
+		for dy: int in range(-1, 2):
+			for dx: int in range(-1, 2):
+				var v := k + Vector2i(dy, dx)
+				var centre := rect(v).get_center()
+				if patient and int(_cotes.etat_point(centre.y, centre.x)) == 0:
+					return                             # carte terre / mer en route : on attend
+				var octets: PackedByteArray = _cotes.octets_case(v)
+				if not octets.is_empty():
+					mers[v] = octets
+	_a_peindre.erase(k)
+	_attente_cotes.erase(k)
+	var traces: Array = []                             # tout ce qui a été lu : [points, demi-largeur]
+	for l: Array in a[2]:
+		traces.append([l[3], l[2]])
+	var etendues: Array = []                           # [anneaux, bornes]
+	for s: Array in a[3]:
+		etendues.append([s[1], _bornes(s)])
 	var r := rect(k)
-	var boite: Array = [null]
+	var boite: Array = [null, null]
 	var tache := WorkerThreadPool.add_task(func() -> void:
-		boite[0] = peindre(lignes, surfaces, r, PIXELS))
+		boite[0] = peindre(lignes, surfaces, r, PIXELS, mers.get(k, PackedByteArray()) as PackedByteArray)
+		boite[1] = carte_part_mer(traces, etendues, mers, k, PIXELS))
 	_taches[k] = [tache, boite, nombre]
+
+
+# Bornes d'une surface : celles de sa tuile (tuiles vectorielles), sinon tout le monde (Overpass).
+static func _bornes(s: Array) -> Rect2:
+	return s[2] if s.size() > 2 else Rect2(-1000.0, -1000.0, 2000.0, 2000.0)
 
 
 func _suivre_taches() -> void:
@@ -427,14 +494,14 @@ func _suivre_taches() -> void:
 		_taches.erase(k)
 		var boite: Array = t[1]
 		if boite[0] is PackedFloat32Array:
-			_finir(k, boite[0] as PackedFloat32Array, int(t[2]))
+			_finir(k, boite[0] as PackedFloat32Array, int(t[2]), boite[1] as PackedFloat32Array)
 		else:
 			_echec(k, "carte des rivières non peinte")
 
 
 ## Logique pure : carte d'une case (n × n points, 3 nombres par point, voir en tête du fichier).
 ## lignes = [points (lon, lat), niveaux aux points, demi-largeur] ; surfaces = [anneaux (lon, lat), bornes].
-static func peindre(lignes: Array, surfaces: Array, r: Rect2, n: int) -> PackedFloat32Array:
+static func peindre(lignes: Array, surfaces: Array, r: Rect2, n: int, mer: PackedByteArray = PackedByteArray()) -> PackedFloat32Array:
 	var carte := PackedFloat32Array()
 	carte.resize(n * n * 3)
 	carte.fill(NAN)
@@ -480,8 +547,19 @@ static func peindre(lignes: Array, surfaces: Array, r: Rect2, n: int) -> PackedF
 	masque.resize(n * n)
 	for s: Array in surfaces:                          # [anneaux, bornes] : pair-impair (îles au sec) dans ses bornes
 		masque = TRAIT.peindre_dans(masque, s[0] as Array, r, n, 1, s[1] as Rect2)
-	var d_dedans := TRAIT.distance(masque, 1, n, px, py, 4.0 * MARGE)    # jusqu'au bord, depuis l'eau
+	var eau_ou_mer := masque                           # pour la distance au bord : la mer n'est pas un bord (embouchure)
+	if mer.size() == n * n:
+		eau_ou_mer = masque.duplicate()
+		for i: int in n * n:
+			if mer[i] > 127:
+				eau_ou_mer[i] = 1
+	var d_dedans := TRAIT.distance(eau_ou_mer, 1, n, px, py, 4.0 * MARGE)    # jusqu'au bord (la terre), depuis l'eau
 	var d_dehors := TRAIT.distance(masque, 0, n, px, py, 4.0 * MARGE)    # jusqu'à l'eau, depuis la terre
+	var signe := PackedFloat32Array()                  # « dedans » de chaque point : > 0 dans l'eau, < 0 sur la terre
+	signe.resize(n * n)
+	for i: int in n * n:
+		signe[i] = d_dedans[i] if masque[i] == 1 else -d_dehors[i]
+	signe = TRAIT.affiner_bords(signe, surfaces, eau_ou_mer, r, n, MARGE)   # exact près des vrais bords (pas d'escalier)
 	var niveaux := PackedFloat32Array()                # niveau propagé depuis les tracés
 	niveaux.resize(n * n)
 	niveaux.fill(NAN)
@@ -507,7 +585,7 @@ static func peindre(lignes: Array, surfaces: Array, r: Rect2, n: int) -> PackedF
 	for i: int in n * n:
 		if is_nan(niveaux[i]):
 			continue                                   # surface sans tracé connu : laissée de côté
-		var dedans := d_dedans[i] if masque[i] == 1 else -d_dehors[i]
+		var dedans := signe[i]
 		if dedans <= meilleur[i] or dedans < -MARGE:
 			continue
 		meilleur[i] = dedans
@@ -517,16 +595,139 @@ static func peindre(lignes: Array, surfaces: Array, r: Rect2, n: int) -> PackedF
 	return carte
 
 
+## Logique pure : part de mer de chaque point de la case k (n × n, ligne 0 au nord) : 1 là où l'eau touche
+## la mer, puis de moins en moins en remontant l'eau, 0 à PORTEE_MER ; 0 aussi pour l'eau qui ne mène pas
+## à la mer (canal derrière une digue). Calculée sur une grille plus grossière qui déborde de la case de
+## PORTEE_MER (deux cases voisines trouvent la même chose sur leur bord commun), puis lissée.
+## traces = [points (lon, lat), demi-largeur] ; surfaces = [anneaux, bornes] ; mers = case → octets de sa
+## carte terre / mer (255 = mer). Vide si aucune eau ne touche la mer.
+static func carte_part_mer(traces: Array, surfaces: Array, mers: Dictionary, k: Vector2i, n: int) -> PackedFloat32Array:
+	if mers.is_empty():
+		return PackedFloat32Array()                    # pas de carte terre / mer : pas de mer connue
+	var r := rect(k)
+	var cos_lat := maxf(0.05, cos(deg_to_rad(r.get_center().y)))
+	var mx := GEO.METRES_PAR_DEGRE * cos_lat           # mètres par degré de longitude
+	var my := GEO.METRES_PAR_DEGRE
+	var g := r.grow_individual(PORTEE_MER / mx, PORTEE_MER / my, PORTEE_MER / mx, PORTEE_MER / my)   # case + 600 m
+	var nc := POINTS_MER
+	var cx := g.size.x * mx / nc                       # taille d'un point de la grille (m), est-ouest
+	var cy := g.size.y * my / nc                       # nord-sud
+	var eau := PackedByteArray()                       # 0 terre, 1 eau douce, 2 mer
+	eau.resize(nc * nc)
+	for s: Array in surfaces:                          # surfaces des rivières
+		eau = TRAIT.peindre_dans(eau, s[0] as Array, g, nc, 1, s[1] as Rect2)
+	for t: Array in traces:                            # tracés : les points à moins d'une demi-largeur (au moins le point traversé)
+		var pts: PackedVector2Array = t[0]
+		var dl: float = t[1]
+		var rx := ceili(dl / cx)                       # demi-largeur en points de la grille
+		var ry := ceili(dl / cy)
+		for i: int in pts.size() - 1:
+			var a := pts[i]
+			var b := pts[i + 1]
+			var longueur := Vector2((b.x - a.x) * mx, (b.y - a.y) * my).length()
+			var etapes := maxi(1, ceili(longueur / (0.5 * minf(cx, cy))))   # un relevé tous les demi-points
+			for e: int in etapes + 1:
+				var p := a.lerp(b, float(e) / etapes)
+				var px := floori((p.x - g.position.x) / g.size.x * nc)
+				var py := floori((g.end.y - p.y) / g.size.y * nc)
+				for y: int in range(py - ry, py + ry + 1):
+					for x: int in range(px - rx, px + rx + 1):
+						if x >= 0 and y >= 0 and x < nc and y < nc:
+							eau[y * nc + x] = 1
+	var file := PackedInt32Array()                     # départs : les points de mer
+	var dist := PackedFloat32Array()
+	dist.resize(nc * nc)
+	dist.fill(INF)
+	for y: int in nc:
+		for x: int in nc:
+			var lon := g.position.x + (x + 0.5) / nc * g.size.x
+			var lat := g.end.y - (y + 0.5) / nc * g.size.y
+			var v := cle(lat, lon)                     # case de ce point
+			if not mers.has(v):
+				continue
+			var octets: PackedByteArray = mers[v]
+			var ix := clampi(int((lon - v.y * CASE) / CASE * PIXELS), 0, PIXELS - 1)
+			var iy := clampi(int(((v.x + 1) * CASE - lat) / CASE * PIXELS), 0, PIXELS - 1)
+			if octets.size() == PIXELS * PIXELS and octets[iy * PIXELS + ix] > 127:
+				eau[y * nc + x] = 2
+				dist[y * nc + x] = 0.0
+				file.append(y * nc + x)
+	if file.is_empty():
+		return PackedFloat32Array()                    # pas de mer autour
+	var tete := 0
+	var touche := false                                # de l'eau douce touche-t-elle la mer ?
+	while tete < file.size():                          # de proche en proche, seulement dans l'eau douce
+		var i := file[tete]
+		tete += 1
+		var x := i % nc
+		var y := i / nc
+		for v: Vector3i in [Vector3i(x - 1, y, 0), Vector3i(x + 1, y, 0), Vector3i(x, y - 1, 1), Vector3i(x, y + 1, 1)]:
+			if v.x < 0 or v.y < 0 or v.x >= nc or v.y >= nc:
+				continue
+			var j := v.y * nc + v.x
+			var d := dist[i] + (cx if v.z == 0 else cy)
+			if eau[j] != 1 or d >= dist[j] or d > PORTEE_MER:
+				continue
+			dist[j] = d
+			file.append(j)
+			touche = true
+	if not touche:
+		return PackedFloat32Array()                    # aucune eau douce ne mène à la mer
+	var part := PackedFloat32Array()                   # part de mer sur la grille : 1 en mer, fondu dans l'eau douce
+	part.resize(nc * nc)
+	for i: int in nc * nc:
+		part[i] = 1.0 - smoothstep(0.0, PORTEE_MER, dist[i]) if dist[i] < INF else 0.0
+	for _passe: int in 2:                              # débordée de 2 points sur les berges (les bords de l'eau en ont besoin)
+		var avant := part.duplicate()
+		for y: int in nc:
+			for x: int in nc:
+				var i := y * nc + x
+				if eau[i] != 0:
+					continue
+				var m := avant[i]
+				for dy: int in range(-1, 2):
+					for dx: int in range(-1, 2):
+						var xx := x + dx
+						var yy := y + dy
+						if xx >= 0 and yy >= 0 and xx < nc and yy < nc and eau[yy * nc + xx] != 2:
+							m = maxf(m, avant[yy * nc + xx])   # depuis l'eau douce (pas depuis la mer : le rivage n'en a pas besoin)
+				part[i] = m
+	var carte := PackedFloat32Array()                  # la case, lue en douceur dans la grille
+	carte.resize(n * n)
+	for y: int in n:
+		var lat := r.end.y - (y + 0.5) / n * r.size.y
+		var v := (g.end.y - lat) / g.size.y * nc - 0.5
+		var y0 := clampi(floori(v), 0, nc - 2)
+		var ty := clampf(v - y0, 0.0, 1.0)
+		for x: int in n:
+			var lon := r.position.x + (x + 0.5) / n * r.size.x
+			var u := (lon - g.position.x) / g.size.x * nc - 0.5
+			var x0 := clampi(floori(u), 0, nc - 2)
+			var tx := clampf(u - x0, 0.0, 1.0)
+			var i := y0 * nc + x0
+			carte[y * n + x] = lerpf(lerpf(part[i], part[i + 1], tx), lerpf(part[i + nc], part[i + nc + 1], tx), ty)
+	return carte
+
+
 # Une case est prête : gardée sur le disque, sol à refaire.
-func _finir(k: Vector2i, carte: PackedFloat32Array, nombre: int) -> void:
+func _finir(k: Vector2i, carte: PackedFloat32Array, nombre: int, mer: PackedFloat32Array = PackedFloat32Array()) -> void:
 	_nombre[k] = nombre
 	if carte.is_empty():
 		_donnees.erase(k)
 	else:
 		_donnees[k] = carte
+	if mer.is_empty():
+		_mer.erase(k)
+	else:
+		_mer[k] = mer
 	var f := FileAccess.open(DOSSIER + "%s_%d_%d.bin" % [VERSION, k.x, k.y], FileAccess.WRITE)
 	if f != null:
-		f.store_var([nombre] if carte.is_empty() else [nombre, carte.to_byte_array().compress(FileAccess.COMPRESSION_ZSTD)])
+		var a: Array = [nombre]                        # [nombre, carte compressée, part de mer compressée]
+		if not carte.is_empty():
+			a.append(carte.to_byte_array().compress(FileAccess.COMPRESSION_ZSTD))
+			if not mer.is_empty():
+				a.append(mer.to_byte_array().compress(FileAccess.COMPRESSION_ZSTD))
+		f.store_var(a)
 	_marquer_prete(k)
 
 

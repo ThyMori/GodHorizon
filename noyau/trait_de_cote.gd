@@ -6,6 +6,8 @@
 # x vers l'est, y vers le nord. La case est un Rect2(ouest, sud, largeur, hauteur) en degrés.
 extends RefCounted
 
+const GEO := preload("res://noyau/geo.gd")       # mètres par degré (distances exactes aux bords)
+
 
 ## Analyse les traits de côte d'une case (tracés en Vector2(latitude, longitude), comme OSM les donne).
 ## Renvoie {"etat": "ok" | "sans_cote" | "incoherent", "anneaux": [PackedVector2Array(lon, lat)…], "iles": nombre}.
@@ -309,3 +311,62 @@ static func peindre_dans(octets: PackedByteArray, anneaux: Array, r: Rect2, n: i
 			for x: int in range(debut, fin + 1):
 				octets[ligne * n + x] = valeur
 	return octets
+
+
+## Rend exactes, près des vrais bords de l'eau, des distances signées calculées point par point
+## (« signe » : > 0 dans l'eau, < 0 sur la terre, n × n, ligne 0 au nord). Une distance de point à point
+## suit l'escalier des points de la carte (≈ 10 m) : la berge qu'on en tire aussi. Ici, à moins de
+## « portee » mètres d'un bord, la distance est mesurée jusqu'au segment du contour lui-même.
+## morceaux = [anneaux (longitude, latitude), bornes] ; un segment ne compte que s'il sépare vraiment
+## l'eau de la terre d'après « eau » (1 = eau, mer comprise) : les bords communs à deux surfaces voisines,
+## le bord d'une rivière contre la mer et les coupures aux bords des tuiles ne sont pas des berges.
+static func affiner_bords(signe: PackedFloat32Array, morceaux: Array, eau: PackedByteArray, r: Rect2, n: int, portee: float) -> PackedFloat32Array:
+	var mx := GEO.METRES_PAR_DEGRE * cos(deg_to_rad(r.get_center().y))   # mètres par degré de longitude
+	var my := GEO.METRES_PAR_DEGRE
+	var px := r.size.x * mx / n                         # taille d'un point (m)
+	var py := r.size.y * my / n
+	var exacte := PackedFloat32Array()                  # distance au vrai bord le plus proche (m)
+	exacte.resize(n * n)
+	exacte.fill(INF)
+	for morceau: Array in morceaux:
+		var bornes: Rect2 = (morceau[1] as Rect2).grow(1e-7)
+		for anneau: PackedVector2Array in morceau[0]:
+			var m := anneau.size()
+			for i: int in m:
+				var la := anneau[i]
+				var lb := anneau[(i + 1) % m]
+				if la == lb or not bornes.intersects(Rect2(la, Vector2.ZERO).expand(lb), true):
+					continue                            # dans la marge d'une tuile voisine : pas ce morceau
+				var a := Vector2((la.x - r.position.x) * mx, (r.end.y - la.y) * my)   # en mètres, depuis le coin nord-ouest
+				var b := Vector2((lb.x - r.position.x) * mx, (r.end.y - lb.y) * my)
+				var ab := b - a
+				var normale := Vector2(-ab.y, ab.x).normalized() * 0.75 * maxf(px, py)
+				var milieu := (a + b) * 0.5
+				if _eau_en(eau, milieu + normale, px, py, n) == _eau_en(eau, milieu - normale, px, py, n):
+					continue                            # même chose des deux côtés : pas une berge
+				var l2 := ab.length_squared()
+				var x0 := maxi(0, floori((minf(a.x, b.x) - portee) / px))
+				var x1 := mini(n - 1, floori((maxf(a.x, b.x) + portee) / px))
+				var y0 := maxi(0, floori((minf(a.y, b.y) - portee) / py))
+				var y1 := mini(n - 1, floori((maxf(a.y, b.y) + portee) / py))
+				for y: int in range(y0, y1 + 1):
+					for x: int in range(x0, x1 + 1):
+						var p := Vector2((x + 0.5) * px, (y + 0.5) * py)
+						var t := clampf((p - a).dot(ab) / l2, 0.0, 1.0)
+						var d := (p - (a + ab * t)).length()
+						var k := y * n + x
+						if d < exacte[k]:
+							exacte[k] = d
+	for k: int in n * n:
+		if exacte[k] < portee:
+			signe[k] = exacte[k] if signe[k] >= 0.0 else -exacte[k]   # même côté, distance exacte
+	return signe
+
+
+# Vrai si le point (mètres depuis le coin nord-ouest) est dans l'eau d'après la carte ; hors carte : faux.
+static func _eau_en(eau: PackedByteArray, p: Vector2, px: float, py: float, n: int) -> bool:
+	var x := floori(p.x / px)
+	var y := floori(p.y / py)
+	if x < 0 or y < 0 or x >= n or y >= n:
+		return false
+	return eau[y * n + x] > 0

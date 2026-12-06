@@ -122,6 +122,15 @@ Le code est rangé en couches qui ne se mélangent pas.
 
 ## Fonctions
 
+### Estuaires : rivière et mer qui se rejoignent (1.15.1, jalon J1)
+Retour de Thierry sur l'estuaire de la Gironde (Bec d'Ambès). Scène reproduite dans le conteneur avec les vraies données OSM de l'endroit (Overture Maps, même source OSM) et le vrai relief ; les quatre défauts avaient chacun leur cause :
+- **Bandes grises en quadrillage dans l'eau** : ce n'étaient pas les bords des tuiles, mais les **tracés des rivières qui continuent dans la mer** (OSM dessine la Garonne et la Gironde jusqu'au large) et le bord des surfaces de rivière contre la mer : leurs « berges » relevaient le fond de la mer au-dessus de l'eau. Maintenant, **en mer, ni lit ni berge** de lac ou de rivière : le fond de la mer seul.
+- **Marche entre les deux eaux** : la rivière était à son niveau (relief − 30 cm), la mer à la marée. Maintenant chaque rivière connaît sa **part de mer** (1 là où son eau touche la mer, 0 à 600 m en remontant l'eau ; 0 pour un canal derrière une digue) : l'eau y **suit la marée** (montante comme descendante), prend la teinte de la mer, et son lit descend plus bas près de l'embouchure (vasières à marée basse). On nage à ce niveau-là.
+- **Dents de scie** : les cases d'eau de rivière étaient retirées en bloc dès que leur centre était en mer (marches de 4 à 16 m, avec le fond visible dans les trous). Maintenant l'eau de la rivière continue un peu sous la mer (50 cm plus bas) : plus de trou ni de marche au raccord. Et le bord d'une surface de rivière ou de lac contre la terre ne suit plus l'escalier des points de la carte (≈ 10 m) : la distance au bord est **mesurée jusqu'au vrai contour**. Le bord d'une rivière contre la mer, ou contre une autre surface d'eau, n'est plus une berge.
+- **Filets d'eau dans les terres** : bras de mer et chenaux qu'OSM met en mer mais que le relief à 12 m voit à sec : l'eau n'y apparaissait que par endroits. Maintenant, là où le trait de côte dit « mer », le sol descend sous l'eau (en douceur près du bord). Au loin, les petits lacs et chenaux restent dessinés en marches de 16 m (morceaux grossiers).
+- Les cartes des rivières (v2) et des lacs (v3) déjà gardées sont refaites une fois.
+- Reste : la côte elle-même garde des marches de 10 m (carte terre / mer point par point), visibles de près sur une pointe basse.
+
 ### Côte, lacs et rivières depuis les tuiles vectorielles OSM (1.15.0, jalon J1)
 - **Nouvelle source** : les tuiles vectorielles d'OpenStreetMap toutes prêtes d'**OpenFreeMap** (schéma OpenMapTiles, gratuites, sans compte), au zoom 14 (≈ 1,7 km, précision ≈ 0,4 m). Elles donnent la mer en polygones déjà fermés, les lacs et étangs avec leur numéro OSM, les rivières (tracés) et les grandes rivières (surfaces). Overpass, souvent occupé ou en panne, ne sert plus que de **secours** si les tuiles échouent (panne d'OpenFreeMap, 4 échecs de suite).
 - **Gardées sur le disque** (`osm/`, telles quelles, toutes les couches : elles serviront aussi au sol réel, forêts, champs, routes, bâtiments) ; purgées avec le reste du cache. Une zone visitée remarche hors ligne.
