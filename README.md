@@ -123,6 +123,11 @@ Le code est rangé en couches qui ne se mélangent pas.
 
 ## Fonctions
 
+### Sol réel : bords droits d'après les vrais tracés (1.20.0)
+- Retour de Thierry sur 1.18.1 : les bords « tremblent » encore, les lignes doivent être droites. Vraie cause : une carte de points ne connaît qu'un escalier ; un bord presque droit y fait une marche tous les N points (une « vague » longue), qu'aucun lissage de pixels n'efface.
+- Maintenant chaque point de la carte garde aussi sa **distance exacte au vrai bord** (côtés des surfaces et bords des routes d'OpenStreetMap, `noyau/peinture_sol.gd`). Le shader place le bord là où cette distance s'annule : un tracé droit reste droit, les coins restent nets. Vaut pour la carte à 1 m et pour la carte à 5 m (au loin).
+- Coût mesuré dans le conteneur : peinture de la carte nette 3,3 s au lieu de 1,2 s (hors jeu, dans un fil) ; deux octets par point au lieu d'un : +19 Mo sur la carte graphique en tout (cartes à 1 m et à 5 m), fichiers `sol/` deux fois plus gros (format v2 : les cases déjà gardées sont repeintes une fois). Carte graphique : 4 lectures par point proche au lieu de 16 en 1.18.1.
+
 ### Ta vraie position sur la carte : localisation de Windows (1.19.0)
 - Choix de Thierry : la carte montre ta position réelle, demandée d'abord à **Windows** (Wi-Fi, parfois GPS : quelques dizaines de mètres), sans service extérieur. Le point bleu « Toi (Windows, ± 35 m) » a un halo à la taille de l'incertitude. P centre la carte dessus.
 - Redemandée à chaque ouverture de la carte (au plus une fois par minute) : un portable qui se déplace est suivi.

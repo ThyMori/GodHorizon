@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.20.0] - 2026-12-06
+
+- Sol réel : bords droits d'après les vrais tracés OSM (distance exacte aux bords)
+
 ## [1.19.0] - 2026-12-06
 
 - Carte : ta vraie position par la localisation de Windows

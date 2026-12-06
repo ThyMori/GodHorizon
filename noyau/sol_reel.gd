@@ -11,7 +11,7 @@ extends Node
 
 const MVT := preload("res://noyau/mvt.gd")              # lecture des tuiles vectorielles (logique pure)
 const TUILES_OSM := preload("res://noyau/tuiles_osm.gd")   # tuile ↔ latitude / longitude
-const TRAIT := preload("res://noyau/trait_de_cote.gd")  # remplissage des surfaces dans une carte
+const PEINTURE := preload("res://noyau/peinture_sol.gd")   # peinture avec distance exacte aux bords
 const GEO := preload("res://noyau/geo.gd")              # mètres par degré
 const PROFIL := preload("res://noyau/profil.gd")        # taille de la carte nette autour du joueur (sol_net)
 
@@ -20,7 +20,7 @@ signal case_prete(k: Vector2i)                          # une case vient d'arriv
 const CASE := 0.05                                      # côté d'une case (degrés), comme les côtes
 const PIXELS := 1024                                    # points par côté de la carte des classes d'une case
 const DOSSIER := "user://sol/"                          # cartes gardées
-const VERSION := "v1"                                   # change si le calcul change (tout est refait)
+const VERSION := "v2"                                   # change si le calcul change (tout est refait)
 const REESSAI := 60.0                                   # tuiles indisponibles : nouvel essai 1 min plus tard
 const COUCHES := ["landuse", "landcover", "building", "transportation"]   # couches lues dans les tuiles
 
@@ -49,12 +49,12 @@ var erreur := ""                                        # dernier échec, "" si 
 var palette := PackedColorArray()                       # couleur de chaque classe (charte), réglée par le monde
 ## Fenêtre pour les shaders : couleurs des cases autour du personnage assemblées (ligne 0 au nord), avec mipmaps.
 var texture_couleurs: ImageTexture
-var texture_classes: ImageTexture                       # les classes (un octet par point) : bords lissés de près
+var texture_classes: ImageTexture                       # classe et proximité du vrai bord (RG8) : bords droits de près
 var coin := Vector2.ZERO                                # coin sud-ouest de la fenêtre (latitude, longitude)
 var etendue := 0.0                                      # côté de la fenêtre (degrés)
 var version := 0                                        # augmente à chaque nouvelle fenêtre
 
-var _classes := {}                                      # Vector2i → PackedByteArray PIXELS² (classes)
+var _classes := {}                                      # Vector2i → PackedByteArray 2 × PIXELS² (classe, proximité du bord)
 var _couleurs := {}                                     # Vector2i → Image RGBA8 PIXELS² (couleur de chaque point)
 var _etats := {}                                        # Vector2i → ATTENTE, PRETE ou ABSENTE
 var _revoir := {}                                       # Vector2i → instant (s) du prochain essai (case ABSENTE)
@@ -67,7 +67,7 @@ var _fenetre_coin := Vector2.ZERO                       # coin et côté de la f
 var _fenetre_etendue := 0.0
 # Carte nette (1.18.0) : classes à 1 m sur 2 × sol_net mètres autour du personnage, repeinte depuis les tuiles
 # quand il s'éloigne de son centre ; seulement en mémoire (pas gardée sur le disque).
-var texture_nette: ImageTexture                         # classes à 1 m (un octet par point), nulle tant que pas peinte
+var texture_nette: ImageTexture                         # classes à 1 m et proximité du bord (RG8), nulle tant que pas peinte
 var net_coin := Vector2.ZERO                            # coin sud-ouest (latitude, longitude)
 var net_etendue := Vector2.ZERO                         # côtés (degrés de latitude, de longitude)
 var version_nette := 0                                  # augmente à chaque nouvelle carte nette
@@ -107,7 +107,7 @@ func classe(lat: float, lon: float) -> int:
 		return -1
 	var x := clampi(int((lon - k.y * CASE) / CASE * PIXELS), 0, PIXELS - 1)
 	var y := clampi(int(((k.x + 1) * CASE - lat) / CASE * PIXELS), 0, PIXELS - 1)   # ligne 0 au nord
-	return (_classes[k] as PackedByteArray)[y * PIXELS + x]
+	return (_classes[k] as PackedByteArray)[2 * (y * PIXELS + x)]   # 1er octet du point : la classe
 
 
 ## Cases autour du personnage pas encore prêtes (voyant).
@@ -203,7 +203,7 @@ func _tache_nette(fichiers: Array, r: Rect2, cote: int, boite: Array) -> void:
 		if octets.is_empty():
 			continue                                    # tuile vide ou absente : rien à peindre là
 		tuiles.append([f[0], MVT.lire(octets, PackedStringArray(COUCHES))])
-	boite.append(Image.create_from_data(cote, cote, false, Image.FORMAT_L8, peindre(tuiles, r, cote)))
+	boite.append(Image.create_from_data(cote, cote, false, Image.FORMAT_RG8, peindre(tuiles, r, cote)))
 
 
 # Carte nette peinte : envoyée à la carte graphique.
@@ -274,8 +274,8 @@ func _tache_peindre(fichiers: Array, r: Rect2, couleurs_classes: PackedColorArra
 # (Fil) Relecture d'une case gardée : [classes, couleurs] (rien si le fichier est abîmé).
 func _tache_relire(fichier: String, couleurs_classes: PackedColorArray, boite: Array) -> void:
 	var serre := FileAccess.get_file_as_bytes(fichier)
-	var classes := serre.decompress(PIXELS * PIXELS, FileAccess.COMPRESSION_ZSTD) if not serre.is_empty() else PackedByteArray()
-	if classes.size() != PIXELS * PIXELS:
+	var classes := serre.decompress(2 * PIXELS * PIXELS, FileAccess.COMPRESSION_ZSTD) if not serre.is_empty() else PackedByteArray()
+	if classes.size() != 2 * PIXELS * PIXELS:
 		return
 	boite.append(classes)
 	boite.append(couleurs(classes, PIXELS, couleurs_classes))
@@ -344,10 +344,10 @@ func _refaire_fenetre(c: Vector2i, r: int) -> void:
 func _tache_fenetre(morceaux: Array, cote: int, fond: Color, boite: Array) -> void:
 	var image := Image.create(cote, cote, false, Image.FORMAT_RGBA8)
 	image.fill(fond)                                    # case absente : le gris d'avant
-	var classes := Image.create(cote, cote, false, Image.FORMAT_L8)   # tout à 0 : rien de connu
+	var classes := Image.create(cote, cote, false, Image.FORMAT_RG8)   # classe et proximité du bord ; tout à 0 : rien de connu
 	for m: Array in morceaux:
 		image.blit_rect(m[0] as Image, Rect2i(0, 0, PIXELS, PIXELS), m[1] as Vector2i)
-		classes.blit_rect(Image.create_from_data(PIXELS, PIXELS, false, Image.FORMAT_L8, m[2] as PackedByteArray), Rect2i(0, 0, PIXELS, PIXELS), m[1] as Vector2i)
+		classes.blit_rect(Image.create_from_data(PIXELS, PIXELS, false, Image.FORMAT_RG8, m[2] as PackedByteArray), Rect2i(0, 0, PIXELS, PIXELS), m[1] as Vector2i)
 	image.generate_mipmaps()
 	boite.append(image)
 	boite.append(classes)
@@ -380,13 +380,14 @@ func oublier_echecs() -> void:
 	_net_centre = Vector2(INF, INF)
 
 
-## Logique pure : carte des classes d'une case (n × n, ligne 0 au nord) depuis ses tuiles
+## Logique pure : carte d'une case (n × n, ligne 0 au nord ; 2 octets par point, classe puis proximité
+## du vrai bord, voir noyau/peinture_sol.gd) depuis ses tuiles
 ## [[tuile, couches lues par MVT.lire]…]. Ordre de peinture (le dernier gagne) : usages du sol (villes,
 ## zones d'activité), couverture (champs, forêts…), équipements, bâtiments, puis voies de la plus étroite
 ## à la plus large et les voies ferrées par-dessus. Un morceau de surface ne vaut que dans sa tuile.
 static func peindre(tuiles: Array, r: Rect2, n: int) -> PackedByteArray:
 	var octets := PackedByteArray()
-	octets.resize(n * n)                                # tout à 0 : rien de connu
+	octets.resize(2 * n * n)                            # tout à 0 : rien de connu, loin de tout bord
 	var usages: Array = []                              # [anneaux (longitude, latitude), bornes de la tuile, classe]
 	var couvertures: Array = []
 	var equipements: Array = []
@@ -418,14 +419,37 @@ static func peindre(tuiles: Array, r: Rect2, n: int) -> PackedByteArray:
 					var v: int = voie[1]
 					var rang := largeur + (100.0 if v == RAIL else 0.0)   # voies ferrées par-dessus les routes
 					voies.append([rang, largeur * 0.5, v, _en_lon_lat(o, t, et)])
+	var mx := GEO.METRES_PAR_DEGRE * cos(deg_to_rad(r.get_center().y))   # mètres par degré de longitude
+	var sx := r.size.x * mx / n                         # taille d'un point (m), d'ouest en est
+	var sy := r.size.y * GEO.METRES_PAR_DEGRE / n       # du nord au sud
+	var atelier := PEINTURE.atelier(n, sx, sy)
+	var taille: float = atelier["taille"]               # taille moyenne d'un point (m)
 	for liste: Array in [usages, couvertures, equipements, batis]:
 		for s: Array in liste:
-			TRAIT.peindre_dans(octets, s[0] as Array, r, n, int(s[2]), s[1] as Rect2)
+			var b: Rect2 = s[1]
+			var clip := Rect2(_en_points(Vector2(b.position.x, b.end.y), r, n), Vector2(b.size.x / r.size.x * n, b.size.y / r.size.y * n))
+			PEINTURE.surface(octets, atelier, _points(s[0] as Array, r, n), int(s[2]), clip)
 	voies.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
 	for v: Array in voies:
-		for trace: PackedVector2Array in (v[3] as Array):
-			peindre_trait(octets, trace, r, n, float(v[1]), int(v[2]))
+		var demi := maxf(float(v[1]) / taille, 0.6)     # demi-largeur en points (au moins 0,6 : visible)
+		PEINTURE.voie(octets, atelier, _points(v[3] as Array, r, n), demi, int(v[2]))
 	return octets
+
+
+# Un point (longitude, latitude) en points de carte (x vers l'est, y vers le sud, depuis le coin nord-ouest).
+static func _en_points(p: Vector2, r: Rect2, n: int) -> Vector2:
+	return Vector2((p.x - r.position.x) / r.size.x * n, (r.end.y - p.y) / r.size.y * n)
+
+
+# Tracés (longitude, latitude) en points de carte.
+static func _points(traces: Array, r: Rect2, n: int) -> Array:
+	var sortie: Array = []
+	for trace: PackedVector2Array in traces:
+		var pts := PackedVector2Array()
+		for p: Vector2 in trace:
+			pts.append(_en_points(p, r, n))
+		sortie.append(pts)
+	return sortie
 
 
 # Géométrie d'un objet de tuile en (longitude, latitude).
@@ -439,37 +463,8 @@ static func _en_lon_lat(o: Dictionary, t: Vector2i, etendue_tuile: int) -> Array
 	return geometrie
 
 
-## Logique pure : peint un tracé épais (demi-largeur en mètres) dans une carte n × n de la case r.
-## Un tracé plus fin qu'un point de la carte reste visible (au moins 0,6 point de chaque côté).
-static func peindre_trait(octets: PackedByteArray, trace: PackedVector2Array, r: Rect2, n: int, demi: float, valeur: int) -> void:
-	var mx := GEO.METRES_PAR_DEGRE * cos(deg_to_rad(r.get_center().y))   # mètres par degré de longitude
-	var my := GEO.METRES_PAR_DEGRE
-	var sx := r.size.x * mx / n                         # taille d'un point (m), d'ouest en est
-	var sy := r.size.y * my / n                         # du nord au sud
-	var d := maxf(demi, 0.6 * maxf(sx, sy))
-	var d2 := d * d
-	for i: int in range(trace.size() - 1):
-		var a := Vector2((trace[i].x - r.position.x) * mx, (r.end.y - trace[i].y) * my)   # en mètres depuis le coin nord-ouest
-		var b := Vector2((trace[i + 1].x - r.position.x) * mx, (r.end.y - trace[i + 1].y) * my)
-		var x0 := maxi(0, floori((minf(a.x, b.x) - d) / sx))
-		var x1 := mini(n - 1, floori((maxf(a.x, b.x) + d) / sx))
-		var y0 := maxi(0, floori((minf(a.y, b.y) - d) / sy))
-		var y1 := mini(n - 1, floori((maxf(a.y, b.y) + d) / sy))
-		if x0 > x1 or y0 > y1:
-			continue                                    # segment hors de la case
-		var ab := b - a
-		var l2 := ab.length_squared()
-		for y: int in range(y0, y1 + 1):
-			var py := (y + 0.5) * sy
-			for x: int in range(x0, x1 + 1):
-				var p := Vector2((x + 0.5) * sx, py)
-				var f := 0.0 if l2 == 0.0 else clampf((p - a).dot(ab) / l2, 0.0, 1.0)
-				if (a + ab * f).distance_squared_to(p) <= d2:
-					octets[y * n + x] = valeur
-
-
-## Logique pure : carte des couleurs (n × n, RGBA8) d'une carte de classes, d'après la palette de la charte.
-static func couleurs(classes: PackedByteArray, n: int, couleurs_classes: PackedColorArray) -> Image:
+## Logique pure : carte des couleurs (n × n, RGBA8) d'une carte (classe, proximité), d'après la palette de la charte.
+static func couleurs(carte: PackedByteArray, n: int, couleurs_classes: PackedColorArray) -> Image:
 	var table := PackedByteArray()                      # 4 octets par classe possible (0-255)
 	table.resize(256 * 4)
 	for i: int in 256:
@@ -481,7 +476,7 @@ static func couleurs(classes: PackedByteArray, n: int, couleurs_classes: PackedC
 	var sortie := PackedByteArray()
 	sortie.resize(n * n * 4)
 	for i: int in n * n:
-		var c := classes[i] * 4
+		var c := carte[2 * i] * 4                        # classe du point (1er des 2 octets)
 		var o := i * 4
 		sortie[o] = table[c]
 		sortie[o + 1] = table[c + 1]
