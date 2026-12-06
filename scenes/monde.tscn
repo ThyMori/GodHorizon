@@ -1,4 +1,4 @@
-[gd_scene load_steps=29 format=3]
+[gd_scene load_steps=30 format=3]
 
 [ext_resource type="Script" path="res://monde/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://noyau/temps.gd" id="2_temps"]
@@ -22,6 +22,7 @@
 [ext_resource type="Script" path="res://noyau/lacs.gd" id="20_lacs"]
 [ext_resource type="Script" path="res://noyau/rivieres.gd" id="21_rivieres"]
 [ext_resource type="Script" path="res://noyau/tuiles_osm.gd" id="22_tuiles_osm"]
+[ext_resource type="Script" path="res://noyau/sol_reel.gd" id="23_sol_reel"]
 
 [sub_resource type="ShaderMaterial" id="Ciel_materiau"]
 shader = ExtResource("14_ciel")
@@ -83,6 +84,9 @@ script = ExtResource("20_lacs")
 
 [node name="Rivieres" type="Node" parent="."]
 script = ExtResource("21_rivieres")
+
+[node name="SolReel" type="Node" parent="."]
+script = ExtResource("23_sol_reel")
 
 [node name="Cache" type="Node" parent="."]
 script = ExtResource("19_cache")

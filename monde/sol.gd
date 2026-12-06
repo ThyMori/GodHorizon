@@ -427,6 +427,11 @@ func _part_mer_point(memo: Dictionary, c: int, x0: float, z0: float, n: int, pas
 
 
 ## Courant de marée des estuaires (m/s, > 0 vers l'aval), pour le défilement de l'eau (réglé par le monde).
+## Matière commune des morceaux (couleurs du sol réel réglées par le monde).
+func materiau() -> ShaderMaterial:
+	return _materiau
+
+
 func regler_courant_maree(vitesse: float) -> void:
 	_materiau_eau.set_shader_parameter("courant_maree", vitesse)
 

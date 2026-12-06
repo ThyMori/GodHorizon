@@ -71,6 +71,7 @@ static func detail(m: Node) -> String:
 	lignes.append("Trait de côte : %s%s" % [("tout est là" if c == 0 else "%d case(s) pas encore chargée(s)" % c) + ("" if int(cotes.provisoires()) == 0 else " (%d déduite(s) du relief en attendant Overpass)" % int(cotes.provisoires())), "" if str(cotes.erreur) == "" else " ; dernier échec : " + str(cotes.erreur)])
 	lignes.append(str(m.get_node("Lacs").detail()))   # lacs : cases, nombre, dernier échec
 	lignes.append(str(m.get_node("Rivieres").detail()))   # rivières : pareil
+	lignes.append(str(m.get_node("SolReel").detail()))    # sol réel : pareil
 	lignes.append("Météo : %s%s" % [meteo.source, "" if str(meteo.erreur) == "" else " ; dernier échec : " + str(meteo.erreur)])
 	var pas_de_mer: String = " (demande en cours)" if bool(mer.get("_en_cours")) else ""
 	var texte_mer: String = "aucune ici (réponse réelle d'Open-Meteo Marine : pas de mer à cet endroit)" if bool(mer.sans_donnees) else str(mer.source)
@@ -89,7 +90,8 @@ func _process(delta: float) -> void:
 	var meteo: Node = monde.get_node("Meteo")
 	var lacs: Node = monde.get_node("Lacs")
 	var rivieres: Node = monde.get_node("Rivieres")
-	var nouveau := evaluer(bool(tuiles.hors_ligne), int(tuiles.en_attente()), int(monde.get_node("Cotes").en_chargement()) + int(lacs.en_chargement()) + int(rivieres.en_chargement()),   # côtes, lacs et rivières
+	var sol_reel: Node = monde.get_node("SolReel")
+	var nouveau := evaluer(bool(tuiles.hors_ligne), int(tuiles.en_attente()), int(monde.get_node("Cotes").en_chargement()) + int(lacs.en_chargement()) + int(rivieres.en_chargement()) + int(sol_reel.en_chargement()),   # côtes, lacs, rivières et sol
 		str(meteo.source), str(meteo.erreur), str(monde.get_node("EtatMer").source), bool(monde.get_node("EtatMer").sans_donnees))
 	var cotes: Node = monde.get_node("Cotes")
 	var mer: Node = monde.get_node("EtatMer")
@@ -97,7 +99,7 @@ func _process(delta: float) -> void:
 	_pic_tuiles = 0 if attendues == 0 else maxi(_pic_tuiles, attendues)   # repart de zéro quand tout est arrivé
 	var meteo_prete: bool = str(meteo.source) in ["réelle", "test"]
 	var mer_prete: bool = str(mer.source) in ["réelle", "test", "aucune ici"]
-	pourcentage = calculer_pourcentage(attendues, _pic_tuiles, int(cotes.en_chargement()) + int(lacs.en_chargement()) + int(rivieres.en_chargement()), 3 * int(cotes.cases_autour()), meteo_prete, mer_prete)   # côtes, lacs, rivières : mêmes cases
+	pourcentage = calculer_pourcentage(attendues, _pic_tuiles, int(cotes.en_chargement()) + int(lacs.en_chargement()) + int(rivieres.en_chargement()) + int(sol_reel.en_chargement()), 4 * int(cotes.cases_autour()), meteo_prete, mer_prete)   # côtes, lacs, rivières, sol : mêmes cases
 	var meteo_sim := est_simule(str(meteo.source))
 	var mer_sim := est_simule(str(monde.get_node("EtatMer").source))
 	if nouveau != etat or meteo_sim != meteo_simulee or mer_sim != mer_simulee:

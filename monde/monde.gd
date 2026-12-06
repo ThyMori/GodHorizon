@@ -5,6 +5,7 @@ extends Node3D
 const GEO := preload("res://noyau/geo.gd")             # latitude / longitude ↔ mètres
 const PROFIL := preload("res://noyau/profil.gd")       # tailles des zones selon le déplacement
 const RIVIERES := preload("res://noyau/rivieres.gd")     # courant de marée des estuaires
+const CHARTE := preload("res://interface/charte.gd")     # couleurs du sol réel (déclarées une seule fois, dans la charte)
 
 @onready var _joueur: CharacterBody3D = $Joueur
 @onready var _sol: Node3D = $Sol
@@ -12,6 +13,7 @@ const RIVIERES := preload("res://noyau/rivieres.gd")     # courant de marée des
 @onready var _etat_mer: Node = $EtatMer                # état réel de la mer
 @onready var _cotes: Node = $Cotes                      # carte terre / mer (trait de côte)
 @onready var _lacs: Node = $Lacs                        # lacs réels (OpenStreetMap)
+@onready var _sol_reel: Node = $SolReel                  # sol réel : forêts, champs, routes… (tuiles OSM)
 @onready var _rivieres: Node = $Rivieres                # rivières réelles (OpenStreetMap)
 @onready var _cache: Node = $Cache                      # zones gardées sur le disque (taille, purge)
 @onready var _temps: Node = $Temps
@@ -31,6 +33,7 @@ const ECHOUEE := 2                                       # état d'une tuile int
 var avertissement := ""
 var _avertissement_fin := 0.0                            # instant (s) où le message s'efface
 var _dernier_bon := Vector3.INF                          # dernière position où le relief réel était là
+var _version_sol_reel := -1                              # fenêtre du sol réel déjà envoyée aux shaders
 
 
 func _ready() -> void:
@@ -46,6 +49,7 @@ func _ready() -> void:
 		_sol.refaire_tout()                              # une carte terre / mer arrive : le sol en tient compte
 		$Horizon.refaire())
 	_horizon.sol = _sol                                  # l'horizon lit l'altitude et la zone du sol proche
+	_sol_reel.palette = PackedColorArray(CHARTE.PALETTE_SOL)   # couleurs du sol réel (déclarées dans la charte)
 	_horizon.cible = _joueur
 	regler_vue(VUE_DEPART)                               # distance de vue, brume, mer, caméra
 	$Interface/Ecran.monde = self                        # l'écran lit l'état du monde
@@ -72,10 +76,29 @@ func _process(_delta: float) -> void:
 	_rivieres.courant_maree = RIVIERES.courant_de_maree(_etat_mer.montee)   # la marée remonte ou descend les estuaires
 	_sol.regler_courant_maree(_rivieres.courant_maree)
 	_sol.regler_niveau_mer(_mer.niveau())                # (eau dessinée)
+	_sol_reel.lieu = _temps.lieu                         # et le sol réel (forêts, champs, routes…)
+	_regler_sol_reel()
 	_cache.lieu = _temps.lieu                            # et la zone visitée (gardée sur le disque)
 	_mur_invisible()
 	if avertissement != "" and Time.get_ticks_msec() / 1000.0 > _avertissement_fin:
 		avertissement = ""                               # le message a fait son temps
+
+
+# Fenêtre du sol réel → shaders du sol proche et de l'horizon (coin recalculé à chaque image : l'origine
+# change à la téléportation ; cartes envoyées seulement quand elles changent).
+func _regler_sol_reel() -> void:
+	var ok: bool = _sol_reel.texture_couleurs != null
+	for m: ShaderMaterial in [_sol.materiau(), _horizon.material_override as ShaderMaterial]:
+		m.set_shader_parameter("sol_actif", ok)
+		if not ok:
+			continue
+		m.set_shader_parameter("sol_origine_lat", GEO.origine.x)
+		m.set_shader_parameter("sol_coin", _sol_reel.coin - GEO.origine)   # coin de la fenêtre, depuis l'origine (degrés)
+		m.set_shader_parameter("sol_etendue", _sol_reel.etendue)
+		if _version_sol_reel != _sol_reel.version:
+			m.set_shader_parameter("sol_couleurs", _sol_reel.texture_couleurs)
+	if ok:
+		_version_sol_reel = _sol_reel.version
 
 
 # Mur invisible : là où le relief réel n'a jamais été téléchargé et ne peut pas l'être (hors ligne),
@@ -138,6 +161,7 @@ func teleporter(lat: float, lon: float) -> String:
 	_horizon.vider()                                     # l'horizon aussi
 	_tuiles.oublier_echecs()                             # on redemande les tuiles qui avaient échoué
 	$TuilesOsm.oublier_echecs()                          # et les tuiles vectorielles
+	_sol_reel.oublier_echecs()                           # et le sol réel
 	_poser_joueur()
 	return ""
 
@@ -188,6 +212,9 @@ func _declarer_commandes() -> void:
 			var v: Vector2 = _rivieres.courant_en(_joueur.position.x, _joueur.position.z)
 			ici += "\nCourant : %.2f m/s vers %s (marée %+.2f m/s, part de mer %d %%)." % [v.length(), GEO.cap_texte(v), _rivieres.courant_maree, roundi(100.0 * float(_rivieres.part_mer_en(_joueur.position.x, _joueur.position.z)))]
 		return _rivieres.detail() + ici)
+	_console.ajouter("sol", "sol : où en est le sol réel (forêts, champs, routes… d'OpenStreetMap) ; ce qu'il y a sous tes pieds", func(_m: PackedStringArray) -> String:
+		var c: int = _sol_reel.classe(_temps.lieu.x, _temps.lieu.y)
+		return _sol_reel.detail() + ("\nIci : pas encore de carte." if c < 0 else "\nIci : %s." % str(_sol_reel.NOMS[c])))
 	_console.ajouter("cote", "comme « cotes »", func(_m: PackedStringArray) -> String:
 		return _cotes.detail())
 	_console.ajouter("mer", "mer : état de la mer (houle, marée, eau) ; mer calme / forte / tempete : mer de test ; mer reel : retour au vrai ; mer maj : redemander", _cmd_mer)
@@ -199,9 +226,11 @@ func _declarer_commandes() -> void:
 		_lacs.hors_ligne = _tuiles.hors_ligne            # et les lacs
 		_rivieres.hors_ligne = _tuiles.hors_ligne        # et les rivières
 		$TuilesOsm.hors_ligne = _tuiles.hors_ligne       # et les tuiles vectorielles OSM
+		_sol_reel.hors_ligne = _tuiles.hors_ligne        # et le sol réel
 		if not _tuiles.hors_ligne:
 			_tuiles.oublier_echecs()                     # réseau revenu : on redemande ce qui manquait
 			$TuilesOsm.oublier_echecs()
+			_sol_reel.oublier_echecs()                   # le sol réel redemande ses cases sans données
 		return "Hors ligne : " + ("oui (seules les tuiles et la météo déjà gardées servent ; essaie « tp » vers un lieu jamais visité)." if _tuiles.hors_ligne else "non.")
 	)
 

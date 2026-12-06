@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.17.0] - 2026-12-06
+
+- Sol réel en aplats de couleur : forêts, champs, villes, bâtiments, routes… d'après les tuiles OSM
+
 ## [1.16.1] - 2026-12-06
 
 - Rides de l'eau douce lues dans un motif tout fait (moins coûteuses en regardant une grande rivière)

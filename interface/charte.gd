@@ -23,6 +23,25 @@ const ETAT_CHARGEMENT := Color(0.90, 0.62, 0.20)    # orange : chargement en cou
 const ETAT_HORS_LIGNE := Color(0.82, 0.27, 0.22)    # rouge : hors ligne
 const ETAT_MER_SIMULEE := Color(0.30, 0.55, 0.92)   # bleu : mer simulée (pas la vraie houle ni la vraie marée)
 const ETAT_METEO_SIMULEE := Color(0.95, 0.95, 0.95) # blanc : météo simulée (pas la vraie météo)
+# Couleurs du sol réel en greybox (aplats, 1.17.0), les mêmes partout : terrain proche, horizon, plus tard la carte.
+# Même ordre que les classes de noyau/sol_reel.gd. Désaturées, façon Road to Vostok.
+const SOL_RIEN := Color(0.46, 0.46, 0.44)           # rien de connu : le gris d'avant
+const SOL_CHAMP := Color(0.63, 0.58, 0.40)          # champ, verger, vigne : paille
+const SOL_PRAIRIE := Color(0.46, 0.55, 0.34)        # prairie, pelouse, lande : vert tendre
+const SOL_FORET := Color(0.22, 0.33, 0.20)          # forêt : vert sombre
+const SOL_HUMIDE := Color(0.36, 0.46, 0.42)         # zone humide, marais : vert-bleu
+const SOL_SABLE := Color(0.82, 0.76, 0.58)          # sable, plage, dune
+const SOL_ROCHE := Color(0.56, 0.54, 0.51)          # roche, éboulis, carrière : gris clair
+const SOL_GLACE := Color(0.88, 0.92, 0.95)          # glacier : blanc bleuté
+const SOL_VILLE := Color(0.62, 0.58, 0.54)          # quartier d'habitation : beige grisé
+const SOL_ACTIVITE := Color(0.56, 0.52, 0.57)       # commerces, industrie, gare : gris mauve
+const SOL_EQUIPEMENT := Color(0.66, 0.55, 0.44)     # école, hôpital, stade, cimetière : ocre
+const SOL_BATI := Color(0.45, 0.30, 0.27)           # bâtiment : brique sombre
+const SOL_ROUTE := Color(0.24, 0.24, 0.25)          # route : asphalte
+const SOL_CHEMIN := Color(0.55, 0.45, 0.32)         # chemin, piste : terre
+const SOL_RAIL := Color(0.33, 0.27, 0.32)           # voie ferrée : ballast sombre
+const PALETTE_SOL: Array[Color] = [SOL_RIEN, SOL_CHAMP, SOL_PRAIRIE, SOL_FORET, SOL_HUMIDE, SOL_SABLE, SOL_ROCHE, SOL_GLACE,
+	SOL_VILLE, SOL_ACTIVITE, SOL_EQUIPEMENT, SOL_BATI, SOL_ROUTE, SOL_CHEMIN, SOL_RAIL, SOL_RIEN]   # 16 couleurs (la dernière : réserve)
 
 const DOSSIER := "res://polices/"                   # .gdignore : lues telles quelles, sans import Godot
 

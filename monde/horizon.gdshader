@@ -10,6 +10,7 @@ uniform sampler2D masque : filter_nearest; // un point par morceau de ce carré 
 uniform float taille_morceau = 256.0;    // côté d'un morceau proche (m)
 uniform float rayon_terre = 6371000.0;   // rayon de la Terre (m)
 uniform bool courbure = true;            // vrai = sol abaissé selon la distance (Terre ronde)
+#include "res://monde/sol_reel.gdshaderinc"   // mêmes couleurs du sol réel que les morceaux proches
 
 varying vec3 pos_monde;                   // position dans le monde, avant la courbure
 varying vec3 normale_monde;               // orientation du sol
@@ -29,6 +30,7 @@ void vertex() {
 }
 
 void fragment() {
+	vec3 base = couleur_sol_reel(pos_monde.xz, couleur);           // couleur du sol réel (gris si inconnu), avant le discard (dérivées)
 	// Sur un morceau proche déjà construit : c'est lui qu'on voit, pas l'horizon.
 	if (pos_monde.x > zone_proche.x && pos_monde.z > zone_proche.y && pos_monde.x < zone_proche.z && pos_monde.z < zone_proche.w) {
 		ivec2 k = ivec2(floor((pos_monde.xz - zone_proche.xy) / taille_morceau));   // quel morceau
@@ -37,6 +39,6 @@ void fragment() {
 		}
 	}
 	float raide = smoothstep(0.75, 0.55, abs(normale_monde.y));     // vu de dessous : même gris           // 0 = plat, 1 = pente forte
-	ALBEDO = mix(couleur, couleur_pente, raide);
+	ALBEDO = mix(base, base * (couleur_pente / couleur), raide);
 	ROUGHNESS = 0.95;
 }

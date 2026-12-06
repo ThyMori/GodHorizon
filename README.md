@@ -60,6 +60,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `mer calme` / `forte` / `tempete` | mer de test ; `mer reel` pour revenir ; `mer maj` pour la redemander tout de suite |
 | `reseau` | état de la connexion, source par source (relief, trait de côte, météo, mer) avec le dernier échec |
 | `lacs` | où en sont les lacs autour de toi (cases, nombre de lacs, dernier échec) et niveau de l'eau du lac où tu es |
+| `sol` | où en est le sol réel autour de toi (cases prêtes, sans données, en peinture) ; ce qu'il y a sous tes pieds (forêt, champ, route…) |
 | `rivieres` | où en sont les rivières autour de toi (cases, tracés, profils en calcul, dernier échec) ; ici : niveau de l'eau, distance au bord ou à l'eau, courant (vitesse, direction, part de la marée) |
 | `cotes` (ou `cote`) | où en est la carte terre / mer autour de toi (cases prêtes, en chargement, téléchargement en cours) et si tu es sur terre ou en mer |
 | `profil` | tailles des zones calculées autour de toi ; `profil a_pied` / `cheval` / `voiture` / `paquebot` pour essayer un autre profil de déplacement (non sauvegardé) |
@@ -121,6 +122,14 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `scripts/bump-version.mjs` | change le numéro de version |
 
 ## Fonctions
+
+### Sol réel en aplats de couleur (1.17.0, jalon J1)
+- Le sol n'est plus tout gris : forêts, champs (et vignes, vergers), prairies et parcs, zones humides, sable, roche, glace, quartiers d'habitation, zones d'activité (commerces, industrie, gares), équipements (écoles, hôpitaux, stades, cimetières), bâtiments, routes, chemins et voies ferrées, chacun dans sa couleur, d'après OpenStreetMap.
+- **Source** : les mêmes tuiles vectorielles OpenFreeMap que l'eau (couches landuse, landcover, building, transportation), déjà gardées sur le disque : rien de plus à télécharger. Les tunnels ne marquent pas le sol.
+- **Couleurs** : déclarées une seule fois, dans la charte (`interface/charte.gd`, `SOL_*`) ; désaturées, façon Road to Vostok. Là où rien n'est connu, le gris d'avant. Le quadrillage et l'assombrissement des pentes restent par-dessus.
+- **Fonctionnement** : par cases de 0,05° (≈ 5,5 × 4 km, comme les côtes) autour du personnage ; chaque case devient une carte de 1024 × 1024 points (≈ 5 m × 4 m), peinte dans un fil (quelques secondes), gardée dans `sol/` (purgée avec le reste du cache) : elle revient tout de suite, aussi hors ligne. Les 9 cases autour du personnage sont assemblées en une seule image (dans un fil aussi), lue par le sol proche et par l'horizon (même couleur au loin, sans scintillement).
+- **Limites (greybox)** : de près, les routes et les maisons sont des taches floues de 4-5 m (marches visibles en vol bas) ; pas encore de relief des routes, d'arbres ni de maisons en volume. Biomes plus tard.
+- Commande `sol` ; le voyant compte aussi le sol réel dans le chargement.
 
 ### Rides de l'eau moins coûteuses (1.16.1)
 - Retour de Thierry : 38 i/s en regardant la Garonne. Les rides de 1.16.0 étaient recalculées (6 bruits) en chaque point de l'écran couvert d'eau. Elles sont maintenant lues dans un motif tout fait au lancement (`monde/rides.gd`, 32 m qui se répètent sans couture, avec sa pente pour les reflets) : deux lectures par point au lieu de 6 bruits, même aspect, et plus de scintillement au loin (le motif s'efface avec la distance).
@@ -307,7 +316,7 @@ Le climat (`donnees/climat.bin`) ne sert pas encore dans la nouvelle base : il r
 
 **Jalons**
 - [x] J0 Base propre (1.0.0 à 1.2.0) : squelette en couches, menu Échap, console ², sauvegarde, heure réelle du lieu (UTC + vrais fuseaux).
-- [ ] J1 Monde greybox : relief réel (tuiles Terrarium zoom 13, secours ETOPO), mer réelle à vagues, marée et nage (1.5.0), terre et mer d'après le vrai trait de côte (1.6.0), lacs (1.13.0), rivières (1.14.0) ; reste sol en aplats de couleur, arbres et maisons en boîtes, hors ligne vérifié.
+- [ ] J1 Monde greybox : relief réel (tuiles Terrarium zoom 13, secours ETOPO), mer réelle à vagues, marée et nage (1.5.0), terre et mer d'après le vrai trait de côte (1.6.0), lacs (1.13.0), rivières (1.14.0) ; sol en aplats de couleur (1.17.0) ; reste arbres et maisons en boîtes, hors ligne vérifié.
 - [ ] J2 Temps et ciel : soleil, Lune et étoiles réels et carte (1.3.0), météo réelle ou simulée (1.4.0) ; reste saisons et biomes.
 - [ ] J3 Survivre une nuit : jauges faim/soif/fatigue, ramasser, remplir la gourde, feu et cuisson, dormir dans un abri (saut jusqu'au matin), objectifs à l'écran.
 - [ ] J4 Récolte et artisanat.

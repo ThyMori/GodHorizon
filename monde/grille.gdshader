@@ -1,13 +1,14 @@
-// Sol en greybox : gris uni, un quadrillage tous les 10 m (trait fin) et tous les 100 m (trait marqué)
+// Sol en greybox : aplats de couleur du sol réel (sol_reel.gdshaderinc ; gris là où rien n'est connu), un quadrillage tous les 10 m (trait fin) et tous les 100 m (trait marqué)
 // pour juger les distances, pentes raides un peu plus sombres pour lire le relief.
 shader_type spatial;
 render_mode cull_disabled;                         // les jupes des morceaux sont vues des deux côtés
 
 uniform vec3 couleur : source_color = vec3(0.46, 0.46, 0.44);   // gris du sol
 uniform vec3 couleur_pente : source_color = vec3(0.30, 0.30, 0.29); // gris des pentes raides
-uniform float force_traits = 0.4;
+uniform float force_traits = 0.4;                  // assombrissement des traits
 uniform float rayon_terre = 6371000.0;             // rayon de la Terre (m)
-uniform bool courbure = true;                      // même réglage que horizon.gdshader et mer.gdshader                 // assombrissement des traits
+uniform bool courbure = true;                      // même réglage que horizon.gdshader et mer.gdshader
+#include "res://monde/sol_reel.gdshaderinc"          // couleurs du sol réel (forêts, champs, routes…)
 
 varying vec3 pos_monde;                            // position du point dans le monde
 varying vec3 normale_monde;                        // orientation du sol dans le monde
@@ -32,7 +33,8 @@ float trait(vec2 p, float pas) {
 
 void fragment() {
 	float raide = smoothstep(0.75, 0.55, normale_monde.y);       // 0 = plat, 1 = pente forte (> 55°)
-	vec3 c = mix(couleur, couleur_pente, raide);                 // gris selon la pente
+	vec3 base = couleur_sol_reel(pos_monde.xz, couleur);         // couleur du sol réel (gris si inconnu)
+	vec3 c = mix(base, base * (couleur_pente / couleur), raide);  // pentes raides plus sombres, dans la même teinte
 	float t = max(trait(pos_monde.xz, 10.0) * 0.6, trait(pos_monde.xz, 100.0)); // grilles de 10 m et 100 m
 	ALBEDO = c * (1.0 - force_traits * t);                       // traits plus sombres
 	ROUGHNESS = 0.95;                                            // sol mat
