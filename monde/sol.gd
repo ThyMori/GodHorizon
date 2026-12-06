@@ -14,6 +14,7 @@ const RELIEF := preload("res://noyau/relief.gd")          # relief de secours (E
 const TAILLE := 256.0                                     # côté d'un morceau (m)
 const POINTS_FIN := 65                                    # points par côté, morceaux proches
 const POINTS_GROSSIER := 17                               # points par côté, morceaux lointains
+const RIDES := preload("res://monde/rides.gd")            # motif des rides de l'eau douce
 const PROFIL := preload("res://noyau/profil.gd")         # tailles des zones selon le déplacement (à pied : 1 et 7)
 const JUPE := 10.0                                        # hauteur de la jupe des morceaux fins (m)
 const JUPE_LOIN := 500.0                                  # jupe des morceaux grossiers : cache la marche avec l'horizon (montagnes)
@@ -52,6 +53,8 @@ func _ready() -> void:
 	altitude.rivieres = get_parent().get_node_or_null("Rivieres")   # rivières réelles (lit creusé, eau en pente)
 	_materiau_eau = ShaderMaterial.new()
 	_materiau_eau.shader = preload("res://monde/eau_douce.gdshader")
+	_materiau_eau.set_shader_parameter("motif_rides", ImageTexture.create_from_image(RIDES.image()))   # rides toutes faites (bien moins cher)
+	_materiau_eau.set_shader_parameter("taille_motif", RIDES.TUILE)
 	_materiau = ShaderMaterial.new()                      # une seule matière pour tous les morceaux
 	_materiau.shader = preload("res://monde/grille.gdshader")
 	_masque = Image.create(MASQUE, MASQUE, false, Image.FORMAT_R8)   # tout à 0 : rien de construit

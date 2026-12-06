@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.16.1] - 2026-12-06
+
+- Rides de l'eau douce lues dans un motif tout fait (moins coûteuses en regardant une grande rivière)
+
 ## [1.16.0] - 2026-12-06
 
 - Courant des rivières : sens, vitesse, marée dans les estuaires, surface qui défile, nageur emporté

@@ -122,6 +122,9 @@ Le code est rangé en couches qui ne se mélangent pas.
 
 ## Fonctions
 
+### Rides de l'eau moins coûteuses (1.16.1)
+- Retour de Thierry : 38 i/s en regardant la Garonne. Les rides de 1.16.0 étaient recalculées (6 bruits) en chaque point de l'écran couvert d'eau. Elles sont maintenant lues dans un motif tout fait au lancement (`monde/rides.gd`, 32 m qui se répètent sans couture, avec sa pente pour les reflets) : deux lectures par point au lieu de 6 bruits, même aspect, et plus de scintillement au loin (le motif s'efface avec la distance).
+
 ### Courant des rivières (1.16.0, jalon J1)
 - **Sens** : l'eau coule vers où son niveau descend (relief réel le long du tracé), sinon dans le sens du tracé OSM (qui est par convention celui du courant). Vérifié sur la Garonne et la Dordogne au Bec d'Ambès : les deux coulent vers la Gironde.
 - **Vitesse** au milieu du lit : ruisseau 0,5 m/s, rivière 0,6 à 1,2 m/s selon sa largeur (≈ 0,7 m/s pour la Garonne), canal 0,15 m/s ; plus lent près des berges. Dans une grande rivière dessinée en surface, chaque point prend le courant du tracé le plus proche.

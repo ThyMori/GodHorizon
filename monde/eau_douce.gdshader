@@ -13,6 +13,8 @@ uniform float sous_la_mer = 0.5;                   // là où la mer se dessine,
 uniform float courant_maree = 0.0;                 // marée dans les estuaires (m/s, > 0 vers l'aval), réglée par sol.gd
 uniform float periode = 3.0;                       // durée d'un cycle de défilement (s) : deux motifs se relaient
 uniform float force_motif = 0.12;                  // contraste des rides qui suivent le courant
+uniform sampler2D motif_rides : filter_linear_mipmap, repeat_enable;   // rides toutes faites (rides.gd) : r = hauteur, g et b = pente
+uniform float taille_motif = 32.0;                 // côté du motif dans le monde (m), comme rides.TUILE
 
 varying float part_mer;                            // 1 au contact de la mer : même teinte qu'elle (pas de bord visible)
 
@@ -39,41 +41,22 @@ void vertex() {
 	}
 }
 
-// Bruit doux (valeur interpolée) : des taches de 1 environ.
-float hasard(vec2 c) {
-	return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);
-}
-float bruit(vec2 p) {
-	vec2 c = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);                 // raccord sans cassure
-	return mix(mix(hasard(c), hasard(c + vec2(1.0, 0.0)), f.x), mix(hasard(c + vec2(0.0, 1.0)), hasard(c + vec2(1.0, 1.0)), f.x), f.y);
-}
-// Rides de surface en un point (deux tailles).
-float rides(vec2 p) {
-	return bruit(p * 0.35) * 0.65 + bruit(p * 1.1 + 7.3) * 0.35;
-}
-
 void fragment() {
 	// Défilement dans le sens du courant (technique des cartes de flux) : deux motifs décalés d'une
 	// demi-période se relaient, chacun emporté par le courant puis remis à zéro quand il est invisible.
+	// Motif lu partout (hors de tout « if » : les mipmaps ont besoin des points voisins), effacé où l'eau dort.
 	float vitesse = length(flot);
-	float motif = 0.5;
-	vec2 pente = vec2(0.0);
-	if (vitesse > 0.02) {
-		float t0 = fract(TIME / periode);
-		float t1 = fract(TIME / periode + 0.5);
-		vec2 p0 = lieu - flot * t0 * periode;
-		vec2 p1 = lieu - flot * t1 * periode + vec2(3.7, 1.9);
-		float poids = abs(2.0 * t0 - 1.0);           // 1 quand le motif 0 se remet à zéro : on voit alors le 1
-		motif = mix(rides(p0), rides(p1), poids);
-		float e = 0.5;                               // pente des rides : les reflets bougent aussi
-		pente = vec2(mix(rides(p0 + vec2(e, 0.0)), rides(p1 + vec2(e, 0.0)), poids) - motif,
-			mix(rides(p0 + vec2(0.0, e)), rides(p1 + vec2(0.0, e)), poids) - motif) / e;
-		float visible = smoothstep(0.02, 0.4, vitesse);   // eau presque immobile : presque rien
-		motif = mix(0.5, motif, visible);
-		pente *= visible;
-	}
+	float t0 = fract(TIME / periode);
+	float t1 = fract(TIME / periode + 0.5);
+	vec2 p0 = lieu - flot * t0 * periode;
+	vec2 p1 = lieu - flot * t1 * periode + vec2(3.7, 1.9);
+	float poids = abs(2.0 * t0 - 1.0);               // 1 quand le motif 0 se remet à zéro : on voit alors le 1
+	vec3 r0 = texture(motif_rides, p0 / taille_motif).rgb;   // hauteur et pente des rides, toutes faites (rides.gd)
+	vec3 r1 = texture(motif_rides, p1 / taille_motif).rgb;
+	vec3 r = mix(r0, r1, poids);
+	float visible = smoothstep(0.02, 0.4, vitesse);  // eau presque immobile (lacs) : rien
+	float motif = mix(0.5, r.r, visible);
+	vec2 pente = (r.gb - 0.5) * 2.0 * visible;       // pente (par mètre) : les reflets bougent aussi
 	ALBEDO = mix(couleur, couleur_mer, part_mer) * (1.0 + force_motif * (motif - 0.5) * 2.0);   // vers la teinte de la mer près de l'embouchure ; rides
 	ROUGHNESS = mix(0.12, 0.18, part_mer);         // surface calme : reflets (un peu moins près de la mer)
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(-pente.x, 0.0, -pente.y, 0.0)).xyz * 0.15);   // rides : reflets qui bougent
