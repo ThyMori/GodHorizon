@@ -145,7 +145,7 @@ func detail() -> String:
 	elif _net_tache >= 0:
 		texte += "\nCarte nette (1 m) : en peinture"
 	elif demi_net() <= 0.0:
-		texte += "\nCarte nette (1 m) : coupée, sol à 5 m (« sol net 1536 » pour l'essayer)"
+		texte += "\nCarte nette (1 m) : coupée, sol à 5 m (« sol net 1024 » pour la remettre)"
 	if erreur != "":
 		texte += " ; dernier échec : " + erreur
 	return texte

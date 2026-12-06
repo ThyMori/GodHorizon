@@ -62,7 +62,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `mer calme` / `forte` / `tempete` | mer de test ; `mer reel` pour revenir ; `mer maj` pour la redemander tout de suite |
 | `reseau` | état de la connexion, source par source (relief, trait de côte, météo, mer) avec le dernier échec |
 | `lacs` | où en sont les lacs autour de toi (cases, nombre de lacs, dernier échec) et niveau de l'eau du lac où tu es |
-| `sol` | où en est le sol réel autour de toi (cases prêtes, sans données, en peinture, carte nette à 1 m et durée de sa peinture) ; ce qu'il y a sous tes pieds (forêt, champ, route…) ; `sol net 1536` / `sol net 0` / `sol net profil` : carte à 1 m autour de toi (coupée par défaut depuis 1.20.1) |
+| `sol` | où en est le sol réel autour de toi (cases prêtes, sans données, en peinture, carte nette à 1 m et durée de sa peinture) ; ce qu'il y a sous tes pieds (forêt, champ, route…) ; `sol net 1536` / `sol net 0` / `sol net profil` : carte à 1 m autour de toi (1 024 m à pied depuis 1.20.3 ; 0 = carte à 5 m seule) |
 | `rivieres` | où en sont les rivières autour de toi (cases, tracés, profils en calcul, dernier échec) ; ici : niveau de l'eau, distance au bord ou à l'eau, courant (vitesse, direction, part de la marée) |
 | `cotes` (ou `cote`) | où en est la carte terre / mer autour de toi (cases prêtes, en chargement, téléchargement en cours) et si tu es sur terre ou en mer |
 | `profil` | tailles des zones calculées autour de toi ; `profil a_pied` / `cheval` / `voiture` / `paquebot` pour essayer un autre profil de déplacement (non sauvegardé) |
@@ -124,6 +124,11 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `scripts/bump-version.mjs` | change le numéro de version |
 
 ## Fonctions
+
+### Bâtiments à leur vraie forme (1.20.3)
+
+- La carte du sol à 5 m changeait les petits bâtiments (2 ou 3 points de large) en ronds et faisait onduler les routes étroites : la carte à 1 m revient par défaut. Mesures (1.20.2, commande `saccades`) : ce n'était pas elle qui causait les saccades.
+- Elle couvre maintenant 2 km autour de toi au lieu de 3 (`sol_net` 1 024 m à pied, 1 536 m en voiture) : 8 Mo envoyés à la carte graphique au lieu de 19, peinte en ≈ 2 s dans un fil, tous les 340 m. Au-delà de 1 km, la carte à 5 m prend le relais (bâtiments trop petits à l'écran pour qu'on voie la différence).
 
 ### Saccades en se déplaçant : cause trouvée (1.20.2)
 

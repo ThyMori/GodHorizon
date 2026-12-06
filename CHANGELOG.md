@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.20.3] - 2026-12-06
+
+- Bâtiments à leur vraie forme : carte du sol à 1 m remise, sur 2 km autour du joueur
+
 ## [1.20.2] - 2026-12-06
 
 - Saccades en se déplaçant : relief proche construit par petites étapes, collision par carte de hauteurs, commande saccades
