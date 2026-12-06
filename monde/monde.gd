@@ -16,6 +16,7 @@ const CHRONO := preload("res://monde/chrono.gd")         # mesure des saccades
 @onready var _lacs: Node = $Lacs                        # lacs réels (OpenStreetMap)
 @onready var _sol_reel: Node = $SolReel                  # sol réel : forêts, champs, routes… (tuiles OSM)
 @onready var _foret: Node3D = $Foret                     # arbres des forêts (formes simples)
+@onready var _herbe: Node3D = $Herbe                     # herbe des prairies et champs (formes simples)
 @onready var _rivieres: Node = $Rivieres                # rivières réelles (OpenStreetMap)
 @onready var _cache: Node = $Cache                      # zones gardées sur le disque (taille, purge)
 @onready var _temps: Node = $Temps
@@ -46,20 +47,26 @@ func _ready() -> void:
 	_joueur.mer = _mer                                   # le joueur nage dans la mer
 	_lacs.case_prete.connect(func(_k: Vector2i) -> void:
 		_sol.refaire_tout()                              # des lacs arrivent : morceaux refaits avec leur eau
-		_foret.refaire_tout())                            # et arbres replantés
+		_foret.refaire_tout()                            # et arbres replantés
+		_herbe.refaire_tout())                           # et herbe
 	_joueur.lacs = _lacs                                 # le joueur nage aussi dans les lacs
 	_rivieres.case_prete.connect(func(_k: Vector2i) -> void:
 		_sol.refaire_tout()                              # des rivières arrivent : lit creusé et eau
-		_foret.refaire_tout())                            # et arbres replantés
+		_foret.refaire_tout()                            # et arbres replantés
+		_herbe.refaire_tout())                           # et herbe
 	_joueur.rivieres = _rivieres                         # et dans les rivières
 	_cotes.case_prete.connect(func(_k: Vector2i) -> void:
 		_sol.refaire_tout()                              # une carte terre / mer arrive : le sol en tient compte
 		_foret.refaire_tout()                            # (et les arbres replantés à la bonne hauteur)
+		_herbe.refaire_tout()                            # (et l'herbe)
 		$Horizon.refaire())
 	_horizon.sol = _sol                                  # l'horizon lit l'altitude et la zone du sol proche
 	_foret.sol = _sol                                    # les arbres : altitude du relief,
 	_foret.sol_reel = _sol_reel                          # où est la forêt,
 	_foret.cible = _joueur                               # et autour de qui planter
+	_herbe.sol = _sol                                    # l'herbe : pareil
+	_herbe.sol_reel = _sol_reel
+	_herbe.cible = _joueur
 	_sol_reel.carte_changee.connect(_regler_sol_reel)    # nouvelle carte : coin et image réglés dans la même image (sinon saute)
 	_sol_reel.carte_changee.connect(func() -> void: _chrono.signaler("carte du sol envoyée"))   # noté pour « saccades »
 	_sol_reel.palette = PackedColorArray(CHARTE.PALETTE_SOL)   # couleurs du sol réel (déclarées dans la charte)
@@ -97,6 +104,7 @@ func _process(_delta: float) -> void:
 	_sol.regler_courant_maree(_rivieres.courant_maree)
 	_sol.regler_niveau_mer(_mer.niveau())                # (eau dessinée)
 	_sol_reel.lieu = _temps.lieu                         # et le sol réel (forêts, champs, routes…)
+	_herbe.regler_vent(_meteo.vent_vitesse)              # l'herbe ploie selon le vent réel
 	_regler_sol_reel()
 	_cache.lieu = _temps.lieu                            # et la zone visitée (gardée sur le disque)
 	_mur_invisible()
@@ -191,6 +199,7 @@ func teleporter(lat: float, lon: float) -> String:
 	_tuiles.vider_memoire()                              # les tuiles de l'ancien lieu quittent la mémoire (restent sur le disque)
 	_sol.vider()                                         # tout le sol sera refait autour du nouveau lieu
 	_foret.vider()                                       # et la forêt replantée
+	_herbe.vider()                                       # et l'herbe
 	_horizon.vider()                                     # l'horizon aussi
 	_tuiles.oublier_echecs()                             # on redemande les tuiles qui avaient échoué
 	$TuilesOsm.oublier_echecs()                          # et les tuiles vectorielles
@@ -262,6 +271,13 @@ func _declarer_commandes() -> void:
 			_foret.distance_voulue = -1.0 if m[1] == "profil" else maxf(0.0, m[1].to_float())
 			_foret.vider()                               # replantée à la nouvelle distance
 		return _foret.detail())
+	_console.ajouter("herbe", "herbe : où en est l'herbe des prairies et champs ; herbe non / oui : la cacher / la montrer ; herbe distance <m>|profil : jusqu'où", func(m: PackedStringArray) -> String:
+		if m.size() >= 1 and (m[0] == "non" or m[0] == "oui"):
+			_herbe.active = m[0] == "oui"
+		elif m.size() >= 2 and m[0] == "distance":
+			_herbe.distance_voulue = -1.0 if m[1] == "profil" else maxf(0.0, m[1].to_float())
+			_herbe.vider()                               # replantée à la nouvelle distance
+		return _herbe.detail())
 	_console.ajouter("sol", "sol : où en est le sol réel (forêts, champs, routes… d'OpenStreetMap) ; ce qu'il y a sous tes pieds ; sol net <m> : carte à 1 m sur <m> autour de toi (0 = aucune, profil = celle du profil)", func(m: PackedStringArray) -> String:
 		if m.size() >= 2 and m[0] == "net":
 			if m[1] == "profil":

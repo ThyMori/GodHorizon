@@ -47,6 +47,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `lune` | hauteur, direction et phase de la Lune |
 | `position` | latitude, longitude et altitude du joueur |
 | `foret` | où en est la forêt (blocs, arbres) ; `foret non` / `foret oui` : la cacher / la montrer (comparer les i/s) ; `foret distance <m>` ou `foret distance profil` : jusqu'où planter |
+| `herbe` | où en est l'herbe (blocs, touffes) ; `herbe non` / `herbe oui` : la cacher / la montrer ; `herbe distance <m>` ou `herbe distance profil` |
 | `legende` | montre ou cache la légende des couleurs du sol (en haut à droite) |
 | `saccades` | images lentes de la dernière minute et quel système les a ralenties (relief, horizon, sol réel…, dessin) ; `saccades zero` : repartir de zéro |
 | `geoloc` | position réelle de l'ordinateur : redemande à Windows (GPS, Wi-Fi…) et montre ce qu'il répond ; retape-la 30 s plus tard |
@@ -107,6 +108,8 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `monde/monde.gd` | chef d'orchestre : pose le joueur, téléportation, commandes de console |
 | `monde/sol.gd` | sol par morceaux de 256 m autour du joueur, collision près de lui |
 | `monde/foret.gd` | arbres en formes simples dans les forêts du sol réel (blocs de 128 m, toujours au même endroit) |
+| `monde/herbe.gd` | herbe en touffes simples dans les prairies et champs du sol réel (blocs de 32 m, 60 m autour du joueur) |
+| `monde/herbe.gdshader` | couleur des touffes, vent, fondu avant la limite |
 | `monde/arbre.gdshader` | couleur des arbres (pièce × nuance de chaque arbre) |
 | `monde/horizon.gd` | horizon lointain : une nappe de relief jusqu'à la distance de vue |
 | `monde/horizon.gdshader` | horizon gris, effacé sous le sol proche, abaissé par la courbure de la Terre |
@@ -128,6 +131,15 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `scripts/bump-version.mjs` | change le numéro de version |
 
 ## Fonctions
+
+### Herbe des prairies et champs (1.23.0)
+Deuxième classe du sol réel peuplée (plan validé par Thierry : herbe, puis vieillissement des arbres, puis fruits et baies de saison).
+- **Où** : prairies et champs de la carte du sol réel, jusqu'à 60 m autour de toi (profil `herbe`), rétrécie avant la limite (pas de bord net).
+- **Toujours la même touffe au même endroit** : même grille fixe que la forêt (une place tous les 0,75 m).
+- **Laissée à elle-même** : herbe haute et inégale, plaques plus rases ou plus hautes, touffes jaunies par endroits ; champs passés en herbes folles couleur paille verdie.
+- **Vent** : les brins ploient selon le vent réel de la météo.
+- **Léger** : touffes de 6 brins (6 triangles), blocs de 32 m, un dessin par bloc, sans ombres ; hauteur du pied lue sur la grille de 4 m du relief fin (81 altitudes par bloc). Mesuré dans le conteneur dans une prairie de Canéjan : 15 000 touffes, +38 000 triangles, +8 appels de dessin, plantation ≤ 3 ms par image.
+- **Pas encore** : saisons (herbe sèche l'été, neige), herbe sous les arbres, fleurs.
 
 ### Forêt en formes simples (1.22.0)
 Première classe du sol réel peuplée (choix de Thierry : une classe de la légende à la fois, formes simples greybox).
@@ -396,7 +408,7 @@ Le climat (`donnees/climat.bin`) ne sert pas encore dans la nouvelle base : il r
 
 **Jalons**
 - [x] J0 Base propre (1.0.0 à 1.2.0) : squelette en couches, menu Échap, console ², sauvegarde, heure réelle du lieu (UTC + vrais fuseaux).
-- [ ] J1 Monde greybox : relief réel (tuiles Terrarium zoom 13, secours ETOPO), mer réelle à vagues, marée et nage (1.5.0), terre et mer d'après le vrai trait de côte (1.6.0), lacs (1.13.0), rivières (1.14.0) ; sol en aplats de couleur (1.17.0) ; forêt en formes simples (1.22.0) ; reste herbe des champs et prairies, puis les autres classes du sol une à une, maisons en boîtes, hors ligne vérifié.
+- [ ] J1 Monde greybox : relief réel (tuiles Terrarium zoom 13, secours ETOPO), mer réelle à vagues, marée et nage (1.5.0), terre et mer d'après le vrai trait de côte (1.6.0), lacs (1.13.0), rivières (1.14.0) ; sol en aplats de couleur (1.17.0) ; forêt en formes simples (1.22.0), herbe des prairies et champs (1.23.0) ; reste vieillissement des arbres, fruits et baies de saison, puis les autres classes du sol une à une, maisons en boîtes, hors ligne vérifié.
 - [ ] J2 Temps et ciel : soleil, Lune et étoiles réels et carte (1.3.0), météo réelle ou simulée (1.4.0) ; reste saisons et biomes.
 - [ ] J3 Survivre une nuit : jauges faim/soif/fatigue, ramasser, remplir la gourde, feu et cuisson, dormir dans un abri (saut jusqu'au matin), objectifs à l'écran.
 - [ ] J4 Récolte et artisanat.

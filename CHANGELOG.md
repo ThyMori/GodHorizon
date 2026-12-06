@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.23.0] - 2026-12-06
+
+- Herbe des prairies et champs en touffes simples, toujours au même endroit, qui ploie au vent réel ; commande herbe
+
 ## [1.22.0] - 2026-12-06
 
 - Forêt en formes simples : arbres là où le sol réel dit forêt, toujours au même endroit, commande foret

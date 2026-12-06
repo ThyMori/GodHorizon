@@ -1,0 +1,326 @@
+# Herbe en formes simples (1.23.0, greybox) : des touffes là où la carte du sol réel (OpenStreetMap) dit
+# « prairie » ou « champ ». Même méthode que la forêt (monde/foret.gd) :
+# - Toujours la même touffe au même endroit : grille FIXE en latitude / longitude (une place tous les
+#   PAS mètres, décalée au hasard) ; le hasard ne dépend que du numéro de la place (FORET.alea).
+# - Prairies et champs laissés à eux-mêmes (monde vidé de ses humains) : herbe haute, inégale, plaques
+#   plus rases et plus hautes (bruit lent), champs passés en herbes folles couleur paille.
+# - Léger : blocs de 32 m, un MultiMesh par bloc ; seulement près du joueur (PROFIL « herbe », 60 m à
+#   pied) ; pas d'ombres ; touffes rétrécies avant la limite (herbe.gdshader). Hauteur du sol lue sur une
+#   grille de 4 m par bloc (le pas du relief fin), puis interpolée : 81 altitudes par bloc au lieu d'une
+#   par touffe. Plantation étalée : BUDGET_MS par image.
+extends Node3D
+
+const GEO := preload("res://noyau/geo.gd")                # mètres ↔ latitude / longitude
+const PROFIL := preload("res://noyau/profil.gd")          # distance de l'herbe (selon le déplacement)
+const SOL_REEL := preload("res://noyau/sol_reel.gd")      # numéros des classes du sol (PRAIRIE, CHAMP)
+const CHARTE := preload("res://interface/charte.gd")      # couleurs de l'herbe
+const FORET := preload("res://monde/foret.gd")            # hasard fixe (alea) et bruit lent (bruit)
+const SHADER := preload("res://monde/herbe.gdshader")     # couleur, vent, fondu au loin
+
+const BLOC := 32.0                                        # côté d'un bloc d'herbe (m)
+const PAS := 0.75                                         # écart moyen entre deux places (m)
+const GRILLE := 4.0                                       # pas de la grille des hauteurs (m), comme le relief fin
+const BUDGET_MS := 2                                      # temps de plantation par image (ms)
+const BUDGET_CHARGEMENT_MS := 20                          # pendant l'écran d'attente (joueur gelé)
+const ATTENTE_MAX := 15.0                                 # secondes d'attente du relief réel avant de planter quand même
+const DENSITES := {SOL_REEL.PRAIRIE: 0.9, SOL_REEL.CHAMP: 0.75}   # part des places occupées
+
+## Le nœud du relief (sol.gd) : altitude.
+var sol: Node3D
+## Le sol réel (sol_reel.gd) : où sont prairies et champs.
+var sol_reel: Node
+## Le joueur (on plante autour de lui).
+var cible: Node3D
+## Faux : herbe cachée (commande « herbe non »).
+var active := true
+## Distance voulue par la commande « herbe distance » (m) ; -1 = celle du profil.
+var distance_voulue := -1.0
+
+var _blocs := {}                                          # Vector2i → {noeud, touffes, complet}
+var _chantier := {}                                       # bloc en cours ; vide = aucun
+var _attente := {}                                        # Vector2i → instant (s) de la 1re demande
+var _maillage: ArrayMesh                                  # une touffe (hauteur 1)
+var _materiau: ShaderMaterial                             # matière commune
+var _a_refaire := false                                   # vrai : tout replanter (relief changé)
+var duree_bloc := 0.0                                     # temps de calcul du dernier bloc (ms)
+
+
+func _ready() -> void:
+	_materiau = ShaderMaterial.new()
+	_materiau.shader = SHADER
+	_maillage = _touffe()
+
+
+## Distance (m) jusqu'où pousse l'herbe.
+func distance() -> float:
+	return distance_voulue if distance_voulue >= 0.0 else PROFIL.valeur("herbe")
+
+
+## Force du vent (m/s) : les brins ploient plus ou moins.
+func regler_vent(vitesse: float) -> void:
+	_materiau.set_shader_parameter("vent", clampf(vitesse / 12.0, 0.15, 1.0))
+
+
+## Efface tout (téléportation).
+func vider() -> void:
+	_chantier = {}
+	for cle: Vector2i in _blocs:
+		(_blocs[cle]["noeud"] as Node).queue_free()
+	_blocs.clear()
+	_attente.clear()
+
+
+## Replante peu à peu (côtes, lacs ou rivières arrivés : le relief a changé).
+func refaire_tout() -> void:
+	_a_refaire = true
+
+
+func _process(_delta: float) -> void:
+	if cible == null or sol == null or sol_reel == null:
+		return
+	visible = active
+	var d := distance()
+	_materiau.set_shader_parameter("fin", d)
+	var p := Vector2(cible.position.x, cible.position.z)
+	var centre := Vector2i(floori(p.x / BLOC), floori(p.y / BLOC))
+	var r := int(ceil(d / BLOC))
+	for cle: Vector2i in _blocs.keys():                   # blocs trop loin (un bloc de marge)
+		if _distance_bloc(cle, p) > d + BLOC:
+			(_blocs[cle]["noeud"] as Node).queue_free()
+			_blocs.erase(cle)
+	if _a_refaire:
+		_a_refaire = false
+		for cle: Vector2i in _blocs:
+			_blocs[cle]["complet"] = false
+		_chantier = {}
+	if not active:
+		return
+	if not _chantier.is_empty() and _distance_bloc(_chantier["cle"], p) > d:
+		_chantier = {}                                    # le joueur s'est éloigné
+	var budget := BUDGET_CHARGEMENT_MS if bool(cible.get("gele")) else BUDGET_MS
+	var fin_us := Time.get_ticks_usec() + budget * 1000
+	while Time.get_ticks_usec() < fin_us:
+		if _chantier.is_empty():
+			var meilleur := Vector2i.MAX
+			var meilleure_d := INF
+			for dz in range(-r, r + 1):
+				for dx in range(-r, r + 1):
+					var cle := centre + Vector2i(dx, dz)
+					var dc := _distance_bloc(cle, p)
+					if dc > d or dc >= meilleure_d:
+						continue
+					if _blocs.has(cle) and bool(_blocs[cle]["complet"]):
+						continue
+					if not _pret(cle):
+						continue
+					meilleur = cle
+					meilleure_d = dc
+			if meilleur == Vector2i.MAX:
+				break                                     # rien à planter
+			_commencer(meilleur)
+		_avancer(fin_us)
+
+
+# Distance (m) du joueur au plus proche point d'un bloc.
+func _distance_bloc(cle: Vector2i, p: Vector2) -> float:
+	var x0 := cle.x * BLOC
+	var z0 := cle.y * BLOC
+	var dx := maxf(0.0, maxf(x0 - p.x, p.x - (x0 + BLOC)))
+	var dz := maxf(0.0, maxf(z0 - p.y, p.y - (z0 + BLOC)))
+	return sqrt(dx * dx + dz * dz)
+
+
+# Vrai quand on peut planter ce bloc : carte du sol réel et relief réel là (ou attendus assez longtemps).
+func _pret(cle: Vector2i) -> bool:
+	var t := Time.get_ticks_msec() / 1000.0
+	var t0: float = _attente.get_or_add(cle, t)
+	var x := (cle.x + 0.5) * BLOC
+	var z := (cle.y + 0.5) * BLOC
+	var ll := GEO.lat_lon(x, z)
+	if sol_reel.classe(ll.x, ll.y) < 0 and sol_reel.en_chargement() > 0:
+		return false
+	return int(sol.altitude.etat(x, z)) != 0 or t - t0 >= ATTENTE_MAX
+
+
+# Prépare un bloc : grille des hauteurs (4 m), puis rangées de la grille fixe qui le traversent.
+func _commencer(cle: Vector2i) -> void:
+	var x0 := cle.x * BLOC
+	var z0 := cle.y * BLOC
+	var n := int(BLOC / GRILLE) + 1                        # points par côté de la grille des hauteurs
+	var h := PackedFloat32Array()
+	h.resize(n * n)
+	for j in n:
+		for i in n:
+			h[j * n + i] = float(sol.altitude.hauteur(x0 + i * GRILLE, z0 + j * GRILLE))
+	var nord := GEO.lat_lon(x0, z0 - PAS)
+	var sud := GEO.lat_lon(x0, z0 + BLOC + PAS)
+	var dlat := PAS / GEO.METRES_PAR_DEGRE
+	_chantier = {
+		"cle": cle, "x0": x0, "z0": z0, "h": h, "n": n,
+		"i": floori(sud.x / dlat), "i_fin": ceili(nord.x / dlat),
+		"j": 0, "j_fin": 0, "rangee": false,
+		"donnees": PackedFloat32Array(), "complet": true, "duree": 0,
+		"sol_attendu": int(sol_reel.en_chargement()) > 0,
+	}
+
+
+# Plante jusqu'à fin_us (µs), puis pose le bloc.
+func _avancer(fin_us: int) -> void:
+	var c := _chantier
+	var t0 := Time.get_ticks_usec()
+	var x0: float = c["x0"]
+	var z0: float = c["z0"]
+	var dlat := PAS / GEO.METRES_PAR_DEGRE
+	var i: int = c["i"]
+	var i_fin: int = c["i_fin"]
+	var j: int = c["j"]
+	var j_fin: int = c["j_fin"]
+	var rangee: bool = c["rangee"]
+	var donnees: PackedFloat32Array = c["donnees"]        # (copie : remise à la fin)
+	var nombre := 0
+	while i <= i_fin:
+		var lat_rangee := (i + 0.5) * dlat
+		var dlon := PAS / (GEO.METRES_PAR_DEGRE * maxf(0.01, cos(deg_to_rad(lat_rangee))))
+		if not rangee:
+			j = floori(GEO.lat_lon(x0 - PAS, z0).y / dlon)
+			j_fin = ceili(GEO.lat_lon(x0 + BLOC + PAS, z0).y / dlon)
+			rangee = true
+		while j <= j_fin:
+			_planter(i, j, dlat, dlon, donnees)
+			j += 1
+			nombre += 1
+			if nombre % 32 == 0 and Time.get_ticks_usec() > fin_us:
+				break
+		if j > j_fin:
+			i += 1
+			rangee = false
+		if Time.get_ticks_usec() > fin_us:
+			break
+	c["i"] = i
+	c["j"] = j
+	c["j_fin"] = j_fin
+	c["rangee"] = rangee
+	c["donnees"] = donnees
+	c["duree"] = int(c["duree"]) + Time.get_ticks_usec() - t0
+	if i > i_fin:
+		_poser()
+
+
+# Une place de la grille fixe : une touffe ou rien (ajoutée à « donnees » : 12 de position + 4 de couleur).
+func _planter(i: int, j: int, dlat: float, dlon: float, donnees: PackedFloat32Array) -> void:
+	var c := _chantier
+	var x0: float = c["x0"]
+	var z0: float = c["z0"]
+	var lat := (i + 0.5 + 0.9 * (FORET.alea(i, j, 21) - 0.5)) * dlat
+	var lon := (j + 0.5 + 0.9 * (FORET.alea(i, j, 22) - 0.5)) * dlon
+	var p := GEO.xz(lat, lon)
+	if p.x < x0 or p.x >= x0 + BLOC or p.y < z0 or p.y >= z0 + BLOC:
+		return                                            # appartient à un bloc voisin
+	var tirage := FORET.alea(i, j, 23)
+	if tirage >= 0.9:
+		return                                            # au-dessus de la plus forte densité : jamais d'herbe
+	var classe: int = sol_reel.classe(lat, lon)
+	if classe < 0:
+		if bool(c["sol_attendu"]):
+			c["complet"] = false
+		return
+	if not DENSITES.has(classe):
+		return                                            # ni prairie ni champ
+	var u := lat * GEO.METRES_PAR_DEGRE                   # mètres sur une grille fixe (bruits)
+	var v := lon * GEO.METRES_PAR_DEGRE * cos(deg_to_rad(lat))
+	var plaque := FORET.bruit(u / 9.0, v / 9.0, 24)       # plaques plus denses et plus hautes, ou rases
+	if tirage >= float(DENSITES[classe]) * smoothstep(0.05, 0.4, plaque):
+		return
+	var h := _hauteur(p.x - x0, p.y - z0)
+	if h < 0.3:
+		return                                            # pas dans l'eau de mer
+	var champ := classe == SOL_REEL.CHAMP
+	var taille := lerpf(0.3, 0.9, plaque) * lerpf(0.7, 1.3, FORET.alea(i, j, 25)) * (1.3 if champ else 1.0)
+	var large := taille * lerpf(1.0, 1.6, FORET.alea(i, j, 26))
+	var base := Basis(Vector3.UP, FORET.alea(i, j, 27) * TAU) * Basis.from_scale(Vector3(large, taille, large))
+	var o := Vector3(p.x - x0 - BLOC * 0.5, h - 0.03, p.y - z0 - BLOC * 0.5)   # depuis le milieu du bloc
+	var couleur: Color = CHARTE.HERBE_CHAMP if champ else CHARTE.HERBE_PRAIRIE
+	couleur = couleur.lerp(CHARTE.HERBE_SECHE, 0.5 * FORET.bruit(u / 23.0, v / 23.0, 28)).srgb_to_linear()   # touffes jaunies par endroits
+	var nuance := lerpf(0.85, 1.1, FORET.alea(i, j, 29))
+	donnees.append_array(PackedFloat32Array([
+		base.x.x, base.y.x, base.z.x, o.x,
+		base.x.y, base.y.y, base.z.y, o.y,
+		base.x.z, base.y.z, base.z.z, o.z,
+		couleur.r * nuance, couleur.g * nuance, couleur.b * nuance, FORET.alea(i, j, 30)]))
+
+
+# Hauteur du sol en un point du bloc (m, depuis son coin) : interpolée sur la grille de 4 m,
+# par triangles comme le relief fin (le pied de la touffe reste sur le sol dessiné).
+func _hauteur(x: float, z: float) -> float:
+	var c := _chantier
+	var n: int = c["n"]
+	var h: PackedFloat32Array = c["h"]
+	var gx := clampf(x / GRILLE, 0.0, n - 1.001)
+	var gz := clampf(z / GRILLE, 0.0, n - 1.001)
+	var ix := int(gx)
+	var iz := int(gz)
+	var fx := gx - ix
+	var fz := gz - iz
+	var a := h[iz * n + ix]
+	var b := h[iz * n + ix + 1]
+	var d := h[(iz + 1) * n + ix]
+	var e := h[(iz + 1) * n + ix + 1]
+	return lerpf(lerpf(a, b, fx), lerpf(d, e, fx), fz)
+
+
+# Bloc fini : un MultiMesh au milieu du bloc, sans ombres.
+func _poser() -> void:
+	var c := _chantier
+	var cle: Vector2i = c["cle"]
+	var donnees: PackedFloat32Array = c["donnees"]
+	var nombre := donnees.size() / 16
+	var noeud := Node3D.new()
+	noeud.position = Vector3(float(c["x0"]) + BLOC * 0.5, 0.0, float(c["z0"]) + BLOC * 0.5)
+	if nombre > 0:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true                         # couleur et rythme de chaque touffe
+		mm.mesh = _maillage
+		mm.instance_count = nombre
+		mm.buffer = donnees
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.material_override = _materiau
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # l'herbe ne fait pas d'ombre (coûteux)
+		noeud.add_child(mi)
+	if _blocs.has(cle):
+		(_blocs[cle]["noeud"] as Node).queue_free()
+	add_child(noeud)
+	_blocs[cle] = {"noeud": noeud, "touffes": nombre, "complet": bool(c["complet"])}
+	duree_bloc = int(c["duree"]) / 1000.0
+	_chantier = {}
+
+
+## Texte de la commande « herbe ».
+func detail() -> String:
+	var touffes := 0
+	for cle: Vector2i in _blocs:
+		touffes += int(_blocs[cle]["touffes"])
+	return "Herbe %s : %d blocs de %d m, %d touffes, jusqu'à %.0f m, dernier bloc en %.0f ms de calcul%s." % [
+		"affichée" if active else "cachée", _blocs.size(), int(BLOC), touffes, distance(), duree_bloc,
+		" (plantation en cours)" if not _chantier.is_empty() else ""]
+
+
+# Une touffe : 6 brins fins en éventail (un triangle chacun), de hauteurs inégales, penchés vers
+# l'extérieur ; clarté 0,5 au pied, 1 à la pointe.
+func _touffe() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 6:
+		var a := TAU * k / 6.0 + 0.4 * (k % 2)            # direction du brin
+		var dehors := Vector3(cos(a), 0.0, sin(a))        # vers où il penche
+		var travers := Vector3(-sin(a), 0.0, cos(a)) * 0.07   # demi-largeur au pied
+		var haut := 0.65 + 0.35 * float((k * 7) % 5) / 4.0   # brins de hauteurs inégales
+		var pied := dehors * 0.06                         # pieds serrés au centre
+		var pointe := dehors * (0.25 + 0.1 * (k % 3)) + Vector3(0.0, haut, 0.0)
+		for q: Array in [[pied - travers, 0.5], [pied + travers, 0.5], [pointe, 1.0]]:
+			st.set_normal(Vector3.UP)                     # lumière comme le sol (pas de brins noirs à contre-jour)
+			var clarte: float = q[1]
+			st.set_color(Color(clarte, clarte, clarte))
+			st.add_vertex(q[0] as Vector3)
+	return st.commit()
