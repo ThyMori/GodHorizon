@@ -46,6 +46,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `soleil` | hauteur et direction du soleil |
 | `lune` | hauteur, direction et phase de la Lune |
 | `position` | latitude, longitude et altitude du joueur |
+| `geoloc` | position réelle de l'ordinateur : redemande à Windows (GPS, Wi-Fi…) et montre ce qu'il répond ; retape-la 30 s plus tard |
 | `vol` | vol libre (on traverse tout ; Espace monte, Ctrl descend, Maj ×5) ; retaper pour arrêter |
 | `temps` | date, heure locale du lieu du personnage, fuseau horaire et heure universelle (UTC) |
 | `temps +2` / `temps -1,5` | avancer / reculer l'heure (en heures) |
@@ -60,7 +61,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `mer calme` / `forte` / `tempete` | mer de test ; `mer reel` pour revenir ; `mer maj` pour la redemander tout de suite |
 | `reseau` | état de la connexion, source par source (relief, trait de côte, météo, mer) avec le dernier échec |
 | `lacs` | où en sont les lacs autour de toi (cases, nombre de lacs, dernier échec) et niveau de l'eau du lac où tu es |
-| `sol` | où en est le sol réel autour de toi (cases prêtes, sans données, en peinture, carte nette à 1 m et durée de sa peinture) ; ce qu'il y a sous tes pieds (forêt, champ, route…) |
+| `sol` | où en est le sol réel autour de toi (cases prêtes, sans données, en peinture, carte nette à 1 m et durée de sa peinture) ; ce qu'il y a sous tes pieds (forêt, champ, route…) ; `sol net 1536` / `sol net 0` / `sol net profil` : carte à 1 m autour de toi (coupée par défaut depuis 1.20.1) |
 | `rivieres` | où en sont les rivières autour de toi (cases, tracés, profils en calcul, dernier échec) ; ici : niveau de l'eau, distance au bord ou à l'eau, courant (vitesse, direction, part de la marée) |
 | `cotes` (ou `cote`) | où en est la carte terre / mer autour de toi (cases prêtes, en chargement, téléchargement en cours) et si tu es sur terre ou en mer |
 | `profil` | tailles des zones calculées autour de toi ; `profil a_pied` / `cheval` / `voiture` / `paquebot` pour essayer un autre profil de déplacement (non sauvegardé) |
@@ -122,6 +123,13 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `scripts/bump-version.mjs` | change le numéro de version |
 
 ## Fonctions
+
+### Sol plus léger, position par GPS (1.20.1)
+
+- **Sol** : la carte à 1 m autour de toi est coupée par défaut (elle se repeignait tous les 500 m de marche : 3 s de calcul et 19 Mo envoyés à la carte graphique, d'où les chutes d'i/s). Le sol revient à la carte à 5 m, en gardant les distances exactes aux tracés (1.20.0) : bords droits et vraies courbes, un peu moins fins de tout près (routes étroites légèrement bosselées à quelques mètres). `sol net 1536` la remet pour comparer, `sol net 0` la coupe, `sol net profil` revient au réglage du profil.
+- **Position réelle** : Windows est interrogé par sa localisation moderne (Windows.Devices.Geolocation, précision haute) qui prend lui-même la meilleure source : **GPS** s'il y en a un, sinon Wi-Fi, antennes mobiles, adresse IP. La carte dit laquelle a servi (« Toi (Windows, GPS, ± 8 m) »). Attente portée à 30 s (un GPS à froid est lent). Si l'API moderne manque, l'ancienne (1.19.0), puis ipwho.is.
+- **Commande `geoloc`** : redemande la position tout de suite et affiche ce que Windows a répondu (état, code de PowerShell, réponse brute, source, précision) et ce qu'a dit ipwho.is. Retape-la 30 s plus tard pour voir la réponse.
+- **Si la position est fausse** : Paramètres Windows > Confidentialité et sécurité > Localisation : « Services de localisation » activé, « Autoriser les applications à accéder à votre position » activé, « Autoriser les applications de bureau à accéder à votre position » activé. Si `geoloc` dit « adresse IP » ou « refus », c'est là que ça se règle.
 
 ### Sol réel : bords droits d'après les vrais tracés (1.20.0)
 - Retour de Thierry sur 1.18.1 : les bords « tremblent » encore, les lignes doivent être droites. Vraie cause : une carte de points ne connaît qu'un escalier ; un bord presque droit y fait une marche tous les N points (une « vague » longue), qu'aucun lissage de pixels n'efface.
@@ -321,6 +329,7 @@ Le climat (`donnees/climat.bin`) ne sert pas encore dans la nouvelle base : il r
 - **`git pull` refuse car des fichiers sont modifiés** : Godot réécrit parfois des fichiers à l'ouverture (`.tscn`, fichiers `.uid`). Si tu n'as rien modifié toi-même : `git stash` puis `git pull`.
 - **Le chargement reste bloqué sur « Chargement du relief réel »** : les tuiles n'arrivent pas (pas d'Internet ?). Le relief de secours prend le relais après 15 secondes ; sinon, lance le jeu avec la version `_console.exe` de Godot et envoie-moi les messages.
 - **Repartir de zéro (à Canéjan)** : console ², `sauvegarde oublier`, puis quitte et relance le jeu. Ou supprime `sauvegarde.cfg` dans `%APPDATA%\Godot\app_userdata\GodHorizon`.
+- **Ta position réelle est fausse sur la carte** : console ², `geoloc`, attends 30 s, retape `geoloc` et envoie-moi ce qui s'affiche. Vérifie aussi Paramètres > Confidentialité et sécurité > Localisation (les trois interrupteurs, dont « applications de bureau »).
 - **Le jeu rame** : note les images par seconde affichées en bas à gauche et envoie-les-moi.
 
 ## Feuille de route : refonte en greybox (décidée le 2026-12-05)

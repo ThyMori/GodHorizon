@@ -187,6 +187,9 @@ func _declarer_commandes() -> void:
 	_console.ajouter("carte", "ouvre la carte du monde (clic sur un lieu pour s'y téléporter)", func(_m: PackedStringArray) -> String:
 		_ouvrir_carte.call_deferred()                    # après la commande : la console se ferme, la carte s'ouvre
 		return "Ouverture de la carte…")
+	_console.ajouter("geoloc", "position réelle de l'ordinateur : redemande à Windows et affiche ce qu'il répond (retape-la 30 s plus tard)", func(_m: PackedStringArray) -> String:
+		_carte._geo.demander(true)                       # nouvelle demande tout de suite (Windows et connexion)
+		return _carte._geo.detail())
 	_console.ajouter("base", "retour à la base (Canéjan)", func(_m: PackedStringArray) -> String:
 		var refus: String = teleporter(GEO.BASE.x, GEO.BASE.y)
 		return "Retour à la base." if refus == "" else refus)
@@ -227,7 +230,16 @@ func _declarer_commandes() -> void:
 			var v: Vector2 = _rivieres.courant_en(_joueur.position.x, _joueur.position.z)
 			ici += "\nCourant : %.2f m/s vers %s (marée %+.2f m/s, part de mer %d %%)." % [v.length(), GEO.cap_texte(v), _rivieres.courant_maree, roundi(100.0 * float(_rivieres.part_mer_en(_joueur.position.x, _joueur.position.z)))]
 		return _rivieres.detail() + ici)
-	_console.ajouter("sol", "sol : où en est le sol réel (forêts, champs, routes… d'OpenStreetMap) ; ce qu'il y a sous tes pieds", func(_m: PackedStringArray) -> String:
+	_console.ajouter("sol", "sol : où en est le sol réel (forêts, champs, routes… d'OpenStreetMap) ; ce qu'il y a sous tes pieds ; sol net <m> : carte à 1 m sur <m> autour de toi (0 = aucune, profil = celle du profil)", func(m: PackedStringArray) -> String:
+		if m.size() >= 2 and m[0] == "net":
+			if m[1] == "profil":
+				_sol_reel.net_voulu = -1.0               # retour à la taille du profil
+			elif m[1].is_valid_float():
+				_sol_reel.net_voulu = clampf(m[1].to_float(), 0.0, 4096.0)   # 0 = carte nette coupée
+			else:
+				return "sol net <m> : 0 à 4096, ou « profil »."
+			var d: float = _sol_reel.demi_net()
+			return "Carte nette (1 m) coupée : sol à 5 m seulement." if d <= 0.0 else "Carte nette (1 m) : %d m autour de toi (peinte dans quelques secondes)." % roundi(d)
 		var c: int = _sol_reel.classe(_temps.lieu.x, _temps.lieu.y)
 		return _sol_reel.detail() + ("\nIci : pas encore de carte." if c < 0 else "\nIci : %s." % str(_sol_reel.NOMS[c])))
 	_console.ajouter("cote", "comme « cotes »", func(_m: PackedStringArray) -> String:
@@ -351,7 +363,7 @@ func _cmd_profil(mots: PackedStringArray) -> String:
 	if not mots.is_empty() and not PROFIL.choisir(mots[0].to_lower()):
 		return "Profils : " + ", ".join(PROFIL.PROFILS.keys()) + "."
 	var p: Dictionary = PROFIL.PROFILS[PROFIL.actuel]  # réglages du profil en cours
-	return "Profil %s : sol fin sur %d morceau(x) de 256 m autour de toi, sol jusqu'à %d morceaux, préchargement %d s devant, mer à vagues %d m (vagues jusqu'à %d m), sol réel net (1 m) sur %d m autour de toi." % [
+	return "Profil %s : sol fin sur %d morceau(x) de 256 m autour de toi, sol jusqu'à %d morceaux, préchargement %d s devant, mer à vagues %d m (vagues jusqu'à %d m), sol réel net (1 m) sur %d m autour de toi (0 = aucun, sol à 5 m)." % [
 		PROFIL.actuel, int(p["rayon_fin"]), int(p["rayon"]), int(p["avance"]), int(p["mer"]), int(p["vagues_fin"]), int(p["sol_net"])]
 
 

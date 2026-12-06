@@ -77,6 +77,7 @@ var _net_tache := -1                                    # tâche qui peint la ca
 var _net_boite: Array = []                              # son résultat
 var _net_demande: Array = []                            # [centre, coin, étendue, côté] de la peinture en cours
 var _net_debut := 0                                     # début de la peinture (ms)
+var net_voulu := -1.0                # demi-côté choisi par « sol net <m> » (-1 : celui du profil)
 var _net_a_refaire := false                             # vrai : repeindre même sans bouger (tuiles revenues)
 @onready var _osm: Node = get_node_or_null("../TuilesOsm")   # tuiles vectorielles OSM
 
@@ -143,6 +144,8 @@ func detail() -> String:
 		texte += "\nCarte nette (1 m) : %d × %d m autour de toi, peinte en %.1f s" % [texture_nette.get_width(), texture_nette.get_width(), duree_nette]
 	elif _net_tache >= 0:
 		texte += "\nCarte nette (1 m) : en peinture"
+	elif demi_net() <= 0.0:
+		texte += "\nCarte nette (1 m) : coupée, sol à 5 m (« sol net 1536 » pour l'essayer)"
 	if erreur != "":
 		texte += " ; dernier échec : " + erreur
 	return texte
@@ -162,6 +165,11 @@ func _process(_delta: float) -> void:
 	_verifier_nette()
 
 
+## Demi-côté (m) de la carte nette : celui de la commande « sol net », sinon celui du profil (0 = aucune).
+func demi_net() -> float:
+	return net_voulu if net_voulu >= 0.0 else PROFIL.valeur("sol_net")
+
+
 ## Logique pure : rectangle (longitude, latitude) d'un carré de « cote » mètres centré sur un lieu.
 static func rect_net(centre: Vector2, cote: float) -> Rect2:
 	var my := GEO.METRES_PAR_DEGRE                      # mètres par degré de latitude
@@ -174,7 +182,12 @@ static func rect_net(centre: Vector2, cote: float) -> Rect2:
 func _verifier_nette() -> void:
 	if _net_tache >= 0 or _osm == null:
 		return                                          # une peinture est déjà en cours
-	var demi := PROFIL.valeur("sol_net")               # demi-côté voulu (m)
+	var demi := demi_net()                              # demi-côté voulu (m)
+	if demi <= 0.0:
+		if texture_nette != null:                       # carte nette coupée : libérée, le sol revient à la carte à 5 m
+			texture_nette = null
+			version_nette += 1
+		return
 	var cote := 2 * int(demi)                           # points par côté (1 m chacun)
 	var ecart := Vector2((lieu.x - _net_centre.x) * GEO.METRES_PAR_DEGRE,
 		(lieu.y - _net_centre.y) * GEO.METRES_PAR_DEGRE * cos(deg_to_rad(lieu.x)))   # écart au centre (m)

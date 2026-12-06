@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.20.1] - 2026-12-06
+
+- Sol à 5 m seulement (plus de chutes d'i/s en marchant), position réelle par le GPS de Windows, commande geoloc
+
 ## [1.20.0] - 2026-12-06
 
 - Sol réel : bords droits d'après les vrais tracés OSM (distance exacte aux bords)
