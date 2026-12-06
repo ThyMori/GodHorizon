@@ -14,9 +14,11 @@ var _noms: PackedStringArray = []    # nom du nœud mesuré par chaque borne
 var _debut := 0                      # instant du début des traitements de l'image (µs)
 var _precedent := 0                  # début de l'image précédente (µs)
 var _temps: PackedFloat64Array = []  # ms de chaque nœud pour l'image en cours
-var _images: Array = []              # [instant (s), durée totale (ms), traitements (ms), PackedFloat64Array par nœud, vitesse (m/s), physique (ms)]
+var _images: Array = []              # [instant (s), durée totale (ms), traitements (ms), PackedFloat64Array par nœud, vitesse (m/s), physique (ms), compilations, marques, chargement]
 var _joueur: Node3D                  # pour noter la vitesse (saccades en se déplaçant vite ?)
 var _pos_avant := Vector3.ZERO       # position du joueur à l'image précédente
+var _compilations := 0.0             # (1.21.2) compilations de shaders comptées par Godot jusqu'ici (cumul)
+var _marques: PackedStringArray = [] # (1.21.2) ce qui s'est passé pendant l'image (ex. « carte du sol envoyée »)
 
 
 # Script d'une borne : note l'heure quand son tour vient.
@@ -65,12 +67,31 @@ func _process(_d: float) -> void:
 			vitesse = _joueur.position.distance_to(_pos_avant) / maxf(total / 1000.0, 0.001)
 			_pos_avant = _joueur.position
 		var physique := Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0   # pas de physique (joueur, collisions), ms
-		_images.append([t / 1000000.0, total, traitement, _temps.duplicate(), vitesse, physique])
+		var compilees := _compter_compilations()       # shaders compilés depuis l'image d'avant (gèle l'image)
+		var chargement := _joueur != null and bool(_joueur.get("gele"))   # écran d'attente : saccades permises
+		_images.append([t / 1000000.0, total, traitement, _temps.duplicate(), vitesse, physique, compilees - _compilations, _marques, chargement])
+		_compilations = compilees
+		_marques = []
 		while not _images.is_empty() and float(_images[0][0]) < t / 1000000.0 - DUREE:
 			_images.pop_front()                        # plus vieux qu'une minute : oublié
 	_precedent = t
 	_debut = t
 	_temps.fill(0.0)
+
+
+## (1.21.2) Note un événement de l'image en cours (montré à côté d'une saccade dans le rapport).
+func signaler(texte: String) -> void:
+	_marques.append(texte)
+
+
+# Nombre total de compilations de shaders (pipelines) faites par Godot depuis le lancement.
+func _compter_compilations() -> float:
+	var n := 0.0
+	for m: int in [Performance.PIPELINE_COMPILATIONS_CANVAS, Performance.PIPELINE_COMPILATIONS_MESH,
+			Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_DRAW,
+			Performance.PIPELINE_COMPILATIONS_SPECIALIZATION]:
+		n += Performance.get_monitor(m)                # compteurs cumulés (vérifié dans Godot 4.7.2)
+	return n
 
 
 ## (Borne) Note le temps passé depuis la borne d'avant.
@@ -86,7 +107,8 @@ func rapport() -> String:
 	if _images.size() < 10:
 		return "Pas encore assez d'images mesurées."
 	var somme := 0.0
-	var lentes: Array = []                             # images au-delà de LENTE ms
+	var lentes: Array = []                             # images au-delà de LENTE ms (hors écran d'attente)
+	var en_chargement := 0                             # images lentes derrière l'écran d'attente (permises)
 	var cumul := PackedFloat64Array()                  # temps cumulé de chaque nœud pendant les saccades
 	cumul.resize(_noms.size())
 	cumul.fill(0.0)
@@ -98,13 +120,15 @@ func rapport() -> String:
 		var tn: PackedFloat64Array = im[3]
 		for i: int in tn.size():
 			pire[i] = maxf(pire[i], tn[i])
-		if float(im[1]) > LENTE:
+		if float(im[1]) > LENTE and bool(im[8]):
+			en_chargement += 1                         # téléportation ou lancement : pas une saccade en jeu
+		elif float(im[1]) > LENTE:
 			lentes.append(im)
 			for i: int in tn.size():
 				cumul[i] += tn[i]
 	var duree := float(_images[-1][0]) - float(_images[0][0])
 	var lignes: PackedStringArray = []
-	lignes.append("%d images en %.0f s : %.0f i/s en moyenne, %d saccades (> %.0f ms)." % [_images.size(), duree, _images.size() / maxf(duree, 0.001), lentes.size(), LENTE])
+	lignes.append("%d images en %.0f s : %.0f i/s en moyenne, %d saccades en jeu (> %.0f ms), %d images lentes à l'écran d'attente." % [_images.size(), duree, _images.size() / maxf(duree, 0.001), lentes.size(), LENTE, en_chargement])
 	lentes.sort_custom(func(a: Array, b: Array) -> bool: return float(a[1]) > float(b[1]))
 	for k: int in mini(6, lentes.size()):
 		var im: Array = lentes[k]
@@ -117,8 +141,14 @@ func rapport() -> String:
 		for j: int in 3:
 			if float(pires[j][0]) >= 1.0:
 				detail.append("%s %.0f" % [str(pires[j][1]), float(pires[j][0])])
-		lignes.append("  %.0f ms il y a %.0f s (%.0f m/s) : scripts %.0f ms [%s], physique %.0f ms, dessin et envois à la carte graphique %.0f ms" % [
-			float(im[1]), float(_images[-1][0]) - float(im[0]), float(im[4]), float(im[2]), ", ".join(detail), float(im[5]), maxf(0.0, float(im[1]) - float(im[2]) - float(im[5]))])
+		var plus := ""                                 # compilations de shaders et événements de l'image
+		if float(im[6]) > 0.0:
+			plus += ", %d shaders compilés" % int(im[6])
+		var marques: PackedStringArray = im[7]
+		if not marques.is_empty():
+			plus += ", " + ", ".join(marques)
+		lignes.append("  %.0f ms il y a %.0f s (%.0f m/s) : scripts %.0f ms [%s], physique %.0f ms, dessin et envois à la carte graphique %.0f ms%s" % [
+			float(im[1]), float(_images[-1][0]) - float(im[0]), float(im[4]), float(im[2]), ", ".join(detail), float(im[5]), maxf(0.0, float(im[1]) - float(im[2]) - float(im[5])), plus])
 	var classes: Array = []                            # nœuds triés par pire temps
 	for i: int in _noms.size():
 		classes.append([pire[i], _noms[i], cumul[i]])

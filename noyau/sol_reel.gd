@@ -16,6 +16,7 @@ const GEO := preload("res://noyau/geo.gd")              # mètres par degré
 const PROFIL := preload("res://noyau/profil.gd")        # taille de la carte nette autour du joueur (sol_net)
 
 signal case_prete(k: Vector2i)                          # une case vient d'arriver
+signal carte_changee                                    # une carte vient de changer sur la carte graphique (coin compris)
 
 const CASE := 0.05                                      # côté d'une case (degrés), comme les côtes
 const PIXELS := 1024                                    # points par côté de la carte des classes d'une case
@@ -152,6 +153,7 @@ func detail() -> String:
 
 
 func _process(_delta: float) -> void:
+	var avant := Vector2i(version, version_nette)       # versions des cartes au début de l'image
 	var c := cle(lieu.x, lieu.y)
 	var r := _rayon()
 	for dy: int in range(-r, r + 1):
@@ -164,6 +166,8 @@ func _process(_delta: float) -> void:
 	if not envoi:
 		_suivre_nette()                                 # pas deux grands envois dans la même image
 	_verifier_nette()
+	if Vector2i(version, version_nette) != avant:
+		carte_changee.emit()                            # coin et image changés : les shaders suivent DANS CETTE image
 
 
 ## Demi-côté (m) de la carte nette : celui de la commande « sol net », sinon celui du profil (0 = aucune).

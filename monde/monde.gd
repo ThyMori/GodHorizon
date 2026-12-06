@@ -53,6 +53,8 @@ func _ready() -> void:
 		_sol.refaire_tout()                              # une carte terre / mer arrive : le sol en tient compte
 		$Horizon.refaire())
 	_horizon.sol = _sol                                  # l'horizon lit l'altitude et la zone du sol proche
+	_sol_reel.carte_changee.connect(_regler_sol_reel)    # nouvelle carte : coin et image réglés dans la même image (sinon saute)
+	_sol_reel.carte_changee.connect(func() -> void: _chrono.signaler("carte du sol envoyée"))   # noté pour « saccades »
 	_sol_reel.palette = PackedColorArray(CHARTE.PALETTE_SOL)   # couleurs du sol réel (déclarées dans la charte)
 	for m: ShaderMaterial in [_sol.materiau(), _horizon.material_override as ShaderMaterial]:
 		m.set_shader_parameter("sol_palette", PackedColorArray(CHARTE.PALETTE_SOL))   # les mêmes pour les bords lissés de près

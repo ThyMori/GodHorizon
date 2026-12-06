@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.21.2] - 2026-12-06
+
+- Images subliminales : carte du sol et sa position changées dans la même image ; relief découpé par points ; saccades plus précises
+
 ## [1.21.1] - 2026-12-06
 
 - Saccades restantes : eau du relief, horizon et envois du sol réel découpés

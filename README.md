@@ -126,6 +126,12 @@ Le code est rangé en couches qui ne se mélangent pas.
 
 ## Fonctions
 
+### Images subliminales (1.21.2)
+D'après ta mesure `saccades` en 1.21.1 et les « sautes d'images » :
+- **Cause trouvée** : quand la carte du sol (1 m ou 5 m) était remplacée, l'image arrivait à la carte graphique une image AVANT sa position : pendant une image, le sol était peint avec la carte décalée (jusqu'à plusieurs centaines de mètres), d'où un flash. Maintenant la position et l'image changent dans la même image (signal `carte_changee` du sol réel).
+- **Relief proche** : les altitudes et l'eau d'un morceau sont relevées 8 points à la fois (avant : une rangée entière d'un coup), le temps permis n'est plus dépassé.
+- **`saccades`** : les images lentes de l'écran d'attente (téléportation) sont comptées à part (tes 31 ms d'« altitudes » venaient de là : 30 ms permis pendant le chargement) ; chaque saccade dit combien de shaders Godot a compilés pendant l'image et si la carte du sol a été envoyée. Les images de 67-71 ms à l'arrêt : si elles montrent « shaders compilés », c'est Godot qui prépare un effet vu pour la première fois (une seule fois par partie).
+
 ### Saccades restantes (1.21.1)
 
 D'après ta mesure `saccades` en 1.21.0 (relief proche jusqu'à 46 ms, sol réel 32 ms, horizon 25 ms en filant à 100 m/s) :

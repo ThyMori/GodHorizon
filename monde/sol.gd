@@ -235,7 +235,8 @@ func _process(delta: float) -> void:
 		var nom_etape: String = ETAPES[int(_chantier["etape"])]
 		var fin_chantier := bool(_chantier["fin"])
 		_avancer_chantier(debut, budget)
-		_noter_etape(nom_etape, fin_chantier, (Time.get_ticks_usec() - t_etape) / 1000.0)
+		if budget == BUDGET_MS:                           # (1.21.2) à l'écran d'attente, les longues étapes sont voulues
+			_noter_etape(nom_etape, fin_chantier, (Time.get_ticks_usec() - t_etape) / 1000.0)
 	if not _masque_a_jour or _bas != _bas_masque:
 		_refaire_masque()                                 # l'horizon saura où le sol proche est prêt
 
@@ -332,14 +333,18 @@ func _avancer_chantier(debut: int, budget: int) -> void:
 	if etape == 0:                                        # altitudes : le plus long (≈ 1 ms par rangée de 67 points)
 		var h: PackedFloat32Array = c["h"]                # (copie : remise dans le chantier à la fin)
 		var couture: int = c["couture"]
-		var j: int = c["j"]
-		while j < m and Time.get_ticks_msec() - debut <= budget:
-			for i in m:
-				h[j * m + i] = _hauteur_cousue(x0 + (i - 1) * pas, z0 + (j - 1) * pas, couture)
-			j += 1
+		var k: int = c["j"]                               # (1.21.2) numéro du prochain POINT (avant : d'une rangée)
+		var fin_us := debut * 1000 + budget * 1000         # fin du temps permis (µs)
+		while k < m * m:
+			var j := k / m                                # rangée du point
+			var i := k % m                                # colonne du point
+			h[k] = _hauteur_cousue(x0 + (i - 1) * pas, z0 + (j - 1) * pas, couture)
+			k += 1
+			if k % 8 == 0 and Time.get_ticks_usec() > fin_us:
+				break                                     # temps écoulé : la suite à l'image d'après
 		c["h"] = h
-		c["j"] = j
-		if j >= m:
+		c["j"] = k
+		if k >= m * m:
 			c["etape"] = 1
 	elif etape == 1:
 		c["noeud"] = _maillage(c["h"], n, m, pas, bool(c["fin"]), x0, z0)
@@ -352,12 +357,14 @@ func _avancer_chantier(debut: int, budget: int) -> void:
 		if not c.has("eau"):
 			c["eau"] = _commencer_eau(n)                  # relevé neuf pour cette source
 		var r: Dictionary = c["eau"]
-		var j: int = r["j"]
-		while j < n and Time.get_ticks_msec() - debut <= budget:
-			_relever_eau(source, r, j, x0, z0, n, pas)    # une rangée à la fois (≈ 0,2 ms)
-			j += 1
-		r["j"] = j
-		if j >= n:                                        # relevé complet : maillage de l'eau
+		var k: int = r["j"]                               # (1.21.2) numéro du prochain point
+		var fin_us := debut * 1000 + budget * 1000         # fin du temps permis (µs)
+		while k < n * n and Time.get_ticks_usec() <= fin_us:
+			var fin_k := mini(k + 8, n * n)               # 8 points à la fois entre deux regards à l'horloge
+			_relever_eau(source, r, k, fin_k, x0, z0, n, pas)
+			k = fin_k
+		r["j"] = k
+		if k >= n * n:                                        # relevé complet : maillage de l'eau
 			var eau := _maillage_eau(source, r, x0, z0, n, pas)
 			if eau != null:
 				(c["noeud"] as Node).add_child(eau)
@@ -459,19 +466,21 @@ func _poser(c: Dictionary, n: int, m: int, pas: float) -> void:
 # y mène l'eau au niveau de la marée, et la pose un peu sous la mer là où la mer se dessine : les deux eaux
 # se rejoignent sans marche ni trou (pas de cases retirées en escalier). Seules les cases tout à fait en
 # mer sont laissées de côté. null s'il n'y a pas d'eau.
-## (1.20.4) Relève l'eau d'une rangée j de la grille du morceau dans le relevé r (voir _commencer_eau) ;
-## les grandes grilles d'eau sont relevées rangée par rangée, sur plusieurs images.
-func _relever_eau(source: Node, r: Dictionary, j: int, x0: float, z0: float, n: int, pas: float) -> void:
+## (1.21.2) Relève l'eau des points k0 à k1 - 1 de la grille du morceau (numérotés rangée par rangée) dans
+## le relevé r (voir _commencer_eau) ; les grandes grilles d'eau sont relevées 8 points à la fois, sur plusieurs images.
+func _relever_eau(source: Node, r: Dictionary, k0: int, k1: int, x0: float, z0: float, n: int, pas: float) -> void:
 	var eaux: PackedVector2Array = r["eaux"]               # (copie : remise à la fin)
 	var mers: PackedFloat32Array = r["mers"]
 	var avec_mer := source.has_method("part_mer_en")   # les rivières rejoignent la mer
 	var une: bool = r["une"]
-	for i in n:
+	for k in range(k0, k1):                               # points k0 à k1 - 1 (numérotés rangée par rangée)
+		var i := k % n                                    # colonne
+		var j := k / n                                    # rangée
 		var e: Vector2 = source.eau_en(x0 + i * pas, z0 + j * pas)
-		eaux[j * n + i] = e
+		eaux[k] = e
 		if avec_mer and not is_nan(e.x):
-			mers[j * n + i] = float(source.part_mer_en(x0 + i * pas, z0 + j * pas))
-		une = une or e.y + MAREE_BORD * mers[j * n + i] > -0.7 * pas
+			mers[k] = float(source.part_mer_en(x0 + i * pas, z0 + j * pas))
+		une = une or e.y + MAREE_BORD * mers[k] > -0.7 * pas
 	r["eaux"] = eaux
 	r["mers"] = mers
 	r["une"] = une
@@ -491,8 +500,7 @@ func _surface_eau(source: Node, x0: float, z0: float, n: int, pas: float) -> Mes
 	if source == null:
 		return null
 	var r := _commencer_eau(n)
-	for j in n:
-		_relever_eau(source, r, j, x0, z0, n, pas)
+	_relever_eau(source, r, 0, n * n, x0, z0, n, pas)     # tout d'un coup
 	return _maillage_eau(source, r, x0, z0, n, pas)
 
 
