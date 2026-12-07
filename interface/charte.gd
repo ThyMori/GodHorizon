@@ -26,8 +26,8 @@ const ETAT_METEO_SIMULEE := Color(0.95, 0.95, 0.95) # blanc : météo simulée (
 # Couleurs du sol réel en greybox (aplats, 1.17.0), les mêmes partout : terrain proche, horizon, plus tard la carte.
 # Même ordre que les classes de noyau/sol_reel.gd. Désaturées, façon Road to Vostok.
 const SOL_RIEN := Color(0.46, 0.46, 0.44)           # rien de connu : le gris d'avant
-const SOL_CHAMP := Color(0.63, 0.58, 0.40)          # champ, verger, vigne : paille
-const SOL_PRAIRIE := Color(0.46, 0.55, 0.34)        # prairie, pelouse, lande : vert tendre
+const SOL_CHAMP := Color(0.63, 0.58, 0.40)          # champ : paille
+const SOL_PRAIRIE := Color(0.46, 0.55, 0.34)        # prairie, pelouse : vert tendre
 const SOL_FORET := Color(0.22, 0.33, 0.20)          # forêt : vert sombre
 const SOL_HUMIDE := Color(0.36, 0.46, 0.42)         # zone humide, marais : vert-bleu
 const SOL_SABLE := Color(0.82, 0.76, 0.58)          # sable, plage, dune
@@ -36,6 +36,9 @@ const SOL_GLACE := Color(0.88, 0.92, 0.95)          # glacier : blanc bleuté
 const SOL_VILLE := Color(0.62, 0.58, 0.54)          # quartier d'habitation : beige grisé
 const SOL_ACTIVITE := Color(0.56, 0.52, 0.57)       # commerces, industrie, gare : gris mauve
 const SOL_EQUIPEMENT := Color(0.66, 0.55, 0.44)     # école, hôpital, stade, cimetière : ocre
+const SOL_VERGER := Color(0.52, 0.56, 0.34)         # verger (1.27.0) : herbe sous les fruitiers, vert jaune
+const SOL_VIGNE := Color(0.60, 0.52, 0.40)          # vigne (1.27.0) : terre claire entre les rangs
+const SOL_LANDE := Color(0.47, 0.46, 0.33)          # lande, broussailles (1.27.0) : vert olive brun
 const SOL_BATI := Color(0.45, 0.30, 0.27)           # bâtiment : brique sombre
 const SOL_ROUTE := Color(0.24, 0.24, 0.25)          # route : asphalte
 const SOL_CHEMIN := Color(0.55, 0.45, 0.32)         # chemin, piste : terre
@@ -53,6 +56,12 @@ const HERBE_SECHE := Color(0.62, 0.55, 0.34)        # plaques jaunies (mêlées 
 const SOUS_BOIS_HERBE := Color(0.36, 0.46, 0.24)    # herbes hautes des clairières : vert plus sombre
 const SOUS_BOIS_FOUGERE := Color(0.33, 0.50, 0.22)  # fougère : vert franc
 const SOUS_BOIS_RONCE := Color(0.24, 0.31, 0.18)    # ronce : vert sombre
+# Vignes et landes (1.27.0, monde/herbe.gd).
+const CEP_BOIS := Color(0.35, 0.27, 0.20)           # cep : bois brun
+const CEP_FEUILLES := Color(0.38, 0.50, 0.22)       # feuilles de vigne : vert franc
+const LANDE_BRUYERE := Color(0.30, 0.30, 0.20)      # bruyère : vert brun sombre, ras
+const LANDE_GENET := Color(0.32, 0.45, 0.20)        # genêt : vert vif, haut
+const LANDE_AJONC := Color(0.20, 0.30, 0.17)        # ajonc : vert très sombre, piquant
 # Fleurs et fruits (1.26.0, noyau/fruits.gd) : [fleur, fruit à moitié mûr, fruit mûr] par espèce ;
 # les fruits partent de FRUIT_VERT.
 const FRUIT_VERT := Color(0.42, 0.56, 0.20)         # fruit vert (pas mûr)
@@ -62,9 +71,13 @@ const FRUITS_COULEURS := {
 	"merisier": [Color(0.97, 0.96, 0.92), Color(0.75, 0.30, 0.15), Color(0.48, 0.04, 0.08)],    # fleurs blanches, cerises rouge sombre
 	"chataignier": [Color(0.88, 0.82, 0.50), Color(0.50, 0.55, 0.20), Color(0.45, 0.32, 0.16)], # chatons crème, bogues vertes puis brunes
 	"ronce": [Color(0.95, 0.85, 0.88), Color(0.62, 0.10, 0.10), Color(0.10, 0.04, 0.08)],      # fleurs rose pâle, mûres rouges puis noires
+	"vigne": [Color(0.70, 0.72, 0.45), Color(0.40, 0.32, 0.30), Color(0.22, 0.10, 0.24)],      # fleurs vert pâle, raisin qui vire au noir violacé
+	"genet": [Color(0.95, 0.80, 0.15), Color(0.0, 0.0, 0.0), Color(0.0, 0.0, 0.0)],         # genêt : jaune vif (pas de fruits montrés)
+	"ajonc": [Color(0.96, 0.76, 0.10), Color(0.0, 0.0, 0.0), Color(0.0, 0.0, 0.0)],         # ajonc : jaune d'or
+	"bruyere": [Color(0.62, 0.38, 0.62), Color(0.0, 0.0, 0.0), Color(0.0, 0.0, 0.0)],       # bruyère : mauve
 }
 const PALETTE_SOL: Array[Color] = [SOL_RIEN, SOL_CHAMP, SOL_PRAIRIE, SOL_FORET, SOL_HUMIDE, SOL_SABLE, SOL_ROCHE, SOL_GLACE,
-	SOL_VILLE, SOL_ACTIVITE, SOL_EQUIPEMENT, SOL_BATI, SOL_ROUTE, SOL_CHEMIN, SOL_RAIL, SOL_RIEN]   # 16 couleurs (la dernière : réserve)
+	SOL_VILLE, SOL_ACTIVITE, SOL_EQUIPEMENT, SOL_BATI, SOL_ROUTE, SOL_CHEMIN, SOL_RAIL, SOL_VERGER, SOL_VIGNE, SOL_LANDE]   # une couleur par classe (32 au plus : shaders)
 
 const DOSSIER := "res://polices/"                   # .gdignore : lues telles quelles, sans import Godot
 

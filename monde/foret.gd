@@ -40,6 +40,7 @@ const NB_FORMES := 8                                      # nombre de formes
 const PART_FRUITIERS := 0.08                              # part des places de feuillus qui sont des fruitiers sauvages
 const VIE_FRUITIER_MIN := 50.0                            # durée d'une génération de fruitier (années) : de…
 const VIE_FRUITIER_MAX := 100.0                           # …à
+const DENSITE_VERGER := 0.85                              # part des places occupées dans un verger (le reste : arbres disparus)
 const SEUIL_POINTS := 0.2                                 # fleurs ou fruits montrés au-delà de cette part de la saison
 const VIE_MIN := 100.0                                    # durée d'une génération d'arbre (années) : de…
 const VIE_MAX := 250.0                                    # …à (tirée par place)
@@ -277,22 +278,31 @@ func _planter(i: int, j: int, dlat: float, dlon: float, x0: float, z0: float) ->
 	var u := lat * GEO.METRES_PAR_DEGRE                   # position en mètres sur une grille fixe (bruits)
 	var v := lon * GEO.METRES_PAR_DEGRE * cos(deg_to_rad(lat))
 	var chance := DENSITE * smoothstep(0.28, 0.5, bruit(u / 45.0, v / 45.0, 3))   # clairières
-	if alea(i, j, 4) >= chance:
+	var tirage := alea(i, j, 4)
+	if tirage >= maxf(chance, DENSITE_VERGER):
 		return []                                         # place vide (tirage d'abord : évite de lire la carte)
 	var classe: int = sol_reel.classe(lat, lon)
 	if classe < 0:
 		if bool(_chantier["sol_attendu"]):
 			_chantier["complet"] = false                  # carte du sol pas encore là : on réessaiera (sinon : jamais là)
 		return []
-	if classe != SOL_REEL.FORET:
+	var verger := classe == SOL_REEL.VERGER               # verger (1.27.0) : fruitiers en rangs
+	if verger:
+		var p0 := GEO.xz((i + 0.5) * dlat, (j + 0.5) * dlon)   # place exacte de la grille (rangs alignés)
+		if tirage >= DENSITE_VERGER or p0.x < x0 or p0.x >= x0 + BLOC or p0.y < z0 or p0.y >= z0 + BLOC:
+			return []                                     # arbre disparu, ou place d'un bloc voisin
+		p = p0
+	elif classe != SOL_REEL.FORET or tirage >= chance:
 		return []
 	var h: float = sol.altitude.hauteur(p.x, p.y)
 	if h < 0.3:
 		return []                                         # pas dans la mer
 	# Âge : la place vit des générations successives ; tout dépend de l'instant du bloc et du numéro de la place.
 	var part_conif := smoothstep(0.3, 0.7, bruit(u / 160.0, v / 160.0, 7))   # bosquets de conifères ou de feuillus
-	var fruitier := alea(i, j, 16) < PART_FRUITIERS * (1.0 - part_conif)    # place d'un fruitier sauvage (toujours la même)
+	var fruitier := verger or alea(i, j, 16) < PART_FRUITIERS * (1.0 - part_conif)    # place d'un fruitier (toujours la même)
 	var espece: String = FRUITS.FRUITIERS[int(alea(i, j, 17) * FRUITS.FRUITIERS.size()) % FRUITS.FRUITIERS.size()] if fruitier else ""
+	if verger:
+		espece = FRUITS.VERGERS[int(alea(i, j, 17) * FRUITS.VERGERS.size()) % FRUITS.VERGERS.size()]   # pommiers surtout
 	var vite := AGE.VITESSE_FRUITIERS if fruitier else vitesse   # fruitiers : un an par mois
 	var vie := lerpf(VIE_FRUITIER_MIN, VIE_FRUITIER_MAX, alea(i, j, 14)) if fruitier else lerpf(VIE_MIN, VIE_MAX, alea(i, j, 14))   # durée d'une génération à cette place (années)
 	var ans := AGE.annees(float(_chantier["instant"]), vite)
@@ -312,7 +322,7 @@ func _planter(i: int, j: int, dlat: float, dlon: float, x0: float, z0: float) ->
 	var adulte := lerpf(12.0, 26.0, alea(i, j, g + 1)) if conif else lerpf(9.0, 20.0, alea(i, j, g + 1))   # taille adulte (m)
 	match espece:
 		"pommier", "poirier":
-			adulte = lerpf(5.0, 9.0, alea(i, j, g + 1))   # petits arbres
+			adulte = lerpf(4.0, 6.5, alea(i, j, g + 1)) if verger else lerpf(5.0, 9.0, alea(i, j, g + 1))   # petits arbres (taillés au verger)
 		"merisier":
 			adulte = lerpf(10.0, 18.0, alea(i, j, g + 1))
 		"chataignier":

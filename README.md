@@ -140,6 +140,14 @@ Le code est rangé en couches qui ne se mélangent pas.
 
 ## Fonctions
 
+### Vergers, vignes et landes (1.27.0)
+Demande de Thierry : finir de peupler le monde zone par zone (légende du sol) avant le jalon 1.
+- **Nouvelles classes du sol** : verger, vigne, lande (bruyère, broussailles), lues dans la sous-classe des tuiles OpenMapTiles (`orchard`, `vineyard`, `heath`, `scrub`, `shrubbery`, `fell`). Avant, elles étaient comptées comme champ ou prairie. Les cartes du sol déjà gardées sont refaites (`sol/v3_…`). La légende (`legende`) les montre.
+- **Vergers** : fruitiers en rangs droits tous les 6 m (surtout des pommiers, quelques poiriers et cerisiers), 4 à 6,5 m, 15 % disparus ; ils vieillissent d'un an par mois et fleurissent / portent leurs fruits au vrai calendrier, comme les fruitiers sauvages. Herbe dessous.
+- **Vignes** : rangs de ceps est-ouest (un rang tous les 2,25 m, un cep tous les 1,5 m), qui forment une haie ; 12 % de ceps morts (vigne abandonnée) ; herbe rare entre les rangs ; fleurs en juin, raisin vert puis noir de fin août à début octobre. Jusqu'à 60 m (comme l'herbe) : plus loin, la couleur du sol.
+- **Landes** : bruyère rase (fleurs mauves fin juillet-septembre), genêts (jaunes d'avril à début juin), ajoncs (jaunes de février à mi-mai), herbes sèches entre eux.
+- **Pas encore** : vignes alignées sur le vrai sens des rangs (OSM ne le donne pas), vergers vus de loin.
+
 ### Fleurs, fruits et baies au vrai calendrier (1.26.0)
 Plan validé par Thierry : fruits et baies selon la vraie saison, par espèce et par hémisphère, rien en hiver.
 - **Fruitiers sauvages** : 8 % des places de feuillus (moins chez les conifères) sont des pommiers, poiriers (5-9 m), merisiers (10-18 m) ou châtaigniers (12-22 m). Ils vieillissent plus vite que la forêt : un an par mois réel (vie de 50 à 100 ans). Ils fleurissent et portent leurs fruits seulement adultes (mature, vieux, très vieux).

@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.27.0] - 2026-12-07
+
+- Vergers, vignes et landes : nouvelles classes du sol (sous-classes OSM), fruitiers en rangs, rangs de ceps et raisin, bruyère, genêts et ajoncs fleuris à leur saison
+
 ## [1.26.0] - 2026-12-07
 
 - Fleurs, fruits et baies au vrai calendrier (fruitiers sauvages, mûres des ronces, commande fruits) ; section Lore du README

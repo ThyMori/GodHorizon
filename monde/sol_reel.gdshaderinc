@@ -12,7 +12,7 @@ uniform sampler2D sol_nette : filter_nearest, repeat_disable;   // classes à 1 
 uniform bool sol_net_actif = false;                // faux : pas encore de carte nette
 uniform vec2 sol_net_coin = vec2(0.0);             // coin sud-ouest de la carte nette, depuis l'origine (latitude, longitude)
 uniform vec2 sol_net_etendue = vec2(0.01);         // ses côtés (degrés de latitude, de longitude)
-uniform vec3 sol_palette[16] : source_color;      // couleur de chaque classe (charte)
+uniform vec3 sol_palette[32] : source_color;      // couleur de chaque classe (charte)
 uniform bool sol_actif = false;                    // faux : pas encore de carte (tout gris)
 uniform vec2 sol_coin = vec2(0.0);                 // coin sud-ouest de la fenêtre, depuis l'origine (latitude, longitude)
 uniform float sol_etendue = 0.15;                  // côté de la fenêtre (degrés)
@@ -34,7 +34,7 @@ vec3 sol_lisse(sampler2D carte, vec2 q, float pixel) {
 	vec2 p1 = texelFetch(carte, clamp(i + ivec2(1, 0), ivec2(0), dernier), 0).rg;
 	vec2 p2 = texelFetch(carte, clamp(i + ivec2(0, 1), ivec2(0), dernier), 0).rg;
 	vec2 p3 = texelFetch(carte, clamp(i + ivec2(1, 1), ivec2(0), dernier), 0).rg;
-	ivec4 c = clamp(ivec4(round(vec4(p0.x, p1.x, p2.x, p3.x) * 255.0)), ivec4(0), ivec4(15));   // classes
+	ivec4 c = clamp(ivec4(round(vec4(p0.x, p1.x, p2.x, p3.x) * 255.0)), ivec4(0), ivec4(31));   // classes
 	vec4 d = SOL_PORTEE * (1.0 - vec4(p0.y, p1.y, p2.y, p3.y));        // distance de chacun au bord (points)
 	vec4 w = vec4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
 	// Distance signée interpolée pour la classe de chaque voisin : + là où le voisin est de cette classe.

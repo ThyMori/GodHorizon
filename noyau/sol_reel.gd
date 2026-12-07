@@ -21,18 +21,20 @@ signal carte_changee                                    # une carte vient de cha
 const CASE := 0.05                                      # côté d'une case (degrés), comme les côtes
 const PIXELS := 1024                                    # points par côté de la carte des classes d'une case
 const DOSSIER := "user://sol/"                          # cartes gardées
-const VERSION := "v2"                                   # change si le calcul change (tout est refait)
+const VERSION := "v3"                                   # change si le calcul change (tout est refait)
 const REESSAI := 60.0                                   # tuiles indisponibles : nouvel essai 1 min plus tard
 const COUCHES := ["landuse", "landcover", "building", "transportation"]   # couches lues dans les tuiles
 
 enum { ATTENTE, PRETE, ABSENTE }                        # mêmes numéros que les côtes : 0 attendue, 1 prête, 2 inconnue
 
 ## Classes du sol (numéro écrit dans la carte ; même ordre que CHARTE.PALETTE_SOL).
-enum { RIEN, CHAMP, PRAIRIE, FORET, HUMIDE, SABLE, ROCHE, GLACE, VILLE, ACTIVITE, EQUIPEMENT, BATI, ROUTE, CHEMIN, RAIL }
-const NOMS := ["rien de connu", "champ", "prairie", "forêt", "zone humide", "sable", "roche", "glace", "ville", "zone d'activité", "équipement (école, sport, cimetière…)", "bâtiment", "route", "chemin", "voie ferrée"]
+enum { RIEN, CHAMP, PRAIRIE, FORET, HUMIDE, SABLE, ROCHE, GLACE, VILLE, ACTIVITE, EQUIPEMENT, BATI, ROUTE, CHEMIN, RAIL, VERGER, VIGNE, LANDE }
+const NOMS := ["rien de connu", "champ", "prairie", "forêt", "zone humide", "sable", "roche", "glace", "ville", "zone d'activité", "équipement (école, sport, cimetière…)", "bâtiment", "route", "chemin", "voie ferrée", "verger", "vigne", "lande (bruyère, broussailles)"]
 
 ## landcover (classe OpenMapTiles) → classe du sol.
 const COUVERTURES := {"farmland": CHAMP, "grass": PRAIRIE, "wood": FORET, "wetland": HUMIDE, "sand": SABLE, "rock": ROCHE, "ice": GLACE}
+## landcover : sous-classes (subclass, 1.27.0) qui ont leur propre classe du sol, avant la classe générale.
+const SOUS_CLASSES := {"orchard": VERGER, "vineyard": VIGNE, "heath": LANDE, "scrub": LANDE, "shrubbery": LANDE, "fell": LANDE}
 ## landuse (classe OpenMapTiles) → classe du sol. Les quartiers nommés (suburb, quarter, neighbourhood) sont ignorés : ils couvrent tout.
 const USAGES := {"residential": VILLE, "commercial": ACTIVITE, "industrial": ACTIVITE, "retail": ACTIVITE, "garages": ACTIVITE,
 	"railway": ACTIVITE, "military": ACTIVITE, "dam": ACTIVITE, "bus_station": ACTIVITE, "quarry": ROCHE,
@@ -432,7 +434,8 @@ static func peindre(tuiles: Array, r: Rect2, n: int) -> PackedByteArray:
 					var v: int = USAGES[classe_osm]
 					(equipements if v == EQUIPEMENT else usages).append([_en_lon_lat(o, t, et), b, v])
 				elif nom == "landcover" and genre == MVT.SURFACE and COUVERTURES.has(classe_osm):
-					couvertures.append([_en_lon_lat(o, t, et), b, int(COUVERTURES[classe_osm])])
+					var sous := str(tags.get("subclass", ""))   # verger, vigne, lande… (1.27.0)
+					couvertures.append([_en_lon_lat(o, t, et), b, int(SOUS_CLASSES.get(sous, COUVERTURES[classe_osm]))])
 				elif nom == "building" and genre == MVT.SURFACE:
 					batis.append([_en_lon_lat(o, t, et), b, BATI])
 				elif nom == "transportation" and genre == MVT.LIGNE and VOIES.has(classe_osm) and str(tags.get("brunnel", "")) != "tunnel":

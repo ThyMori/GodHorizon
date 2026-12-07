@@ -14,8 +14,13 @@ const ESPECES := {
 	"merisier": {"fleurs": [95, 120], "verts": 130, "murs": [165, 195]},     # merisier : avril, cerises mi-juin à mi-juillet
 	"chataignier": {"fleurs": [165, 195], "verts": 200, "murs": [265, 300]}, # châtaignier : chatons en juin-juillet, châtaignes en octobre
 	"ronce": {"fleurs": [155, 200], "verts": 185, "murs": [215, 260]},       # ronce : fleurs juin-juillet, mûres août-septembre
+	"vigne": {"fleurs": [150, 165], "verts": 175, "murs": [240, 280]},      # vigne : fleurs discrètes en juin, raisin mûr en septembre (vendanges)
+	"genet": {"fleurs": [105, 160], "verts": 999, "murs": [999, 999]},      # genêt à balais : fleurs jaunes d'avril à début juin (gousses non montrées)
+	"ajonc": {"fleurs": [40, 135], "verts": 999, "murs": [999, 999]},       # ajonc : fleurs jaunes de février à mi-mai
+	"bruyere": {"fleurs": [205, 265], "verts": 999, "murs": [999, 999]},    # bruyère : fleurs mauves de fin juillet à septembre
 }
 const FRUITIERS := ["pommier", "poirier", "merisier", "chataignier"]   # arbres fruitiers de la forêt
+const VERGERS := ["pommier", "pommier", "pommier", "poirier", "merisier"]   # vergers : surtout des pommiers
 
 
 ## Logique pure : jour de l'année (0 = 1er janvier, en UTC) à cet instant (s depuis 1970).

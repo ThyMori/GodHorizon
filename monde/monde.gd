@@ -74,7 +74,9 @@ func _ready() -> void:
 	_sol_reel.carte_changee.connect(func() -> void: _chrono.signaler("carte du sol envoyée"))   # noté pour « saccades »
 	_sol_reel.palette = PackedColorArray(CHARTE.PALETTE_SOL)   # couleurs du sol réel (déclarées dans la charte)
 	for m: ShaderMaterial in [_sol.materiau(), _horizon.material_override as ShaderMaterial]:
-		m.set_shader_parameter("sol_palette", PackedColorArray(CHARTE.PALETTE_SOL))   # les mêmes pour les bords lissés de près
+		var palette := PackedColorArray(CHARTE.PALETTE_SOL)   # les mêmes pour les bords lissés de près…
+		palette.resize(32)                               # …complétées jusqu'à la taille du tableau des shaders
+		m.set_shader_parameter("sol_palette", palette)
 	_horizon.cible = _joueur
 	regler_vue(VUE_DEPART)                               # distance de vue, brume, mer, caméra
 	$Interface/Ecran.monde = self                        # l'écran lit l'état du monde

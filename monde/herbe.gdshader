@@ -17,7 +17,7 @@ void vertex() {
 	float h = VERTEX.y;                     // hauteur du point dans la touffe (0 au pied)
 	VERTEX.x += sin(TIME * 1.6 + phase) * 0.12 * vent * h * h;   // la pointe ploie, le pied reste
 	VERTEX.z += cos(TIME * 1.3 + phase) * 0.06 * vent * h * h;
-	teinte = INSTANCE_CUSTOM.rgb * COLOR.r; // couleur de la touffe × clarté du point
+	teinte = INSTANCE_CUSTOM.rgb * COLOR.rgb; // couleur de la plante × couleur du point (clarté en gris ; cep : bois et feuilles)
 }
 
 void fragment() {
