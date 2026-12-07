@@ -64,6 +64,7 @@ func _ready() -> void:
 	_foret.sol = _sol                                    # les arbres : altitude du relief,
 	_foret.sol_reel = _sol_reel                          # où est la forêt,
 	_foret.cible = _joueur                               # et autour de qui planter
+	_foret.temps = _temps                                # et leur âge (d'après l'heure du jeu)
 	_herbe.sol = _sol                                    # l'herbe : pareil
 	_herbe.sol_reel = _sol_reel
 	_herbe.cible = _joueur
@@ -264,12 +265,15 @@ func _declarer_commandes() -> void:
 			var v: Vector2 = _rivieres.courant_en(_joueur.position.x, _joueur.position.z)
 			ici += "\nCourant : %.2f m/s vers %s (marée %+.2f m/s, part de mer %d %%)." % [v.length(), GEO.cap_texte(v), _rivieres.courant_maree, roundi(100.0 * float(_rivieres.part_mer_en(_joueur.position.x, _joueur.position.z)))]
 		return _rivieres.detail() + ici)
-	_console.ajouter("foret", "foret : où en est la forêt ; foret non / oui : la cacher / la montrer ; foret distance <m>|profil : jusqu'où planter", func(m: PackedStringArray) -> String:
+	_console.ajouter("foret", "foret : où en est la forêt ; foret non / oui : la cacher / la montrer ; foret distance <m>|profil : jusqu'où planter ; foret vitesse <n> : vitesse du vieillissement (52 = un an par semaine)", func(m: PackedStringArray) -> String:
 		if m.size() >= 1 and (m[0] == "non" or m[0] == "oui"):
 			_foret.active = m[0] == "oui"
 		elif m.size() >= 2 and m[0] == "distance":
 			_foret.distance_voulue = -1.0 if m[1] == "profil" else maxf(0.0, m[1].to_float())
 			_foret.vider()                               # replantée à la nouvelle distance
+		elif m.size() >= 2 and m[0] == "vitesse":
+			_foret.vitesse = clampf(m[1].to_float(), 1.0, 100000.0)   # la forêt entière prend l'âge de cette vitesse
+			_foret.refaire_tout()                        # replantée peu à peu
 		return _foret.detail())
 	_console.ajouter("herbe", "herbe : où en est l'herbe des prairies et champs ; herbe non / oui : la cacher / la montrer ; herbe distance <m>|profil : jusqu'où", func(m: PackedStringArray) -> String:
 		if m.size() >= 1 and (m[0] == "non" or m[0] == "oui"):

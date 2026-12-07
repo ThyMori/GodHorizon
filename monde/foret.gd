@@ -11,6 +11,10 @@
 #   formes à 3-4 côtés sans ombre ; rien au-delà de PROFIL « arbres ». Construction étalée sur les images
 #   (BUDGET_MS par image), comme le relief.
 # - Pas encore de collision : on traverse les arbres.
+# - 1.25.0 : les arbres vieillissent (stades de Wurm, noyau/age_arbres.gd) d'après l'instant du jeu : rien
+#   n'est sauvegardé, la forêt a avancé quand on revient. Chaque place vit des générations successives
+#   (l'espèce peut changer d'une génération à l'autre). Un bloc est replanté quand un de ses arbres
+#   change de stade (ou au plus tard toutes les VALIDITE_MAX secondes, pour la croissance).
 extends Node3D
 
 const GEO := preload("res://noyau/geo.gd")                # mètres ↔ latitude / longitude
@@ -18,6 +22,7 @@ const PROFIL := preload("res://noyau/profil.gd")          # distances des arbres
 const SOL_REEL := preload("res://noyau/sol_reel.gd")      # numéros des classes du sol (FORET…)
 const CHARTE := preload("res://interface/charte.gd")      # couleurs des arbres
 const SHADER := preload("res://monde/arbre.gdshader")     # couleur des sommets × nuance de l'arbre
+const AGE := preload("res://noyau/age_arbres.gd")         # stades de la vie des arbres (logique pure)
 
 const BLOC := 128.0                                       # côté d'un bloc d'arbres (m)
 const PAS := 6.0                                          # écart moyen entre deux places possibles (m)
@@ -25,8 +30,12 @@ const DENSITE := 0.6                                      # part des places occu
 const BUDGET_MS := 2                                      # temps de plantation par image (ms)
 const BUDGET_CHARGEMENT_MS := 20                          # pendant l'écran d'attente (joueur gelé)
 const ATTENTE_MAX := 15.0                                 # secondes d'attente du relief réel avant de planter quand même
-enum { CONIFERE, FEUILLU, MORT }                          # les trois formes
-const NOMS_FORMES := ["conifères", "feuillus", "arbres morts"]
+enum { CONIFERE, FEUILLU, MORT, CONIF_SURANNE, FEUILLU_SURANNE, REJETS }   # les formes
+const NOMS_FORMES := ["conifères", "feuillus", "arbres morts", "conifères surannés", "feuillus surannés", "souches à rejets"]
+const NB_FORMES := 6                                      # nombre de formes
+const VIE_MIN := 100.0                                    # durée d'une génération d'arbre (années) : de…
+const VIE_MAX := 250.0                                    # …à (tirée par place)
+const VALIDITE_MAX := 600.0                               # un bloc est replanté au moins toutes les 10 min du jeu (croissance)
 
 ## Le nœud du relief (sol.gd) : altitude des pieds des arbres.
 var sol: Node3D
@@ -38,6 +47,10 @@ var cible: Node3D
 var active := true
 ## Distance voulue par la commande « foret distance » (m) ; -1 = celle du profil.
 var distance_voulue := -1.0
+## L'horloge du jeu (temps.gd) : âge des arbres. Sans elle : l'heure du PC.
+var temps: Node
+## Vitesse du vieillissement (52,2 = un an d'arbre par semaine réelle), commande « foret vitesse », sauvegardée.
+var vitesse := AGE.VITESSE_FORET
 
 var _blocs := {}                                          # Vector2i → {noeud, arbres, complet}
 var _chantier := {}                                       # bloc en cours de plantation ; vide = aucun
@@ -55,7 +68,15 @@ func _ready() -> void:
 		[_conifere(8), _conifere(4)],
 		[_feuillu(8), _feuillu(4)],
 		[_mort(5, true), _mort(3, false)],
+		[_conifere_suranne(8), _conifere_suranne(4)],
+		[_feuillu_suranne(8), _feuillu_suranne(4)],
+		[_rejets(6), _rejets(3)],
 	]
+
+
+## Instant du jeu (s depuis 1970, UTC).
+func maintenant() -> float:
+	return float(temps.call("maintenant")) if temps != null else Time.get_unix_time_from_system()
 
 
 ## Distance (m) jusqu'où l'on plante.
@@ -97,6 +118,12 @@ func _process(_delta: float) -> void:
 		_chantier = {}
 	if not active:
 		return
+	# Blocs dont un arbre a changé de stade (ou dont la croissance a avancé) : à replanter.
+	var t_jeu := maintenant()
+	for cle: Vector2i in _blocs:
+		var b: Dictionary = _blocs[cle]
+		if bool(b["complet"]) and (t_jeu >= float(b["jusqua"]) or t_jeu < float(b["depuis"])):
+			b["complet"] = false                          # replanté quand son tour revient
 	# 2. Le bloc en cours est-il encore voulu ?
 	if not _chantier.is_empty() and _distance_bloc(_chantier["cle"], p) > d:
 		_chantier = {}
@@ -160,10 +187,21 @@ func _commencer(cle: Vector2i) -> void:
 		"cle": cle, "x0": x0, "z0": z0,
 		"i": floori(sud.x / dlat), "i_fin": ceili(nord.x / dlat),   # rangées du sud au nord
 		"j": 0, "j_fin": 0, "rangee": false,                # points de la rangée en cours (rangee faux : à calculer)
-		"tampons": [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()],   # données par forme
+		"tampons": _tampons_vides(),                        # données par forme
+		"instant": maintenant(),                            # même instant pour tous les arbres du bloc
+		"jusqua": maintenant() + VALIDITE_MAX,              # instant où un arbre du bloc changera de stade
+		"stades": PackedInt32Array([0, 0, 0, 0, 0, 0, 0]),  # nombre d'arbres par stade (commande foret)
 		"complet": true, "debut": Time.get_ticks_usec(), "duree": 0,
 		"sol_attendu": int(sol_reel.en_chargement()) > 0,   # vrai : des cartes du sol arrivent encore
 	}
+
+
+# Un tableau de données vide par forme.
+func _tampons_vides() -> Array:
+	var t: Array = []
+	for f: int in NB_FORMES:
+		t.append(PackedFloat32Array())
+	return t
 
 
 # Plante jusqu'à fin_us (µs), puis pose le bloc quand toutes ses rangées sont faites.
@@ -178,10 +216,7 @@ func _avancer(fin_us: int) -> void:
 	var j: int = c["j"]
 	var j_fin: int = c["j_fin"]
 	var rangee: bool = c["rangee"]
-	var tampons: Array = c["tampons"]
-	var t_conif: PackedFloat32Array = tampons[CONIFERE]    # (copies : remises dans le chantier à la fin)
-	var t_feuil: PackedFloat32Array = tampons[FEUILLU]
-	var t_mort: PackedFloat32Array = tampons[MORT]
+	var tampons: Array = c["tampons"]                       # (tableau partagé : les données y sont ajoutées)
 	var n := 0
 	while i <= i_fin:
 		var lat_rangee := (i + 0.5) * dlat                  # latitude de la rangée i
@@ -195,11 +230,7 @@ func _avancer(fin_us: int) -> void:
 		while j <= j_fin:
 			var t := _planter(i, j, dlat, dlon, x0, z0)    # [forme, 16 nombres] ou []
 			if not t.is_empty():
-				var donnees: PackedFloat32Array = t[1]
-				match int(t[0]):
-					CONIFERE: t_conif.append_array(donnees)
-					FEUILLU: t_feuil.append_array(donnees)
-					_: t_mort.append_array(donnees)
+				_ajouter(tampons, int(t[0]), t[1])         # données rangées avec leur forme
 			j += 1
 			n += 1
 			if n % 16 == 0 and Time.get_ticks_usec() > fin_us:
@@ -213,10 +244,17 @@ func _avancer(fin_us: int) -> void:
 	c["j"] = j
 	c["j_fin"] = j_fin
 	c["rangee"] = rangee
-	c["tampons"] = [t_conif, t_feuil, t_mort]
 	c["duree"] = int(c["duree"]) + Time.get_ticks_usec() - t0
 	if i > i_fin:
 		_poser()
+
+
+# Ajoute les données d'un arbre au tableau de sa forme (un PackedFloat32Array lu dans un Array est une
+# copie : on la remet en place après l'ajout).
+func _ajouter(tampons: Array, forme: int, donnees: PackedFloat32Array) -> void:
+	var t: PackedFloat32Array = tampons[forme]
+	t.append_array(donnees)
+	tampons[forme] = t
 
 
 # Un point de la grille fixe : un arbre ou rien. Rend [forme, données de l'instance] ou [].
@@ -241,35 +279,61 @@ func _planter(i: int, j: int, dlat: float, dlon: float, x0: float, z0: float) ->
 	var h: float = sol.altitude.hauteur(p.x, p.y)
 	if h < 0.3:
 		return []                                         # pas dans la mer
-	var forme := FEUILLU
-	var age := alea(i, j, 5)
-	var hauteur := 0.0
-	var largeur := 1.0
-	if age < 0.06:
-		forme = MORT
-		hauteur = lerpf(6.0, 16.0, alea(i, j, 6))
-	else:
-		var part_conif := smoothstep(0.3, 0.7, bruit(u / 160.0, v / 160.0, 7))   # bosquets de conifères ou de feuillus
-		forme = CONIFERE if alea(i, j, 8) < part_conif else FEUILLU
-		if age < 0.24:
-			hauteur = lerpf(1.5, 6.0, alea(i, j, 6))      # jeune pousse
-		elif forme == CONIFERE:
-			hauteur = lerpf(12.0, 26.0, alea(i, j, 6))
-		else:
-			hauteur = lerpf(9.0, 20.0, alea(i, j, 6))
-		largeur = lerpf(0.8, 1.25, alea(i, j, 9))
+	# Âge : la place vit des générations successives ; tout dépend de l'instant du bloc et du numéro de la place.
+	var vie := lerpf(VIE_MIN, VIE_MAX, alea(i, j, 14))    # durée d'une génération à cette place (années)
+	var ans := AGE.annees(float(_chantier["instant"]), vitesse)
+	var e := AGE.etat(ans, vie, alea(i, j, 15))           # [génération, stade, part du stade, part de la vie]
+	var generation: int = e[0]
+	var stade: int = e[1]
+	var part: float = e[2]
+	var avant := AGE.avant_changement(ans, vie, alea(i, j, 15)) * AGE.AN / vitesse   # secondes du jeu avant le prochain stade
+	_chantier["jusqua"] = minf(float(_chantier["jusqua"]), float(_chantier["instant"]) + avant + 1.0)
+	var g := 64 + (generation & 4095) * 8                 # graines de cette génération (espèce, taille, pose…)
+	if stade == AGE.REJETS:
+		g = 64 + ((generation - 1) & 4095) * 8            # la souche est celle de l'arbre d'avant
+	var stades: PackedInt32Array = _chantier["stades"]
+	stades[stade] += 1
+	_chantier["stades"] = stades
+	var part_conif := smoothstep(0.3, 0.7, bruit(u / 160.0, v / 160.0, 7))   # bosquets de conifères ou de feuillus
+	var conif := alea(i, j, g) < part_conif               # l'espèce peut changer d'une génération à l'autre
+	var adulte := lerpf(12.0, 26.0, alea(i, j, g + 1)) if conif else lerpf(9.0, 20.0, alea(i, j, g + 1))   # taille adulte (m)
+	var largeur := lerpf(0.8, 1.25, alea(i, j, g + 2))
+	var hauteur := adulte * AGE.taille(stade, part)
+	var forme := CONIFERE if conif else FEUILLU
+	var nuance := 0.82 + 0.3 * alea(i, j, g + 5)          # arbre plus clair ou plus sombre
+	var teinte := Vector3.ONE                             # teinte selon l'âge (multipliée à la nuance)
+	var penche := 0.06 * (alea(i, j, g + 4) - 0.5)        # légère inclinaison
+	match stade:
+		AGE.JEUNE:
+			teinte = Vector3(1.08, 1.12, 0.9)             # vert tendre
+		AGE.TRES_VIEUX:
+			largeur *= 1.15                               # couronne étalée
+			teinte = Vector3(0.85, 0.85, 0.85)            # plus sombre
+		AGE.SURANNE:
+			forme = CONIF_SURANNE if conif else FEUILLU_SURANNE
+			teinte = Vector3(1.05, 0.92, 0.65)            # feuillage qui jaunit
+			penche *= 2.0
+		AGE.FLETRI:
+			forme = MORT
+			hauteur *= lerpf(0.9, 0.7, part)              # cime qui casse peu à peu
+			penche = 0.22 * (alea(i, j, g + 4) - 0.5) * (1.0 + part)   # penche de plus en plus
+			largeur = 1.0
+		AGE.REJETS:
+			forme = REJETS
+			hauteur = lerpf(0.6, 1.4, part)               # pousses qui montent (forme en mètres)
+			largeur = 1.0
 	var w := hauteur * largeur
-	var angle := alea(i, j, 10) * TAU
-	var penche := (0.22 if forme == MORT else 0.06) * (alea(i, j, 11) - 0.5)   # légère inclinaison (morts : plus)
+	if forme == REJETS:
+		w = 1.0                                           # souche à sa taille (m)
+	var angle := alea(i, j, g + 3) * TAU
 	var base := Basis(Vector3.UP, angle) * Basis(Vector3.RIGHT, penche) * Basis.from_scale(Vector3(w, hauteur, w))
 	var o := Vector3(p.x - x0 - BLOC * 0.5, h - 0.3, p.y - z0 - BLOC * 0.5)   # depuis le milieu du bloc ; un peu enfoncé (pente)
-	var nuance := 0.82 + 0.3 * alea(i, j, 12)             # arbre plus clair ou plus sombre
-	var chaud := 0.06 * (alea(i, j, 13) - 0.5)            # un peu plus jaune ou plus bleu
+	var chaud := 0.06 * (alea(i, j, g + 6) - 0.5)         # un peu plus jaune ou plus bleu
 	var d := PackedFloat32Array([
 		base.x.x, base.y.x, base.z.x, o.x,
 		base.x.y, base.y.y, base.z.y, o.y,
 		base.x.z, base.y.z, base.z.z, o.z,
-		nuance * (1.0 + chaud), nuance, nuance * (1.0 - chaud), 1.0])
+		nuance * (1.0 + chaud) * teinte.x, nuance * teinte.y, nuance * (1.0 - chaud) * teinte.z, 1.0])
 	return [forme, d]
 
 
@@ -282,7 +346,7 @@ func _poser() -> void:
 	var detail := PROFIL.valeur("arbres_detail")
 	var tampons: Array = c["tampons"]
 	var total := 0
-	for forme: int in 3:
+	for forme: int in NB_FORMES:
 		var donnees: PackedFloat32Array = tampons[forme]
 		var nombre := donnees.size() / 16
 		if nombre == 0:
@@ -308,7 +372,8 @@ func _poser() -> void:
 	if _blocs.has(cle):
 		(_blocs[cle]["noeud"] as Node).queue_free()       # remplace l'ancienne version
 	add_child(noeud)
-	_blocs[cle] = {"noeud": noeud, "arbres": total, "complet": bool(c["complet"])}
+	_blocs[cle] = {"noeud": noeud, "arbres": total, "complet": bool(c["complet"]),
+		"depuis": float(c["instant"]) - 1.0, "jusqua": float(c["jusqua"]), "stades": c["stades"]}
 	duree_bloc = int(c["duree"]) / 1000.0
 	_chantier = {}
 
@@ -316,11 +381,35 @@ func _poser() -> void:
 ## Texte de la commande « foret ».
 func detail() -> String:
 	var arbres := 0
+	var stades := PackedInt32Array([0, 0, 0, 0, 0, 0, 0])
+	var prochain := INF
 	for cle: Vector2i in _blocs:
 		arbres += int(_blocs[cle]["arbres"])
-	return "Forêt %s : %d blocs de %d m plantés, %d arbres, jusqu'à %.0f m (détail jusqu'à %.0f m), dernier bloc planté en %.0f ms de calcul%s." % [
+		var s: PackedInt32Array = _blocs[cle]["stades"]
+		for k: int in s.size():
+			stades[k] += s[k]
+		prochain = minf(prochain, float(_blocs[cle]["jusqua"]))
+	var liste := PackedStringArray()
+	for k: int in stades.size():
+		liste.append("%s %d" % [AGE.NOMS[k], stades[k]])
+	var texte := "Forêt %s : %d blocs de %d m plantés, %d arbres, jusqu'à %.0f m (détail jusqu'à %.0f m), dernier bloc planté en %.0f ms de calcul%s." % [
 		"affichée" if active else "cachée", _blocs.size(), int(BLOC), arbres, distance(), PROFIL.valeur("arbres_detail"),
 		duree_bloc, " (plantation en cours)" if not _chantier.is_empty() else ""]
+	texte += "\nÂge : vitesse x%.0f (un an d'arbre en %s), stades : %s." % [vitesse, _duree_texte(AGE.AN / vitesse), ", ".join(liste)]
+	if prochain < INF:
+		texte += "\nProchain changement de stade dans %s." % _duree_texte(maxf(0.0, prochain - maintenant()))
+	return texte
+
+
+# Durée (s) en texte court : « 8 h 46 », « 3 min », « 12 j ».
+static func _duree_texte(s: float) -> String:
+	if s >= 2.0 * 86400.0:
+		return "%.0f j" % (s / 86400.0)
+	if s >= 3600.0:
+		return "%d h %02d" % [int(s / 3600.0), int(fmod(s, 3600.0) / 60.0)]
+	if s >= 60.0:
+		return "%.0f min" % (s / 60.0)
+	return "%.0f s" % s
 
 
 ## Logique pure : nombre au hasard entre 0 et 1, toujours le même pour (i, j, s).
@@ -377,6 +466,43 @@ func _mort(cotes: int, branches: bool) -> ArrayMesh:
 		for b: Array in [[0.55, 0.9, 0.0], [0.72, -0.8, 2.2]]:   # [hauteur, inclinaison, direction]
 			var t := Transform3D(Basis(Vector3.UP, float(b[2])) * Basis(Vector3.FORWARD, float(b[1])), Vector3(0.0, float(b[0]), 0.0))
 			_tronc_de_cone(st, t, 0.012, 0.005, 0.0, 0.22, 4, bois)
+	return _finir(st)
+
+
+# Conifère suranné : tronc nu sur la moitié, cône étroit en haut seulement.
+func _conifere_suranne(cotes: int) -> ArrayMesh:
+	var st := _outil()
+	_tronc_de_cone(st, Transform3D.IDENTITY, 0.018, 0.012, 0.0, 0.6, maxi(3, cotes - 2), CHARTE.ARBRE_TRONC.srgb_to_linear())
+	_tronc_de_cone(st, Transform3D.IDENTITY, 0.12, 0.0, 0.45, 1.0, cotes, CHARTE.ARBRE_CONIFERE.srgb_to_linear(), true)
+	return _finir(st)
+
+
+# Feuillu suranné : couronne clairsemée (trois petites boules séparées, des trous entre elles).
+func _feuillu_suranne(cotes: int) -> ArrayMesh:
+	var st := _outil()
+	var vert := CHARTE.ARBRE_FEUILLU.srgb_to_linear()
+	_tronc_de_cone(st, Transform3D.IDENTITY, 0.024, 0.014, 0.0, 0.7, maxi(3, cotes - 2), CHARTE.ARBRE_TRONC.srgb_to_linear())
+	var anneaux := maxi(3, cotes / 2 + 1)
+	_boule(st, Vector3(0.12, 0.62, 0.05), Vector3(0.13, 0.12, 0.13), cotes, anneaux, vert)
+	_boule(st, Vector3(-0.1, 0.74, -0.08), Vector3(0.12, 0.11, 0.12), cotes, anneaux, vert)
+	if cotes >= 8:
+		_boule(st, Vector3(0.02, 0.86, 0.1), Vector3(0.09, 0.08, 0.09), cotes, anneaux, vert)
+	return _finir(st)
+
+
+# Souche à rejets (en mètres, pas agrandie par la taille de l'arbre) : souche de 0,7 m et pousses autour,
+# hautes de 1 m (agrandies de 0,6 à 1,4 selon leur âge).
+func _rejets(cotes: int) -> ArrayMesh:
+	var st := _outil()
+	_tronc_de_cone(st, Transform3D.IDENTITY, 0.35, 0.28, 0.0, 0.7, cotes, CHARTE.ARBRE_MORT.srgb_to_linear(), false)
+	_tronc_de_cone(st, Transform3D(Basis(), Vector3(0.0, 0.7, 0.0)), 0.28, 0.0, 0.0, 0.0001, cotes, CHARTE.ARBRE_MORT.srgb_to_linear())   # dessus de la souche
+	var vert := CHARTE.ARBRE_FEUILLU.srgb_to_linear()
+	var pousses := 5 if cotes >= 6 else 3
+	for k: int in pousses:
+		var a := TAU * k / pousses + 0.4
+		var r := 0.45 + 0.1 * (k % 2)
+		var t := Transform3D(Basis(Vector3(-sin(a), 0.0, cos(a)), 0.25), Vector3(cos(a) * r, 0.0, sin(a) * r))   # pousse un peu penchée vers l'extérieur
+		_tronc_de_cone(st, t, 0.16, 0.0, 0.0, 0.8 + 0.25 * (k % 3), 4, vert, true)
 	return _finir(st)
 
 

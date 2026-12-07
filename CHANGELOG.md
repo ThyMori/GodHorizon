@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.25.0] - 2026-12-07
+
+- Vieillissement des arbres : stades de Wurm (rejets, jeune, mature, vieux, très vieux, suranné, flétri) d'après l'heure réelle, un an d'arbre par semaine (commande foret vitesse)
+
 ## [1.24.0] - 2026-12-06
 
 - Sous-bois des forêts : herbes hautes, fougères et ronces, plus denses à l'ombre, plus rares sous les conifères

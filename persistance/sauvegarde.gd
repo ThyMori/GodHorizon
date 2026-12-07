@@ -40,6 +40,11 @@ func _appliquer() -> void:
 	if not _a_lu:
 		return
 	_monde.regler_vue(float(_lu.get_value("reglages", "vue_km", 30.0)))
+	var foret: Node = _monde.get_node("Foret")
+	var v := float(_lu.get_value("reglages", "foret_vitesse", foret.get("vitesse")))   # vitesse du vieillissement des arbres
+	if v != float(foret.get("vitesse")):
+		foret.set("vitesse", v)
+		foret.call("refaire_tout")                       # (arbres déjà plantés à l'autre vitesse : replantés)
 	_joueur.rotation.y = float(_lu.get_value("joueur", "lacet", 0.0))          # direction du regard
 	(_joueur.get_node("Tete") as Node3D).rotation.x = float(_lu.get_value("joueur", "tangage", 0.0))
 	_joueur.vol = bool(_lu.get_value("joueur", "vol", false))
@@ -74,6 +79,7 @@ func enregistrer() -> void:
 	f.set_value("joueur", "tangage", (_joueur.get_node("Tete") as Node3D).rotation.x)
 	f.set_value("joueur", "vol", _joueur.vol)
 	f.set_value("reglages", "vue_km", _monde.get_node("Horizon").distance / 1000.0)
+	f.set_value("reglages", "foret_vitesse", float(_monde.get_node("Foret").get("vitesse")))   # vitesse du vieillissement des arbres
 	f.set_value("monde", "format", FORMAT)            # place réservée aux changements du monde
 	var tmp := CHEMIN + ".tmp"                        # on écrit à côté puis on remplace : jamais de fichier à moitié écrit
 	if f.save(tmp) == OK:

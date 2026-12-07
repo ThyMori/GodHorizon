@@ -46,7 +46,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `soleil` | hauteur et direction du soleil |
 | `lune` | hauteur, direction et phase de la Lune |
 | `position` | latitude, longitude et altitude du joueur |
-| `foret` | où en est la forêt (blocs, arbres) ; `foret non` / `foret oui` : la cacher / la montrer (comparer les i/s) ; `foret distance <m>` ou `foret distance profil` : jusqu'où planter |
+| `foret` | où en est la forêt (blocs, arbres) ; `foret non` / `foret oui` : la cacher / la montrer (comparer les i/s) ; `foret distance <m>` ou `foret distance profil` : jusqu'où planter ; `foret vitesse <n>` : vitesse du vieillissement (52 = un an d'arbre par semaine, défaut ; gardée) ; le texte donne les arbres par stade |
 | `herbe` | où en est l'herbe et le sous-bois (blocs, plantes) ; `herbe non` / `herbe oui` : les cacher / les montrer ; `herbe distance <m>` ou `herbe distance profil` |
 | `legende` | montre ou cache la légende des couleurs du sol (en haut à droite) |
 | `saccades` | images lentes de la dernière minute et quel système les a ralenties (relief, horizon, sol réel…, dessin) ; `saccades zero` : repartir de zéro |
@@ -131,6 +131,14 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `scripts/bump-version.mjs` | change le numéro de version |
 
 ## Fonctions
+
+### Vieillissement des arbres (1.25.0)
+Plan validé par Thierry : les arbres vieillissent avec le temps réel, façon Wurm.
+- **Stades** (repris de Wurm) : rejets (pousses sur la souche), jeune (vert tendre, petit), mature (pousse puis ralentit), vieux, très vieux (couronne plus large, plus sombre), suranné (couronne clairsemée qui jaunit, conifère dégarni en bas), flétri (mort debout, qui penche et casse peu à peu). Puis la souche donne des rejets et une nouvelle génération commence ; l'espèce (conifère ou feuillu) peut changer d'une génération à l'autre.
+- **Rien à sauvegarder** : l'âge de chaque arbre se calcule d'après l'heure du jeu (temps réel, UTC) et sa place. La forêt continue de vieillir quand tu ne joues pas, même hors ligne, et deux visites au même instant donnent la même forêt.
+- **Vitesse** (choix de Thierry, « façon Wurm ») : un an d'arbre par semaine réelle (×52). Un arbre vit 100 à 250 ans, soit 2 à 5 ans réels. `foret vitesse <n>` la change (gardée dans la sauvegarde) ; toute la forêt prend alors l'âge de cette vitesse. Fruitiers et buissons à baies : un an par mois (×12), quand ils arriveront.
+- **Pour voir** : `foret` donne le nombre d'arbres par stade et le prochain changement ; `temps +2000` (heures) fait avancer la forêt d'une douzaine d'années, `temps reel` la ramène.
+- Un bloc de 128 m est replanté quand un de ses arbres change de stade (au plus tard toutes les 10 min, pour la croissance).
 
 ### Sous-bois des forêts (1.24.0)
 Demandé par Thierry (forêt trop vide), avant le vieillissement des arbres.
@@ -416,7 +424,7 @@ Le climat (`donnees/climat.bin`) ne sert pas encore dans la nouvelle base : il r
 
 **Jalons**
 - [x] J0 Base propre (1.0.0 à 1.2.0) : squelette en couches, menu Échap, console ², sauvegarde, heure réelle du lieu (UTC + vrais fuseaux).
-- [ ] J1 Monde greybox : relief réel (tuiles Terrarium zoom 13, secours ETOPO), mer réelle à vagues, marée et nage (1.5.0), terre et mer d'après le vrai trait de côte (1.6.0), lacs (1.13.0), rivières (1.14.0) ; sol en aplats de couleur (1.17.0) ; forêt en formes simples (1.22.0), herbe des prairies et champs (1.23.0), sous-bois (1.24.0) ; reste vieillissement des arbres, fruits et baies de saison, puis les autres classes du sol une à une, maisons en boîtes, hors ligne vérifié.
+- [ ] J1 Monde greybox : relief réel (tuiles Terrarium zoom 13, secours ETOPO), mer réelle à vagues, marée et nage (1.5.0), terre et mer d'après le vrai trait de côte (1.6.0), lacs (1.13.0), rivières (1.14.0) ; sol en aplats de couleur (1.17.0) ; forêt en formes simples (1.22.0), herbe des prairies et champs (1.23.0), sous-bois (1.24.0), vieillissement des arbres (1.25.0) ; reste fruits et baies de saison, puis les autres classes du sol une à une, maisons en boîtes, hors ligne vérifié.
 - [ ] J2 Temps et ciel : soleil, Lune et étoiles réels et carte (1.3.0), météo réelle ou simulée (1.4.0) ; reste saisons et biomes.
 - [ ] J3 Survivre une nuit : jauges faim/soif/fatigue, ramasser, remplir la gourde, feu et cuisson, dormir dans un abri (saut jusqu'au matin), objectifs à l'écran.
 - [ ] J4 Récolte et artisanat.
