@@ -7,6 +7,7 @@ const PROFIL := preload("res://noyau/profil.gd")       # tailles des zones selon
 const RIVIERES := preload("res://noyau/rivieres.gd")     # courant de marée des estuaires
 const CHARTE := preload("res://interface/charte.gd")     # couleurs du sol réel (déclarées une seule fois, dans la charte)
 const CHRONO := preload("res://monde/chrono.gd")         # mesure des saccades
+const FRUITS := preload("res://noyau/fruits.gd")         # calendrier des fleurs et des fruits (commande fruits)
 
 @onready var _joueur: CharacterBody3D = $Joueur
 @onready var _sol: Node3D = $Sol
@@ -65,6 +66,7 @@ func _ready() -> void:
 	_foret.sol_reel = _sol_reel                          # où est la forêt,
 	_foret.cible = _joueur                               # et autour de qui planter
 	_foret.temps = _temps                                # et leur âge (d'après l'heure du jeu)
+	_herbe.temps = _temps                                # (fleurs et mûres des ronces selon la saison)
 	_herbe.sol = _sol                                    # l'herbe : pareil
 	_herbe.sol_reel = _sol_reel
 	_herbe.cible = _joueur
@@ -282,6 +284,12 @@ func _declarer_commandes() -> void:
 			_herbe.distance_voulue = -1.0 if m[1] == "profil" else maxf(0.0, m[1].to_float())
 			_herbe.vider()                               # replantée à la nouvelle distance
 		return _herbe.detail())
+	_console.ajouter("fruits", "fruits : fleurs et fruits de chaque espèce aujourd'hui, ici (vrai calendrier, hémisphère du lieu)", func(_m: PackedStringArray) -> String:
+		var j := FRUITS.jour_du_lieu(_temps.maintenant(), _temps.lieu.x)   # jour de l'année qui vaut ici
+		var lignes := PackedStringArray()
+		for espece: String in FRUITS.ESPECES:
+			lignes.append(FRUITS.texte(espece, j))
+		return "Jour %d de l'année%s : %s." % [int(j), " (hémisphère sud : six mois de décalage)" if _temps.lieu.x < 0.0 else "", ", ".join(lignes)])
 	_console.ajouter("sol", "sol : où en est le sol réel (forêts, champs, routes… d'OpenStreetMap) ; ce qu'il y a sous tes pieds ; sol net <m> : carte à 1 m sur <m> autour de toi (0 = aucune, profil = celle du profil)", func(m: PackedStringArray) -> String:
 		if m.size() >= 2 and m[0] == "net":
 			if m[1] == "profil":

@@ -53,6 +53,16 @@ const HERBE_SECHE := Color(0.62, 0.55, 0.34)        # plaques jaunies (mêlées 
 const SOUS_BOIS_HERBE := Color(0.36, 0.46, 0.24)    # herbes hautes des clairières : vert plus sombre
 const SOUS_BOIS_FOUGERE := Color(0.33, 0.50, 0.22)  # fougère : vert franc
 const SOUS_BOIS_RONCE := Color(0.24, 0.31, 0.18)    # ronce : vert sombre
+# Fleurs et fruits (1.26.0, noyau/fruits.gd) : [fleur, fruit à moitié mûr, fruit mûr] par espèce ;
+# les fruits partent de FRUIT_VERT.
+const FRUIT_VERT := Color(0.42, 0.56, 0.20)         # fruit vert (pas mûr)
+const FRUITS_COULEURS := {
+	"pommier": [Color(0.96, 0.86, 0.88), Color(0.66, 0.55, 0.18), Color(0.72, 0.20, 0.12)],     # fleurs rosées, pommes rouges
+	"poirier": [Color(0.95, 0.94, 0.90), Color(0.60, 0.62, 0.22), Color(0.76, 0.66, 0.28)],     # fleurs blanches, poires jaunes
+	"merisier": [Color(0.97, 0.96, 0.92), Color(0.75, 0.30, 0.15), Color(0.48, 0.04, 0.08)],    # fleurs blanches, cerises rouge sombre
+	"chataignier": [Color(0.88, 0.82, 0.50), Color(0.50, 0.55, 0.20), Color(0.45, 0.32, 0.16)], # chatons crème, bogues vertes puis brunes
+	"ronce": [Color(0.95, 0.85, 0.88), Color(0.62, 0.10, 0.10), Color(0.10, 0.04, 0.08)],      # fleurs rose pâle, mûres rouges puis noires
+}
 const PALETTE_SOL: Array[Color] = [SOL_RIEN, SOL_CHAMP, SOL_PRAIRIE, SOL_FORET, SOL_HUMIDE, SOL_SABLE, SOL_ROCHE, SOL_GLACE,
 	SOL_VILLE, SOL_ACTIVITE, SOL_EQUIPEMENT, SOL_BATI, SOL_ROUTE, SOL_CHEMIN, SOL_RAIL, SOL_RIEN]   # 16 couleurs (la dernière : réserve)
 

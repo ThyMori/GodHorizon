@@ -4,6 +4,13 @@ Un monde parallèle au monde réel (même relief, même heure, même météo, m�
 
 Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](CHANGELOG.md). Elle s'affiche en bas à gauche du jeu.
 
+## Lore (idée de Thierry, 2026-12-07, à affiner)
+GodHorizon est un monde parallèle au nôtre : même planète, même relief, même météo, mêmes jours et nuits, mêmes saisons. Mais le temps y est devenu erratique, comme dans « Les Langoliers » de Stephen King.
+- **La nature va plus vite** : la végétation pousse, vieillit et se renouvelle plus vite que chez nous (forêt : un an par semaine, fruitiers : un an par mois, façon Wurm).
+- **Un monde vidé de ses habitants** (ou presque) : les constructions humaines vieillissent elles aussi plus vite, tombent en ruine et sont mangées par la végétation.
+- **Des îlots d'autres époques** : par endroits le temps se télescope. Des zones entières venues d'autres époques ont glissé dans ce monde (Seconde Guerre mondiale, Moyen Âge, futur post-apocalyptique), comme Paris plongé dans le Moyen Âge dans la nouvelle d'AlterHis. Le monde reste vide et sauvage, avec çà et là des îlots qui ont leurs personnages, leurs histoires, leurs aventures et leur thème historique.
+- **Ce qui est convenu** : c'est un cadre, il ne change pas le plan en cours. Un premier îlot d'époque « pilote » viendra après le jalon « survivre une nuit » ; les bâtiments en ruine viendront avec la passe de beauté.
+
 ## Mise en route (Windows)
 
 1. **Installer Godot** : sur <https://godotengine.org/download/windows/>, télécharge la version **standard** la plus récente (pas « .NET » : on code en GDScript). C'est un fichier zip, sans installation : décompresse-le par exemple dans `C:\Godot\`.
@@ -48,6 +55,7 @@ Version actuelle : voir `config/version` dans `project.godot` et le [CHANGELOG](
 | `position` | latitude, longitude et altitude du joueur |
 | `foret` | où en est la forêt (blocs, arbres) ; `foret non` / `foret oui` : la cacher / la montrer (comparer les i/s) ; `foret distance <m>` ou `foret distance profil` : jusqu'où planter ; `foret vitesse <n>` : vitesse du vieillissement (52 = un an d'arbre par semaine, défaut ; gardée) ; le texte donne les arbres par stade |
 | `herbe` | où en est l'herbe et le sous-bois (blocs, plantes) ; `herbe non` / `herbe oui` : les cacher / les montrer ; `herbe distance <m>` ou `herbe distance profil` |
+| `fruits` | fleurs et fruits de chaque espèce aujourd'hui, au lieu du personnage (vrai calendrier, hémisphère du lieu) |
 | `legende` | montre ou cache la légende des couleurs du sol (en haut à droite) |
 | `saccades` | images lentes de la dernière minute et quel système les a ralenties (relief, horizon, sol réel…, dessin) ; `saccades zero` : repartir de zéro |
 | `geoloc` | position réelle de l'ordinateur : redemande à Windows (GPS, Wi-Fi…) et montre ce qu'il répond ; retape-la 30 s plus tard |
@@ -131,6 +139,13 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `scripts/bump-version.mjs` | change le numéro de version |
 
 ## Fonctions
+
+### Fleurs, fruits et baies au vrai calendrier (1.26.0)
+Plan validé par Thierry : fruits et baies selon la vraie saison, par espèce et par hémisphère, rien en hiver.
+- **Fruitiers sauvages** : 8 % des places de feuillus (moins chez les conifères) sont des pommiers, poiriers (5-9 m), merisiers (10-18 m) ou châtaigniers (12-22 m). Ils vieillissent plus vite que la forêt : un an par mois réel (vie de 50 à 100 ans). Ils fleurissent et portent leurs fruits seulement adultes (mature, vieux, très vieux).
+- **Calendrier** (France, vers Canéjan) : pommier en fleurs mi-avril à mi-mai, pommes rouges en septembre-octobre ; poirier en fleurs en avril, poires fin août-septembre ; merisier en fleurs en avril, cerises mi-juin à mi-juillet ; châtaignier en chatons crème en juin-juillet, bogues vertes puis châtaignes brunes en octobre ; ronces en fleurs rose pâle en juin-juillet, mûres rouges puis noires en août-septembre. Les fruits apparaissent verts et changent de couleur en mûrissant. Hémisphère sud : six mois de décalage. Rien de novembre à mars.
+- **Forme greybox** : des petits points de couleur sur la couronne des fruitiers (jusqu'à 150 m) et sur les ronces. Ils ne se cueillent pas encore.
+- **Pour voir** : `fruits` donne l'état de chaque espèce ici aujourd'hui ; `temps +3240` (heures, depuis début décembre) = fin avril, en fleurs ; `foret` compte les fruitiers. Couleurs dans la charte (`FRUITS_COULEURS`).
 
 ### Vieillissement des arbres (1.25.0)
 Plan validé par Thierry : les arbres vieillissent avec le temps réel, façon Wurm.
@@ -424,7 +439,7 @@ Le climat (`donnees/climat.bin`) ne sert pas encore dans la nouvelle base : il r
 
 **Jalons**
 - [x] J0 Base propre (1.0.0 à 1.2.0) : squelette en couches, menu Échap, console ², sauvegarde, heure réelle du lieu (UTC + vrais fuseaux).
-- [ ] J1 Monde greybox : relief réel (tuiles Terrarium zoom 13, secours ETOPO), mer réelle à vagues, marée et nage (1.5.0), terre et mer d'après le vrai trait de côte (1.6.0), lacs (1.13.0), rivières (1.14.0) ; sol en aplats de couleur (1.17.0) ; forêt en formes simples (1.22.0), herbe des prairies et champs (1.23.0), sous-bois (1.24.0), vieillissement des arbres (1.25.0) ; reste fruits et baies de saison, puis les autres classes du sol une à une, maisons en boîtes, hors ligne vérifié.
+- [ ] J1 Monde greybox : relief réel (tuiles Terrarium zoom 13, secours ETOPO), mer réelle à vagues, marée et nage (1.5.0), terre et mer d'après le vrai trait de côte (1.6.0), lacs (1.13.0), rivières (1.14.0) ; sol en aplats de couleur (1.17.0) ; forêt en formes simples (1.22.0), herbe des prairies et champs (1.23.0), sous-bois (1.24.0), vieillissement des arbres (1.25.0), fleurs, fruits et baies de saison (1.26.0) ; reste puis les autres classes du sol une à une, maisons en boîtes, hors ligne vérifié.
 - [ ] J2 Temps et ciel : soleil, Lune et étoiles réels et carte (1.3.0), météo réelle ou simulée (1.4.0) ; reste saisons et biomes.
 - [ ] J3 Survivre une nuit : jauges faim/soif/fatigue, ramasser, remplir la gourde, feu et cuisson, dormir dans un abri (saut jusqu'au matin), objectifs à l'écran.
 - [ ] J4 Récolte et artisanat.

@@ -1,0 +1,63 @@
+# Fleurs, fruits et baies au vrai calendrier (1.26.0, logique pure, sans affichage) : pour chaque espèce,
+# les jours de l'année (hémisphère nord) où elle fleurit, où ses fruits apparaissent (verts) puis
+# mûrissent, et quand ils tombent. Hémisphère sud : six mois de décalage. Rien en hiver.
+# Le jour vient de l'instant du jeu (temps.maintenant(), en UTC) : la saison réelle, même hors ligne.
+extends RefCounted
+
+const AN_JOURS := 365.2425                                # longueur moyenne d'une année (jours)
+const FONDU := 7.0                                        # jours pour que les fleurs s'ouvrent ou tombent
+## Espèces : fleurs [début, fin], « verts » = jour où les fruits verts se voient, mûrs [début, fin]
+## (jours de l'année dans l'hémisphère nord, 1er janvier = 0). Vers le climat de Canéjan / de la France.
+const ESPECES := {
+	"pommier": {"fleurs": [105, 135], "verts": 165, "murs": [245, 300]},     # pommier sauvage : avril-mai, pommes septembre-octobre
+	"poirier": {"fleurs": [92, 115], "verts": 155, "murs": [230, 275]},      # poirier sauvage : avril, poires fin août-septembre
+	"merisier": {"fleurs": [95, 120], "verts": 130, "murs": [165, 195]},     # merisier : avril, cerises mi-juin à mi-juillet
+	"chataignier": {"fleurs": [165, 195], "verts": 200, "murs": [265, 300]}, # châtaignier : chatons en juin-juillet, châtaignes en octobre
+	"ronce": {"fleurs": [155, 200], "verts": 185, "murs": [215, 260]},       # ronce : fleurs juin-juillet, mûres août-septembre
+}
+const FRUITIERS := ["pommier", "poirier", "merisier", "chataignier"]   # arbres fruitiers de la forêt
+
+
+## Logique pure : jour de l'année (0 = 1er janvier, en UTC) à cet instant (s depuis 1970).
+static func jour(instant: float) -> float:
+	return fposmod(instant / 86400.0, AN_JOURS)           # 1970 commence un 1er janvier
+
+
+## Logique pure : jour « de l'hémisphère nord » qui vaut pour ce lieu (sud : six mois plus loin).
+static func jour_du_lieu(instant: float, lat: float) -> float:
+	var j := jour(instant)
+	if lat < 0.0:
+		j = fposmod(j + AN_JOURS * 0.5, AN_JOURS)
+	return j
+
+
+# Monte de 0 à 1 entre a et b (jours).
+static func _rampe(a: float, b: float, j: float) -> float:
+	return clampf((j - a) / (b - a), 0.0, 1.0)
+
+
+## Logique pure : état d'une espèce au jour j (du lieu) → Vector3(fleurs 0-1, fruits 0-1, maturité 0-1).
+## fruits = 0 avant les fruits verts et une fois tombés ; maturité 0 = vert, 1 = mûr.
+static func etat(espece: String, j: float) -> Vector3:
+	var e: Dictionary = ESPECES[espece]
+	var f: Array = e["fleurs"]
+	var m: Array = e["murs"]
+	var f0 := float(f[0])
+	var f1 := float(f[1])
+	var verts := float(e["verts"])
+	var m0 := float(m[0])
+	var m1 := float(m[1])
+	var fleurs := _rampe(f0 - FONDU, f0, j) * (1.0 - _rampe(f1, f1 + FONDU, j))
+	var fruits := _rampe(verts - 10.0, verts, j) * (1.0 - _rampe(m1, m1 + 12.0, j))
+	var mur := _rampe(m0 - 15.0, m0, j)
+	return Vector3(fleurs, fruits, mur)
+
+
+## Logique pure : texte court de l'état d'une espèce (commande fruits).
+static func texte(espece: String, j: float) -> String:
+	var s := etat(espece, j)
+	if s.x > 0.2:
+		return "%s en fleurs" % espece
+	if s.y > 0.2:
+		return "%s : fruits %s" % [espece, "mûrs" if s.z > 0.8 else ("qui mûrissent" if s.z > 0.1 else "verts")]
+	return "%s : rien" % espece

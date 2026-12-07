@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.26.0] - 2026-12-07
+
+- Fleurs, fruits et baies au vrai calendrier (fruitiers sauvages, mûres des ronces, commande fruits) ; section Lore du README
+
 ## [1.25.0] - 2026-12-07
 
 - Vieillissement des arbres : stades de Wurm (rejets, jeune, mature, vieux, très vieux, suranné, flétri) d'après l'heure réelle, un an d'arbre par semaine (commande foret vitesse)

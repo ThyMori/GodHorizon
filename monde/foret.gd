@@ -15,6 +15,9 @@
 #   n'est sauvegardé, la forêt a avancé quand on revient. Chaque place vit des générations successives
 #   (l'espèce peut changer d'une génération à l'autre). Un bloc est replanté quand un de ses arbres
 #   change de stade (ou au plus tard toutes les VALIDITE_MAX secondes, pour la croissance).
+# - 1.26.0 : quelques feuillus sont des fruitiers sauvages (pommier, poirier, merisier, châtaignier) qui
+#   vieillissent plus vite (un an par mois) et fleurissent puis portent leurs fruits au vrai calendrier
+#   (noyau/fruits.gd) : des points de couleur sur la couronne, de près seulement. Rien en hiver.
 extends Node3D
 
 const GEO := preload("res://noyau/geo.gd")                # mètres ↔ latitude / longitude
@@ -23,6 +26,7 @@ const SOL_REEL := preload("res://noyau/sol_reel.gd")      # numéros des classes
 const CHARTE := preload("res://interface/charte.gd")      # couleurs des arbres
 const SHADER := preload("res://monde/arbre.gdshader")     # couleur des sommets × nuance de l'arbre
 const AGE := preload("res://noyau/age_arbres.gd")         # stades de la vie des arbres (logique pure)
+const FRUITS := preload("res://noyau/fruits.gd")          # calendrier des fleurs et des fruits (logique pure)
 
 const BLOC := 128.0                                       # côté d'un bloc d'arbres (m)
 const PAS := 6.0                                          # écart moyen entre deux places possibles (m)
@@ -30,9 +34,13 @@ const DENSITE := 0.6                                      # part des places occu
 const BUDGET_MS := 2                                      # temps de plantation par image (ms)
 const BUDGET_CHARGEMENT_MS := 20                          # pendant l'écran d'attente (joueur gelé)
 const ATTENTE_MAX := 15.0                                 # secondes d'attente du relief réel avant de planter quand même
-enum { CONIFERE, FEUILLU, MORT, CONIF_SURANNE, FEUILLU_SURANNE, REJETS }   # les formes
-const NOMS_FORMES := ["conifères", "feuillus", "arbres morts", "conifères surannés", "feuillus surannés", "souches à rejets"]
-const NB_FORMES := 6                                      # nombre de formes
+enum { CONIFERE, FEUILLU, MORT, CONIF_SURANNE, FEUILLU_SURANNE, REJETS, POINTS, FLEURS }   # les formes (POINTS : fruits sur la couronne ; FLEURS : fleurs, plus nombreuses)
+const NOMS_FORMES := ["conifères", "feuillus", "arbres morts", "conifères surannés", "feuillus surannés", "souches à rejets", "fruits", "fleurs"]
+const NB_FORMES := 8                                      # nombre de formes
+const PART_FRUITIERS := 0.08                              # part des places de feuillus qui sont des fruitiers sauvages
+const VIE_FRUITIER_MIN := 50.0                            # durée d'une génération de fruitier (années) : de…
+const VIE_FRUITIER_MAX := 100.0                           # …à
+const SEUIL_POINTS := 0.2                                 # fleurs ou fruits montrés au-delà de cette part de la saison
 const VIE_MIN := 100.0                                    # durée d'une génération d'arbre (années) : de…
 const VIE_MAX := 250.0                                    # …à (tirée par place)
 const VALIDITE_MAX := 600.0                               # un bloc est replanté au moins toutes les 10 min du jeu (croissance)
@@ -71,6 +79,8 @@ func _ready() -> void:
 		[_conifere_suranne(8), _conifere_suranne(4)],
 		[_feuillu_suranne(8), _feuillu_suranne(4)],
 		[_rejets(6), _rejets(3)],
+		[points_sur(Vector3(0.0, 0.68, 0.0), Vector3(0.29, 0.32, 0.29), 28, 0.018, false), null],   # fruits (de près seulement)
+		[points_sur(Vector3(0.0, 0.68, 0.0), Vector3(0.29, 0.32, 0.29), 90, 0.013, false), null],   # fleurs (de près seulement)
 	]
 
 
@@ -280,13 +290,17 @@ func _planter(i: int, j: int, dlat: float, dlon: float, x0: float, z0: float) ->
 	if h < 0.3:
 		return []                                         # pas dans la mer
 	# Âge : la place vit des générations successives ; tout dépend de l'instant du bloc et du numéro de la place.
-	var vie := lerpf(VIE_MIN, VIE_MAX, alea(i, j, 14))    # durée d'une génération à cette place (années)
-	var ans := AGE.annees(float(_chantier["instant"]), vitesse)
+	var part_conif := smoothstep(0.3, 0.7, bruit(u / 160.0, v / 160.0, 7))   # bosquets de conifères ou de feuillus
+	var fruitier := alea(i, j, 16) < PART_FRUITIERS * (1.0 - part_conif)    # place d'un fruitier sauvage (toujours la même)
+	var espece: String = FRUITS.FRUITIERS[int(alea(i, j, 17) * FRUITS.FRUITIERS.size()) % FRUITS.FRUITIERS.size()] if fruitier else ""
+	var vite := AGE.VITESSE_FRUITIERS if fruitier else vitesse   # fruitiers : un an par mois
+	var vie := lerpf(VIE_FRUITIER_MIN, VIE_FRUITIER_MAX, alea(i, j, 14)) if fruitier else lerpf(VIE_MIN, VIE_MAX, alea(i, j, 14))   # durée d'une génération à cette place (années)
+	var ans := AGE.annees(float(_chantier["instant"]), vite)
 	var e := AGE.etat(ans, vie, alea(i, j, 15))           # [génération, stade, part du stade, part de la vie]
 	var generation: int = e[0]
 	var stade: int = e[1]
 	var part: float = e[2]
-	var avant := AGE.avant_changement(ans, vie, alea(i, j, 15)) * AGE.AN / vitesse   # secondes du jeu avant le prochain stade
+	var avant := AGE.avant_changement(ans, vie, alea(i, j, 15)) * AGE.AN / vite   # secondes du jeu avant le prochain stade
 	_chantier["jusqua"] = minf(float(_chantier["jusqua"]), float(_chantier["instant"]) + avant + 1.0)
 	var g := 64 + (generation & 4095) * 8                 # graines de cette génération (espèce, taille, pose…)
 	if stade == AGE.REJETS:
@@ -294,9 +308,15 @@ func _planter(i: int, j: int, dlat: float, dlon: float, x0: float, z0: float) ->
 	var stades: PackedInt32Array = _chantier["stades"]
 	stades[stade] += 1
 	_chantier["stades"] = stades
-	var part_conif := smoothstep(0.3, 0.7, bruit(u / 160.0, v / 160.0, 7))   # bosquets de conifères ou de feuillus
-	var conif := alea(i, j, g) < part_conif               # l'espèce peut changer d'une génération à l'autre
+	var conif := alea(i, j, g) < part_conif and not fruitier   # l'espèce peut changer d'une génération à l'autre
 	var adulte := lerpf(12.0, 26.0, alea(i, j, g + 1)) if conif else lerpf(9.0, 20.0, alea(i, j, g + 1))   # taille adulte (m)
+	match espece:
+		"pommier", "poirier":
+			adulte = lerpf(5.0, 9.0, alea(i, j, g + 1))   # petits arbres
+		"merisier":
+			adulte = lerpf(10.0, 18.0, alea(i, j, g + 1))
+		"chataignier":
+			adulte = lerpf(12.0, 22.0, alea(i, j, g + 1))
 	var largeur := lerpf(0.8, 1.25, alea(i, j, g + 2))
 	var hauteur := adulte * AGE.taille(stade, part)
 	var forme := CONIFERE if conif else FEUILLU
@@ -334,7 +354,34 @@ func _planter(i: int, j: int, dlat: float, dlon: float, x0: float, z0: float) ->
 		base.x.y, base.y.y, base.z.y, o.y,
 		base.x.z, base.y.z, base.z.z, o.z,
 		nuance * (1.0 + chaud) * teinte.x, nuance * teinte.y, nuance * (1.0 - chaud) * teinte.z, 1.0])
+	if fruitier and (stade == AGE.MATURE or stade == AGE.VIEUX or stade == AGE.TRES_VIEUX):
+		var c := couleur_saison(espece, FRUITS.jour_du_lieu(float(_chantier["instant"]), lat))   # fleurs ou fruits de la saison
+		if c.a > 0.0:
+			var cl := c.srgb_to_linear()
+			var en_fleurs := FRUITS.etat(espece, FRUITS.jour_du_lieu(float(_chantier["instant"]), lat)).x > SEUIL_POINTS
+			_ajouter(_chantier["tampons"], FLEURS if en_fleurs else POINTS, PackedFloat32Array([
+				base.x.x, base.y.x, base.z.x, o.x,
+				base.x.y, base.y.y, base.z.y, o.y,
+				base.x.z, base.y.z, base.z.z, o.z,
+				cl.r, cl.g, cl.b, 1.0]))
+		_chantier["fruitiers"] = int(_chantier.get("fruitiers", 0)) + 1
 	return [forme, d]
+
+
+## Couleur des fleurs ou des fruits d'une espèce au jour j (du lieu), d'après la charte ; alpha 0 = rien
+## à montrer (hors saison, rien en hiver).
+static func couleur_saison(espece: String, j: float) -> Color:
+	var s := FRUITS.etat(espece, j)
+	var couleurs: Array = CHARTE.FRUITS_COULEURS[espece]
+	if s.x > SEUIL_POINTS:
+		return couleurs[0]                                # en fleurs
+	if s.y > SEUIL_POINTS:
+		var demi: Color = couleurs[1]
+		var mur: Color = couleurs[2]
+		if s.z < 0.5:
+			return CHARTE.FRUIT_VERT.lerp(demi, s.z * 2.0)   # vert qui tourne
+		return demi.lerp(mur, s.z * 2.0 - 1.0)            # puis mûr
+	return Color(0.0, 0.0, 0.0, 0.0)
 
 
 # Bloc fini : un nœud au milieu du bloc, deux MultiMesh par forme (près avec ombres, loin sans).
@@ -353,6 +400,8 @@ func _poser() -> void:
 			continue
 		total += nombre
 		for loin: int in 2:
+			if _maillages[forme][loin] == null:
+				continue                                  # (fleurs et fruits : pas de forme lointaine)
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.use_custom_data = true                     # nuance de chaque arbre
@@ -364,7 +413,7 @@ func _poser() -> void:
 			mi.material_override = _materiau
 			if loin == 0:
 				mi.visibility_range_end = detail          # formes détaillées près du joueur
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if forme >= POINTS else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			else:
 				mi.visibility_range_begin = detail        # formes simples au-delà
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -373,7 +422,8 @@ func _poser() -> void:
 		(_blocs[cle]["noeud"] as Node).queue_free()       # remplace l'ancienne version
 	add_child(noeud)
 	_blocs[cle] = {"noeud": noeud, "arbres": total, "complet": bool(c["complet"]),
-		"depuis": float(c["instant"]) - 1.0, "jusqua": float(c["jusqua"]), "stades": c["stades"]}
+		"depuis": float(c["instant"]) - 1.0, "jusqua": float(c["jusqua"]), "stades": c["stades"],
+		"fruitiers": int(c.get("fruitiers", 0)), "points": ((tampons[POINTS] as PackedFloat32Array).size() + (tampons[FLEURS] as PackedFloat32Array).size()) / 16}
 	duree_bloc = int(c["duree"]) / 1000.0
 	_chantier = {}
 
@@ -383,8 +433,12 @@ func detail() -> String:
 	var arbres := 0
 	var stades := PackedInt32Array([0, 0, 0, 0, 0, 0, 0])
 	var prochain := INF
+	var fruitiers := 0
+	var garnis := 0
 	for cle: Vector2i in _blocs:
-		arbres += int(_blocs[cle]["arbres"])
+		arbres += int(_blocs[cle]["arbres"]) - int(_blocs[cle]["points"])   # (les fleurs et fruits ne sont pas des arbres)
+		fruitiers += int(_blocs[cle]["fruitiers"])
+		garnis += int(_blocs[cle]["points"])
 		var s: PackedInt32Array = _blocs[cle]["stades"]
 		for k: int in s.size():
 			stades[k] += s[k]
@@ -396,6 +450,7 @@ func detail() -> String:
 		"affichée" if active else "cachée", _blocs.size(), int(BLOC), arbres, distance(), PROFIL.valeur("arbres_detail"),
 		duree_bloc, " (plantation en cours)" if not _chantier.is_empty() else ""]
 	texte += "\nÂge : vitesse x%.0f (un an d'arbre en %s), stades : %s." % [vitesse, _duree_texte(AGE.AN / vitesse), ", ".join(liste)]
+	texte += "\nFruitiers sauvages : %d (en âge de porter : %d avec fleurs ou fruits en ce moment)." % [fruitiers, garnis]
 	if prochain < INF:
 		texte += "\nProchain changement de stade dans %s." % _duree_texte(maxf(0.0, prochain - maintenant()))
 	return texte
@@ -504,6 +559,32 @@ func _rejets(cotes: int) -> ArrayMesh:
 		var t := Transform3D(Basis(Vector3(-sin(a), 0.0, cos(a)), 0.25), Vector3(cos(a) * r, 0.0, sin(a) * r))   # pousse un peu penchée vers l'extérieur
 		_tronc_de_cone(st, t, 0.16, 0.0, 0.0, 0.8 + 0.25 * (k % 3), 4, vert, true)
 	return _finir(st)
+
+
+## Petits points (octaèdres de rayon r) répartis sur une boule étirée (centre, rayons) : fleurs, fruits,
+## baies. haut_seul : seulement la moitié du dessus (buissons). Couleur blanche (la teinte vient de l'instance).
+static func points_sur(centre: Vector3, rayons: Vector3, n: int, r: float, haut_seul: bool) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var faits := 0
+	var k := 0
+	while faits < n and k < n * 4:
+		var y := 1.0 - 2.0 * (k + 0.5) / (n * (2 if haut_seul else 1) * 1.15)   # du haut vers le bas, régulièrement (spirale d'or)
+		k += 1
+		if y < (0.05 if haut_seul else -0.55):
+			continue                                      # pas dessous (caché)
+		var rr := sqrt(maxf(0.0, 1.0 - y * y))
+		var a := k * 2.39996                              # angle d'or
+		var c := centre + Vector3(cos(a) * rr, y, sin(a) * rr) * rayons * 1.03   # un peu dehors
+		var axes := [Vector3(r, 0, 0), Vector3(-r, 0, 0), Vector3(0, r, 0), Vector3(0, -r, 0), Vector3(0, 0, r), Vector3(0, 0, -r)]
+		for f: Array in [[0, 2, 4], [2, 1, 4], [1, 3, 4], [3, 0, 4], [2, 0, 5], [1, 2, 5], [3, 1, 5], [0, 3, 5]]:
+			for q: int in [0, 2, 1]:                      # (ordre : face vers l'extérieur)
+				var sommet: Vector3 = axes[int(f[q])]
+				st.set_normal(sommet.normalized())
+				st.set_color(Color.WHITE)
+				st.add_vertex(c + sommet)
+		faits += 1
+	return st.commit()
 
 
 func _outil() -> SurfaceTool:

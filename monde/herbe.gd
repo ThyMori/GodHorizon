@@ -18,6 +18,7 @@ const SOL_REEL := preload("res://noyau/sol_reel.gd")      # numéros des classes
 const CHARTE := preload("res://interface/charte.gd")      # couleurs de l'herbe
 const FORET := preload("res://monde/foret.gd")            # hasard fixe (alea) et bruit lent (bruit)
 const SHADER := preload("res://monde/herbe.gdshader")     # couleur, vent, fondu au loin
+const FRUITS := preload("res://noyau/fruits.gd")          # calendrier des fleurs et des baies (1.26.0)
 
 const BLOC := 32.0                                        # côté d'un bloc d'herbe (m)
 const PAS := 0.75                                         # écart moyen entre deux places (m)
@@ -26,7 +27,8 @@ const BUDGET_MS := 2                                      # temps de plantation 
 const BUDGET_CHARGEMENT_MS := 20                          # pendant l'écran d'attente (joueur gelé)
 const ATTENTE_MAX := 15.0                                 # secondes d'attente du relief réel avant de planter quand même
 const DENSITES := {SOL_REEL.PRAIRIE: 0.9, SOL_REEL.CHAMP: 0.75, SOL_REEL.FORET: 0.6}   # part des places occupées
-enum { TOUFFE, FOUGERE, RONCE }                           # formes de plantes (un MultiMesh chacune par bloc)
+enum { TOUFFE, FOUGERE, RONCE, BAIES }                    # formes de plantes (un MultiMesh chacune par bloc) ; BAIES : fleurs ou mûres des ronces
+const NB_FORMES := 4
 ## Sous-bois par flore : parts [touffe, fougère, ronce] à l'ombre et en clairière, couleurs (charte).
 ## Une seule flore pour l'instant ; les biomes (climat réel) en ajouteront (boréale, méditerranéenne…).
 const FLORES := {
@@ -43,6 +45,8 @@ var cible: Node3D
 var active := true
 ## Distance voulue par la commande « herbe distance » (m) ; -1 = celle du profil.
 var distance_voulue := -1.0
+## L'horloge du jeu (temps.gd) : saison des fleurs et des mûres. Sans elle : l'heure du PC.
+var temps: Node
 
 var _blocs := {}                                          # Vector2i → {noeud, touffes, complet}
 var _chantier := {}                                       # bloc en cours ; vide = aucun
@@ -51,12 +55,25 @@ var _maillages: Array[ArrayMesh] = []                    # une plante par forme 
 var _materiau: ShaderMaterial                             # matière commune
 var _a_refaire := false                                   # vrai : tout replanter (relief changé)
 var duree_bloc := 0.0                                     # temps de calcul du dernier bloc (ms)
+var _saison := Color(0.0, 0.0, 0.0, -1.0)                 # couleur des ronces (fleurs / mûres) au moment de la plantation
+var _revue := 0.0                                         # instant (s, horloge du PC) de la dernière revue de la saison
 
 
 func _ready() -> void:
 	_materiau = ShaderMaterial.new()
 	_materiau.shader = SHADER
-	_maillages = [_touffe(), _fougere(), _ronce()]
+	_maillages = [_touffe(), _fougere(), _ronce(), FORET.points_sur(Vector3.ZERO, Vector3(0.5, 0.9, 0.5), 20, 0.035, true)]
+
+
+## Instant du jeu (s depuis 1970, UTC).
+func maintenant() -> float:
+	return float(temps.call("maintenant")) if temps != null else Time.get_unix_time_from_system()
+
+
+# Couleur des ronces (fleurs ou mûres) au lieu du joueur, maintenant (alpha 0 : rien).
+func _couleur_ronces() -> Color:
+	var ll := GEO.lat_lon(cible.position.x, cible.position.z)
+	return FORET.couleur_saison("ronce", FRUITS.jour_du_lieu(maintenant(), ll.x))
 
 
 ## Distance (m) jusqu'où pousse l'herbe.
@@ -96,6 +113,15 @@ func _process(_delta: float) -> void:
 		if _distance_bloc(cle, p) > d + BLOC:
 			(_blocs[cle]["noeud"] as Node).queue_free()
 			_blocs.erase(cle)
+	var horloge := Time.get_ticks_msec() / 1000.0
+	if horloge - _revue > 1.0:                            # une fois par seconde : la saison a-t-elle changé ?
+		_revue = horloge
+		var c := _couleur_ronces()
+		var ecart := Vector4(c.r - _saison.r, c.g - _saison.g, c.b - _saison.b, c.a - _saison.a).length()   # changement de couleur
+		if _saison.a >= 0.0 and ecart > 0.03:
+			_a_refaire = true                             # fleurs ouvertes, mûres qui changent de couleur… : tout replanter
+		if _saison.a < 0.0 or _a_refaire:
+			_saison = c
 	if _a_refaire:
 		_a_refaire = false
 		for cle: Vector2i in _blocs:
@@ -167,7 +193,8 @@ func _commencer(cle: Vector2i) -> void:
 		"cle": cle, "x0": x0, "z0": z0, "h": h, "n": n,
 		"i": floori(sud.x / dlat), "i_fin": ceili(nord.x / dlat),
 		"j": 0, "j_fin": 0, "rangee": false,
-		"donnees": [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()], "complet": true, "duree": 0,
+		"donnees": [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()], "complet": true, "duree": 0,
+		"ronces": _couleur_ronces().srgb_to_linear() if _couleur_ronces().a > 0.0 else Color(0, 0, 0, 0),   # fleurs ou mûres des ronces (linéaire)
 		"sol_attendu": int(sol_reel.en_chargement()) > 0,
 	}
 
@@ -211,7 +238,7 @@ func _avancer(fin_us: int) -> void:
 	c["j"] = j
 	c["j_fin"] = j_fin
 	c["rangee"] = rangee
-	c["donnees"] = [d_touffe, d_fougere, d_ronce]
+	c["donnees"] = [d_touffe, d_fougere, d_ronce, tampons[BAIES]]   # (les baies sont ajoutées directement dans le tableau)
 	c["duree"] = int(c["duree"]) + Time.get_ticks_usec() - t0
 	if i > i_fin:
 		_poser()
@@ -316,7 +343,17 @@ func _sous_bois(i: int, j: int, lat: float, lon: float, u: float, v: float, p: V
 	match forme:
 		TOUFFE: d_touffe.append_array(d)
 		FOUGERE: d_fougere.append_array(d)
-		_: d_ronce.append_array(d)
+		_:
+			d_ronce.append_array(d)
+			var baies: Color = c["ronces"]
+			if baies.a > 0.0:                             # en fleurs ou avec des mûres : points sur le buisson
+				var t2: PackedFloat32Array = (c["donnees"] as Array)[BAIES]
+				t2.append_array(PackedFloat32Array([
+					base.x.x, base.y.x, base.z.x, o.x,
+					base.x.y, base.y.y, base.z.y, o.y,
+					base.x.z, base.y.z, base.z.z, o.z,
+					baies.r, baies.g, baies.b, FORET.alea(i, j, 30)]))   # même rythme au vent que sa ronce
+				(c["donnees"] as Array)[BAIES] = t2
 
 
 # Hauteur du sol en un point du bloc (m, depuis son coin) : interpolée sur la grille de 4 m,
@@ -346,7 +383,7 @@ func _poser() -> void:
 	var noeud := Node3D.new()
 	noeud.position = Vector3(float(c["x0"]) + BLOC * 0.5, 0.0, float(c["z0"]) + BLOC * 0.5)
 	var total := 0
-	for forme: int in 3:
+	for forme: int in NB_FORMES:
 		var donnees: PackedFloat32Array = tampons[forme]
 		var nombre := donnees.size() / 16
 		if nombre == 0:
