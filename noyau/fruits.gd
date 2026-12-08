@@ -23,6 +23,7 @@ const ESPECES := {
 ## jaunissement [début, fin], chute [début, fin] (jours de l'hémisphère nord). Vigne : avril à novembre.
 const FEUILLAGES := {
 	"vigne": {"debourre": [95, 135], "jaunit": [280, 305], "chute": [300, 330]},
+	"roseau": {"debourre": [100, 160], "jaunit": [265, 310], "chute": [366, 367]},   # (1.28.0) pousses vertes d'avril à juin ; tiges sèches qui restent debout tout l'hiver
 }
 const FRUITIERS := ["pommier", "poirier", "merisier", "chataignier"]   # arbres fruitiers de la forêt
 const VERGERS := ["pommier", "pommier", "pommier", "poirier", "merisier"]   # vergers : surtout des pommiers

@@ -39,6 +39,8 @@ const SOL_EQUIPEMENT := Color(0.66, 0.55, 0.44)     # école, hôpital, stade, c
 const SOL_VERGER := Color(0.52, 0.56, 0.34)         # verger (1.27.0) : herbe sous les fruitiers, vert jaune
 const SOL_VIGNE := Color(0.60, 0.52, 0.40)          # vigne (1.27.0) : terre claire entre les rangs
 const SOL_LANDE := Color(0.47, 0.46, 0.33)          # lande, broussailles (1.27.0) : vert olive brun
+const SOL_ROSELIERE := Color(0.42, 0.44, 0.33)     # roselière, marais (1.28.0) : vase et pieds de roseaux, vert brun
+const SOL_MARECAGE := Color(0.28, 0.36, 0.30)      # marécage boisé (1.28.0) : sous-bois mouillé, vert sombre
 const SOL_BATI := Color(0.45, 0.30, 0.27)           # bâtiment : brique sombre
 const SOL_ROUTE := Color(0.24, 0.24, 0.25)          # route : asphalte
 const SOL_CHEMIN := Color(0.55, 0.45, 0.32)         # chemin, piste : terre
@@ -61,6 +63,12 @@ const CEP_BOIS := Color(0.35, 0.27, 0.20)           # cep : bois brun
 const CEP_FEUILLES := Color(0.38, 0.50, 0.22)       # feuilles de vigne : vert franc
 const CEP_AUTOMNE := Color(0.70, 0.50, 0.18)        # feuilles de vigne en octobre : jaune-roux
 const CEP_FIL := Color(0.52, 0.53, 0.55)            # fil de palissage : acier gris
+const ROSEAU_VERT := Color(0.40, 0.52, 0.26)        # roseau en été (1.28.0) : vert franc un peu jaune
+const ROSEAU_SEC := Color(0.66, 0.57, 0.38)         # roseau sec (automne, hiver : les tiges restent debout) : paille
+const JONC := Color(0.26, 0.40, 0.20)               # jonc : vert sombre toute l'année
+const LAICHE := Color(0.40, 0.48, 0.26)             # laîche (carex) : vert glauque, jaunit par plaques
+const ARBRE_SAULE := Vector3(1.12, 1.08, 1.12)      # saule (1.28.0) : feuillu plus clair et argenté (× couleur du feuillu)
+const ARBRE_AULNE := Vector3(0.78, 0.86, 0.80)      # aulne : feuillu plus sombre
 const LANDE_BRUYERE := Color(0.30, 0.30, 0.20)      # bruyère : vert brun sombre, ras
 const LANDE_GENET := Color(0.32, 0.45, 0.20)        # genêt : vert vif, haut
 const LANDE_AJONC := Color(0.20, 0.30, 0.17)        # ajonc : vert très sombre, piquant
@@ -79,7 +87,7 @@ const FRUITS_COULEURS := {
 	"bruyere": [Color(0.62, 0.38, 0.62), Color(0.0, 0.0, 0.0), Color(0.0, 0.0, 0.0)],       # bruyère : mauve
 }
 const PALETTE_SOL: Array[Color] = [SOL_RIEN, SOL_CHAMP, SOL_PRAIRIE, SOL_FORET, SOL_HUMIDE, SOL_SABLE, SOL_ROCHE, SOL_GLACE,
-	SOL_VILLE, SOL_ACTIVITE, SOL_EQUIPEMENT, SOL_BATI, SOL_ROUTE, SOL_CHEMIN, SOL_RAIL, SOL_VERGER, SOL_VIGNE, SOL_LANDE]   # une couleur par classe (32 au plus : shaders)
+	SOL_VILLE, SOL_ACTIVITE, SOL_EQUIPEMENT, SOL_BATI, SOL_ROUTE, SOL_CHEMIN, SOL_RAIL, SOL_VERGER, SOL_VIGNE, SOL_LANDE, SOL_ROSELIERE, SOL_MARECAGE]   # une couleur par classe (32 au plus : shaders)
 
 const DOSSIER := "res://polices/"                   # .gdignore : lues telles quelles, sans import Godot
 

@@ -40,6 +40,8 @@ const NB_FORMES := 8                                      # nombre de formes
 const PART_FRUITIERS := 0.08                              # part des places de feuillus qui sont des fruitiers sauvages
 const VIE_FRUITIER_MIN := 50.0                            # durée d'une génération de fruitier (années) : de…
 const VIE_FRUITIER_MAX := 100.0                           # …à
+const DENSITE_MARECAGE := 0.45                            # (1.28.0) part des places occupées dans un marécage boisé (saules, aulnes)
+const DENSITE_HUMIDE := 0.04                              # saules isolés dans les prairies humides et les roselières
 const DENSITE_VERGER := 0.85                              # part des places occupées dans un verger (le reste : arbres disparus)
 const SEUIL_POINTS := 0.2                                 # fleurs ou fruits montrés au-delà de cette part de la saison
 const VIE_MIN := 100.0                                    # durée d'une génération d'arbre (années) : de…
@@ -292,14 +294,21 @@ func _planter(i: int, j: int, dlat: float, dlon: float, x0: float, z0: float) ->
 		if tirage >= DENSITE_VERGER or p0.x < x0 or p0.x >= x0 + BLOC or p0.y < z0 or p0.y >= z0 + BLOC:
 			return []                                     # arbre disparu, ou place d'un bloc voisin
 		p = p0
+	elif classe == SOL_REEL.MARECAGE:
+		if tirage >= DENSITE_MARECAGE * smoothstep(0.2, 0.45, bruit(u / 45.0, v / 45.0, 3)):
+			return []                                     # mares et clairières du marécage
+	elif classe == SOL_REEL.HUMIDE or classe == SOL_REEL.ROSELIERE:
+		if tirage >= DENSITE_HUMIDE:
+			return []                                     # un saule de loin en loin
 	elif classe != SOL_REEL.FORET or tirage >= chance:
 		return []
+	var mouille := classe == SOL_REEL.MARECAGE or classe == SOL_REEL.HUMIDE or classe == SOL_REEL.ROSELIERE   # (1.28.0) saules et aulnes
 	var h: float = sol.altitude.hauteur(p.x, p.y)
 	if h < 0.3:
 		return []                                         # pas dans la mer
 	# Âge : la place vit des générations successives ; tout dépend de l'instant du bloc et du numéro de la place.
-	var part_conif := smoothstep(0.3, 0.7, bruit(u / 160.0, v / 160.0, 7))   # bosquets de conifères ou de feuillus
-	var fruitier := verger or alea(i, j, 16) < PART_FRUITIERS * (1.0 - part_conif)    # place d'un fruitier (toujours la même)
+	var part_conif := 0.0 if mouille else smoothstep(0.3, 0.7, bruit(u / 160.0, v / 160.0, 7))   # bosquets de conifères ou de feuillus (aucun conifère les pieds dans l'eau)
+	var fruitier := verger or (not mouille and alea(i, j, 16) < PART_FRUITIERS * (1.0 - part_conif))    # place d'un fruitier (toujours la même)
 	var espece: String = FRUITS.FRUITIERS[int(alea(i, j, 17) * FRUITS.FRUITIERS.size()) % FRUITS.FRUITIERS.size()] if fruitier else ""
 	if verger:
 		espece = FRUITS.VERGERS[int(alea(i, j, 17) * FRUITS.VERGERS.size()) % FRUITS.VERGERS.size()]   # pommiers surtout
@@ -328,20 +337,31 @@ func _planter(i: int, j: int, dlat: float, dlon: float, x0: float, z0: float) ->
 		"chataignier":
 			adulte = lerpf(12.0, 22.0, alea(i, j, g + 1))
 	var largeur := lerpf(0.8, 1.25, alea(i, j, g + 2))
+	var mouillee := Vector3.ONE                           # teinte de l'espèce des lieux mouillés (× teinte de l'âge)
+	if mouille:
+		var saule := classe != SOL_REEL.MARECAGE or alea(i, j, g + 7) < 0.6   # isolés : toujours des saules ; marécage : saules et aulnes
+		if saule:
+			adulte = lerpf(5.0, 11.0, alea(i, j, g + 1))  # saule : petit, large, argenté
+			largeur = lerpf(1.2, 1.6, alea(i, j, g + 2))
+			mouillee = CHARTE.ARBRE_SAULE
+		else:
+			adulte = lerpf(10.0, 18.0, alea(i, j, g + 1)) # aulne : plus haut, plus sombre
+			largeur = lerpf(0.75, 1.0, alea(i, j, g + 2))
+			mouillee = CHARTE.ARBRE_AULNE
 	var hauteur := adulte * AGE.taille(stade, part)
 	var forme := CONIFERE if conif else FEUILLU
 	var nuance := 0.82 + 0.3 * alea(i, j, g + 5)          # arbre plus clair ou plus sombre
-	var teinte := Vector3.ONE                             # teinte selon l'âge (multipliée à la nuance)
+	var teinte := mouillee                                # teinte selon l'espèce et l'âge (multipliée à la nuance)
 	var penche := 0.06 * (alea(i, j, g + 4) - 0.5)        # légère inclinaison
 	match stade:
 		AGE.JEUNE:
-			teinte = Vector3(1.08, 1.12, 0.9)             # vert tendre
+			teinte *= Vector3(1.08, 1.12, 0.9)            # vert tendre
 		AGE.TRES_VIEUX:
 			largeur *= 1.15                               # couronne étalée
-			teinte = Vector3(0.85, 0.85, 0.85)            # plus sombre
+			teinte *= Vector3(0.85, 0.85, 0.85)           # plus sombre
 		AGE.SURANNE:
 			forme = CONIF_SURANNE if conif else FEUILLU_SURANNE
-			teinte = Vector3(1.05, 0.92, 0.65)            # feuillage qui jaunit
+			teinte *= Vector3(1.05, 0.92, 0.65)           # feuillage qui jaunit
 			penche *= 2.0
 		AGE.FLETRI:
 			forme = MORT

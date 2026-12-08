@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.28.0] - 2026-12-08
+
+- Zones humides : roselières, marécages boisés et prairies humides (roseaux au vrai calendrier, joncs, laîches, saules, aulnes)
+
 ## [1.27.1] - 2026-12-08
 
 - Vignes : haie palissée continue, ceps nus en hiver, feuilles d'automne ; saccades du sol réel et de l'eau des rivières réduites

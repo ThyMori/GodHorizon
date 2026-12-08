@@ -140,6 +140,15 @@ Le code est rangé en couches qui ne se mélangent pas.
 
 ## Fonctions
 
+### Zones humides (1.28.0)
+Suite de la génération du monde zone par zone (choix de Thierry), après les vignes.
+- **Trois classes du sol** au lieu d'une, d'après la sous-classe OpenMapTiles : **roselière, marais** (`marsh`, `reedbed`), **marécage boisé** (`swamp`, `mangrove`), et **zone humide** pour le reste (prairie humide, tourbière, pré salé, vasière…). Les cartes du sol gardées sont refaites (`sol/v4_…`) ; la légende montre les deux nouvelles couleurs.
+- **Roseaux** : touffes de tiges de 1,5 à 2,8 m avec leur plumeau, en massifs serrés. Vrai calendrier : pousses vertes d'avril à juin, vert l'été, paille à partir d'octobre ; les tiges sèches restent debout tout l'hiver.
+- **Joncs** (touffes droites vert sombre toute l'année) et **laîches** (touffes glauques, jaunies par endroits), avec des trous (eau libre, vase).
+- **Arbres** : marécage boisé = saules (petits, larges, argentés) et aulnes (plus hauts, plus sombres), avec des mares ; un saule de loin en loin dans les prairies humides et les roselières. Ils vieillissent comme la forêt. Pas de conifère ni de fruitier les pieds dans l'eau.
+- Répartition : roselière ≈ 85 % de roseaux ; zone humide surtout joncs et laîches ; marécage joncs et laîches sous les arbres.
+- **Pas encore** : eau libre visible entre les plantes (le sol reste sec, l'eau vient des lacs et rivières OSM), saules pleureurs.
+
 ### Vignes en haie, saisons des ceps, saccades (1.27.1)
 Retour de Thierry sur 1.27.0 : les ceps ressemblaient à des parasols verts, même en décembre.
 - **Forme** : le cep est un tronc court (0,55 m) avec son cordon taillé le long du rang et le fil de palissage à 0,95 m ; les feuilles (pampres) forment une haie palissée continue, étroite (40 cm) et haute (de 0,4 à 1,55 m), plus longue que l'écart des ceps : le rang se lit comme une haie.

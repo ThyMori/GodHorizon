@@ -26,9 +26,12 @@ const GRILLE := 4.0                                       # pas de la grille des
 const BUDGET_MS := 2                                      # temps de plantation par image (ms)
 const BUDGET_CHARGEMENT_MS := 20                          # pendant l'écran d'attente (joueur gelé)
 const ATTENTE_MAX := 15.0                                 # secondes d'attente du relief réel avant de planter quand même
-const DENSITES := {SOL_REEL.PRAIRIE: 0.9, SOL_REEL.CHAMP: 0.75, SOL_REEL.FORET: 0.6, SOL_REEL.VERGER: 0.8, SOL_REEL.VIGNE: 0.35, SOL_REEL.LANDE: 0.5}   # part des places occupées
-enum { TOUFFE, FOUGERE, RONCE, BAIES, CEP, RAISIN, PAMPRES }   # formes de plantes (un MultiMesh chacune par bloc) ; BAIES : fleurs ou mûres des buissons ; RAISIN : grappes ou fleurs des ceps ; PAMPRES : haie de feuilles de la vigne (1.27.1)
-const NB_FORMES := 7
+const DENSITES := {SOL_REEL.PRAIRIE: 0.9, SOL_REEL.CHAMP: 0.75, SOL_REEL.FORET: 0.6, SOL_REEL.VERGER: 0.8, SOL_REEL.VIGNE: 0.35, SOL_REEL.LANDE: 0.5,
+	SOL_REEL.HUMIDE: 0.85, SOL_REEL.ROSELIERE: 0.9, SOL_REEL.MARECAGE: 0.6}   # part des places occupées
+enum { TOUFFE, FOUGERE, RONCE, BAIES, CEP, RAISIN, PAMPRES, ROSEAU, JONC }   # formes de plantes (un MultiMesh chacune par bloc) ; BAIES : fleurs ou mûres des buissons ; RAISIN : grappes ou fleurs des ceps ; PAMPRES : haie de feuilles de la vigne (1.27.1) ; ROSEAU, JONC : zones humides (1.28.0)
+const NB_FORMES := 9
+## Zones humides (1.28.0) : parts [roseau, jonc] (le reste : laîches = touffes) par classe du sol.
+const HUMIDES := {SOL_REEL.HUMIDE: [0.1, 0.45], SOL_REEL.ROSELIERE: [0.85, 0.1], SOL_REEL.MARECAGE: [0.15, 0.5]}
 ## Espèces de la strate basse dont les fleurs ou les fruits suivent le calendrier (noyau/fruits.gd).
 const ESPECES_SAISON := ["ronce", "vigne", "genet", "ajonc", "bruyere"]
 ## Landes (1.27.0) : [espèce, part, hauteur min, max, largeur min, max] des buissons ; le reste : touffes.
@@ -69,7 +72,7 @@ func _ready() -> void:
 	_materiau = ShaderMaterial.new()
 	_materiau.shader = SHADER
 	_maillages = [_touffe(), _fougere(), _ronce(), FORET.points_sur(Vector3.ZERO, Vector3(0.5, 0.9, 0.5), 20, 0.035, true),
-		_cep(), FORET.points_sur(Vector3(0.0, 0.6, 0.0), Vector3(0.75, 0.12, 0.2), 10, 0.05, false), _pampres()]
+		_cep(), FORET.points_sur(Vector3(0.0, 0.6, 0.0), Vector3(0.75, 0.12, 0.2), 10, 0.05, false), _pampres(), _roseau(), _jonc()]
 
 
 ## Instant du jeu (s depuis 1970, UTC).
@@ -89,6 +92,8 @@ func _couleurs_saison() -> Dictionary:
 	var feuilles := CHARTE.CEP_FEUILLES.lerp(CHARTE.CEP_AUTOMNE, f.y)
 	feuilles.a = f.x if f.x > 0.05 else 0.0               # presque rien : ceps nus
 	d["vigne_feuilles"] = feuilles
+	var r := FRUITS.feuillage("roseau", j)                # roseaux : pousses vertes au printemps, paille à l'automne et l'hiver
+	d["roseau"] = CHARTE.ROSEAU_SEC.lerp(CHARTE.ROSEAU_VERT, r.x).lerp(CHARTE.ROSEAU_SEC, r.y)
 	return d
 
 
@@ -216,7 +221,7 @@ func _commencer(cle: Vector2i) -> void:
 		"cle": cle, "x0": x0, "z0": z0, "h": h, "n": n,
 		"i": floori(sud.x / dlat), "i_fin": ceili(nord.x / dlat),
 		"j": 0, "j_fin": 0, "rangee": false,
-		"donnees": [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()], "complet": true, "duree": 0,
+		"donnees": [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()], "complet": true, "duree": 0,
 		"saison": _saison_lineaire(),                       # fleurs ou fruits de chaque espèce (couleurs linéaires, alpha 0 : rien)
 		"sol_attendu": int(sol_reel.en_chargement()) > 0,
 	}
@@ -261,7 +266,7 @@ func _avancer(fin_us: int) -> void:
 	c["j"] = j
 	c["j_fin"] = j_fin
 	c["rangee"] = rangee
-	c["donnees"] = [d_touffe, d_fougere, d_ronce, tampons[BAIES], tampons[CEP], tampons[RAISIN], tampons[PAMPRES]]   # (ces quatre-là sont ajoutées directement dans le tableau)
+	c["donnees"] = [d_touffe, d_fougere, d_ronce, tampons[BAIES], tampons[CEP], tampons[RAISIN], tampons[PAMPRES], tampons[ROSEAU], tampons[JONC]]   # (ces six-là sont ajoutées directement dans le tableau)
 	c["duree"] = int(c["duree"]) + Time.get_ticks_usec() - t0
 	if i > i_fin:
 		_poser()
@@ -302,6 +307,9 @@ func _planter(i: int, j: int, dlat: float, dlon: float, d_touffe: PackedFloat32A
 		return
 	if classe == SOL_REEL.LANDE:
 		_lande(i, j, p, tirage, plaque, d_touffe, d_ronce)
+		return
+	if HUMIDES.has(classe):
+		_humide(i, j, classe, u, v, p, tirage, plaque, d_touffe)
 		return
 	if tirage >= float(DENSITES[classe]) * smoothstep(0.05, 0.4, plaque):
 		return
@@ -398,7 +406,43 @@ static func _instance(base: Basis, o: Vector3, couleur: Color, phase: float) -> 
 		couleur.r, couleur.g, couleur.b, phase])
 
 
-# Ajoute une instance au tableau du chantier pour les formes BAIES, CEP, RAISIN, PAMPRES (les autres passent par
+# Zone humide (1.28.0) : roseaux (en massifs : bruit de 14 m), joncs et laîches ; roselière surtout des
+# roseaux, prairie humide surtout joncs et laîches, marécage sous les saules et les aulnes (foret.gd).
+func _humide(i: int, j: int, classe: int, u: float, v: float, p: Vector2, tirage: float, plaque: float, d_touffe: PackedFloat32Array) -> void:
+	var c := _chantier
+	if tirage >= float(DENSITES[classe]) * smoothstep(0.0, 0.35, plaque):
+		return                                            # trous : eau libre, vase
+	var h := _hauteur(p.x - float(c["x0"]), p.y - float(c["z0"]))
+	if h < 0.3:
+		return                                            # pas dans la mer
+	var parts: Array = HUMIDES[classe]
+	var massif := smoothstep(0.35, 0.65, FORET.bruit(u / 14.0, v / 14.0, 41))   # les roseaux poussent en massifs serrés
+	var p_roseau := clampf(float(parts[0]) * lerpf(0.3, 1.8, massif), 0.0, 0.95)
+	var t := FORET.alea(i, j, 31)                         # quelle plante
+	var phase := FORET.alea(i, j, 30)
+	var nuance := lerpf(0.85, 1.1, FORET.alea(i, j, 29))
+	var o := Vector3(p.x - float(c["x0"]) - BLOC * 0.5, h - 0.05, p.y - float(c["z0"]) - BLOC * 0.5)
+	var tourne := Basis(Vector3.UP, FORET.alea(i, j, 27) * TAU)
+	if t < p_roseau:                                      # roseau : touffe de tiges de 1,5 à 2,8 m, couleur de la saison
+		var haut := lerpf(1.5, 2.8, FORET.alea(i, j, 25)) * lerpf(0.8, 1.1, plaque)
+		var large := lerpf(0.8, 1.3, FORET.alea(i, j, 26))
+		var saison: Dictionary = c["saison"]
+		var r: Color = saison["roseau"]
+		_ajouter(ROSEAU, tourne * Basis.from_scale(Vector3(large, haut, large)), o, Color(r.r * nuance, r.g * nuance, r.b * nuance), phase)
+	elif t < p_roseau + float(parts[1]) * (1.0 - p_roseau):   # jonc : touffe dense et droite, vert sombre toute l'année
+		var haut := lerpf(0.5, 1.0, FORET.alea(i, j, 25))
+		var large := haut * lerpf(0.8, 1.2, FORET.alea(i, j, 26))
+		var cj := CHARTE.JONC.srgb_to_linear() * nuance
+		_ajouter(JONC, tourne * Basis.from_scale(Vector3(large, haut, large)), o, cj, phase)
+	else:                                                 # laîche (carex) : touffe d'herbe glauque, jaunie par plaques
+		var haut := lerpf(0.5, 0.9, FORET.alea(i, j, 25))
+		var large := haut * lerpf(1.2, 1.7, FORET.alea(i, j, 26))
+		var cl := CHARTE.LAICHE.lerp(CHARTE.HERBE_SECHE, 0.25 * FORET.bruit(u / 19.0, v / 19.0, 42)).srgb_to_linear() * nuance
+		var base := tourne * Basis.from_scale(Vector3(large, haut, large))
+		d_touffe.append_array(_instance(base, o, cl, phase))
+
+
+# Ajoute une instance au tableau du chantier pour les formes BAIES, CEP, RAISIN, PAMPRES, ROSEAU, JONC (les autres passent par
 # les tableaux de _avancer, remis dans le chantier à la fin).
 func _ajouter(forme: int, base: Basis, o: Vector3, couleur: Color, phase: float) -> void:
 	var tampons: Array = _chantier["donnees"]
@@ -671,6 +715,59 @@ static func _pave(st: SurfaceTool, a: Vector3, b: Vector3, couleur: Color) -> vo
 				p[v] = lerpf(a[v], b[v], q.y)
 				coins.append(p)
 			_quad(st, coins[0], coins[1], coins[2], coins[3], n, couleur)
+
+
+# Roseau (1.28.0) : 7 tiges presque droites (hauteur 1), chacune avec une feuille en ruban au milieu et
+# un plumeau (panicule) brun au sommet ; couleur de la saison dans l'instance, clarté dans les sommets.
+func _roseau() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 7:
+		var a := TAU * k / 7.0 + 0.4 * FORET.alea(k, 0, 43)   # direction de la tige
+		var dehors := Vector3(cos(a), 0.0, sin(a))
+		var travers := Vector3(-sin(a), 0.0, cos(a))
+		var haut := 0.8 + 0.2 * FORET.alea(k, 1, 43)       # tiges inégales
+		var pied := dehors * 0.06
+		var tete := dehors * 0.16 + Vector3(0.0, haut, 0.0)
+		var e := 0.012                                    # demi-largeur de la tige
+		_ruban(st, pied - travers * e, pied + travers * e, tete + travers * e * 0.5, tete - travers * e * 0.5, 0.55, 0.95)
+		var milieu := pied.lerp(tete, 0.45)               # feuille en ruban qui part de la tige et retombe
+		var bout := milieu + dehors * 0.28 + Vector3(0.0, 0.08, 0.0)
+		_ruban(st, milieu, milieu + Vector3(0.0, 0.03, 0.0), bout, bout, 0.7, 1.0)
+		var p0 := tete - Vector3(0.0, 0.14, 0.0)          # plumeau : losange brun, plus large au milieu
+		var pm := tete - Vector3(0.0, 0.07, 0.0)
+		var p1 := tete + dehors * 0.03 + Vector3(0.0, 0.02, 0.0)
+		for q: Array in [[p0, 0.45], [pm + travers * 0.04, 0.4], [p1, 0.5], [p0, 0.45], [p1, 0.5], [pm - travers * 0.04, 0.4]]:
+			st.set_normal(Vector3.UP)
+			var clarte: float = q[1]
+			st.set_color(Color(clarte, clarte * 0.85, clarte * 0.75))   # (brun : plus sombre que la tige, tirant sur le roux)
+			st.add_vertex(q[0] as Vector3)
+	return st.commit()
+
+
+# Jonc (1.28.0) : touffe dense de 14 tiges fines et droites, un peu évasée (hauteur 1).
+func _jonc() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 14:
+		var a := TAU * k / 14.0 * 3.0 + 0.3 * FORET.alea(k, 2, 43)   # (3 tours : tiges mêlées)
+		var dehors := Vector3(cos(a), 0.0, sin(a))
+		var travers := Vector3(-sin(a), 0.0, cos(a))
+		var ecart := 0.04 + 0.08 * FORET.alea(k, 3, 43)    # pied plus ou moins loin du centre
+		var haut := 0.7 + 0.3 * FORET.alea(k, 4, 43)
+		var pied := dehors * ecart
+		var tete := dehors * (ecart + 0.12 * haut) + Vector3(0.0, haut, 0.0)
+		_ruban(st, pied - travers * 0.022, pied + travers * 0.022, tete, tete, 0.5, 1.0)   # (assez large pour se voir à 20 m)
+	return st.commit()
+
+
+# Un ruban (deux triangles) a b c d, clarté du pied (a, b) à la tête (c, d), normale vers le haut.
+static func _ruban(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, clarte_pied: float, clarte_tete: float) -> void:
+	for q: Array in [[a, clarte_pied], [b, clarte_pied], [c, clarte_tete], [a, clarte_pied], [c, clarte_tete], [d, clarte_tete]]:
+		st.set_normal(Vector3.UP)
+		var clarte: float = q[1]
+		st.set_color(Color(clarte, clarte, clarte))
+		st.add_vertex(q[0] as Vector3)
 
 
 # Ronce : un buisson bas et bosselé (demi-boule de 6 quartiers, sommets décalés au hasard fixe).

@@ -21,20 +21,23 @@ signal carte_changee                                    # une carte vient de cha
 const CASE := 0.05                                      # côté d'une case (degrés), comme les côtes
 const PIXELS := 1024                                    # points par côté de la carte des classes d'une case
 const DOSSIER := "user://sol/"                          # cartes gardées
-const VERSION := "v3"                                   # change si le calcul change (tout est refait)
+const VERSION := "v4"                                   # change si le calcul change (tout est refait)
 const REESSAI := 60.0                                   # tuiles indisponibles : nouvel essai 1 min plus tard
 const COUCHES := ["landuse", "landcover", "building", "transportation"]   # couches lues dans les tuiles
 
 enum { ATTENTE, PRETE, ABSENTE }                        # mêmes numéros que les côtes : 0 attendue, 1 prête, 2 inconnue
 
 ## Classes du sol (numéro écrit dans la carte ; même ordre que CHARTE.PALETTE_SOL).
-enum { RIEN, CHAMP, PRAIRIE, FORET, HUMIDE, SABLE, ROCHE, GLACE, VILLE, ACTIVITE, EQUIPEMENT, BATI, ROUTE, CHEMIN, RAIL, VERGER, VIGNE, LANDE }
-const NOMS := ["rien de connu", "champ", "prairie", "forêt", "zone humide", "sable", "roche", "glace", "ville", "zone d'activité", "équipement (école, sport, cimetière…)", "bâtiment", "route", "chemin", "voie ferrée", "verger", "vigne", "lande (bruyère, broussailles)"]
+enum { RIEN, CHAMP, PRAIRIE, FORET, HUMIDE, SABLE, ROCHE, GLACE, VILLE, ACTIVITE, EQUIPEMENT, BATI, ROUTE, CHEMIN, RAIL, VERGER, VIGNE, LANDE, ROSELIERE, MARECAGE }
+const NOMS := ["rien de connu", "champ", "prairie", "forêt", "zone humide", "sable", "roche", "glace", "ville", "zone d'activité", "équipement (école, sport, cimetière…)", "bâtiment", "route", "chemin", "voie ferrée", "verger", "vigne", "lande (bruyère, broussailles)", "roselière, marais", "marécage boisé (saules, aulnes)"]
 
 ## landcover (classe OpenMapTiles) → classe du sol.
 const COUVERTURES := {"farmland": CHAMP, "grass": PRAIRIE, "wood": FORET, "wetland": HUMIDE, "sand": SABLE, "rock": ROCHE, "ice": GLACE}
 ## landcover : sous-classes (subclass, 1.27.0) qui ont leur propre classe du sol, avant la classe générale.
-const SOUS_CLASSES := {"orchard": VERGER, "vineyard": VIGNE, "heath": LANDE, "scrub": LANDE, "shrubbery": LANDE, "fell": LANDE}
+## Zones humides (1.28.0) : marais et roselières à part, marécages boisés à part ; le reste (prairie humide,
+## tourbière, pré salé, vasière…) reste HUMIDE (joncs et laîches).
+const SOUS_CLASSES := {"orchard": VERGER, "vineyard": VIGNE, "heath": LANDE, "scrub": LANDE, "shrubbery": LANDE, "fell": LANDE,
+	"marsh": ROSELIERE, "reedbed": ROSELIERE, "swamp": MARECAGE, "mangrove": MARECAGE}
 ## landuse (classe OpenMapTiles) → classe du sol. Les quartiers nommés (suburb, quarter, neighbourhood) sont ignorés : ils couvrent tout.
 const USAGES := {"residential": VILLE, "commercial": ACTIVITE, "industrial": ACTIVITE, "retail": ACTIVITE, "garages": ACTIVITE,
 	"railway": ACTIVITE, "military": ACTIVITE, "dam": ACTIVITE, "bus_station": ACTIVITE, "quarry": ROCHE,
