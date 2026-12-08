@@ -12,7 +12,7 @@ config_version=5
 
 config/name="GodHorizon"
 config/description="Un monde parallèle au monde réel, en greybox."
-config/version="1.27.0"
+config/version="1.27.1"
 run/main_scene="res://scenes/monde.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 

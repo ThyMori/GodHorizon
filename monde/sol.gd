@@ -363,8 +363,11 @@ func _avancer_chantier(debut: int, budget: int) -> void:
 			var fin_k := mini(k + 8, n * n)               # 8 points à la fois entre deux regards à l'horloge
 			_relever_eau(source, r, k, fin_k, x0, z0, n, pas)
 			k = fin_k
+		var deja := bool(r.get("pret", false))           # relevé fini à une image d'avant ?
 		r["j"] = k
-		if k >= n * n:                                        # relevé complet : maillage de l'eau
+		if k >= n * n and not deja:
+			r["pret"] = true                              # (1.27.1) maillage à l'image suivante : pas les deux dans la même
+		elif k >= n * n:                                  # relevé complet : maillage de l'eau
 			var eau := _maillage_eau(source, r, x0, z0, n, pas)
 			if eau != null:
 				(c["noeud"] as Node).add_child(eau)
@@ -472,6 +475,9 @@ func _relever_eau(source: Node, r: Dictionary, k0: int, k1: int, x0: float, z0: 
 	var eaux: PackedVector2Array = r["eaux"]               # (copie : remise à la fin)
 	var mers: PackedFloat32Array = r["mers"]
 	var avec_mer := source.has_method("part_mer_en")   # les rivières rejoignent la mer
+	var en_mer: Dictionary = r["en_mer"]                  # (dictionnaire : partagé, pas de copie)
+	var flots: PackedVector2Array = r["flots"]            # (copie : remise à la fin)
+	var avec_courant := source.has_method("courant_riviere_en")
 	var une: bool = r["une"]
 	for k in range(k0, k1):                               # points k0 à k1 - 1 (numérotés rangée par rangée)
 		var i := k % n                                    # colonne
@@ -480,9 +486,14 @@ func _relever_eau(source: Node, r: Dictionary, k0: int, k1: int, x0: float, z0: 
 		eaux[k] = e
 		if avec_mer and not is_nan(e.x):
 			mers[k] = float(source.part_mer_en(x0 + i * pas, z0 + j * pas))
+		if not is_nan(e.x):                               # (1.27.1) près de l'eau : ce que le maillage lira, lu ici dans le budget
+			_part_mer_point(en_mer, k, x0, z0, n, pas)
+			if avec_courant:
+				flots[k] = source.courant_riviere_en(x0 + i * pas, z0 + j * pas)
 		une = une or e.y + MAREE_BORD * mers[k] > -0.7 * pas
 	r["eaux"] = eaux
 	r["mers"] = mers
+	r["flots"] = flots
 	r["une"] = une
 
 
@@ -492,7 +503,9 @@ func _commencer_eau(n: int) -> Dictionary:
 	eaux.resize(n * n)
 	var mers := PackedFloat32Array()                      # part de mer de la rivière (0 à 1) à chaque point
 	mers.resize(n * n)
-	return {"eaux": eaux, "mers": mers, "une": false, "j": 0}
+	var flots := PackedVector2Array()                     # courant de la rivière à chaque point (lu pendant le relevé)
+	flots.resize(n * n)
+	return {"eaux": eaux, "mers": mers, "flots": flots, "en_mer": {}, "une": false, "j": 0}
 
 
 # Surface d'eau d'un morceau d'un seul coup (relevé complet puis maillage).
@@ -510,11 +523,11 @@ func _maillage_eau(source: Node, r: Dictionary, x0: float, z0: float, n: int, pa
 		return null
 	var eaux: PackedVector2Array = r["eaux"]
 	var mers: PackedFloat32Array = r["mers"]
-	var en_mer := {}                                      # numéro du point → part de mer de la carte des côtes (lue une fois)
+	var en_mer: Dictionary = r["en_mer"]                  # numéro du point → part de mer de la carte des côtes (déjà lue au relevé, sauf loin de l'eau)
+	var courants: PackedVector2Array = r["flots"]         # courant de chaque point, lu au relevé
 	var sommets := PackedVector3Array()
 	var couleurs := PackedColorArray()
 	var flots := PackedVector2Array()                     # courant de la rivière en chaque sommet (est, sud ; m/s), pour le défilement
-	var avec_courant := source.has_method("courant_riviere_en")
 	var indices := PackedInt32Array()
 	var places := {}                                      # numéro du point de la grille → numéro du sommet
 	for j in n - 1:
@@ -545,7 +558,7 @@ func _maillage_eau(source: Node, r: Dictionary, x0: float, z0: float, n: int, pa
 					sommets.append(Vector3((c % n) * pas, y, (c / n) * pas))
 					var sous := 1.0 if _part_mer_point(en_mer, c, x0, z0, n, pas) >= 0.5 else 0.0
 					couleurs.append(Color(maxf(mers[c], sous), sous, 0.0, 1.0))   # part de mer, sous la mer
-					flots.append(source.courant_riviere_en(x0 + (c % n) * pas, z0 + (c / n) * pas) if avec_courant else Vector2.ZERO)
+					flots.append(courants[c])             # (0 loin de l'eau)
 				numeros.append(int(places[c]))
 			indices.append_array([numeros[0], numeros[1], numeros[2], numeros[1], numeros[3], numeros[2]])   # deux triangles, vus du ciel
 	if indices.is_empty():

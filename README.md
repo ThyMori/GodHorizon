@@ -55,7 +55,7 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `position` | latitude, longitude et altitude du joueur |
 | `foret` | où en est la forêt (blocs, arbres) ; `foret non` / `foret oui` : la cacher / la montrer (comparer les i/s) ; `foret distance <m>` ou `foret distance profil` : jusqu'où planter ; `foret vitesse <n>` : vitesse du vieillissement (52 = un an d'arbre par semaine, défaut ; gardée) ; le texte donne les arbres par stade |
 | `herbe` | où en est l'herbe et le sous-bois (blocs, plantes) ; `herbe non` / `herbe oui` : les cacher / les montrer ; `herbe distance <m>` ou `herbe distance profil` |
-| `fruits` | fleurs et fruits de chaque espèce aujourd'hui, au lieu du personnage (vrai calendrier, hémisphère du lieu) |
+| `fruits` | fleurs et fruits de chaque espèce aujourd'hui, au lieu du personnage (vrai calendrier, hémisphère du lieu), et feuilles de la vigne |
 | `legende` | montre ou cache la légende des couleurs du sol (en haut à droite) |
 | `saccades` | images lentes de la dernière minute et quel système les a ralenties (relief, horizon, sol réel…, dessin) ; `saccades zero` : repartir de zéro |
 | `geoloc` | position réelle de l'ordinateur : redemande à Windows (GPS, Wi-Fi…) et montre ce qu'il répond ; retape-la 30 s plus tard |
@@ -139,6 +139,12 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `scripts/bump-version.mjs` | change le numéro de version |
 
 ## Fonctions
+
+### Vignes en haie, saisons des ceps, saccades (1.27.1)
+Retour de Thierry sur 1.27.0 : les ceps ressemblaient à des parasols verts, même en décembre.
+- **Forme** : le cep est un tronc court (0,55 m) avec son cordon taillé le long du rang et le fil de palissage à 0,95 m ; les feuilles (pampres) forment une haie palissée continue, étroite (40 cm) et haute (de 0,4 à 1,55 m), plus longue que l'écart des ceps : le rang se lit comme une haie.
+- **Saisons** (vrai calendrier, hémisphère du lieu) : ceps nus de mi-novembre à mars, débourrement en avril (la haie pousse depuis le cordon jusqu'à mi-mai), vert tout l'été, jaune-roux en octobre, feuilles tombées fin novembre. Raisin seulement quand il y a des feuilles. `fruits` dit où en est la vigne.
+- **Saccades** : les cases du sol réel sont compressées et gardées sur le disque par le fil qui les peint (plus sur l'image en cours) ; quand une case arrive sans que la fenêtre bouge, ses deux images partent à la carte graphique en deux images d'écran ; l'eau des rivières d'un morceau lit le courant et la mer pendant le relevé (dans le budget), et son maillage attend l'image suivante.
 
 ### Vergers, vignes et landes (1.27.0)
 Demande de Thierry : finir de peupler le monde zone par zone (légende du sol) avant le jalon 1.

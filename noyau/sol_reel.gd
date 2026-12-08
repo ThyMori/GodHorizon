@@ -53,6 +53,7 @@ var palette := PackedColorArray()                       # couleur de chaque clas
 ## Fenêtre pour les shaders : couleurs des cases autour du personnage assemblées (ligne 0 au nord), avec mipmaps.
 var texture_couleurs: ImageTexture
 var texture_classes: ImageTexture                       # classe et proximité du vrai bord (RG8) : bords droits de près
+var _couleurs_a_envoyer: Image                           # couleurs qui partiront à l'image suivante (envoi en deux fois), sinon nulle
 var coin := Vector2.ZERO                                # coin sud-ouest de la fenêtre (latitude, longitude)
 var etendue := 0.0                                      # côté de la fenêtre (degrés)
 var version := 0                                        # augmente à chaque nouvelle fenêtre
@@ -258,7 +259,7 @@ func _occuper(k: Vector2i) -> void:
 	var boite: Array = []                               # le fil y range son résultat
 	if FileAccess.file_exists(fichier):
 		_etats[k] = ATTENTE
-		_taches[k] = [WorkerThreadPool.add_task(_tache_relire.bind(fichier, palette.duplicate(), boite)), boite, ""]
+		_taches[k] = [WorkerThreadPool.add_task(_tache_relire.bind(fichier, palette.duplicate(), boite)), boite]
 		return
 	if _osm == null:
 		return
@@ -275,11 +276,12 @@ func _occuper(k: Vector2i) -> void:
 	var fichiers: Array = []                            # [tuile, fichier] de chaque tuile qui touche la case
 	for t: Vector2i in TUILES_OSM.tuiles_de(_rect(k)):
 		fichiers.append([t, TUILES_OSM.DOSSIER + "%d_%d_%d.pbf" % [TUILES_OSM.ZOOM, t.x, t.y]])
-	_taches[k] = [WorkerThreadPool.add_task(_tache_peindre.bind(fichiers, _rect(k), palette.duplicate(), boite)), boite, fichier]
+	_taches[k] = [WorkerThreadPool.add_task(_tache_peindre.bind(fichiers, _rect(k), palette.duplicate(), boite, fichier)), boite]
 
 
-# (Fil) Peinture d'une case depuis ses tuiles gardées : [classes, couleurs].
-func _tache_peindre(fichiers: Array, r: Rect2, couleurs_classes: PackedColorArray, boite: Array) -> void:
+# (Fil) Peinture d'une case depuis ses tuiles gardées : [classes, couleurs] ; la case est gardée sur le
+# disque par le fil lui-même (1.27.1 : compresser 2 Mo prenait plusieurs ms sur l'image en cours).
+func _tache_peindre(fichiers: Array, r: Rect2, couleurs_classes: PackedColorArray, boite: Array, fichier: String) -> void:
 	var tuiles: Array = []
 	for f: Array in fichiers:
 		var octets := FileAccess.get_file_as_bytes(str(f[1]))
@@ -287,6 +289,10 @@ func _tache_peindre(fichiers: Array, r: Rect2, couleurs_classes: PackedColorArra
 			continue                                    # tuile vide ou absente : rien à peindre là
 		tuiles.append([f[0], MVT.lire(octets, PackedStringArray(COUCHES))])
 	var classes := peindre(tuiles, r, PIXELS)
+	var f := FileAccess.open(fichier, FileAccess.WRITE)   # gardée pour la prochaine fois (et le hors ligne)
+	if f != null:
+		f.store_buffer(classes.compress(FileAccess.COMPRESSION_ZSTD))
+		f.close()
 	boite.append(classes)
 	boite.append(couleurs(classes, PIXELS, couleurs_classes))
 
@@ -319,11 +325,6 @@ func _suivre_taches() -> void:
 		_classes[k] = classes
 		_couleurs[k] = boite[1]
 		_etats[k] = PRETE
-		var fichier: String = t[2]
-		if fichier != "":                               # case peinte : gardée pour la prochaine fois (et le hors ligne)
-			var f := FileAccess.open(fichier, FileAccess.WRITE)
-			if f != null:
-				f.store_buffer(classes.compress(FileAccess.COMPRESSION_ZSTD))
 		_fenetre_a_refaire = true
 		case_prete.emit(k)
 	_oublier_loin()
@@ -378,6 +379,10 @@ func _tache_fenetre(morceaux: Array, cote: int, fond: Color, boite: Array) -> vo
 
 # Fenêtre prête : envoyée à la carte graphique.
 func _suivre_fenetre() -> bool:
+	if _couleurs_a_envoyer != null:                     # 2e moitié d'un envoi en deux images
+		texture_couleurs.update(_couleurs_a_envoyer)
+		_couleurs_a_envoyer = null
+		return true
 	if _fenetre_tache < 0 or not WorkerThreadPool.is_task_completed(_fenetre_tache):
 		return false
 	WorkerThreadPool.wait_for_task_completion(_fenetre_tache)
@@ -386,6 +391,12 @@ func _suivre_fenetre() -> bool:
 	if texture_couleurs == null or texture_couleurs.get_width() != image.get_width():
 		texture_couleurs = ImageTexture.create_from_image(image)
 		texture_classes = ImageTexture.create_from_image(_fenetre_boite[1] as Image)
+	elif _fenetre_coin == coin and etendue == _fenetre_etendue:
+		# (1.27.1) Même place (une case de plus est arrivée) : les deux images partent en deux images
+		# d'écran (la moitié de la saccade) ; l'une a une image d'avance, mais au même coin : rien ne saute.
+		texture_classes.update(_fenetre_boite[1] as Image)
+		_couleurs_a_envoyer = image
+		return true
 	else:
 		texture_couleurs.update(image)
 		texture_classes.update(_fenetre_boite[1] as Image)

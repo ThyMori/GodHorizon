@@ -19,6 +19,11 @@ const ESPECES := {
 	"ajonc": {"fleurs": [40, 135], "verts": 999, "murs": [999, 999]},       # ajonc : fleurs jaunes de février à mi-mai
 	"bruyere": {"fleurs": [205, 265], "verts": 999, "murs": [999, 999]},    # bruyère : fleurs mauves de fin juillet à septembre
 }
+## Feuillage des plantes caduques de la strate basse (1.27.1) : débourrement [début, feuilles pleines],
+## jaunissement [début, fin], chute [début, fin] (jours de l'hémisphère nord). Vigne : avril à novembre.
+const FEUILLAGES := {
+	"vigne": {"debourre": [95, 135], "jaunit": [280, 305], "chute": [300, 330]},
+}
 const FRUITIERS := ["pommier", "poirier", "merisier", "chataignier"]   # arbres fruitiers de la forêt
 const VERGERS := ["pommier", "pommier", "pommier", "poirier", "merisier"]   # vergers : surtout des pommiers
 
@@ -56,6 +61,17 @@ static func etat(espece: String, j: float) -> Vector3:
 	var fruits := _rampe(verts - 10.0, verts, j) * (1.0 - _rampe(m1, m1 + 12.0, j))
 	var mur := _rampe(m0 - 15.0, m0, j)
 	return Vector3(fleurs, fruits, mur)
+
+
+## Logique pure : feuillage d'une espèce caduque au jour j (du lieu) → Vector2(part des feuilles 0-1,
+## automne 0-1 : 0 vert, 1 jaune-roux). Rien en hiver.
+static func feuillage(espece: String, j: float) -> Vector2:
+	var e: Dictionary = FEUILLAGES[espece]
+	var d: Array = e["debourre"]
+	var ja: Array = e["jaunit"]
+	var ch: Array = e["chute"]
+	var part := _rampe(float(d[0]), float(d[1]), j) * (1.0 - _rampe(float(ch[0]), float(ch[1]), j))
+	return Vector2(part, _rampe(float(ja[0]), float(ja[1]), j))
 
 
 ## Logique pure : texte court de l'état d'une espèce (commande fruits).

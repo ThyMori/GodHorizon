@@ -291,6 +291,8 @@ func _declarer_commandes() -> void:
 		var lignes := PackedStringArray()
 		for espece: String in FRUITS.ESPECES:
 			lignes.append(FRUITS.texte(espece, j))
+		var f := FRUITS.feuillage("vigne", j)            # feuilles de la vigne (1.27.1)
+		lignes.append("vigne : %s" % ("nue" if f.x < 0.05 else ("feuilles d'automne" if f.y > 0.5 else ("feuilles qui poussent" if f.x < 0.95 else "en feuilles"))))
 		return "Jour %d de l'année%s : %s." % [int(j), " (hémisphère sud : six mois de décalage)" if _temps.lieu.x < 0.0 else "", ", ".join(lignes)])
 	_console.ajouter("sol", "sol : où en est le sol réel (forêts, champs, routes… d'OpenStreetMap) ; ce qu'il y a sous tes pieds ; sol net <m> : carte à 1 m sur <m> autour de toi (0 = aucune, profil = celle du profil)", func(m: PackedStringArray) -> String:
 		if m.size() >= 2 and m[0] == "net":

@@ -59,6 +59,8 @@ const SOUS_BOIS_RONCE := Color(0.24, 0.31, 0.18)    # ronce : vert sombre
 # Vignes et landes (1.27.0, monde/herbe.gd).
 const CEP_BOIS := Color(0.35, 0.27, 0.20)           # cep : bois brun
 const CEP_FEUILLES := Color(0.38, 0.50, 0.22)       # feuilles de vigne : vert franc
+const CEP_AUTOMNE := Color(0.70, 0.50, 0.18)        # feuilles de vigne en octobre : jaune-roux
+const CEP_FIL := Color(0.52, 0.53, 0.55)            # fil de palissage : acier gris
 const LANDE_BRUYERE := Color(0.30, 0.30, 0.20)      # bruyère : vert brun sombre, ras
 const LANDE_GENET := Color(0.32, 0.45, 0.20)        # genêt : vert vif, haut
 const LANDE_AJONC := Color(0.20, 0.30, 0.17)        # ajonc : vert très sombre, piquant

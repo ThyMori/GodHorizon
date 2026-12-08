@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.27.1] - 2026-12-08
+
+- Vignes : haie palissée continue, ceps nus en hiver, feuilles d'automne ; saccades du sol réel et de l'eau des rivières réduites
+
 ## [1.27.0] - 2026-12-07
 
 - Vergers, vignes et landes : nouvelles classes du sol (sous-classes OSM), fruitiers en rangs, rangs de ceps et raisin, bruyère, genêts et ajoncs fleuris à leur saison

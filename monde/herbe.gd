@@ -27,8 +27,8 @@ const BUDGET_MS := 2                                      # temps de plantation 
 const BUDGET_CHARGEMENT_MS := 20                          # pendant l'écran d'attente (joueur gelé)
 const ATTENTE_MAX := 15.0                                 # secondes d'attente du relief réel avant de planter quand même
 const DENSITES := {SOL_REEL.PRAIRIE: 0.9, SOL_REEL.CHAMP: 0.75, SOL_REEL.FORET: 0.6, SOL_REEL.VERGER: 0.8, SOL_REEL.VIGNE: 0.35, SOL_REEL.LANDE: 0.5}   # part des places occupées
-enum { TOUFFE, FOUGERE, RONCE, BAIES, CEP, RAISIN }      # formes de plantes (un MultiMesh chacune par bloc) ; BAIES : fleurs ou mûres des buissons ; RAISIN : grappes ou fleurs des ceps
-const NB_FORMES := 6
+enum { TOUFFE, FOUGERE, RONCE, BAIES, CEP, RAISIN, PAMPRES }   # formes de plantes (un MultiMesh chacune par bloc) ; BAIES : fleurs ou mûres des buissons ; RAISIN : grappes ou fleurs des ceps ; PAMPRES : haie de feuilles de la vigne (1.27.1)
+const NB_FORMES := 7
 ## Espèces de la strate basse dont les fleurs ou les fruits suivent le calendrier (noyau/fruits.gd).
 const ESPECES_SAISON := ["ronce", "vigne", "genet", "ajonc", "bruyere"]
 ## Landes (1.27.0) : [espèce, part, hauteur min, max, largeur min, max] des buissons ; le reste : touffes.
@@ -69,7 +69,7 @@ func _ready() -> void:
 	_materiau = ShaderMaterial.new()
 	_materiau.shader = SHADER
 	_maillages = [_touffe(), _fougere(), _ronce(), FORET.points_sur(Vector3.ZERO, Vector3(0.5, 0.9, 0.5), 20, 0.035, true),
-		_cep(), FORET.points_sur(Vector3(0.0, 0.95, 0.0), Vector3(0.9, 0.3, 0.25), 10, 0.05, false)]
+		_cep(), FORET.points_sur(Vector3(0.0, 0.6, 0.0), Vector3(0.75, 0.12, 0.2), 10, 0.05, false), _pampres()]
 
 
 ## Instant du jeu (s depuis 1970, UTC).
@@ -85,6 +85,10 @@ func _couleurs_saison() -> Dictionary:
 	var d := {}
 	for espece: String in ESPECES_SAISON:
 		d[espece] = FORET.couleur_saison(espece, j)
+	var f := FRUITS.feuillage("vigne", j)                 # feuilles de la vigne : part (alpha) et couleur d'automne
+	var feuilles := CHARTE.CEP_FEUILLES.lerp(CHARTE.CEP_AUTOMNE, f.y)
+	feuilles.a = f.x if f.x > 0.05 else 0.0               # presque rien : ceps nus
+	d["vigne_feuilles"] = feuilles
 	return d
 
 
@@ -130,7 +134,7 @@ func _process(_delta: float) -> void:
 		_revue = horloge
 		var nouvelle := _couleurs_saison()
 		var change := false
-		for espece: String in ESPECES_SAISON:
+		for espece: String in nouvelle:
 			if _saison.is_empty():
 				break
 			var a: Color = _saison[espece]
@@ -212,7 +216,7 @@ func _commencer(cle: Vector2i) -> void:
 		"cle": cle, "x0": x0, "z0": z0, "h": h, "n": n,
 		"i": floori(sud.x / dlat), "i_fin": ceili(nord.x / dlat),
 		"j": 0, "j_fin": 0, "rangee": false,
-		"donnees": [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()], "complet": true, "duree": 0,
+		"donnees": [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()], "complet": true, "duree": 0,
 		"saison": _saison_lineaire(),                       # fleurs ou fruits de chaque espèce (couleurs linéaires, alpha 0 : rien)
 		"sol_attendu": int(sol_reel.en_chargement()) > 0,
 	}
@@ -257,7 +261,7 @@ func _avancer(fin_us: int) -> void:
 	c["j"] = j
 	c["j_fin"] = j_fin
 	c["rangee"] = rangee
-	c["donnees"] = [d_touffe, d_fougere, d_ronce, tampons[BAIES], tampons[CEP], tampons[RAISIN]]   # (ces trois-là sont ajoutées directement dans le tableau)
+	c["donnees"] = [d_touffe, d_fougere, d_ronce, tampons[BAIES], tampons[CEP], tampons[RAISIN], tampons[PAMPRES]]   # (ces quatre-là sont ajoutées directement dans le tableau)
 	c["duree"] = int(c["duree"]) + Time.get_ticks_usec() - t0
 	if i > i_fin:
 		_poser()
@@ -378,9 +382,10 @@ func _sous_bois(i: int, j: int, lat: float, lon: float, u: float, v: float, p: V
 func _saison_lineaire() -> Dictionary:
 	var d := {}
 	var brutes := _couleurs_saison()
-	for espece: String in ESPECES_SAISON:
+	for espece: String in brutes:
 		var c: Color = brutes[espece]
-		d[espece] = c.srgb_to_linear() if c.a > 0.0 else Color(0, 0, 0, 0)
+		var a := c.a                                      # (srgb_to_linear garde l'alpha : part des feuilles)
+		d[espece] = c.srgb_to_linear() if a > 0.0 else Color(0, 0, 0, 0)
 	return d
 
 
@@ -393,7 +398,7 @@ static func _instance(base: Basis, o: Vector3, couleur: Color, phase: float) -> 
 		couleur.r, couleur.g, couleur.b, phase])
 
 
-# Ajoute une instance au tableau du chantier pour les formes BAIES, CEP, RAISIN (les autres passent par
+# Ajoute une instance au tableau du chantier pour les formes BAIES, CEP, RAISIN, PAMPRES (les autres passent par
 # les tableaux de _avancer, remis dans le chantier à la fin).
 func _ajouter(forme: int, base: Basis, o: Vector3, couleur: Color, phase: float) -> void:
 	var tampons: Array = _chantier["donnees"]
@@ -428,13 +433,21 @@ func _cep_ici(i: int, j: int, dlat: float, dlon: float) -> bool:
 	if FORET.alea(i, j, 33) >= 0.88:
 		return true                                       # cep mort, disparu (vigne abandonnée)
 	var h := _hauteur(p.x - x0, p.y - z0)
-	var taille := lerpf(0.8, 1.15, FORET.alea(i, j, 34))
-	var base := Basis.from_scale(Vector3(lerpf(0.85, 1.2, FORET.alea(i, j, 35)), taille, 1.0))   # rangs : pas de rotation
+	var taille := lerpf(0.9, 1.1, FORET.alea(i, j, 34))   # (peu d'écart : la haie du rang reste d'un seul tenant)
+	var base := Basis.from_scale(Vector3(lerpf(0.95, 1.1, FORET.alea(i, j, 35)), taille, 1.0))   # rangs : pas de rotation (largeur ≥ 0,95 : le fil reste continu)
 	var o := Vector3(p.x - x0 - BLOC * 0.5, h - 0.03, p.y - z0 - BLOC * 0.5)
 	var nuance := lerpf(0.85, 1.1, FORET.alea(i, j, 29))
 	var phase := FORET.alea(i, j, 30)
-	_ajouter(CEP, base, o, Color(nuance, nuance, nuance), phase)   # (couleurs dans le maillage : bois et feuilles)
-	_saisonnier(RAISIN, "vigne", base, o, phase)          # grappes (ou fleurs) de la saison
+	_ajouter(CEP, base, o, Color(nuance, nuance, nuance), phase)   # bois toute l'année (couleurs dans le maillage : bois, fil)
+	var saison: Dictionary = _chantier["saison"]
+	var feuilles: Color = saison["vigne_feuilles"]
+	if feuilles.a > 0.0:                                  # feuilles de la saison (nu en hiver)
+		var k := feuilles.a                               # part des feuilles : les pampres poussent depuis le cordon
+		var base_f := Basis.from_scale(Vector3(1.0, lerpf(0.3, 1.0, k), lerpf(0.5, 1.0, k)))   # (longueur et hauteur communes : le rang reste continu)
+		var o_f := o + Vector3(0.0, 0.55 * taille, 0.0)   # pied des pampres = hauteur du cordon
+		var teinte := lerpf(0.96, 1.04, FORET.alea(i, j, 36))   # nuance faible : pas de damier le long du rang
+		_ajouter(PAMPRES, base_f, o_f, Color(feuilles.r * teinte, feuilles.g * teinte, feuilles.b * teinte), phase)
+		_saisonnier(RAISIN, "vigne", base, o, phase)      # grappes (ou fleurs) de la saison, sous les feuilles
 	return true
 
 
@@ -571,49 +584,93 @@ func _fougere() -> ArrayMesh:
 	return st.commit()
 
 
-# Cep de vigne : tronc tordu court et haie de feuilles allongée le long du rang (est-ouest), hauteur ≈ 1,2 m ;
-# couleurs dans le maillage (bois, feuilles), clarté 1 (la nuance vient de l'instance).
+# Cep de vigne (1.27.1) : bois seul, vu toute l'année : tronc court un peu tordu (0,55 m), cordon taillé
+# le long du rang (est-ouest) et fil de palissage à 0,95 m ; couleurs dans le maillage, nuance de l'instance.
 func _cep() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var bois := CHARTE.CEP_BOIS.srgb_to_linear()
-	var vert := CHARTE.CEP_FEUILLES.srgb_to_linear()
+	var fil := CHARTE.CEP_FIL.srgb_to_linear()
 	for k in 4:                                           # tronc : 4 faces, un peu penché
 		var a0 := TAU * k / 4.0
 		var a1 := TAU * (k + 1) / 4.0
 		var b0 := Vector3(cos(a0) * 0.05, 0.0, sin(a0) * 0.05)
 		var b1 := Vector3(cos(a1) * 0.05, 0.0, sin(a1) * 0.05)
-		var h0 := Vector3(cos(a0) * 0.04 + 0.06, 0.75, sin(a0) * 0.04)
-		var h1 := Vector3(cos(a1) * 0.04 + 0.06, 0.75, sin(a1) * 0.04)
+		var h0 := Vector3(cos(a0) * 0.04 + 0.04, 0.58, sin(a0) * 0.04)
+		var h1 := Vector3(cos(a1) * 0.04 + 0.04, 0.58, sin(a1) * 0.04)
 		for q: Vector3 in [b0, b1, h0, b1, h1, h0]:
 			st.set_normal((q - Vector3(0.0, q.y, 0.0)).normalized())
 			st.set_color(bois)
 			st.add_vertex(q)
-	var centre := Vector3(0.0, 0.95, 0.0)               # feuillage : boule étirée le long du rang (6 × 3)
-	var rayons := Vector3(0.9, 0.3, 0.25)                 # (plus long que l'écart des ceps : le rang fait une haie)
-	var cotes := 6
-	var anneaux := 3
-	for a in anneaux:
-		var p0 := PI * a / anneaux
-		var p1 := PI * (a + 1) / anneaux
-		for k in cotes:
-			var q0 := TAU * k / cotes
-			var q1 := TAU * (k + 1) / cotes
-			var s00 := Vector3(sin(p0) * cos(q0), cos(p0), sin(p0) * sin(q0))
-			var s01 := Vector3(sin(p0) * cos(q1), cos(p0), sin(p0) * sin(q1))
-			var s10 := Vector3(sin(p1) * cos(q0), cos(p1), sin(p1) * sin(q0))
-			var s11 := Vector3(sin(p1) * cos(q1), cos(p1), sin(p1) * sin(q1))
-			var tris: Array = []
-			if a > 0:
-				tris.append([s00, s01, s10])
-			if a < anneaux - 1:
-				tris.append([s01, s11, s10])
-			for t: Array in tris:
-				for q: Vector3 in [t[0] as Vector3, t[2] as Vector3, t[1] as Vector3]:   # (ordre : face vers l'extérieur)
-					st.set_normal(q)
-					st.set_color(vert)
-					st.add_vertex(centre + q * rayons)
+	_pave(st, Vector3(-0.5, 0.54, -0.025), Vector3(0.55, 0.59, 0.025), bois)   # cordon : bras taillé le long du rang
+	for x: float in [-0.4, -0.1, 0.2, 0.45]:              # coursons : bouts de sarments taillés, dressés sur le cordon
+		_pave(st, Vector3(x - 0.015, 0.59, -0.015), Vector3(x + 0.015, 0.72, 0.015), bois)
+	_pave(st, Vector3(-0.78, 0.94, -0.012), Vector3(0.78, 0.965, 0.012), fil)   # fil de palissage (bout à bout d'un cep à l'autre)
 	return st.commit()
+
+
+# Pampres (1.27.1) : haie de feuilles le long du rang, de 0,15 m sous le cordon à 1 m au-dessus, plus longue
+# que l'écart des ceps (1,5 m) pour que le rang soit continu ; coupe à 6 côtés, plus large au milieu.
+# Couleur blanche : la couleur de la saison (vert, puis jaune-roux en automne) vient de l'instance.
+func _pampres() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var demi := 0.85                                      # demi-longueur le long du rang (m)
+	var coupe: Array[Vector2] = [Vector2(-0.1, -0.15), Vector2(0.1, -0.15), Vector2(0.2, 0.45),
+		Vector2(0.1, 1.0), Vector2(-0.1, 1.0), Vector2(-0.2, 0.45)]   # (z, y) de la coupe, tour complet : haie étroite et haute (palissée)
+	var milieu := Vector3(0.0, 0.45, 0.0)                 # pour orienter les faces vers l'extérieur
+	for k in coupe.size():
+		var a := coupe[k]
+		var b := coupe[(k + 1) % coupe.size()]
+		var p0 := Vector3(-demi, a.y, a.x)                # face longue entre deux arêtes de la coupe
+		var p1 := Vector3(demi, a.y, a.x)
+		var p2 := Vector3(demi, b.y, b.x)
+		var p3 := Vector3(-demi, b.y, b.x)
+		var n := Vector3(0.0, (a.y + b.y) * 0.5 - milieu.y, (a.x + b.x) * 0.5).normalized()
+		_quad(st, p0, p1, p2, p3, n, Color.WHITE)
+	for cote: float in [-demi, demi]:                     # bouts de la haie (fermés : rang vu de face)
+		var n := Vector3(signf(cote), 0.0, 0.0)
+		for k in range(1, coupe.size() - 1):              # éventail depuis le 1er point de la coupe
+			var a := Vector3(cote, coupe[0].y, coupe[0].x)
+			var b := Vector3(cote, coupe[k].y, coupe[k].x)
+			var c := Vector3(cote, coupe[k + 1].y, coupe[k + 1].x)
+			_tri(st, a, b, c, n, Color.WHITE)
+	return st.commit()
+
+
+# Un triangle, émis dans le sens où Godot voit sa face avant du côté de la normale n.
+static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3, couleur: Color) -> void:
+	var ordre: Array[Vector3] = [a, b, c]
+	if (b - a).cross(c - a).dot(n) > 0.0:
+		ordre = [a, c, b]                                 # (Godot : face avant = sens horaire vu de devant)
+	for q: Vector3 in ordre:
+		st.set_normal(n)
+		st.set_color(couleur)
+		st.add_vertex(q)
+
+
+# Un quadrilatère p0 p1 p2 p3 (dans l'ordre du tour) tourné vers n.
+static func _quad(st: SurfaceTool, p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, n: Vector3, couleur: Color) -> void:
+	_tri(st, p0, p1, p2, n, couleur)
+	_tri(st, p0, p2, p3, n, couleur)
+
+
+# Un pavé droit de a (coin bas) à b (coin haut), six faces.
+static func _pave(st: SurfaceTool, a: Vector3, b: Vector3, couleur: Color) -> void:
+	for axe in 3:
+		for cote: float in [0.0, 1.0]:
+			var n := Vector3.ZERO
+			n[axe] = 1.0 if cote > 0.5 else -1.0          # normale de la face
+			var u := (axe + 1) % 3                        # les deux autres axes
+			var v := (axe + 2) % 3
+			var coins: Array[Vector3] = []
+			for q: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
+				var p := Vector3.ZERO
+				p[axe] = b[axe] if cote > 0.5 else a[axe]
+				p[u] = lerpf(a[u], b[u], q.x)
+				p[v] = lerpf(a[v], b[v], q.y)
+				coins.append(p)
+			_quad(st, coins[0], coins[1], coins[2], coins[3], n, couleur)
 
 
 # Ronce : un buisson bas et bosselé (demi-boule de 6 quartiers, sommets décalés au hasard fixe).
