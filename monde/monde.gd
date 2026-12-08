@@ -18,6 +18,7 @@ const FRUITS := preload("res://noyau/fruits.gd")         # calendrier des fleurs
 @onready var _sol_reel: Node = $SolReel                  # sol réel : forêts, champs, routes… (tuiles OSM)
 @onready var _foret: Node3D = $Foret                     # arbres des forêts (formes simples)
 @onready var _herbe: Node3D = $Herbe                     # herbe des prairies et champs (formes simples)
+@onready var _batiments: Node3D = $Batiments             # bâtiments en boîtes (1.32.0)
 @onready var _rivieres: Node = $Rivieres                # rivières réelles (OpenStreetMap)
 @onready var _cache: Node = $Cache                      # zones gardées sur le disque (taille, purge)
 @onready var _temps: Node = $Temps
@@ -49,17 +50,20 @@ func _ready() -> void:
 	_lacs.case_prete.connect(func(_k: Vector2i) -> void:
 		_sol.refaire_tout()                              # des lacs arrivent : morceaux refaits avec leur eau
 		_foret.refaire_tout()                            # et arbres replantés
-		_herbe.refaire_tout())                           # et herbe
+		_herbe.refaire_tout()                            # et herbe
+		_batiments.refaire_tout())                       # et bâtiments reposés sur le relief
 	_joueur.lacs = _lacs                                 # le joueur nage aussi dans les lacs
 	_rivieres.case_prete.connect(func(_k: Vector2i) -> void:
 		_sol.refaire_tout()                              # des rivières arrivent : lit creusé et eau
 		_foret.refaire_tout()                            # et arbres replantés
-		_herbe.refaire_tout())                           # et herbe
+		_herbe.refaire_tout()                            # et herbe
+		_batiments.refaire_tout())                       # et bâtiments reposés sur le relief
 	_joueur.rivieres = _rivieres                         # et dans les rivières
 	_cotes.case_prete.connect(func(_k: Vector2i) -> void:
 		_sol.refaire_tout()                              # une carte terre / mer arrive : le sol en tient compte
 		_foret.refaire_tout()                            # (et les arbres replantés à la bonne hauteur)
 		_herbe.refaire_tout()                            # (et l'herbe)
+		_batiments.refaire_tout()                        # (et les bâtiments)
 		$Horizon.refaire())
 	_horizon.sol = _sol                                  # l'horizon lit l'altitude et la zone du sol proche
 	_foret.sol = _sol                                    # les arbres : altitude du relief,
@@ -70,6 +74,9 @@ func _ready() -> void:
 	_herbe.sol = _sol                                    # l'herbe : pareil
 	_herbe.sol_reel = _sol_reel
 	_herbe.cible = _joueur
+	_batiments.sol = _sol                                # bâtiments : relief sous les murs,
+	_batiments.tuiles_osm = $TuilesOsm                   # tuiles OSM (contours, hauteurs),
+	_batiments.cible = _joueur                           # autour du joueur
 	_sol_reel.carte_changee.connect(_regler_sol_reel)    # nouvelle carte : coin et image réglés dans la même image (sinon saute)
 	_sol_reel.carte_changee.connect(func() -> void: _chrono.signaler("carte du sol envoyée"))   # noté pour « saccades »
 	_sol_reel.palette = PackedColorArray(CHARTE.PALETTE_SOL)   # couleurs du sol réel (déclarées dans la charte)
@@ -205,6 +212,7 @@ func teleporter(lat: float, lon: float) -> String:
 	_sol.vider()                                         # tout le sol sera refait autour du nouveau lieu
 	_foret.vider()                                       # et la forêt replantée
 	_herbe.vider()                                       # et l'herbe
+	_batiments.vider()                                   # et les bâtiments
 	_horizon.vider()                                     # l'horizon aussi
 	_tuiles.oublier_echecs()                             # on redemande les tuiles qui avaient échoué
 	$TuilesOsm.oublier_echecs()                          # et les tuiles vectorielles
@@ -286,6 +294,12 @@ func _declarer_commandes() -> void:
 			_herbe.distance_voulue = -1.0 if m[1] == "profil" else maxf(0.0, m[1].to_float())
 			_herbe.vider()                               # replantée à la nouvelle distance
 		return _herbe.detail())
+	_console.ajouter("batiments", "batiments : où en sont les bâtiments (boîtes à la hauteur OSM) ; batiments non / oui : les cacher / les montrer ; batiments distance <m>|profil : jusqu'où", func(m: PackedStringArray) -> String:
+		if m.size() >= 1 and (m[0] == "non" or m[0] == "oui"):
+			_batiments.active = m[0] == "oui"
+		elif m.size() >= 2 and m[0] == "distance":
+			_batiments.distance_voulue = -1.0 if m[1] == "profil" else maxf(0.0, m[1].to_float())
+		return _batiments.detail())
 	_console.ajouter("fruits", "fruits : fleurs et fruits de chaque espèce aujourd'hui, ici (vrai calendrier, hémisphère du lieu)", func(_m: PackedStringArray) -> String:
 		var j := FRUITS.jour_du_lieu(_temps.maintenant(), _temps.lieu.x)   # jour de l'année qui vaut ici
 		var lignes := PackedStringArray()

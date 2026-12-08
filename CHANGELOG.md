@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.32.0] - 2026-12-08
+
+- Bâtiments en boîtes greybox à la hauteur OSM, murs avec collisions
+
 ## [1.31.0] - 2026-12-08
 
 - Ville, zones d'activité, équipements et bords de routes : friches, haies, arbres isolés, herbes et ronces
