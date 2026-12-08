@@ -34,9 +34,11 @@ const DENSITE := 0.6                                      # part des places occu
 const BUDGET_MS := 2                                      # temps de plantation par image (ms)
 const BUDGET_CHARGEMENT_MS := 20                          # pendant l'écran d'attente (joueur gelé)
 const ATTENTE_MAX := 15.0                                 # secondes d'attente du relief réel avant de planter quand même
-enum { CONIFERE, FEUILLU, MORT, CONIF_SURANNE, FEUILLU_SURANNE, REJETS, POINTS, FLEURS }   # les formes (POINTS : fruits sur la couronne ; FLEURS : fleurs, plus nombreuses)
-const NOMS_FORMES := ["conifères", "feuillus", "arbres morts", "conifères surannés", "feuillus surannés", "souches à rejets", "fruits", "fleurs"]
-const NB_FORMES := 8                                      # nombre de formes
+enum { CONIFERE, FEUILLU, MORT, CONIF_SURANNE, FEUILLU_SURANNE, REJETS, POINTS, FLEURS, ROCHER }   # les formes (POINTS : fruits sur la couronne ; FLEURS : fleurs, plus nombreuses ; ROCHER : blocs de pierre, 1.29.0)
+const NOMS_FORMES := ["conifères", "feuillus", "arbres morts", "conifères surannés", "feuillus surannés", "souches à rejets", "fruits", "fleurs", "rochers"]
+const NB_FORMES := 9                                      # nombre de formes
+const DENSITE_ROCHERS := 0.3                              # (1.29.0) part des places occupées par un rocher sur la roche (le reste : éboulis, herbe.gd)
+const DENSITE_ROCHERS_GLACE := 0.03                       # quelques blocs sur les glaciers (moraines)
 const PART_FRUITIERS := 0.08                              # part des places de feuillus qui sont des fruitiers sauvages
 const VIE_FRUITIER_MIN := 50.0                            # durée d'une génération de fruitier (années) : de…
 const VIE_FRUITIER_MAX := 100.0                           # …à
@@ -84,6 +86,7 @@ func _ready() -> void:
 		[_rejets(6), _rejets(3)],
 		[points_sur(Vector3(0.0, 0.68, 0.0), Vector3(0.29, 0.32, 0.29), 28, 0.018, false), null],   # fruits (de près seulement)
 		[points_sur(Vector3(0.0, 0.68, 0.0), Vector3(0.29, 0.32, 0.29), 90, 0.013, false), null],   # fleurs (de près seulement)
+		[rocher(8, 5, 0, CHARTE.ROCHER.srgb_to_linear()), rocher(5, 3, 0, CHARTE.ROCHER.srgb_to_linear())],   # rochers (taille 1 m)
 	]
 
 
@@ -288,6 +291,8 @@ func _planter(i: int, j: int, dlat: float, dlon: float, x0: float, z0: float) ->
 		if bool(_chantier["sol_attendu"]):
 			_chantier["complet"] = false                  # carte du sol pas encore là : on réessaiera (sinon : jamais là)
 		return []
+	if classe == SOL_REEL.ROCHE or classe == SOL_REEL.GLACE:
+		return _rocher_ici(i, j, p, u, v, tirage, classe, x0, z0)   # (1.29.0) blocs de pierre, pas d'arbre
 	var verger := classe == SOL_REEL.VERGER               # verger (1.27.0) : fruitiers en rangs
 	if verger:
 		var p0 := GEO.xz((i + 0.5) * dlat, (j + 0.5) * dlon)   # place exacte de la grille (rangs alignés)
@@ -398,6 +403,68 @@ func _planter(i: int, j: int, dlat: float, dlon: float, x0: float, z0: float) ->
 	return [forme, d]
 
 
+# Rocher (1.29.0) : bloc de 0,4 à 3,5 m, plus gros par endroits (chaos de blocs), à moitié enterré,
+# tourné et aplati au hasard fixe ; lichens (teinte un peu verte ou rousse) dans la nuance.
+func _rocher_ici(i: int, j: int, p: Vector2, u: float, v: float, tirage: float, classe: int, x0: float, z0: float) -> Array:
+	if tirage >= (DENSITE_ROCHERS if classe == SOL_REEL.ROCHE else DENSITE_ROCHERS_GLACE):
+		return []
+	var h: float = sol.altitude.hauteur(p.x, p.y)
+	if h < -50.0:
+		return []                                         # (relief absent)
+	var chaos := lerpf(0.6, 1.6, bruit(u / 30.0, v / 30.0, 51))   # zones de gros blocs
+	var t := alea(i, j, 52)
+	var s := lerpf(0.4, 3.5, t * t) * chaos               # surtout des petits, quelques gros
+	var base := Basis(Vector3.UP, alea(i, j, 53) * TAU) * Basis(Vector3.RIGHT, 0.3 * (alea(i, j, 54) - 0.5)) * Basis.from_scale(
+		Vector3(s * lerpf(0.8, 1.4, alea(i, j, 55)), s * lerpf(0.55, 1.0, alea(i, j, 56)), s * lerpf(0.8, 1.4, alea(i, j, 57))))
+	var o := Vector3(p.x - x0 - BLOC * 0.5, h - 0.12 * s, p.y - z0 - BLOC * 0.5)   # un peu enterré (pente)
+	var n := lerpf(0.8, 1.15, alea(i, j, 58))             # pierre plus claire ou plus sombre
+	var lichen := 0.08 * (alea(i, j, 59) - 0.5)           # un peu vert (lichen) ou un peu roux
+	return [ROCHER, PackedFloat32Array([
+		base.x.x, base.y.x, base.z.x, o.x,
+		base.x.y, base.y.y, base.z.y, o.y,
+		base.x.z, base.y.z, base.z.z, o.z,
+		n * (1.0 + lichen), n * (1.0 + absf(lichen) * 0.6), n * (1.0 - lichen), 1.0])]
+
+
+## Logique pure (forme) : un rocher de 1 m (boule bosselée à faces plates, posée à y 0, un peu enterrée),
+## « cotes » × « anneaux » ; « graine » change les bosses. Sert aussi aux cailloux de herbe.gd.
+static func rocher(cotes: int, anneaux: int, graine: int, couleur: Color) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var centre := Vector3(0.0, 0.2, 0.0)                  # le bas de la boule est sous le sol
+	var points: Array[PackedVector3Array] = []
+	for a in anneaux + 1:
+		var anneau := PackedVector3Array()
+		var phi := PI * a / anneaux                       # 0 au sommet, PI en bas
+		for k in cotes:
+			var q := TAU * (k + 0.5 * (a % 2)) / cotes    # anneaux décalés d'un demi-côté : facettes en losanges
+			var bosse := 0.75 + 0.5 * alea(a, k if a > 0 and a < anneaux else 0, 60 + graine)   # (pôles : un seul point)
+			anneau.append(centre + Vector3(sin(phi) * cos(q), cos(phi) * 0.8, sin(phi) * sin(q)) * 0.5 * bosse)
+		points.append(anneau)
+	for a in anneaux:
+		for k in cotes:
+			var k2 := (k + 1) % cotes
+			var tris: Array = [[points[a][k], points[a][k2], points[a + 1][k]], [points[a][k2], points[a + 1][k2], points[a + 1][k]]]
+			for t: Array in tris:
+				var p0: Vector3 = t[0]
+				var p1: Vector3 = t[1]
+				var p2: Vector3 = t[2]
+				var nf := (p1 - p0).cross(p2 - p0)        # normale de la face
+				if nf.length() < 1e-6:
+					continue                              # triangle plat (pôle)
+				if nf.dot((p0 + p1 + p2) / 3.0 - centre) < 0.0:
+					nf = -nf                              # vers l'extérieur
+					var e := p1
+					p1 = p2
+					p2 = e
+				nf = nf.normalized()
+				for q: Vector3 in [p0, p2, p1]:           # (Godot : face avant dans le sens horaire vue de dehors)
+					st.set_normal(nf)
+					st.set_color(couleur)
+					st.add_vertex(q)
+	return st.commit()
+
+
 ## Couleur des fleurs ou des fruits d'une espèce au jour j (du lieu), d'après la charte ; alpha 0 = rien
 ## à montrer (hors saison, rien en hiver).
 static func couleur_saison(espece: String, j: float) -> Color:
@@ -443,7 +510,7 @@ func _poser() -> void:
 			mi.material_override = _materiau
 			if loin == 0:
 				mi.visibility_range_end = detail          # formes détaillées près du joueur
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if forme >= POINTS else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if forme == POINTS or forme == FLEURS else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			else:
 				mi.visibility_range_begin = detail        # formes simples au-delà
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

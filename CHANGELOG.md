@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.29.0] - 2026-12-08
+
+- Sable et roche : rochers, éboulis, oyats des dunes, glaciers nus
+
 ## [1.28.0] - 2026-12-08
 
 - Zones humides : roselières, marécages boisés et prairies humides (roseaux au vrai calendrier, joncs, laîches, saules, aulnes)

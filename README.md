@@ -140,6 +140,13 @@ Le code est rangé en couches qui ne se mélangent pas.
 
 ## Fonctions
 
+### Sable et roche (1.29.0)
+Suite de la génération du monde zone par zone (choix de Thierry), après les zones humides.
+- **Roche** (falaises, éboulis, carrières) : rochers de 0,4 à 3,5 m, surtout des petits, plus gros par endroits (chaos de blocs), à moitié enterrés, avec un peu de lichen ; ils se voient de loin comme les arbres (jusqu'à 400 m) et font de l'ombre de près. Entre eux, des éboulis en coulées (cailloux de 10 à 50 cm) et quelques touffes sèches dans les fentes.
+- **Sable** : touffes d'oyats éparses sur les dunes, au-dessus de 3 m d'altitude ; plus bas, la plage que la mer recouvre reste nue.
+- **Glacier** : nu, avec quelques blocs (moraines).
+- **Pas encore** : collision des rochers (on les traverse, comme les arbres), galets de plage, laisse de mer.
+
 ### Zones humides (1.28.0)
 Suite de la génération du monde zone par zone (choix de Thierry), après les vignes.
 - **Trois classes du sol** au lieu d'une, d'après la sous-classe OpenMapTiles : **roselière, marais** (`marsh`, `reedbed`), **marécage boisé** (`swamp`, `mangrove`), et **zone humide** pour le reste (prairie humide, tourbière, pré salé, vasière…). Les cartes du sol gardées sont refaites (`sol/v4_…`) ; la légende montre les deux nouvelles couleurs.

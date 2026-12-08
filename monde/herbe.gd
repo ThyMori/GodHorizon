@@ -27,9 +27,10 @@ const BUDGET_MS := 2                                      # temps de plantation 
 const BUDGET_CHARGEMENT_MS := 20                          # pendant l'écran d'attente (joueur gelé)
 const ATTENTE_MAX := 15.0                                 # secondes d'attente du relief réel avant de planter quand même
 const DENSITES := {SOL_REEL.PRAIRIE: 0.9, SOL_REEL.CHAMP: 0.75, SOL_REEL.FORET: 0.6, SOL_REEL.VERGER: 0.8, SOL_REEL.VIGNE: 0.35, SOL_REEL.LANDE: 0.5,
-	SOL_REEL.HUMIDE: 0.85, SOL_REEL.ROSELIERE: 0.9, SOL_REEL.MARECAGE: 0.6}   # part des places occupées
-enum { TOUFFE, FOUGERE, RONCE, BAIES, CEP, RAISIN, PAMPRES, ROSEAU, JONC }   # formes de plantes (un MultiMesh chacune par bloc) ; BAIES : fleurs ou mûres des buissons ; RAISIN : grappes ou fleurs des ceps ; PAMPRES : haie de feuilles de la vigne (1.27.1) ; ROSEAU, JONC : zones humides (1.28.0)
-const NB_FORMES := 9
+	SOL_REEL.HUMIDE: 0.85, SOL_REEL.ROSELIERE: 0.9, SOL_REEL.MARECAGE: 0.6, SOL_REEL.SABLE: 0.3, SOL_REEL.ROCHE: 0.45}   # part des places occupées
+enum { TOUFFE, FOUGERE, RONCE, BAIES, CEP, RAISIN, PAMPRES, ROSEAU, JONC, CAILLOU }   # formes de plantes (un MultiMesh chacune par bloc) ; BAIES : fleurs ou mûres des buissons ; RAISIN : grappes ou fleurs des ceps ; PAMPRES : haie de feuilles de la vigne (1.27.1) ; ROSEAU, JONC : zones humides (1.28.0) ; CAILLOU : éboulis (1.29.0)
+const NB_FORMES := 10
+const DUNE_MIN := 3.0                                     # (1.29.0) oyats seulement au-dessus de 3 m : la plage que la mer recouvre reste nue
 ## Zones humides (1.28.0) : parts [roseau, jonc] (le reste : laîches = touffes) par classe du sol.
 const HUMIDES := {SOL_REEL.HUMIDE: [0.1, 0.45], SOL_REEL.ROSELIERE: [0.85, 0.1], SOL_REEL.MARECAGE: [0.15, 0.5]}
 ## Espèces de la strate basse dont les fleurs ou les fruits suivent le calendrier (noyau/fruits.gd).
@@ -72,7 +73,8 @@ func _ready() -> void:
 	_materiau = ShaderMaterial.new()
 	_materiau.shader = SHADER
 	_maillages = [_touffe(), _fougere(), _ronce(), FORET.points_sur(Vector3.ZERO, Vector3(0.5, 0.9, 0.5), 20, 0.035, true),
-		_cep(), FORET.points_sur(Vector3(0.0, 0.6, 0.0), Vector3(0.75, 0.12, 0.2), 10, 0.05, false), _pampres(), _roseau(), _jonc()]
+		_cep(), FORET.points_sur(Vector3(0.0, 0.6, 0.0), Vector3(0.75, 0.12, 0.2), 10, 0.05, false), _pampres(), _roseau(), _jonc(),
+		FORET.rocher(5, 3, 7, Color.WHITE)]               # caillou : couleur de l'instance
 
 
 ## Instant du jeu (s depuis 1970, UTC).
@@ -221,7 +223,7 @@ func _commencer(cle: Vector2i) -> void:
 		"cle": cle, "x0": x0, "z0": z0, "h": h, "n": n,
 		"i": floori(sud.x / dlat), "i_fin": ceili(nord.x / dlat),
 		"j": 0, "j_fin": 0, "rangee": false,
-		"donnees": [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()], "complet": true, "duree": 0,
+		"donnees": [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()], "complet": true, "duree": 0,
 		"saison": _saison_lineaire(),                       # fleurs ou fruits de chaque espèce (couleurs linéaires, alpha 0 : rien)
 		"sol_attendu": int(sol_reel.en_chargement()) > 0,
 	}
@@ -266,7 +268,7 @@ func _avancer(fin_us: int) -> void:
 	c["j"] = j
 	c["j_fin"] = j_fin
 	c["rangee"] = rangee
-	c["donnees"] = [d_touffe, d_fougere, d_ronce, tampons[BAIES], tampons[CEP], tampons[RAISIN], tampons[PAMPRES], tampons[ROSEAU], tampons[JONC]]   # (ces six-là sont ajoutées directement dans le tableau)
+	c["donnees"] = [d_touffe, d_fougere, d_ronce, tampons[BAIES], tampons[CEP], tampons[RAISIN], tampons[PAMPRES], tampons[ROSEAU], tampons[JONC], tampons[CAILLOU]]   # (ces sept-là sont ajoutées directement dans le tableau)
 	c["duree"] = int(c["duree"]) + Time.get_ticks_usec() - t0
 	if i > i_fin:
 		_poser()
@@ -310,6 +312,9 @@ func _planter(i: int, j: int, dlat: float, dlon: float, d_touffe: PackedFloat32A
 		return
 	if HUMIDES.has(classe):
 		_humide(i, j, classe, u, v, p, tirage, plaque, d_touffe)
+		return
+	if classe == SOL_REEL.SABLE or classe == SOL_REEL.ROCHE:
+		_mineral(i, j, classe, u, v, p, tirage, plaque, d_touffe)
 		return
 	if tirage >= float(DENSITES[classe]) * smoothstep(0.05, 0.4, plaque):
 		return
@@ -406,6 +411,38 @@ static func _instance(base: Basis, o: Vector3, couleur: Color, phase: float) -> 
 		couleur.r, couleur.g, couleur.b, phase])
 
 
+# Sable et roche (1.29.0). Sable : oyats en touffes éparses sur les dunes (au-dessus de DUNE_MIN), plage
+# nue en dessous. Roche : éboulis (cailloux de 10 à 50 cm, en coulées) et quelques touffes sèches dans
+# les fentes ; les gros blocs sont des rochers de foret.gd.
+func _mineral(i: int, j: int, classe: int, u: float, v: float, p: Vector2, tirage: float, plaque: float, d_touffe: PackedFloat32Array) -> void:
+	var c := _chantier
+	var h := _hauteur(p.x - float(c["x0"]), p.y - float(c["z0"]))
+	if h < 0.3:
+		return                                            # pas dans la mer
+	var o := Vector3(p.x - float(c["x0"]) - BLOC * 0.5, h - 0.04, p.y - float(c["z0"]) - BLOC * 0.5)
+	var tourne := Basis(Vector3.UP, FORET.alea(i, j, 27) * TAU)
+	var nuance := lerpf(0.85, 1.1, FORET.alea(i, j, 29))
+	var phase := FORET.alea(i, j, 30)
+	if classe == SOL_REEL.SABLE:
+		if h < DUNE_MIN or tirage >= float(DENSITES[classe]) * smoothstep(0.25, 0.6, plaque):
+			return                                        # plage, ou sable nu entre les touffes
+		var haut := lerpf(0.5, 1.0, FORET.alea(i, j, 25))
+		var large := haut * lerpf(0.7, 1.0, FORET.alea(i, j, 26))   # touffe dressée, peu étalée
+		var co := CHARTE.OYAT.lerp(CHARTE.HERBE_SECHE, 0.35 * FORET.bruit(u / 13.0, v / 13.0, 44)).srgb_to_linear() * nuance
+		d_touffe.append_array(_instance(tourne * Basis.from_scale(Vector3(large, haut, large)), o, co, phase))
+		return
+	var coulee := smoothstep(0.3, 0.7, FORET.bruit(u / 20.0, v / 20.0, 45))   # éboulis en coulées
+	if tirage < float(DENSITES[classe]) * coulee:         # caillou
+		var s := lerpf(0.1, 0.5, pow(FORET.alea(i, j, 25), 2.0))
+		var base := tourne * Basis.from_scale(Vector3(s * lerpf(0.8, 1.3, FORET.alea(i, j, 26)), s * 0.7, s))
+		var cc := CHARTE.ROCHER.srgb_to_linear() * nuance
+		_ajouter(CAILLOU, base, o, cc, phase)
+	elif tirage > 0.82 and plaque > 0.5:                  # touffe sèche dans une fente
+		var haut := lerpf(0.3, 0.6, FORET.alea(i, j, 25))
+		var co := CHARTE.HERBE_SECHE.lerp(CHARTE.HERBE_PRAIRIE, 0.4).srgb_to_linear() * nuance
+		d_touffe.append_array(_instance(tourne * Basis.from_scale(Vector3(haut, haut, haut)), o, co, phase))
+
+
 # Zone humide (1.28.0) : roseaux (en massifs : bruit de 14 m), joncs et laîches ; roselière surtout des
 # roseaux, prairie humide surtout joncs et laîches, marécage sous les saules et les aulnes (foret.gd).
 func _humide(i: int, j: int, classe: int, u: float, v: float, p: Vector2, tirage: float, plaque: float, d_touffe: PackedFloat32Array) -> void:
@@ -442,7 +479,7 @@ func _humide(i: int, j: int, classe: int, u: float, v: float, p: Vector2, tirage
 		d_touffe.append_array(_instance(base, o, cl, phase))
 
 
-# Ajoute une instance au tableau du chantier pour les formes BAIES, CEP, RAISIN, PAMPRES, ROSEAU, JONC (les autres passent par
+# Ajoute une instance au tableau du chantier pour les formes BAIES, CEP, RAISIN, PAMPRES, ROSEAU, JONC, CAILLOU (les autres passent par
 # les tableaux de _avancer, remis dans le chantier à la fin).
 func _ajouter(forme: int, base: Basis, o: Vector3, couleur: Color, phase: float) -> void:
 	var tampons: Array = _chantier["donnees"]
