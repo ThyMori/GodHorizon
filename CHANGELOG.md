@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.29.1] - 2026-12-08
+
+- Moins d'herbe sur le sable, laisse de mer discrète en haut des plages
+
 ## [1.29.0] - 2026-12-08
 
 - Sable et roche : rochers, éboulis, oyats des dunes, glaciers nus

@@ -140,6 +140,12 @@ Le code est rangé en couches qui ne se mélangent pas.
 
 ## Fonctions
 
+### Sable : moins d'herbe, laisse de mer (1.29.1)
+Retour de Thierry sur 1.29.0 : un peu trop d'herbe sur le sable, et une laisse de mer discrète sur les plages.
+- Dunes : deux fois et demie moins d'oyats, en bouquets plus épars (sable nu entre eux).
+- Laisse de mer : en haut de plage, entre 0,6 et 2,4 m au-dessus de la mer, par tronçons (plage propre entre eux) : paquets d'algues sèches (galettes sombres), coquillages (points blancs), parfois une branche de bois flotté. Très peu (5 % des places d'un tronçon).
+- Couleurs dans la charte : `ALGUES`, `COQUILLAGE`, `BOIS_FLOTTE`.
+
 ### Sable et roche (1.29.0)
 Suite de la génération du monde zone par zone (choix de Thierry), après les zones humides.
 - **Roche** (falaises, éboulis, carrières) : rochers de 0,4 à 3,5 m, surtout des petits, plus gros par endroits (chaos de blocs), à moitié enterrés, avec un peu de lichen ; ils se voient de loin comme les arbres (jusqu'à 400 m) et font de l'ombre de près. Entre eux, des éboulis en coulées (cailloux de 10 à 50 cm) et quelques touffes sèches dans les fentes.
