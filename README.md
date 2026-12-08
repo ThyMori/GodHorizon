@@ -53,7 +53,7 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `soleil` | hauteur et direction du soleil |
 | `lune` | hauteur, direction et phase de la Lune |
 | `position` | latitude, longitude et altitude du joueur |
-| `foret` | où en est la forêt (blocs, arbres) ; `foret non` / `foret oui` : la cacher / la montrer (comparer les i/s) ; `foret distance <m>` ou `foret distance profil` : jusqu'où planter ; `foret vitesse <n>` : vitesse du vieillissement (52 = un an d'arbre par semaine, défaut ; gardée) ; le texte donne les arbres par stade |
+| `foret` | où en est la forêt (blocs, arbres) ; `foret non` / `foret oui` : la cacher / la montrer (comparer les i/s) ; `foret distance <m>` ou `foret distance profil` : jusqu'où planter ; `foret vitesse <n>` : vitesse du vieillissement (52 = un an d'arbre par semaine, défaut ; gardée) ; le texte donne les arbres par stade et les collisions (1.30.0) |
 | `herbe` | où en est l'herbe et le sous-bois (blocs, plantes) ; `herbe non` / `herbe oui` : les cacher / les montrer ; `herbe distance <m>` ou `herbe distance profil` |
 | `fruits` | fleurs et fruits de chaque espèce aujourd'hui, au lieu du personnage (vrai calendrier, hémisphère du lieu), et feuilles de la vigne |
 | `legende` | montre ou cache la légende des couleurs du sol (en haut à droite) |
@@ -139,6 +139,13 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `scripts/bump-version.mjs` | change le numéro de version |
 
 ## Fonctions
+
+### Collisions des arbres et des rochers (1.30.0)
+Demande de Thierry : on ne traverse plus les arbres ni les gros rochers, sauf ce qu'on enjambe naturellement.
+- Hauteur choisie : 0,5 m. Plus bas (jeune pousse, petit caillou, éboulis, bois flotté, herbe, buissons), on passe ; plus haut, ça bloque.
+- Un arbre bloque par son tronc (cylindre de la largeur du pied du tronc, sur toute la hauteur) : on passe sous les branches et contre le feuillage des conifères. Les souches à rejets (0,7 m) bloquent. Un rocher bloque par un cylindre un peu plus étroit que lui (on peut se glisser contre).
+- Seulement autour du joueur (`collisions` du profil : 150 m à pied, 250 m en voiture), créées peu à peu (80 par image) ; en vol, on traverse tout comme avant.
+- `foret` dit combien de troncs et rochers bloquent.
 
 ### Sable : moins d'herbe, laisse de mer (1.29.1)
 Retour de Thierry sur 1.29.0 : un peu trop d'herbe sur le sable, et une laisse de mer discrète sur les plages.

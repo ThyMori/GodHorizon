@@ -10,7 +10,10 @@
 #   forme en un seul appel). Près (PROFIL « arbres_detail ») : formes à 8 côtés avec ombres ; plus loin :
 #   formes à 3-4 côtés sans ombre ; rien au-delà de PROFIL « arbres ». Construction étalée sur les images
 #   (BUDGET_MS par image), comme le relief.
-# - Pas encore de collision : on traverse les arbres.
+# - 1.30.0 (demande de Thierry) : collisions. Un cylindre par tronc (rayon du pied du tronc, toute la
+#   hauteur) et par rocher, sauf ce qu'on enjambe (ENJAMBABLE : plus bas que 0,5 m). Seulement dans les
+#   blocs à moins de PROFIL « collisions » du joueur, un corps statique par bloc (PhysicsServer3D direct :
+#   pas de nœud par arbre). Les couronnes ne bloquent pas (on passe sous les branches).
 # - 1.25.0 : les arbres vieillissent (stades de Wurm, noyau/age_arbres.gd) d'après l'instant du jeu : rien
 #   n'est sauvegardé, la forêt a avancé quand on revient. Chaque place vit des générations successives
 #   (l'espèce peut changer d'une génération à l'autre). Un bloc est replanté quand un de ses arbres
@@ -37,6 +40,7 @@ const ATTENTE_MAX := 15.0                                 # secondes d'attente d
 enum { CONIFERE, FEUILLU, MORT, CONIF_SURANNE, FEUILLU_SURANNE, REJETS, POINTS, FLEURS, ROCHER }   # les formes (POINTS : fruits sur la couronne ; FLEURS : fleurs, plus nombreuses ; ROCHER : blocs de pierre, 1.29.0)
 const NOMS_FORMES := ["conifères", "feuillus", "arbres morts", "conifères surannés", "feuillus surannés", "souches à rejets", "fruits", "fleurs", "rochers"]
 const NB_FORMES := 9                                      # nombre de formes
+const RAYONS_TRONCS := [0.016, 0.022, 0.03, 0.018, 0.024, 0.35, 0.0, 0.0, 0.0]   # (1.30.0) rayon du pied du tronc dans chaque forme (× largeur ; souche : en mètres)
 const DENSITE_ROCHERS := 0.3                              # (1.29.0) part des places occupées par un rocher sur la roche (le reste : éboulis, herbe.gd)
 const DENSITE_ROCHERS_GLACE := 0.03                       # quelques blocs sur les glaciers (moraines)
 const PART_FRUITIERS := 0.08                              # part des places de feuillus qui sont des fruitiers sauvages
@@ -48,6 +52,9 @@ const DENSITE_VERGER := 0.85                              # part des places occu
 const SEUIL_POINTS := 0.2                                 # fleurs ou fruits montrés au-delà de cette part de la saison
 const VIE_MIN := 100.0                                    # durée d'une génération d'arbre (années) : de…
 const VIE_MAX := 250.0                                    # …à (tirée par place)
+const ENJAMBABLE := 0.5                                   # (1.30.0) un obstacle plus bas (m) s'enjambe : pas de collision
+const RAYON_TRONC_MIN := 0.06                             # rayon de collision minimal d'un tronc (jeunes arbres, m)
+const OBSTACLES_PAR_IMAGE := 80                          # nombre de cylindres de collision créés au plus par image
 const VALIDITE_MAX := 600.0                               # un bloc est replanté au moins toutes les 10 min du jeu (croissance)
 
 ## Le nœud du relief (sol.gd) : altitude des pieds des arbres.
@@ -71,6 +78,7 @@ var _attente := {}                                        # Vector2i → instant
 var _maillages: Array = []                                # [forme][0 près, 1 loin] → ArrayMesh
 var _materiau: ShaderMaterial                             # matière commune
 var _a_refaire := false                                   # vrai : tous les blocs sont replantés (relief changé)
+var _collisions := {}                                     # (1.30.0) Vector2i → {corps, formes, fait} : corps statique d'un bloc proche
 var duree_bloc := 0.0                                     # temps de plantation du dernier bloc (ms, commande foret)
 
 
@@ -107,6 +115,8 @@ func vider() -> void:
 		(_blocs[cle]["noeud"] as Node).queue_free()
 	_blocs.clear()
 	_attente.clear()
+	for cle: Vector2i in _collisions.keys():
+		_retirer_collision(cle)                           # (1.30.0) plus de troncs invisibles à l'ancien endroit
 
 
 ## Replante peu à peu tous les blocs (côtes, lacs ou rivières arrivés : le relief a changé).
@@ -127,6 +137,7 @@ func _process(_delta: float) -> void:
 		if _distance_bloc(cle, p) > d + BLOC:
 			(_blocs[cle]["noeud"] as Node).queue_free()
 			_blocs.erase(cle)
+	_suivre_collisions(p)                                 # (1.30.0) corps des blocs proches
 	if _a_refaire:
 		_a_refaire = false
 		for cle: Vector2i in _blocs:
@@ -215,7 +226,7 @@ func _commencer(cle: Vector2i) -> void:
 # Un tableau de données vide par forme.
 func _tampons_vides() -> Array:
 	var t: Array = []
-	for f: int in NB_FORMES:
+	for f: int in NB_FORMES + 1:                         # (+ 1 : les obstacles, 1.30.0)
 		t.append(PackedFloat32Array())
 	return t
 
@@ -247,6 +258,9 @@ func _avancer(fin_us: int) -> void:
 			var t := _planter(i, j, dlat, dlon, x0, z0)    # [forme, 16 nombres] ou []
 			if not t.is_empty():
 				_ajouter(tampons, int(t[0]), t[1])         # données rangées avec leur forme
+				var obstacle: PackedFloat32Array = t[2]
+				if not obstacle.is_empty():
+					_ajouter(tampons, NB_FORMES, obstacle)   # (1.30.0) collisions : [x, y du pied, z, rayon, hauteur] par obstacle
 			j += 1
 			n += 1
 			if n % 16 == 0 and Time.get_ticks_usec() > fin_us:
@@ -400,7 +414,13 @@ func _planter(i: int, j: int, dlat: float, dlon: float, x0: float, z0: float) ->
 				base.x.z, base.y.z, base.z.z, o.z,
 				cl.r, cl.g, cl.b, 1.0]))
 		_chantier["fruitiers"] = int(_chantier.get("fruitiers", 0)) + 1
-	return [forme, d]
+	# (1.30.0) Collision : le tronc (rayon de son pied dans la forme × largeur), sauf ce qu'on enjambe.
+	var obstacle := PackedFloat32Array()
+	var haut := 0.7 if forme == REJETS else hauteur       # souche : 0,7 m
+	if haut >= ENJAMBABLE:
+		var rayon := maxf(RAYON_TRONC_MIN, w * float(RAYONS_TRONCS[forme]))
+		obstacle = PackedFloat32Array([o.x, o.y, o.z, rayon, haut + 0.3])   # (le pied est enfoncé de 0,3 m)
+	return [forme, d, obstacle]
 
 
 # Rocher (1.29.0) : bloc de 0,4 à 3,5 m, plus gros par endroits (chaos de blocs), à moitié enterré,
@@ -419,11 +439,18 @@ func _rocher_ici(i: int, j: int, p: Vector2, u: float, v: float, tirage: float, 
 	var o := Vector3(p.x - x0 - BLOC * 0.5, h - 0.12 * s, p.y - z0 - BLOC * 0.5)   # un peu enterré (pente)
 	var n := lerpf(0.8, 1.15, alea(i, j, 58))             # pierre plus claire ou plus sombre
 	var lichen := 0.08 * (alea(i, j, 59) - 0.5)           # un peu vert (lichen) ou un peu roux
+	# (1.30.0) Collision : cylindre du bas au haut de la boule (forme : -0,2 à 0,6 × hauteur), large de 0,9 × le
+	# plus petit côté ; rien si le dessus dépasse le sol de moins d'ENJAMBABLE.
+	var obstacle := PackedFloat32Array()
+	var sy := base.y.length()                             # hauteur du rocher (échelle en y)
+	if o.y + 0.6 * sy - h >= ENJAMBABLE:
+		var rayon := 0.45 * minf(base.x.length(), base.z.length())
+		obstacle = PackedFloat32Array([o.x, o.y - 0.2 * sy, o.z, rayon, 0.8 * sy])
 	return [ROCHER, PackedFloat32Array([
 		base.x.x, base.y.x, base.z.x, o.x,
 		base.x.y, base.y.y, base.z.y, o.y,
 		base.x.z, base.y.z, base.z.z, o.z,
-		n * (1.0 + lichen), n * (1.0 + absf(lichen) * 0.6), n * (1.0 - lichen), 1.0])]
+		n * (1.0 + lichen), n * (1.0 + absf(lichen) * 0.6), n * (1.0 - lichen), 1.0]), obstacle]
 
 
 ## Logique pure (forme) : un rocher de 1 m (boule bosselée à faces plates, posée à y 0, un peu enterrée),
@@ -520,9 +547,72 @@ func _poser() -> void:
 	add_child(noeud)
 	_blocs[cle] = {"noeud": noeud, "arbres": total, "complet": bool(c["complet"]),
 		"depuis": float(c["instant"]) - 1.0, "jusqua": float(c["jusqua"]), "stades": c["stades"],
-		"fruitiers": int(c.get("fruitiers", 0)), "points": ((tampons[POINTS] as PackedFloat32Array).size() + (tampons[FLEURS] as PackedFloat32Array).size()) / 16}
+		"fruitiers": int(c.get("fruitiers", 0)), "points": ((tampons[POINTS] as PackedFloat32Array).size() + (tampons[FLEURS] as PackedFloat32Array).size()) / 16,
+		"obstacles": tampons[NB_FORMES]}                  # (1.30.0) collisions du bloc (5 nombres par obstacle)
+	_retirer_collision(cle)                               # anciens troncs : refaits à l'image suivante avec les nouveaux
 	duree_bloc = int(c["duree"]) / 1000.0
 	_chantier = {}
+
+
+# (1.30.0) Collisions : un corps statique pour chaque bloc posé à moins de PROFIL « collisions » du joueur,
+# créé peu à peu (OBSTACLES_PAR_IMAGE cylindres par image), retiré au-delà (avec un bloc de marge).
+func _suivre_collisions(p: Vector2) -> void:
+	var portee := PROFIL.valeur("collisions")
+	for cle: Vector2i in _collisions.keys():
+		if not _blocs.has(cle) or _distance_bloc(cle, p) > portee + BLOC * 0.5:
+			_retirer_collision(cle)                       # bloc parti ou trop loin
+	var reste := OBSTACLES_PAR_IMAGE
+	for cle: Vector2i in _blocs:
+		if reste <= 0:
+			return
+		if _distance_bloc(cle, p) > portee:
+			continue
+		var b: Dictionary = _blocs[cle]
+		var obstacles: PackedFloat32Array = b["obstacles"]
+		if not _collisions.has(cle):
+			var corps := PhysicsServer3D.body_create()
+			PhysicsServer3D.body_set_mode(corps, PhysicsServer3D.BODY_MODE_STATIC)
+			PhysicsServer3D.body_set_space(corps, get_world_3d().space)
+			PhysicsServer3D.body_set_state(corps, PhysicsServer3D.BODY_STATE_TRANSFORM, Transform3D(Basis(), (b["noeud"] as Node3D).position))   # au milieu du bloc
+			PhysicsServer3D.body_set_collision_layer(corps, 1)    # même couche que le relief
+			PhysicsServer3D.body_set_collision_mask(corps, 0)     # (immobile : ne cherche rien)
+			_collisions[cle] = {"corps": corps, "formes": [], "fait": 0}
+		var c: Dictionary = _collisions[cle]
+		var fait: int = c["fait"]
+		var formes: Array = c["formes"]
+		while fait < obstacles.size() and reste > 0:
+			var forme := PhysicsServer3D.cylinder_shape_create()
+			var hauteur := obstacles[fait + 4]
+			PhysicsServer3D.shape_set_data(forme, {"radius": obstacles[fait + 3], "height": hauteur})
+			PhysicsServer3D.body_add_shape(c["corps"], forme, Transform3D(Basis(), Vector3(obstacles[fait], obstacles[fait + 1] + hauteur * 0.5, obstacles[fait + 2])))   # cylindre posé sur son pied
+			formes.append(forme)
+			fait += 5
+			reste -= 1
+		c["fait"] = fait
+
+
+# Retire le corps d'un bloc et ses formes (moteur physique : à libérer à la main).
+func _retirer_collision(cle: Vector2i) -> void:
+	if not _collisions.has(cle):
+		return
+	var c: Dictionary = _collisions[cle]
+	PhysicsServer3D.free_rid(c["corps"])                  # le corps d'abord (il tient les formes)
+	for forme: RID in c["formes"]:
+		PhysicsServer3D.free_rid(forme)
+	_collisions.erase(cle)
+
+
+func _exit_tree() -> void:
+	for cle: Vector2i in _collisions.keys():
+		_retirer_collision(cle)                           # rien ne reste dans le moteur physique en quittant
+
+
+## Nombre de cylindres de collision posés (commande « foret »).
+func obstacles_poses() -> int:
+	var n := 0
+	for cle: Vector2i in _collisions:
+		n += int(_collisions[cle]["fait"]) / 5
+	return n
 
 
 ## Texte de la commande « foret ».
@@ -548,6 +638,7 @@ func detail() -> String:
 		duree_bloc, " (plantation en cours)" if not _chantier.is_empty() else ""]
 	texte += "\nÂge : vitesse x%.0f (un an d'arbre en %s), stades : %s." % [vitesse, _duree_texte(AGE.AN / vitesse), ", ".join(liste)]
 	texte += "\nFruitiers sauvages : %d (en âge de porter : %d avec fleurs ou fruits en ce moment)." % [fruitiers, garnis]
+	texte += "\nCollisions : %d troncs et rochers dans %d blocs (jusqu'à %.0f m, rien sous %.1f m)." % [obstacles_poses(), _collisions.size(), PROFIL.valeur("collisions"), ENJAMBABLE]
 	if prochain < INF:
 		texte += "\nProchain changement de stade dans %s." % _duree_texte(maxf(0.0, prochain - maintenant()))
 	return texte

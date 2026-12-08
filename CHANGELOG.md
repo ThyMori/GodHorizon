@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.30.0] - 2026-12-08
+
+- Collisions des troncs et des rochers (rien sous 0,5 m)
+
 ## [1.29.1] - 2026-12-08
 
 - Moins d'herbe sur le sable, laisse de mer discrète en haut des plages
