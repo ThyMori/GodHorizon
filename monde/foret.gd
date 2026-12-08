@@ -48,10 +48,16 @@ const VIE_FRUITIER_MIN := 50.0                            # durée d'une génér
 const VIE_FRUITIER_MAX := 100.0                           # …à
 const DENSITE_MARECAGE := 0.45                            # (1.28.0) part des places occupées dans un marécage boisé (saules, aulnes)
 const DENSITE_HUMIDE := 0.04                              # saules isolés dans les prairies humides et les roselières
+const DENSITES_URBAINES := {SOL_REEL.VILLE: 0.1, SOL_REEL.EQUIPEMENT: 0.06, SOL_REEL.ACTIVITE: 0.025}   # (1.31.0) arbres des jardins, parcs, friches
+const PART_FRUITIERS_VILLE := 0.25                        # part des arbres des jardins qui sont des fruitiers
+const DENSITE_HAIE := 0.35                                # (1.31.0) places occupées le long d'un bord de champ ou de route (haie arborée)
+const DENSITE_ISOLES := 0.006                             # arbres isolés au milieu des champs et prairies
+const BORD_HAIE := 4.0                                    # distance (m) d'un bord où pousse la haie arborée
 const DENSITE_VERGER := 0.85                              # part des places occupées dans un verger (le reste : arbres disparus)
 const SEUIL_POINTS := 0.2                                 # fleurs ou fruits montrés au-delà de cette part de la saison
 const VIE_MIN := 100.0                                    # durée d'une génération d'arbre (années) : de…
 const VIE_MAX := 250.0                                    # …à (tirée par place)
+const OUVERTES := [SOL_REEL.CHAMP, SOL_REEL.PRAIRIE, SOL_REEL.VILLE, SOL_REEL.EQUIPEMENT, SOL_REEL.ACTIVITE, SOL_REEL.VERGER, SOL_REEL.VIGNE, SOL_REEL.LANDE]   # (1.31.0) parcelles ouvertes : une haie pousse entre deux d'entre elles
 const ENJAMBABLE := 0.5                                   # (1.30.0) un obstacle plus bas (m) s'enjambe : pas de collision
 const RAYON_TRONC_MIN := 0.06                             # rayon de collision minimal d'un tronc (jeunes arbres, m)
 const OBSTACLES_PAR_IMAGE := 80                          # nombre de cylindres de collision créés au plus par image
@@ -308,6 +314,7 @@ func _planter(i: int, j: int, dlat: float, dlon: float, x0: float, z0: float) ->
 	if classe == SOL_REEL.ROCHE or classe == SOL_REEL.GLACE:
 		return _rocher_ici(i, j, p, u, v, tirage, classe, x0, z0)   # (1.29.0) blocs de pierre, pas d'arbre
 	var verger := classe == SOL_REEL.VERGER               # verger (1.27.0) : fruitiers en rangs
+	var haie := false                                     # (1.31.0) arbre d'une haie (bord de champ ou de route)
 	if verger:
 		var p0 := GEO.xz((i + 0.5) * dlat, (j + 0.5) * dlon)   # place exacte de la grille (rangs alignés)
 		if tirage >= DENSITE_VERGER or p0.x < x0 or p0.x >= x0 + BLOC or p0.y < z0 or p0.y >= z0 + BLOC:
@@ -319,6 +326,16 @@ func _planter(i: int, j: int, dlat: float, dlon: float, x0: float, z0: float) ->
 	elif classe == SOL_REEL.HUMIDE or classe == SOL_REEL.ROSELIERE:
 		if tirage >= DENSITE_HUMIDE:
 			return []                                     # un saule de loin en loin
+	elif DENSITES_URBAINES.has(classe):                  # (1.31.0) ville, équipement, zone d'activité : arbres épars
+		if tirage >= float(DENSITES_URBAINES[classe]):
+			return []
+	elif classe == SOL_REEL.PRAIRIE or classe == SOL_REEL.CHAMP:   # (1.31.0) arbres isolés, haies des bords
+		if tirage >= DENSITE_HAIE:
+			return []
+		if tirage >= DENSITE_ISOLES:
+			if bord(sol_reel, lat, lon, classe, BORD_HAIE) == 0:
+				return []                                 # ni bord de route, ni bord de champ : pas de haie ici
+			haie = true
 	elif classe != SOL_REEL.FORET or tirage >= chance:
 		return []
 	var mouille := classe == SOL_REEL.MARECAGE or classe == SOL_REEL.HUMIDE or classe == SOL_REEL.ROSELIERE   # (1.28.0) saules et aulnes
@@ -326,8 +343,11 @@ func _planter(i: int, j: int, dlat: float, dlon: float, x0: float, z0: float) ->
 	if h < 0.3:
 		return []                                         # pas dans la mer
 	# Âge : la place vit des générations successives ; tout dépend de l'instant du bloc et du numéro de la place.
-	var part_conif := 0.0 if mouille else smoothstep(0.3, 0.7, bruit(u / 160.0, v / 160.0, 7))   # bosquets de conifères ou de feuillus (aucun conifère les pieds dans l'eau)
-	var fruitier := verger or (not mouille and alea(i, j, 16) < PART_FRUITIERS * (1.0 - part_conif))    # place d'un fruitier (toujours la même)
+	var part_conif := 0.0 if mouille or haie else smoothstep(0.3, 0.7, bruit(u / 160.0, v / 160.0, 7))
+	if DENSITES_URBAINES.has(classe):
+		part_conif *= 0.4                                 # (1.31.0) jardins et parcs : surtout des feuillus   # bosquets de conifères ou de feuillus (aucun conifère les pieds dans l'eau)
+	var part_fruit := PART_FRUITIERS_VILLE if classe == SOL_REEL.VILLE else PART_FRUITIERS   # (1.31.0) jardins : beaucoup de fruitiers
+	var fruitier := verger or (not mouille and alea(i, j, 16) < part_fruit * (1.0 - part_conif))    # place d'un fruitier (toujours la même)
 	var espece: String = FRUITS.FRUITIERS[int(alea(i, j, 17) * FRUITS.FRUITIERS.size()) % FRUITS.FRUITIERS.size()] if fruitier else ""
 	if verger:
 		espece = FRUITS.VERGERS[int(alea(i, j, 17) * FRUITS.VERGERS.size()) % FRUITS.VERGERS.size()]   # pommiers surtout
@@ -355,6 +375,8 @@ func _planter(i: int, j: int, dlat: float, dlon: float, x0: float, z0: float) ->
 			adulte = lerpf(10.0, 18.0, alea(i, j, g + 1))
 		"chataignier":
 			adulte = lerpf(12.0, 22.0, alea(i, j, g + 1))
+	if haie and espece == "":
+		adulte = lerpf(6.0, 14.0, alea(i, j, g + 1))      # (1.31.0) arbre de haie : plus petit (taillé autrefois)
 	var largeur := lerpf(0.8, 1.25, alea(i, j, g + 2))
 	var mouillee := Vector3.ONE                           # teinte de l'espèce des lieux mouillés (× teinte de l'âge)
 	if mouille:
@@ -451,6 +473,22 @@ func _rocher_ici(i: int, j: int, p: Vector2, u: float, v: float, tirage: float, 
 		base.x.y, base.y.y, base.z.y, o.y,
 		base.x.z, base.y.z, base.z.z, o.z,
 		n * (1.0 + lichen), n * (1.0 + absf(lichen) * 0.6), n * (1.0 - lichen), 1.0]), obstacle]
+
+
+## (1.31.0) Bord d'une parcelle (logique de lecture de la carte du sol, sert aussi à herbe.gd) : regarde à « m »
+## mètres au nord, au sud, à l'est et à l'ouest. Rend 1 si une route, un chemin ou une voie ferrée y passe,
+## 2 si une autre parcelle de terre ouverte commence (champ, prairie, jardin… : là pousse la haie), 0 sinon.
+static func bord(sol_reel: Node, lat: float, lon: float, classe: int, m: float) -> int:
+	var dlat := m / GEO.METRES_PAR_DEGRE                  # m mètres en latitude…
+	var dlon := m / (GEO.METRES_PAR_DEGRE * maxf(0.01, cos(deg_to_rad(lat))))   # …et en longitude
+	var trouve := 0
+	for d: Vector2 in [Vector2(dlat, 0.0), Vector2(-dlat, 0.0), Vector2(0.0, dlon), Vector2(0.0, -dlon)]:
+		var k: int = sol_reel.classe(lat + d.x, lon + d.y)
+		if k == SOL_REEL.ROUTE or k == SOL_REEL.CHEMIN or k == SOL_REEL.RAIL:
+			return 1                                      # bord de route : le plus fort
+		if k != classe and OUVERTES.has(k):
+			trouve = 2                                    # autre parcelle ouverte : bord de champ
+	return trouve
 
 
 ## Logique pure (forme) : un rocher de 1 m (boule bosselée à faces plates, posée à y 0, un peu enterrée),

@@ -27,9 +27,11 @@ const BUDGET_MS := 2                                      # temps de plantation 
 const BUDGET_CHARGEMENT_MS := 20                          # pendant l'écran d'attente (joueur gelé)
 const ATTENTE_MAX := 15.0                                 # secondes d'attente du relief réel avant de planter quand même
 const DENSITES := {SOL_REEL.PRAIRIE: 0.9, SOL_REEL.CHAMP: 0.75, SOL_REEL.FORET: 0.6, SOL_REEL.VERGER: 0.8, SOL_REEL.VIGNE: 0.35, SOL_REEL.LANDE: 0.5,
-	SOL_REEL.HUMIDE: 0.85, SOL_REEL.ROSELIERE: 0.9, SOL_REEL.MARECAGE: 0.6, SOL_REEL.SABLE: 0.12, SOL_REEL.ROCHE: 0.45}   # part des places occupées
+	SOL_REEL.HUMIDE: 0.85, SOL_REEL.ROSELIERE: 0.9, SOL_REEL.MARECAGE: 0.6, SOL_REEL.SABLE: 0.12, SOL_REEL.ROCHE: 0.45,
+	SOL_REEL.VILLE: 0.7, SOL_REEL.EQUIPEMENT: 0.85, SOL_REEL.ACTIVITE: 0.2, SOL_REEL.ROUTE: 0.04, SOL_REEL.CHEMIN: 0.35, SOL_REEL.RAIL: 0.25}   # (1.31.0) friches, fissures   # part des places occupées
 enum { TOUFFE, FOUGERE, RONCE, BAIES, CEP, RAISIN, PAMPRES, ROSEAU, JONC, CAILLOU, BOIS }   # formes de plantes (un MultiMesh chacune par bloc) ; BAIES : fleurs ou mûres des buissons ; RAISIN : grappes ou fleurs des ceps ; PAMPRES : haie de feuilles de la vigne (1.27.1) ; ROSEAU, JONC : zones humides (1.28.0) ; CAILLOU : éboulis (1.29.0), algues et coquillages de la laisse de mer ; BOIS : bois flotté (1.29.1)
 const NB_FORMES := 11
+const BORD_HERBE := 2.0                                   # (1.31.0) largeur (m) des accotements de routes et des haies basses
 const LAISSE := 0.05                                       # (1.29.1) part des places de la laisse de mer occupées (algues, coquillages, bois flotté)
 const LAISSE_BAS := 0.6                                    # la laisse de mer : entre ces deux altitudes (m), en haut de plage
 const LAISSE_HAUT := 2.4
@@ -319,15 +321,30 @@ func _planter(i: int, j: int, dlat: float, dlon: float, d_touffe: PackedFloat32A
 	if classe == SOL_REEL.SABLE or classe == SOL_REEL.ROCHE:
 		_mineral(i, j, classe, u, v, p, tirage, plaque, d_touffe)
 		return
+	if classe == SOL_REEL.ROUTE or classe == SOL_REEL.CHEMIN or classe == SOL_REEL.RAIL or classe == SOL_REEL.ACTIVITE:
+		_fissures(i, j, classe, u, v, p, tirage, plaque, d_touffe, d_ronce)
+		return
+	if classe != SOL_REEL.VIGNE:                          # (1.31.0) bords de routes et de parcelles
+		var b := FORET.bord(sol_reel, lat, lon, classe, BORD_HERBE)
+		if b == 1:
+			_accotement(i, j, u, v, p, tirage, d_touffe, d_ronce)
+			return
+		if b == 2 and (classe == SOL_REEL.CHAMP or classe == SOL_REEL.PRAIRIE):
+			_haie(i, j, p, tirage, d_touffe, d_ronce)
+			return
+	if classe == SOL_REEL.VILLE and FORET.alea(i, j, 33) < 0.07 * smoothstep(0.4, 0.8, FORET.bruit(u / 12.0, v / 12.0, 49)):
+		_buisson(i, j, p, d_ronce)                        # (1.31.0) jardins abandonnés : ronces et buissons
+		return
 	if tirage >= float(DENSITES[classe]) * smoothstep(0.05, 0.4, plaque):
 		return
 	var h := _hauteur(p.x - x0, p.y - z0)
 	if h < 0.3:
 		return                                            # pas dans l'eau de mer
+	var friche := classe == SOL_REEL.VILLE or classe == SOL_REEL.EQUIPEMENT   # (1.31.0) pelouses et jardins laissés à eux-mêmes : herbes hautes
 	var champ := classe == SOL_REEL.CHAMP
 	if classe == SOL_REEL.VIGNE and posmod(i, RANG_VIGNE) == 0:
 		return                                            # pas d'herbe dans le rang de vigne lui-même
-	var taille := lerpf(0.3, 0.9, plaque) * lerpf(0.7, 1.3, FORET.alea(i, j, 25)) * (1.3 if champ else 1.0)
+	var taille := lerpf(0.3, 0.9, plaque) * lerpf(0.7, 1.3, FORET.alea(i, j, 25)) * (1.3 if champ else 1.0) * (1.4 if friche else 1.0)
 	var large := taille * lerpf(1.0, 1.6, FORET.alea(i, j, 26))
 	var base := Basis(Vector3.UP, FORET.alea(i, j, 27) * TAU) * Basis.from_scale(Vector3(large, taille, large))
 	var o := Vector3(p.x - x0 - BLOC * 0.5, h - 0.03, p.y - z0 - BLOC * 0.5)   # depuis le milieu du bloc
@@ -447,6 +464,87 @@ func _mineral(i: int, j: int, classe: int, u: float, v: float, p: Vector2, tirag
 		var haut := lerpf(0.3, 0.6, FORET.alea(i, j, 25))
 		var co := CHARTE.HERBE_SECHE.lerp(CHARTE.HERBE_PRAIRIE, 0.4).srgb_to_linear() * nuance
 		d_touffe.append_array(_instance(tourne * Basis.from_scale(Vector3(haut, haut, haut)), o, co, phase))
+
+
+# (1.31.0) Herbes dans les fissures : routes et zones d'activité abandonnées (plaques où le goudron a cédé),
+# chemins (herbe drue), voies ferrées (herbes sèches du ballast). Quelques ronces dans les zones d'activité.
+func _fissures(i: int, j: int, classe: int, u: float, v: float, p: Vector2, tirage: float, plaque: float,
+		d_touffe: PackedFloat32Array, d_ronce: PackedFloat32Array) -> void:
+	var c := _chantier
+	var fendu := smoothstep(0.35, 0.8, FORET.bruit(u / 15.0, v / 15.0, 48))   # goudron fendu par endroits
+	var chance := float(DENSITES[classe]) * (0.3 + 1.7 * fendu) if classe != SOL_REEL.CHEMIN else float(DENSITES[classe]) * smoothstep(0.05, 0.4, plaque)
+	if tirage >= chance:
+		return
+	var h := _hauteur(p.x - float(c["x0"]), p.y - float(c["z0"]))
+	if h < 0.3:
+		return
+	var o := Vector3(p.x - float(c["x0"]) - BLOC * 0.5, h - 0.02, p.y - float(c["z0"]) - BLOC * 0.5)
+	var phase := FORET.alea(i, j, 30)
+	if classe == SOL_REEL.ACTIVITE and FORET.alea(i, j, 31) < 0.08 * fendu:
+		_buisson(i, j, p, d_ronce)                        # ronces sur les parkings et les cours d'usine
+		return
+	var taille := lerpf(0.2, 0.6, FORET.alea(i, j, 25)) * (1.3 if classe == SOL_REEL.CHEMIN else 1.0)
+	var base := Basis(Vector3.UP, FORET.alea(i, j, 27) * TAU) * Basis.from_scale(Vector3(taille * 1.2, taille, taille * 1.2))
+	var teinte: Color = CHARTE.HERBE_SECHE if classe == SOL_REEL.RAIL else (CHARTE.HERBE_PRAIRIE if classe == SOL_REEL.CHEMIN else CHARTE.HERBE_FISSURE)
+	d_touffe.append_array(_instance(base, o, teinte.srgb_to_linear() * lerpf(0.85, 1.1, FORET.alea(i, j, 29)), phase))
+
+
+# (1.31.0) Accotement : bande d'herbes hautes le long des routes, jamais fauchée, avec des ronces.
+func _accotement(i: int, j: int, u: float, v: float, p: Vector2, tirage: float, d_touffe: PackedFloat32Array, d_ronce: PackedFloat32Array) -> void:
+	var c := _chantier
+	if tirage >= 0.85:
+		return
+	if FORET.alea(i, j, 33) < 0.04:
+		_buisson(i, j, p, d_ronce)                        # ronce du talus
+		return
+	var h := _hauteur(p.x - float(c["x0"]), p.y - float(c["z0"]))
+	if h < 0.3:
+		return
+	var o := Vector3(p.x - float(c["x0"]) - BLOC * 0.5, h - 0.03, p.y - float(c["z0"]) - BLOC * 0.5)
+	var taille := lerpf(0.6, 1.3, FORET.alea(i, j, 25))
+	var base := Basis(Vector3.UP, FORET.alea(i, j, 27) * TAU) * Basis.from_scale(Vector3(taille * 1.2, taille, taille * 1.2))
+	var teinte := CHARTE.HERBE_PRAIRIE.lerp(CHARTE.HERBE_SECHE, 0.6 * FORET.bruit(u / 23.0, v / 23.0, 28))
+	d_touffe.append_array(_instance(base, o, teinte.srgb_to_linear() * lerpf(0.85, 1.1, FORET.alea(i, j, 29)), FORET.alea(i, j, 30)))
+
+
+# (1.31.0) Haie basse du bocage, entre deux parcelles : buissons serrés (1 à 2,5 m), ronces, herbes hautes.
+func _haie(i: int, j: int, p: Vector2, tirage: float, d_touffe: PackedFloat32Array, d_ronce: PackedFloat32Array) -> void:
+	var c := _chantier
+	var h := _hauteur(p.x - float(c["x0"]), p.y - float(c["z0"]))
+	if h < 0.3:
+		return
+	var o := Vector3(p.x - float(c["x0"]) - BLOC * 0.5, h - 0.05, p.y - float(c["z0"]) - BLOC * 0.5)
+	var t := FORET.alea(i, j, 33)
+	var phase := FORET.alea(i, j, 30)
+	if t < 0.2:                                           # buisson de la haie (aubépine, noisetier, prunellier…)
+		var haut := lerpf(1.0, 2.5, FORET.alea(i, j, 25))
+		var large := lerpf(1.4, 2.6, FORET.alea(i, j, 26))
+		var base := Basis(Vector3.UP, FORET.alea(i, j, 27) * TAU) * Basis.from_scale(Vector3(large, haut, large))
+		d_ronce.append_array(_instance(base, o, CHARTE.HAIE.srgb_to_linear() * lerpf(0.8, 1.15, FORET.alea(i, j, 29)), phase))
+	elif t < 0.27:
+		_buisson(i, j, p, d_ronce)                        # ronces au pied de la haie
+	elif tirage < 0.8:
+		var taille := lerpf(0.6, 1.2, FORET.alea(i, j, 25))   # herbes hautes au pied
+		var base2 := Basis(Vector3.UP, FORET.alea(i, j, 27) * TAU) * Basis.from_scale(Vector3(taille * 1.2, taille, taille * 1.2))
+		d_touffe.append_array(_instance(base2, o, CHARTE.HERBE_PRAIRIE.srgb_to_linear() * lerpf(0.85, 1.1, FORET.alea(i, j, 29)), phase))
+
+
+# (1.31.0) Une ronce (avec fleurs ou mûres de saison) ou, une fois sur trois, un buisson de friche.
+func _buisson(i: int, j: int, p: Vector2, d_ronce: PackedFloat32Array) -> void:
+	var c := _chantier
+	var h := _hauteur(p.x - float(c["x0"]), p.y - float(c["z0"]))
+	if h < 0.3:
+		return
+	var o := Vector3(p.x - float(c["x0"]) - BLOC * 0.5, h - 0.05, p.y - float(c["z0"]) - BLOC * 0.5)
+	var phase := FORET.alea(i, j, 30)
+	var ronce := FORET.alea(i, j, 34) < 0.67
+	var haut := lerpf(0.5, 1.0, FORET.alea(i, j, 25)) if ronce else lerpf(0.8, 1.8, FORET.alea(i, j, 25))
+	var large := lerpf(1.2, 2.4, FORET.alea(i, j, 26))
+	var base := Basis(Vector3.UP, FORET.alea(i, j, 27) * TAU) * Basis.from_scale(Vector3(large, haut, large))
+	var teinte: Color = CHARTE.SOUS_BOIS_RONCE if ronce else CHARTE.BUISSON
+	d_ronce.append_array(_instance(base, o, teinte.srgb_to_linear() * lerpf(0.8, 1.1, FORET.alea(i, j, 29)), phase))
+	if ronce:
+		_saisonnier(BAIES, "ronce", base, o, phase)       # fleurs ou mûres
 
 
 # Laisse de mer (1.29.1, demande de Thierry : discrète) : en haut de plage (LAISSE_BAS à LAISSE_HAUT m),

@@ -140,6 +140,17 @@ Le code est rangé en couches qui ne se mélangent pas.
 
 ## Fonctions
 
+### Ville, zones d'activité, équipements, bords de routes (1.31.0)
+4e zone du sol réel (monde vidé de ses habitants, la nature reprend) :
+- Ville : jardins en friche, herbes hautes, massifs de ronces et de buissons, arbres épars (un quart de fruitiers, peu de conifères).
+- Équipements (écoles, stades, cimetières…) : pelouses montées en herbes hautes, quelques arbres.
+- Zones d'activité : herbes dans les fissures du goudron, plus nombreuses là où il a cédé, quelques ronces, rares arbres pionniers.
+- Routes : touffes rares dans les fissures ; chemins : herbe drue ; voies ferrées : herbes sèches.
+- Bords de routes : 2 m d'herbes hautes jamais fauchées, avec des ronces.
+- Bocage : entre deux parcelles ouvertes (champ, prairie, jardin…) une haie basse de buissons, de ronces et d'herbes hautes, et une haie d'arbres (6 à 14 m) le long des champs et des routes ; quelques arbres isolés au milieu des champs.
+- Les arbres bloquent (collisions de la 1.30.0), les haies basses et les buissons se traversent encore.
+- Couleurs dans la charte : `HAIE`, `BUISSON`, `HERBE_FISSURE`.
+
 ### Collisions des arbres et des rochers (1.30.0)
 Demande de Thierry : on ne traverse plus les arbres ni les gros rochers, sauf ce qu'on enjambe naturellement.
 - Hauteur choisie : 0,5 m. Plus bas (jeune pousse, petit caillou, éboulis, bois flotté, herbe, buissons), on passe ; plus haut, ça bloque.

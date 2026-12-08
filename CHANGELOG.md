@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.31.0] - 2026-12-08
+
+- Ville, zones d'activité, équipements et bords de routes : friches, haies, arbres isolés, herbes et ronces
+
 ## [1.30.0] - 2026-12-08
 
 - Collisions des troncs et des rochers (rien sous 0,5 m)
