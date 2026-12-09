@@ -21,7 +21,7 @@ Un monde parallèle au monde réel (relief, heure, météo, saisons réels) où 
 - Toute taille de zone autour du joueur se lit dans `noyau/profil.gd` (`PROFIL.valeur("…")`), jamais en constante.
 - Toutes les couleurs dans `interface/charte.gd` (charte « Brume »), y compris celles du sol, des arbres, des bâtiments, des jauges.
 - Console ² : `console.ajouter(nom, aide, fonction(mots) -> String)`, noms sans accent. Menu Échap : `menu.ajouter_bouton`. Fenêtre ouverte → `joueur.commandes_actives` faux. Message au centre : `monde.avertir(texte, s)`.
-- Touches : `joueur/touches.gd` (`ACTIONS` [nom, libellé, touche Skyrim physique, prête], `physical_keycode`, ZQSD sur AZERTY). Prêtes : déplacements, Maj, Verr. Maj, Alt sprint, Ctrl discrétion, C, Espace, F vue, E activer (cueillir), I sac, B repère personnel. Réservées « plus tard » : R, A, T attendre, J journal.
+- Touches : `joueur/touches.gd` (`ACTIONS` [nom, libellé, touche Skyrim physique, prête], `physical_keycode`, ZQSD sur AZERTY). Prêtes : déplacements, Maj, Verr. Maj, Alt sprint, Ctrl discrétion, C, Espace, F vue, E activer (cueillir, feu, boire, dormir), I sac, J objectifs, B repère personnel. Réservées « plus tard » : R, A, T attendre.
 - `project.godot` : garder exactement le format que Godot réécrit (pas de valeurs par défaut ajoutées), sinon `git pull` bloqué chez Thierry. `.godot/` jamais dans le dépôt.
 - Sauvegarde : `persistance/sauvegarde.gd` (PREMIER enfant de Monde) → `user://sauvegarde.cfg` toutes les 10 s : [joueur] lieu/regard/vol, [reglages], [corps] faim/soif/fatigue, [monde] réservé aux changements du monde.
 
@@ -33,14 +33,14 @@ Un monde parallèle au monde réel (relief, heure, météo, saisons réels) où 
 - OSM : terre à gauche du trait de côte. Overpass, Open-Meteo, OpenFreeMap, GeoNames bloqués depuis le conteneur ; tuiles de relief AWS et Overture (S3) joignables.
 
 ## Carte du code (où est quoi)
-- Scène `scenes/monde.tscn`, enfants de Monde dans l'ordre : Sauvegarde, Temps, Meteo, EtatMer, Tuiles, TuilesOsm, Cotes, Lacs, Rivieres, SolReel, Cache, Sol, Mer, Horizon, Foret, Herbe, Batiments, Interieurs, Soleil, Lune, Ambiance, Ciel, Precipitations, Joueur (Corps, Silhouette, Personnage, Tete/Camera3D), Survie, Sac, Cueillette, Boire, Feux, Sommeil, Reperes, Interface (Ecran, Console, Menu, Carte, FenetreSac, FenetreRepere). Chrono et Saisons créés par `monde._ready`.
+- Scène `scenes/monde.tscn`, enfants de Monde dans l'ordre : Sauvegarde, Temps, Meteo, EtatMer, Tuiles, TuilesOsm, Cotes, Lacs, Rivieres, SolReel, Cache, Sol, Mer, Horizon, Foret, Herbe, Batiments, Interieurs, Soleil, Lune, Ambiance, Ciel, Precipitations, Joueur (Corps, Silhouette, Personnage, Tete/Camera3D), Survie, Sac, Cueillette, Boire, Feux, Sommeil, Objectifs, Reperes, Interface (Ecran, Console, Menu, Carte, FenetreSac, FenetreRepere). Chrono et Saisons créés par `monde._ready`.
 - `noyau/` : geo, temps, fuseaux, tuiles (relief Terrarium AWS z13/z10), altitude (`hauteur`, `sol_eau`), relief (secours ETOPO), soleil, astro, etoiles, meteo, etat_mer, serie_horaire, vagues, tuiles_osm + mvt (OpenFreeMap z14), cotes + trait_de_cote, lacs, rivieres + cases_overpass (secours Overpass), sol_reel + peinture_sol (classes du sol OSM), age_arbres, fruits (calendrier), saisons (feuillus, herbe), profil, cache, communes, villes, hydro, geolocalisation.
 - `monde/` : monde (orchestre, téléportation, commandes), saisons (jour du lieu → shaders, créé par `monde._ready`), sol (morceaux 256 m), horizon, mer, ciel, precipitations, foret (arbres, rochers, collisions), herbe (herbe, sous-bois, vignes, landes, zones humides, laisse), batiments + plan_interieur + types_batiments (boîtes OSM, portes, fenêtres, plans par type), interieurs (pièces, escaliers à < 40 m), chrono (commande `saccades`), shaders.
 - `joueur/` : joueur (déplacements, nage, vol, `peut_sprinter`/`peut_courir`), touches, corps (personnage animé, vue F, habits par emplacement), bras_vue (mains en 1re personne), personnage.gdshader.
-- `jeu/` : survie (faim, soif, fatigue), sac (+ gourde, cuisson), cueillette (+ bois mort), boire, feux, sommeil, reperes (repères personnels, B, `user://reperes.cfg` à part). Ordre de E : cueillette → feux → boire → sommeil. `noyau/cueillies.gd` : places cueillies. `interface/` : ecran (ligne du bas, message au centre), jauges, voyant, console, menu, ecran_touches, ecran_sac, fenetre_repere, carte, legende_sol, charte.
+- `jeu/` : survie (faim, soif, fatigue), sac (+ gourde, cuisson), cueillette (+ bois mort), boire, feux, sommeil, objectifs (J), reperes (repères personnels, B, `user://reperes.cfg` à part). Ordre de E : cueillette → feux → boire → sommeil. `noyau/cueillies.gd` : places cueillies. `interface/` : ecran (ligne du bas, message au centre), jauges, voyant, console, menu, ecran_touches, ecran_sac, objectifs, fenetre_repere, carte, legende_sol, charte.
 - `outils/*.py` : préparation des données de `donnees/` (hors jeu). `docs/` : notes (ignoré par Godot).
 
-## État (2026-12-09, version 1.46.0)
+## État (2026-12-09, version 1.47.0)
 - Saisons faites : soleil, météo (neige qui tombe), âge des arbres, fruits, vigne, roseaux, feuillus et herbe et fougères et sol de loin (1.46.0, `noyau/saisons.gd`, `monde/saisons.gd`, commande `saison`). Biomes : flore « tempérée » partout, `donnees/climat.bin` pas branché.
 - Chantier « saisons et biomes » (fil à part du jalon J3, demande de Thierry 2026-12-09) : 1 ✓ 1.46.0 feuillus, herbe, sol de loin (en attente de l'essai) ; 2 ○ biomes (climat.bin, Köppen : flore et calendrier par climat ; ancien `climat.gd` dans `docs/ancien-jeu.md` 0.25.0) ; 3 ○ neige au sol ; 4 ○ cultures.
 - J0 base, J1 monde greybox (relief, mer, côte, lacs, rivières, sol OSM, forêt, herbe, zones OSM, bâtiments visitables à étages), J2 ciel et météo réels : faits. Restent de J1/J2 : biomes, neige au sol, cultures.
@@ -54,7 +54,7 @@ Un monde parallèle au monde réel (relief, heure, météo, saisons réels) où 
 4. ✓ 1.42.0 E boit au bord d'un lac ou d'une rivière (`jeu/boire.gd`, soif −25 %) et remplit la gourde (`sac.gourde`, 4 gorgées de −12 %, « Boire » dans le sac) ; eau de mer refusée. En attente de l'essai.
 5. ✓ 1.43.0 E ramasse du bois mort (arbres morts ou mourants, 3 branches), « Faire un feu » dans le sac (`jeu/feux.gd`, 20 min par branche, 4 h max, temps réel, E entretient), « Cuire » châtaignes et pommes près du feu. En attente de l'essai.
 6. ✓ 1.45.0 Dormir à l'abri (choix de Thierry : en quittant le jeu, pas de saut au matin) : E sous un toit (`precipitations.abrite`, 1.43.1) couche (`jeu/sommeil.gd`, `joueur.endormi`), fatigue −1/8 h en temps réel, aussi pendant l'absence si on quitte couché (`[corps] couche`). En attente de l'essai.
-7. ○ Objectifs à l'écran.
+7. ✓ 1.47.0 Objectifs « Survivre une nuit » en haut à gauche (`jeu/objectifs.gd`, `interface/objectifs.gd`, J), cochés par les systèmes (`marquer`). J3 fini, en attente des essais de Thierry.
 Ensuite (demande de Thierry) : vêtements, chaleur, froid, humidité sur la base de `corps.habits` et de `jeu/survie.gd`.
 
 ## Essais dans le conteneur

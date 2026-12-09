@@ -1,4 +1,4 @@
-[gd_scene load_steps=44 format=3]
+[gd_scene load_steps=45 format=3]
 
 [ext_resource type="Script" path="res://monde/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://noyau/temps.gd" id="2_temps"]
@@ -37,6 +37,7 @@
 [ext_resource type="Script" path="res://jeu/reperes.gd" id="40_reperes"]
 [ext_resource type="Script" path="res://interface/fenetre_repere.gd" id="41_fenetre_repere"]
 [ext_resource type="Script" path="res://jeu/sommeil.gd" id="42_sommeil"]
+[ext_resource type="Script" path="res://jeu/objectifs.gd" id="43_objectifs"]
 
 [sub_resource type="ShaderMaterial" id="Ciel_materiau"]
 shader = ExtResource("14_ciel")
@@ -188,6 +189,9 @@ script = ExtResource("34_feux")
 
 [node name="Sommeil" type="Node" parent="."]
 script = ExtResource("42_sommeil")
+
+[node name="Objectifs" type="Node" parent="."]
+script = ExtResource("43_objectifs")
 
 [node name="Reperes" type="Node3D" parent="."]
 script = ExtResource("40_reperes")

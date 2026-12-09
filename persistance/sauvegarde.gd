@@ -52,6 +52,10 @@ func _appliquer() -> void:
 		foret.call("refaire_tout")                       # (arbres déjà plantés à l'autre vitesse : replantés)
 	_joueur.rotation.y = float(_lu.get_value("joueur", "lacet", 0.0))          # direction du regard
 	(_joueur.get_node("Tete") as Node3D).rotation.x = float(_lu.get_value("joueur", "tangage", 0.0))
+	var objectifs := _monde.get_node_or_null("Objectifs")
+	var atteints: Variant = _lu.get_value("jeu", "objectifs", [])   # (1.47.0) avant le sommeil : il peut cocher « dormir »
+	if objectifs != null and atteints is Array:
+		objectifs.call("reprendre", atteints, bool(_lu.get_value("jeu", "objectifs_visibles", true)))
 	var survie := _monde.get_node_or_null("Survie")
 	if survie != null and _lu.has_section("corps"):   # faim, soif, fatigue (jeu/survie.gd)
 		var besoins := {}
@@ -113,6 +117,10 @@ func enregistrer() -> void:
 		var sommeil := _monde.get_node_or_null("Sommeil")
 		f.set_value("corps", "couche", sommeil != null and bool(sommeil.get("couche")))   # (1.45.0) quitté endormi ?
 	f.set_value("monde", "format", FORMAT)            # place réservée aux changements du monde
+	var objectifs := _monde.get_node_or_null("Objectifs")
+	if objectifs != null:                             # (1.47.0) objectifs atteints, liste affichée ou non
+		f.set_value("jeu", "objectifs", objectifs.call("pour_sauvegarde"))
+		f.set_value("jeu", "objectifs_visibles", bool(objectifs.get("visible")))
 	f.set_value("monde", "cueillies", CUEILLIES.places)   # (1.41.0) fruits cueillis, pas encore repoussés
 	var feux := _monde.get_node_or_null("Feux")
 	if feux != null:

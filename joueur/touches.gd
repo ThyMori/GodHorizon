@@ -30,7 +30,7 @@ const ACTIONS := [
 	["repere", "Poser ou modifier un repère personnel", KEY_B, true],   # (1.44.0) B, libre dans Skyrim
 	["favoris", "Favoris (plus tard)", KEY_Q, false],     # A sur AZERTY
 	["attendre", "Attendre (plus tard)", KEY_T, false],
-	["journal", "Journal (plus tard)", KEY_J, false],
+	["journal", "Objectifs (journal)", KEY_J, true],
 ]
 
 ## Touches réservées au jeu lui-même : jamais données à une commande (² console, Échap menu, F3 mesures).

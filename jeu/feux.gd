@@ -112,6 +112,7 @@ func allumer(sans_bois := false) -> String:
 	var ll := GEO.lat_lon(p.x, p.z)
 	feux.append([ll.x, ll.y, h, _maintenant() + DUREE_BRANCHE * BRANCHES_ALLUMAGE])
 	_recherche = 0.0
+	_monde.get_node("Objectifs").marquer("feu")                        # (1.47.0) objectif atteint
 	return "Tu allumes un feu (%s)." % duree_texte(DUREE_BRANCHE * BRANCHES_ALLUMAGE)
 
 

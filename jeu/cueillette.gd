@@ -88,6 +88,8 @@ func cueillir() -> void:
 	var ll := GEO.lat_lon(q.x, q.z)
 	CUEILLIES.noter(str(_proche[0]), espece, _maintenant(), ll.x, ll.y)
 	_replanter(q)
+	if espece == "bois_mort":
+		_monde.get_node("Objectifs").marquer("bois")                   # (1.47.0) objectif atteint
 	var nom := str(SAC.OBJETS[objet]["nom"]).to_lower()
 	_monde.avertir("Tu %s : %s × %d." % ["ramasses" if RAMASSES.has(espece) else "cueilles", nom, n], 2.5)
 	_proche = []

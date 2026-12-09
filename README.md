@@ -39,7 +39,8 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | E | **cueillir** (près d'une ronce, d'un cep ou d'un arbre fruitier aux fruits mûrs) ; **ramasser du bois mort** au pied d'un arbre mort ; **ajouter une branche** au feu ; **se coucher** sous un toit ; **boire** au bord d'un lac ou d'une rivière (et remplir la gourde) : l'écran l'indique |
 | I | **sac** : ce que tu portes, « Boire » pour la gourde, « Manger » sur chaque nourriture, « Faire un feu » (3 branches), « Cuire » près d'un feu (I ou Échap le ferme) |
 | B | **repère personnel** : pose un repère juste devant toi (« mon hôtel », « le théâtre »…) ; près d'un repère (15 m), le renomme ou l'efface |
-| R, A, T, J | réservées (dégainer, favoris, attendre, journal : plus tard) |
+| J | **objectifs** : montrer ou cacher la liste « Survivre une nuit » en haut à gauche |
+| R, A, T | réservées (dégainer, favoris, attendre : plus tard) |
 | Souris ou flèches | regarder |
 | Clic | reprendre la souris |
 | Échap | menu (pause) : Reprendre, **Touches** (changer chaque touche), Quitter |
@@ -60,6 +61,7 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `lune` | hauteur, direction et phase de la Lune |
 | `position` | latitude, longitude et altitude du joueur |
 | `sac` | contenu du sac ; `sac boire` : une gorgée de la gourde ; `sac gourde 4` : la remplir (essai, 1.42.0) ; `sac manger pomme` ; `sac donner pomme 5` (essai) ; `sac vider` (1.41.0) |
+| `objectifs` | où tu en es ; `objectifs zero` : tout recommencer ; `objectifs tout` : tout cocher (essai, 1.47.0) |
 | `dormir` | se coucher où que tu sois (essai) ; `dormir absence 7` : simule 7 h d'absence endormi (1.45.0) |
 | `feu` | feux autour et temps restant ; `feu allumer` : un feu devant toi sans branches (essai) ; `feu eteindre` (1.43.0) |
 | `saison` | où en est la végétation ici (feuillus, herbe) ; `saison octobre` ou `saison 290` : aperçu d'un autre moment de l'année (végétation seulement) ; `saison reel` : retour (1.46.0) |
@@ -150,6 +152,8 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `jeu/` | **les systèmes de jeu** |
 | `jeu/survie.gd` | besoins du corps : faim, soif, fatigue (rythmes, seuils, effets sur l'allure, commande `survie`) |
 | `jeu/sac.gd` | le sac : objets (nourriture), 40 places, manger, commande `sac` |
+| `jeu/objectifs.gd` | objectifs « Survivre une nuit », cochés par les autres systèmes, commande `objectifs` |
+| `interface/objectifs.gd` | la liste des objectifs en haut à gauche (J) |
 | `jeu/sommeil.gd` | dormir à l'abri : se coucher (E), fatigue qui s'en va en temps réel, sommeil pendant l'absence, commande `dormir` |
 | `jeu/feux.gd` | feux de camp : allumer, entretenir, s'éteindre en temps réel, dessin greybox, commande `feu` |
 | `jeu/reperes.gd` | repères personnels : liste, fichier `user://reperes.cfg`, piquets et noms dans le monde, commandes `repere` et `reperes` |
@@ -185,6 +189,9 @@ Demande de Thierry : « les saisons me manquent cruellement ». Calendrier d'un 
 Pour laisser une trace là où tu es passé en vrai. B ouvre une petite fenêtre : tu tapes un nom (« Mon hôtel », « Le théâtre »), Entrée, et un piquet à fanion ambre se plante juste devant toi. Au-dessus, son nom et sa distance restent lisibles à travers les murs et le relief jusqu'à 5 km : de quoi retrouver l'hôtel depuis le théâtre.
 Près d'un repère (15 m), B le modifie : nouveau nom, ou « Effacer ce repère ». Sur la carte (`carte`), chaque repère est un point ambre avec son nom ; un clic dessus puis Entrée t'y emmène. La console liste tout (`reperes` : numéro, nom, date de pose, distance) et `reperes aller hotel` t'y téléporte (nom sans accents ni majuscules, ou numéro).
 Les repères sont gardés à part dans `user://reperes.cfg`, écrits dès que tu en poses un : `sauvegarde oublier` ne les efface pas.
+
+### Objectifs « Survivre une nuit » (1.47.0, jalon J3, étape 7, fin du jalon)
+En haut à gauche, une courte liste : manger, boire, ramasser du bois mort, allumer un feu, cuire, dormir à l'abri. Chaque ligne se coche (✓ ambre) quand tu le fais pour la première fois. J montre ou cache la liste. Quand tout est coché : « Tu sais survivre une nuit » et la liste se replie. Gardée dans la sauvegarde.
 
 ### Dormir à l'abri (1.45.0, jalon J3, étape 6)
 Choix de Thierry : on dort en quittant le jeu, l'heure reste l'heure réelle.
@@ -656,7 +663,7 @@ Le climat (`donnees/climat.bin`) ne sert pas encore dans la nouvelle base : il r
 - [x] J0 Base propre (1.0.0 à 1.2.0) : squelette en couches, menu Échap, console ², sauvegarde, heure réelle du lieu (UTC + vrais fuseaux).
 - [ ] J1 Monde greybox : relief réel (tuiles Terrarium zoom 13, secours ETOPO), mer réelle à vagues, marée et nage (1.5.0), terre et mer d'après le vrai trait de côte (1.6.0), lacs (1.13.0), rivières (1.14.0) ; sol en aplats de couleur (1.17.0) ; forêt en formes simples (1.22.0), herbe des prairies et champs (1.23.0), sous-bois (1.24.0), vieillissement des arbres (1.25.0), fleurs, fruits et baies de saison (1.26.0) ; reste puis les autres classes du sol une à une, maisons en boîtes, hors ligne vérifié.
 - [ ] J2 Temps et ciel : soleil, Lune et étoiles réels et carte (1.3.0), météo réelle ou simulée (1.4.0), feuillus et herbe au fil des saisons (1.46.0) ; reste biomes, neige au sol, cultures.
-- [ ] J3 Survivre une nuit, une version par étape : (1) personnage visible et vue à la 3e personne (1.39.0) ; (2) jauges faim / soif / fatigue (1.40.0) ; (3) ramasser et sac (baies, fruits) (1.41.0) ; (4) boire, remplir la gourde (1.42.0) ; (5) bois mort, feu et cuisson (1.43.0) ; (6) dormir dans un abri, en quittant le jeu (1.45.0) ; (7) objectifs à l'écran. Ensuite : vêtements, chaleur, froid, humidité (demande de Thierry, sur la base des emplacements d'habits).
+- [x] J3 Survivre une nuit (fini en 1.47.0, en attente des essais de Thierry), une version par étape : (1) personnage visible et vue à la 3e personne (1.39.0) ; (2) jauges faim / soif / fatigue (1.40.0) ; (3) ramasser et sac (baies, fruits) (1.41.0) ; (4) boire, remplir la gourde (1.42.0) ; (5) bois mort, feu et cuisson (1.43.0) ; (6) dormir dans un abri, en quittant le jeu (1.45.0) ; (7) objectifs à l'écran (1.47.0). Ensuite : vêtements, chaleur, froid, humidité (demande de Thierry, sur la base des emplacements d'habits).
 - [ ] J4 Récolte et artisanat.
 - [ ] J5 Construction.
 - [ ] J6 Agriculture.

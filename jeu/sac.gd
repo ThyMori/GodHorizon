@@ -85,6 +85,7 @@ func cuire(objet: String) -> String:
 		return "Rien à cuire."
 	var cuit: String = OBJETS[objet]["cuit"]
 	contenu[cuit] = int(contenu.get(cuit, 0)) + 1
+	_monde.get_node("Objectifs").marquer("cuire")                      # (1.47.0) objectif atteint
 	return "Tu fais cuire : %s." % str(OBJETS[cuit]["nom"]).to_lower()
 
 
@@ -104,6 +105,7 @@ func manger(objet: String) -> String:
 	if survie != null:
 		survie.soulager("faim", float(o["faim"]))
 		survie.soulager("soif", float(o["soif"]))
+	_monde.get_node("Objectifs").marquer("manger")                     # (1.47.0) objectif atteint
 	return "Tu manges : %s." % str(o["nom"]).to_lower()
 
 
@@ -117,6 +119,7 @@ func boire() -> String:
 	gourde -= 1
 	if survie != null:
 		survie.soulager("soif", SOIF_GORGEE)
+	_monde.get_node("Objectifs").marquer("boire")                      # (1.47.0) objectif atteint
 	return "Tu bois une gorgée (il en reste %d)." % gourde
 
 

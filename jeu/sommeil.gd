@@ -15,6 +15,9 @@ var indice := ""
 
 var _monde: Node                                          # le nœud Monde
 var _joueur: CharacterBody3D                              # le personnage
+var _couche_depuis := 0.0                                 # instant du jeu (s) où il s'est couché
+## (1.47.0) Sommeil minimal (s de jeu) pour cocher l'objectif « dormir » sans quitter le jeu.
+const SOMMEIL_OBJECTIF := 3600.0
 
 
 func _ready() -> void:
@@ -58,6 +61,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func coucher() -> void:
 	couche = true
 	_joueur.endormi = true
+	_couche_depuis = float(_monde.get_node("Temps").maintenant())
 	_monde.avertir("Tu te couches. Bonne nuit.", 3.0)
 
 
@@ -65,6 +69,8 @@ func coucher() -> void:
 func lever() -> void:
 	couche = false
 	_joueur.endormi = false
+	if float(_monde.get_node("Temps").maintenant()) - _couche_depuis >= SOMMEIL_OBJECTIF:
+		_monde.get_node("Objectifs").marquer("dormir")                 # (1.47.0) au moins une heure de sommeil
 	var survie := _monde.get_node("Survie")
 	_monde.avertir("Tu te lèves (fatigue %d %%)." % roundi(float(survie.valeurs["fatigue"]) * 100.0), 3.0)
 
@@ -81,6 +87,7 @@ func reprendre_absence(dormait: bool, secondes: float) -> void:
 	if not dormait or secondes <= 0.0:
 		return
 	var heures := secondes / 3600.0
+	_monde.get_node("Objectifs").marquer("dormir")                     # (1.47.0) objectif atteint
 	var survie := _monde.get_node("Survie")
 	survie.reprendre(SURVIE.monter(survie.valeurs, heures, "sommeil"))   # fatigue partie, faim et soif un peu montées
 	_monde.avertir("Tu as dormi %s. Fatigue %d %%, faim %d %%, soif %d %%." % [duree_texte(heures),

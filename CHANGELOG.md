@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.47.0] - 2026-12-09
+
+- Objectifs « Survivre une nuit » en haut à gauche (J), cochés au fil du jeu ; fin du jalon J3
+
 ## [1.46.0] - 2026-12-09
 
 - Saisons : feuillus (bourgeons, jaune-roux, chute, ramure nue), herbe et fougères au fil de l'année, forêts et prés vus de loin ; commande saison
