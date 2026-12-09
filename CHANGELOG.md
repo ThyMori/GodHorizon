@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.49.1] - 2026-12-09
+
+- Pluie arrêtée par les toits : visible dehors depuis l'intérieur, plus de pluie dans les maisons vues de dehors
+
 ## [1.49.0] - 2026-12-09
 
 - Biomes d'après le climat réel (Köppen) : conifères, palmiers, densité et limite des arbres, calendrier des saisons, herbe sèche et sous-bois selon le lieu ; commande climat

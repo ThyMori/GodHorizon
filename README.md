@@ -223,8 +223,8 @@ Sous un toit (dans un bâtiment), l'écran propose « E : te coucher pour dormir
 Le plus simple : se coucher puis quitter le jeu (Échap → Quitter). Au retour, le jeu compte le temps réel passé, dit « Tu as dormi 7 h 20 » et le personnage est réveillé. Quitter sans être couché ne repose pas (le corps reste figé, comme avant).
 Bouger (Z Q S D, Espace) ou E réveille.
 
-### Plus de pluie sous un toit (1.43.1)
-Dans un bâtiment (ou sous n'importe quel toit, plafond ou plancher d'étage), la pluie et la neige ne tombent plus : un rayon lancé vers le ciel depuis la caméra cherche un toit à moins de 60 m.
+### Pluie arrêtée par les toits (1.43.1, revue en 1.49.1)
+La pluie et la neige tombent dans le monde autour de toi et s'arrêtent sur ce qui est au-dessus du sol : toits, auvents, couronnes des arbres. De l'intérieur d'un bâtiment, tu vois donc la pluie dehors par les fenêtres et les portes ; de l'extérieur, rien ne tombe dans la maison. (Une carte des hauteurs vue du ciel, 72 m autour de toi, refaite tous les 4 m de marche.)
 
 ### Bois mort, feu, cuisson (1.43.0, jalon J3, étape 5)
 Au pied d'un arbre mort ou mourant, l'écran affiche « E : ramasser du bois mort » : 3 branches. D'autres branches retombent un jour plus tard.
