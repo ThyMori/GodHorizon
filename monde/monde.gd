@@ -2,6 +2,7 @@
 # est prêt, gère la téléportation et déclare les commandes de console du monde et du temps.
 extends Node3D
 
+const STYLES_BATIMENTS := preload("res://noyau/styles_batiments.gd")   # (1.52.0) styles des bâtiments par région (commande style)
 const GEO := preload("res://noyau/geo.gd")             # latitude / longitude ↔ mètres
 const PROFIL := preload("res://noyau/profil.gd")       # tailles des zones selon le déplacement
 const RIVIERES := preload("res://noyau/rivieres.gd")     # courant de marée des estuaires
@@ -334,6 +335,9 @@ func _declarer_commandes() -> void:
 		var f := FRUITS.feuillage("vigne", j)            # feuilles de la vigne (1.27.1)
 		lignes.append("vigne : %s" % ("nue" if f.x < 0.05 else ("feuilles d'automne" if f.y > 0.5 else ("feuilles qui poussent" if f.x < 0.95 else "en feuilles"))))
 		return "Jour %d de l'année%s : %s." % [int(j), " (hémisphère sud : six mois de décalage)" if _temps.lieu.x < 0.0 else "", ", ".join(lignes)])
+	_console.ajouter("style", "style : style des bâtiments ici (région du monde et climat réels : couleurs, toits en pente ou plats) (1.52.0)", func(_m: PackedStringArray) -> String:
+		var nom: String = _batiments.call("style_en", _joueur.global_position.x, _joueur.global_position.z)   # style du carreau du joueur
+		return STYLES_BATIMENTS.texte(nom))
 	_console.ajouter("cultures", "cultures : ce qui pousse dans les champs de la région (parts) et où en est chaque culture aujourd'hui (1.51.0)", func(m: PackedStringArray) -> String:
 		return _saisons.commande_cultures(m))
 	_console.ajouter("neige", "neige : neige au sol ici (climat et météo des dernières heures) ; neige <cm> : essai ; neige reel : la vraie (1.50.0)", func(m: PackedStringArray) -> String:

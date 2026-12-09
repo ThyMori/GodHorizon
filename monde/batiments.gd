@@ -25,6 +25,8 @@ const PLAN := preload("res://monde/plan_interieur.gd")    # porte et intérieurs
 const TYPES := preload("res://monde/types_batiments.gd")  # (1.37.0) type deviné de chaque bâtiment
 const SOL_REEL := preload("res://noyau/sol_reel.gd")      # classes des voies (routes, chemins, rails)
 const CHRONO := preload("res://monde/chrono.gd")          # (1.48.3) étapes lentes notées pour « saccades »
+const STYLES := preload("res://noyau/styles_batiments.gd")  # (1.52.0) style des bâtiments selon la région du monde
+const CLIMAT := preload("res://noyau/climat.gd")          # (1.52.0) climat du carreau (choix du style)
 
 const CARREAU := 256.0                                    # côté d'un carreau de bâtiments (m)
 const BUDGET_MS := 2                                      # temps de construction par image (ms)
@@ -433,7 +435,14 @@ func _commencer(cle: Vector2i) -> void:
 		"couleurs": PackedColorArray(), "debut": Time.get_ticks_usec(), "duree": 0, "interieurs": [],
 		"fin": _distance_carreau(cle, Vector2(cible.position.x, cible.position.z)) <= distance_fenetres(),
 		"vitres_s": PackedVector3Array(), "vitres_n": PackedVector3Array(), "vitres_c": PackedColorArray(),
-		"centre": Vector3((cle.x + 0.5) * CARREAU, 0.0, (cle.y + 0.5) * CARREAU), "mesures": [], "groupe": -1}
+		"centre": Vector3((cle.x + 0.5) * CARREAU, 0.0, (cle.y + 0.5) * CARREAU), "mesures": [], "groupe": -1,
+		"style": style_en((cle.x + 0.5) * CARREAU, (cle.y + 0.5) * CARREAU)}   # (1.52.0) style de la région
+
+
+## (1.52.0) Nom du style des bâtiments au point (x, z) du monde (région et climat réels).
+static func style_en(x: float, z: float) -> String:
+	var ll := GEO.lat_lon(x, z)                            # latitude, longitude
+	return STYLES.style(ll.x, ll.y, CLIMAT.biome(ll.x, ll.y))
 
 
 # Construit des bâtiments jusqu'à fin_us (µs), puis pose le carreau. Trois temps : mesures (relief), puis pour
@@ -473,7 +482,7 @@ func _avancer(fin_us: int) -> void:
 	var vitres_c: PackedColorArray = c["vitres_c"]
 	while k < liste.size():
 		var tb := Time.get_ticks_usec()                   # (1.48.3) un bâtiment trop long est noté
-		_boite(liste[k], mesures[k], centre, sommets, normales, couleurs, c["interieurs"], bool(c["fin"]), vitres_s, vitres_n, vitres_c)
+		_boite(liste[k], mesures[k], centre, sommets, normales, couleurs, c["interieurs"], bool(c["fin"]), vitres_s, vitres_n, vitres_c, str(c.get("style", "")))
 		k += 1
 		CHRONO.etape("Batiments boite", tb)
 		if Time.get_ticks_usec() > fin_us:
@@ -577,7 +586,7 @@ static func calculer_plan(b: Array, mz: Dictionary, centre: Vector3) -> void:
 # Un bâtiment avec porte ajoute à « interieurs » ce qu'il faut pour construire son intérieur (voir _poser).
 # fines (1.36.0) : fenêtres percées (vitres dans vitres_s/n/c, surface transparente à part) ; sinon aplats.
 func _boite(b: Array, mz: Dictionary, centre: Vector3, sommets: PackedVector3Array, normales: PackedVector3Array, couleurs: PackedColorArray, interieurs: Array,
-		fines: bool, vitres_s: PackedVector3Array, vitres_n: PackedVector3Array, vitres_c: PackedColorArray) -> void:
+		fines: bool, vitres_s: PackedVector3Array, vitres_n: PackedVector3Array, vitres_c: PackedColorArray, style: String = "") -> void:
 	if mz.is_empty():
 		return                                            # (relief absent)
 	var graine: int = b[4]
@@ -592,9 +601,21 @@ func _boite(b: Array, mz: Dictionary, centre: Vector3, sommets: PackedVector3Arr
 	var m := points.size()
 	var normales_murs: PackedVector2Array = mz["normales_murs"]
 	var nuance := lerpf(0.88, 1.08, FORET.alea(graine, 0, 71))   # murs plus clairs ou plus sombres
-	var mur := Color(CHARTE.BATI_MUR.r * nuance, CHARTE.BATI_MUR.g * nuance, CHARTE.BATI_MUR.b * nuance)
+	var base_mur := CHARTE.BATI_MUR                       # greybox sans style
 	var dessus := CHARTE.BATI_TOIT * lerpf(0.9, 1.1, FORET.alea(graine, 0, 72))
+	var couleur_pente := dessus                           # (1.52.0) couleur des toits en pente
+	var palette: Array = CHARTE.STYLES_BATI.get(style, [])
+	if not palette.is_empty():                            # (1.52.0) couleurs de la région : une de mur, une de toit par bâtiment
+		var murs_style: Array = palette[0]
+		var toits_style: Array = palette[1]
+		base_mur = murs_style[mini(int(FORET.alea(graine, 0, 73) * murs_style.size()), murs_style.size() - 1)]
+		couleur_pente = toits_style[mini(int(FORET.alea(graine, 0, 74) * toits_style.size()), toits_style.size() - 1)]
+		couleur_pente = couleur_pente * lerpf(0.9, 1.08, FORET.alea(graine, 0, 72))
+		var terrasse: Color = palette[2]
+		dessus = terrasse * lerpf(0.9, 1.1, FORET.alea(graine, 0, 72))
+	var mur := Color(base_mur.r * nuance, base_mur.g * nuance, base_mur.b * nuance)
 	dessus.a = 1.0
+	couleur_pente.a = 1.0
 	# Fenêtres et balcons (1.36.0) : seulement sur les bâtiments à porte (ceux qui ont un intérieur), calculés
 	# d'après le contour comme l'intérieur (mêmes étages). De près (carreau « fin »), les murs sont percés, avec
 	# embrasures et vitres ; de loin, une fenêtre n'est qu'un aplat sombre posé sur le mur.
@@ -667,12 +688,175 @@ func _boite(b: Array, mz: Dictionary, centre: Vector3, sommets: PackedVector3Arr
 		var p1 := points[tris[i + 1]]
 		var p2 := points[tris[i + 2]]
 		_triangle(sommets, normales, couleurs, Vector3(p0.x, toit, p0.y), Vector3(p1.x, toit, p1.y), Vector3(p2.x, toit, p2.y), Vector3.UP, dessus)
+	if not style.is_empty():                              # (1.52.0) toit en pente posé sur le toit plat, selon la région
+		_toit_style(b, points, normales_murs, toit, type, style, sommets, normales, couleurs, couleur_pente, mur)
 	if bas_osm > 0.0:                                     # dessous visible (bâtiment sur pilotis)
 		for i in range(0, tris.size(), 3):
 			var p0 := points[tris[i]]
 			var p1 := points[tris[i + 1]]
 			var p2 := points[tris[i + 2]]
 			_triangle(sommets, normales, couleurs, Vector3(p0.x, pied, p0.y), Vector3(p1.x, pied, p1.y), Vector3(p2.x, pied, p2.y), Vector3.DOWN, mur)
+
+
+# (1.52.0) Toit en pente d'un bâtiment, selon le style de la région : deux pans (pignons) ou quatre (croupe), sur
+# le rectangle le plus serré autour du contour ; le faîte suit sa longueur, ou, pour une maison collée à ses voisines,
+# va d'un mur mitoyen à l'autre (faîte parallèle à la rue). Le toit est découpé selon le contour réel (pans coupés
+# par le contour) et les murs sont montés jusqu'au toit (pignons). Le toit plat reste dessous (plafond du grenier).
+func _toit_style(b: Array, points: PackedVector2Array, normales_murs: PackedVector2Array, toit: float, type: int, style: String,
+		sommets: PackedVector3Array, normales: PackedVector3Array, couleurs: PackedColorArray, couleur_toit: Color, couleur_mur: Color) -> void:
+	var m := points.size()
+	if m < 3:
+		return
+	var graine: int = b[4]
+	var st := STYLES.reglages(style)
+	var petit := type != TYPES.HANGAR and type != TYPES.COMMERCE   # hangars et grandes surfaces : toujours plats
+	# Axe imposé par les murs mitoyens : le faîte leur est perpendiculaire.
+	var axe := Vector2.ZERO
+	var mitoyens: Array = b[8] if b.size() > 8 else []
+	for i in mini(mitoyens.size(), m):
+		var places: PackedFloat32Array = mitoyens[i]
+		if not places.is_empty():
+			var d := (points[(i + 1) % m] - points[i]).normalized()
+			axe = Vector2(-d.y, d.x)                      # perpendiculaire au mur collé
+			break
+	var r := rectangle_serre(points, axe)
+	if r.is_empty():
+		return
+	var l: float = r["l"]                                 # demi-longueur (le long du faîte)
+	var w: float = r["w"]                                 # demi-largeur
+	var surface := absf(aire(points))
+	var remplissage := surface / maxf(4.0 * l * w, 0.01)
+	var forme := STYLES.forme_toit(st, petit, surface, float(b[1]), remplissage, FORET.alea(graine, 0, 75), FORET.alea(graine, 0, 76))
+	if forme == STYLES.PLAT:
+		return
+	var croupe := forme == STYLES.CROUPE and l > w        # quatre pans seulement si le faîte garde une longueur
+	var facteur := 1.5 if type == TYPES.EGLISE else 1.0   # lieux de culte : toit plus raide
+	if type == TYPES.EGLISE:
+		croupe = false
+	var s := STYLES.pente(st, w, facteur)
+	var c: Vector2 = r["c"]
+	var u: Vector2 = r["u"]
+	var v := Vector2(-u.y, u.x)
+	# Pans : zones du rectangle (un peu élargi) où un même plan fait le toit ; chacune coupée par le contour.
+	var e := 0.2                                          # marge (le contour touche le rectangle)
+	var lp := l + e
+	var wp := w + e
+	var faite := (l - w) if croupe else lp               # demi-longueur du faîte
+	var pans: Array = [                                   # [zone en (du, dv), direction de la pente (du, dv)]
+		[PackedVector2Array([Vector2(-lp, wp), Vector2(lp, wp), Vector2(faite, 0.0), Vector2(-faite, 0.0)]), Vector2(0.0, 1.0)],
+		[PackedVector2Array([Vector2(-lp, -wp), Vector2(-faite, 0.0), Vector2(faite, 0.0), Vector2(lp, -wp)]), Vector2(0.0, -1.0)]]
+	if croupe:
+		pans.append([PackedVector2Array([Vector2(lp, wp), Vector2(lp, -wp), Vector2(faite, 0.0)]), Vector2(1.0, 0.0)])
+		pans.append([PackedVector2Array([Vector2(-lp, wp), Vector2(-faite, 0.0), Vector2(-lp, -wp)]), Vector2(-1.0, 0.0)])
+	for pan: Array in pans:
+		var zone: PackedVector2Array = pan[0]
+		var sens: Vector2 = pan[1]
+		var monde_zone := PackedVector2Array()            # zone dans le repère du carreau
+		for q: Vector2 in zone:
+			monde_zone.append(c + u * q.x + v * q.y)
+		var bas := u * sens.x + v * sens.y                # direction où le pan descend (x, z)
+		var n := Vector3(bas.x * s, 1.0, bas.y * s).normalized()   # normale du pan (vers le haut et l'extérieur)
+		for morceau: PackedVector2Array in Geometry2D.intersect_polygons(points, monde_zone):
+			if Geometry2D.is_polygon_clockwise(morceau) != Geometry2D.is_polygon_clockwise(points):
+				continue                                  # (trou : impossible avec une zone convexe, par prudence)
+			var tris := Geometry2D.triangulate_polygon(morceau)
+			for k in range(0, tris.size(), 3):
+				var trois: Array[Vector3] = []
+				for t in 3:
+					var p := morceau[tris[k + t]]
+					var dp := p - c
+					trois.append(Vector3(p.x, toit + STYLES.hauteur_toit(dp.dot(u), dp.dot(v), l, w, s, croupe), p.y))
+				_triangle(sommets, normales, couleurs, trois[0], trois[1], trois[2], n, couleur_toit)
+	# Pignons : chaque mur monte jusqu'au toit, découpé là où la hauteur du toit change de pente.
+	for i in m:
+		var n2 := normales_murs[i] if i < normales_murs.size() else Vector2.ZERO
+		if n2 == Vector2.ZERO:
+			continue
+		var a := points[i]
+		var f := points[(i + 1) % m]
+		var da := Vector2((a - c).dot(u), (a - c).dot(v))   # bouts du mur dans le repère du rectangle
+		var df := Vector2((f - c).dot(u), (f - c).dot(v))
+		var coupures: Array[float] = [0.0, 1.0]           # fractions du mur où le toit change de pente
+		for t: float in _coupures_toit(da, df, l, w, croupe):
+			coupures.append(t)
+		coupures.sort()
+		var nm := Vector3(n2.x, 0.0, n2.y)
+		for k in coupures.size() - 1:
+			var t0: float = coupures[k]
+			var t1: float = coupures[k + 1]
+			if t1 - t0 < 1e-4:
+				continue
+			var p0 := a.lerp(f, t0)
+			var p1 := a.lerp(f, t1)
+			var q0 := da.lerp(df, t0)
+			var q1 := da.lerp(df, t1)
+			var h0 := STYLES.hauteur_toit(q0.x, q0.y, l, w, s, croupe)
+			var h1 := STYLES.hauteur_toit(q1.x, q1.y, l, w, s, croupe)
+			if h0 < 0.01 and h1 < 0.01:
+				continue                                  # mur sous l'égout : rien à monter
+			var b0 := Vector3(p0.x, toit, p0.y)
+			var b1 := Vector3(p1.x, toit, p1.y)
+			_triangle(sommets, normales, couleurs, b0, b1, Vector3(p1.x, toit + h1, p1.y), nm, couleur_mur)
+			_triangle(sommets, normales, couleurs, b0, Vector3(p1.x, toit + h1, p1.y), Vector3(p0.x, toit + h0, p0.y), nm, couleur_mur)
+
+
+## (1.52.0) Logique pure : fractions (0 à 1) du segment da → df (repère du rectangle) où la hauteur du toit change
+## de pente : passage sous le faîte (dv = 0), au milieu (du = 0) et, à quatre pans, sur les arêtiers (|dv| − |du| = w − l).
+static func _coupures_toit(da: Vector2, df: Vector2, l: float, w: float, croupe: bool) -> Array[float]:
+	var t: Array[float] = []
+	var lignes: Array[Vector3] = [Vector3(0.0, 1.0, 0.0)]   # droites a·du + b·dv = c, rangées en (a, b, c)
+	if croupe:
+		lignes.append(Vector3(1.0, 0.0, 0.0))
+		for su: float in [-1.0, 1.0]:
+			for sv: float in [-1.0, 1.0]:
+				lignes.append(Vector3(-su, sv, w - l))     # sv·dv − su·du = w − l (arêtier)
+	for li: Vector3 in lignes:
+		var va := li.x * da.x + li.y * da.y - li.z        # valeur aux deux bouts
+		var vf := li.x * df.x + li.y * df.y - li.z
+		if (va < 0.0) != (vf < 0.0) and absf(va - vf) > 1e-6:
+			var x := va / (va - vf)                        # où la valeur s'annule
+			if x > 0.0 and x < 1.0:
+				t.append(x)
+	return t
+
+
+## (1.52.0) Logique pure : rectangle le plus serré autour d'un contour (essai de chaque côté de l'enveloppe
+## convexe), ou rectangle orienté selon « axe » s'il n'est pas nul. {c centre, u axe du faîte (le long), l
+## demi-longueur, w demi-largeur} ; u suit le côté le plus long sauf si « axe » est imposé. Vide si dégénéré.
+static func rectangle_serre(points: PackedVector2Array, axe: Vector2 = Vector2.ZERO) -> Dictionary:
+	var directions: Array[Vector2] = []
+	if axe != Vector2.ZERO:
+		directions.append(axe.normalized())
+	else:
+		var enveloppe := Geometry2D.convex_hull(points)
+		for i in enveloppe.size() - 1:
+			var d := enveloppe[i + 1] - enveloppe[i]
+			if d.length_squared() > 1e-4:
+				directions.append(d.normalized())
+	var meilleur := {}
+	var meilleure_aire := INF
+	for d: Vector2 in directions:
+		var n := Vector2(-d.y, d.x)
+		var min_u := INF
+		var max_u := -INF
+		var min_v := INF
+		var max_v := -INF
+		for p: Vector2 in points:
+			min_u = minf(min_u, p.dot(d))
+			max_u = maxf(max_u, p.dot(d))
+			min_v = minf(min_v, p.dot(n))
+			max_v = maxf(max_v, p.dot(n))
+		var aire_r := (max_u - min_u) * (max_v - min_v)
+		if aire_r < meilleure_aire and aire_r > 0.01:
+			meilleure_aire = aire_r
+			var lu := (max_u - min_u) * 0.5
+			var lv := (max_v - min_v) * 0.5
+			var centre := d * (min_u + max_u) * 0.5 + n * (min_v + max_v) * 0.5
+			if lu >= lv or axe != Vector2.ZERO:
+				meilleur = {"c": centre, "u": d, "l": lu, "w": lv}
+			else:
+				meilleur = {"c": centre, "u": n, "l": lv, "w": lu}   # le faîte suit le côté le plus long
+	return meilleur
 
 
 # Un pan de mur rectangulaire de a à e (x, z), de la hauteur y0 à y1, tourné vers « n ».

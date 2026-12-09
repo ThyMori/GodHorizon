@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.52.0] - 2026-12-09
+
+- Styles des bâtiments par région du monde (13 styles : couleurs des murs et des toits, toits en pente à deux ou quatre pans, toits-terrasses) ; commande style
+
 ## [1.51.0] - 2026-12-09
 
 - Cultures des champs par région du monde (blé, maïs, colza, tournesol, riz, canne, sorgho, coton, soja) qui suivent leur vrai calendrier sans récolte ; commande cultures

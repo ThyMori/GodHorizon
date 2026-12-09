@@ -92,6 +92,36 @@ const BATI_VITRE := Color(0.20, 0.25, 0.29, 0.35)   # (1.36.0) vitres de près :
 const BATI_VITRE_LOIN := Color(0.16, 0.18, 0.20)     # fenêtres de loin : aplat sombre sur le mur
 const BATI_BALCON := Color(0.58, 0.56, 0.53)         # dalles de balcon : béton
 const BATI_RAMBARDE := Color(0.27, 0.27, 0.28)       # garde-corps des balcons : métal sombre
+## (1.52.0) Styles des bâtiments par région (noyau/styles_batiments.gd) : [couleurs des murs, couleurs des toits en
+## pente, couleur des toits plats]. Une couleur de mur et une de toit tirées par bâtiment (doublons = plus fréquentes).
+const STYLES_BATI := {
+	"bretagne": [[Color(0.86, 0.85, 0.80), Color(0.60, 0.58, 0.55), Color(0.70, 0.67, 0.62), Color(0.88, 0.87, 0.83)],   # chaux, granit
+		[Color(0.20, 0.21, 0.24)], Color(0.36, 0.36, 0.37)],                                                             # ardoise
+	"nord_france": [[Color(0.88, 0.85, 0.78), Color(0.84, 0.78, 0.68), Color(0.80, 0.76, 0.70), Color(0.66, 0.40, 0.32)],   # crépi, pierre, brique
+		[Color(0.48, 0.25, 0.18), Color(0.48, 0.25, 0.18), Color(0.22, 0.23, 0.26)], Color(0.38, 0.37, 0.36)],             # tuiles plates, ardoise
+	"sud_france": [[Color(0.90, 0.82, 0.66), Color(0.86, 0.76, 0.60), Color(0.92, 0.88, 0.80), Color(0.88, 0.80, 0.70)],   # ocre, pierre blonde, blanc
+		[Color(0.72, 0.40, 0.25), Color(0.66, 0.36, 0.24), Color(0.76, 0.48, 0.32)], Color(0.42, 0.40, 0.38)],             # tuiles canal
+	"europe_nord": [[Color(0.62, 0.33, 0.26), Color(0.55, 0.30, 0.25), Color(0.86, 0.84, 0.78), Color(0.80, 0.76, 0.68)],   # brique, enduit
+		[Color(0.55, 0.25, 0.18), Color(0.30, 0.28, 0.28), Color(0.50, 0.22, 0.17)], Color(0.36, 0.36, 0.37)],             # tuiles rouges, ardoise
+	"mediterranee": [[Color(0.94, 0.92, 0.88), Color(0.92, 0.84, 0.68), Color(0.90, 0.78, 0.62), Color(0.95, 0.94, 0.90)],   # blanc, ocre
+		[Color(0.74, 0.42, 0.26), Color(0.68, 0.38, 0.24)], Color(0.80, 0.76, 0.70)],                                       # tuiles canal, terrasses claires
+	"froid": [[Color(0.56, 0.17, 0.13), Color(0.86, 0.74, 0.42), Color(0.88, 0.88, 0.84), Color(0.55, 0.58, 0.55)],   # rouge de Falun, jaune, blanc, gris
+		[Color(0.20, 0.20, 0.23), Color(0.24, 0.26, 0.24)], Color(0.34, 0.34, 0.35)],                                  # tôle sombre
+	"amerique_nord": [[Color(0.90, 0.90, 0.86), Color(0.80, 0.82, 0.80), Color(0.70, 0.75, 0.80), Color(0.86, 0.80, 0.66)],   # bardage clair
+		[Color(0.27, 0.27, 0.29), Color(0.33, 0.30, 0.27)], Color(0.40, 0.40, 0.41)],                                        # bardeaux bitumés
+	"latine": [[Color(0.92, 0.86, 0.72), Color(0.82, 0.88, 0.80), Color(0.90, 0.76, 0.70), Color(0.94, 0.92, 0.86)],   # pastels, blanc
+		[Color(0.70, 0.40, 0.26), Color(0.62, 0.36, 0.24)], Color(0.62, 0.60, 0.56)],                                  # tuiles, terrasses
+	"tropical": [[Color(0.92, 0.90, 0.82), Color(0.88, 0.80, 0.60), Color(0.76, 0.86, 0.80), Color(0.92, 0.82, 0.76)],   # pastels
+		[Color(0.46, 0.48, 0.52), Color(0.55, 0.36, 0.28), Color(0.40, 0.46, 0.44)], Color(0.55, 0.55, 0.54)],           # tôle grise, rouillée, verte
+	"aride": [[Color(0.80, 0.68, 0.50), Color(0.86, 0.76, 0.60), Color(0.74, 0.60, 0.44), Color(0.90, 0.86, 0.78)],   # terre crue, ocre
+		[Color(0.66, 0.54, 0.40)], Color(0.76, 0.66, 0.52)],                                                          # terrasses de terre
+	"steppe": [[Color(0.76, 0.68, 0.56), Color(0.84, 0.82, 0.76), Color(0.70, 0.72, 0.74)],   # terre, enduit, gris
+		[Color(0.42, 0.46, 0.50), Color(0.32, 0.42, 0.40)], Color(0.58, 0.54, 0.48)],          # tôle grise ou verte
+	"asie_est": [[Color(0.88, 0.88, 0.86), Color(0.76, 0.76, 0.74), Color(0.84, 0.78, 0.68)],   # enduit clair, béton, bois
+		[Color(0.26, 0.28, 0.32), Color(0.30, 0.34, 0.40), Color(0.50, 0.30, 0.24)], Color(0.55, 0.55, 0.55)],   # tuiles grises, bleutées, rouges
+	"oceanie": [[Color(0.66, 0.42, 0.34), Color(0.88, 0.86, 0.80), Color(0.80, 0.78, 0.70)],   # brique, bardage
+		[Color(0.46, 0.48, 0.52), Color(0.36, 0.38, 0.36), Color(0.58, 0.30, 0.22)], Color(0.50, 0.50, 0.50)],   # tôle, tuiles
+}
 const HAIE := Color(0.22, 0.31, 0.16)               # (1.31.0) haies du bocage : buissons vert sombre
 const BUISSON := Color(0.30, 0.38, 0.20)            # buissons des jardins abandonnés, friches
 const HERBE_FISSURE := Color(0.45, 0.50, 0.30)      # herbes dans les fissures du goudron et du béton
