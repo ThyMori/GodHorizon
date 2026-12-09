@@ -56,7 +56,7 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `foret` | où en est la forêt (blocs, arbres) ; `foret non` / `foret oui` : la cacher / la montrer (comparer les i/s) ; `foret distance <m>` ou `foret distance profil` : jusqu'où planter ; `foret vitesse <n>` : vitesse du vieillissement (52 = un an d'arbre par semaine, défaut ; gardée) ; le texte donne les arbres par stade et les collisions (1.30.0) |
 | `herbe` | où en est l'herbe et le sous-bois (blocs, plantes) ; `herbe non` / `herbe oui` : les cacher / les montrer ; `herbe distance <m>` ou `herbe distance profil` |
 | `batiments` | où en sont les bâtiments (carreaux, nombre, collisions, fenêtres percées en 1.36.0, types en 1.37.0) ; `batiments non` / `batiments oui` : les cacher / les montrer ; `batiments distance <m>` ou `batiments distance profil` : jusqu'où les construire (1.32.0) |
-| `interieurs` | intérieurs construits autour de toi (bâtiments à porte, à étages, triangles, temps) ; `interieurs non` / `interieurs oui` : les couper / les remettre (1.33.0) |
+| `interieurs` | intérieurs construits autour de toi (bâtiments à porte, à étages, triangles, temps ; pièces par usage en 1.38.0) ; `interieurs non` / `interieurs oui` : les couper / les remettre (1.33.0) |
 | `fruits` | fleurs et fruits de chaque espèce aujourd'hui, au lieu du personnage (vrai calendrier, hémisphère du lieu), et feuilles de la vigne |
 | `legende` | montre ou cache la légende des couleurs du sol (en haut à droite) |
 | `saccades` | images lentes de la dernière minute et quel système les a ralenties (relief, horizon, sol réel…, dessin) ; `saccades zero` : repartir de zéro |
@@ -141,6 +141,14 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `scripts/bump-version.mjs` | change le numéro de version |
 
 ## Fonctions
+
+### Fenêtres selon la pièce (1.38.0)
+- Chaque pièce a un usage : maison = séjour (la plus grande pièce du rez-de-chaussée), cuisine, WC ; à l'étage chambres et salle de bains (la plus petite) ; plain-pied : séjour, cuisine, chambres, salle de bains. Immeuble = logements, bureaux, chambres d'hôtel ou d'hôpital, classes, salles de château ; hangar = bureaux au fond ; grande surface = réserves (sans fenêtre). Moins de 6 m² : débarras sans fenêtre.
+- Les fenêtres sont posées pièce par pièce, au milieu des morceaux de mur extérieur de la pièce : séjour jusqu'à 3 grandes baies (1,4 m), cuisine une fenêtre, chambre une, salle de bains une petite haute (0,6 m, appui à 1,5 m), WC une lucarne, bureaux et classes en rangée. Rien dans la cage d'escalier ni au bout des couloirs. Une cloison n'aboutit donc jamais dans une fenêtre.
+- Bâtiments collectifs : mêmes pièces à chaque étage, façade alignée. Maisons : pièces différentes en bas et en haut, fenêtres différentes aussi, comme en vrai.
+- Les balcons vont aux séjours, logements et chambres d'hôtel (un par pièce).
+- Calcul : le plan des bâtiments à moins de 200 m (profil `fenetres`) est fait dans des fils, puis repris tel quel pour l'intérieur. Au-delà, les fenêtres restent des aplats réguliers : en passant sous 200 m, leurs places changent.
+- Commande `interieurs` : nombre de pièces par usage.
 
 ### Plans par type de bâtiment (1.37.0)
 Ta demande : des plans « classiques » (maison, bureaux, hôpital, hôtel, usine…) adaptés à chaque bâtiment. Les tuiles OSM ne disent pas ce qu'est un bâtiment (la couche des bâtiments n'a que la forme et la hauteur) : le jeu le devine.

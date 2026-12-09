@@ -331,11 +331,16 @@ static func plan(dedans: PackedVector2Array, bords: PackedVector2Array, graine: 
 		r["escalier"] = {"pied": centre + u * pied.x + v * pied.y, "dir": u * d.x + v * d.y, "cote": u * c.x + v * c.y,
 			"largeur": LARGEUR_ESCALIER, "longueur": esc["longueur"], "marches": esc["marches"], "voies": esc["voies"]}
 	var toutes: Array = []
+	var pieces: Array = []                                # (1.38.0) par étage : [contour en monde, usage]
+	var genre: int = schema["genre"]
+	r["reste"] = "nef" if type == TYPES.EGLISE else RESTES.get(genre, "piece")   # usage de ce qui n'est dans aucune pièce (couloir, halle)
 	for k in n:
 		var coupes: Array = []                            # [a, b, passages] dans le repère local
-		var genre: int = schema["genre"]
+		var feuilles: Array = []                          # pièces de cet étage (repère local)
 		if genre != S_RIEN:
-			var ctx := {"graine": graine + k * 7919, "k": 0, "passages": [], "zone": esc.get("zone", Rect2()), "emprise": local,
+			# Bâtiments collectifs (couloir, bande) : même tirage à chaque étage, les façades restent alignées.
+			var g := graine if genre != S_PIECES or TYPES.gabarit(type) != TYPES.G_MAISON else graine + k * 7919
+			var ctx := {"graine": g, "k": 0, "passages": [], "zone": esc.get("zone", Rect2()), "emprise": local,
 				"fenetres": fenetres_locales}
 			if k == 0:                                    # la porte d'entrée compte comme un passage
 				ctx["passages"].append([Vector2(-LARGEUR_PORTE * 0.5, EPAISSEUR), Vector2(LARGEUR_PORTE * 0.5, EPAISSEUR)])
@@ -344,18 +349,30 @@ static func plan(dedans: PackedVector2Array, bords: PackedVector2Array, graine: 
 					var surface: float = schema["surface"]
 					if surface <= 0.0:                    # maison : grandes pièces en bas, chambres en haut
 						surface = SURFACE_ETAGE if k > 0 else (SURFACE_PLAIN_PIED if n == 1 else SURFACE_REZ)
-					_couper(local, _nombre(aire, surface), coupes, ctx, [])
+					_couper(local, _nombre(aire, surface), coupes, ctx, feuilles)
 				S_COULOIR_V, S_COULOIR_H:
-					_avec_couloir(local, schema, coupes, ctx)
+					_avec_couloir(local, schema, coupes, ctx, feuilles)
 				S_BANDE:
-					_avec_bande(local, schema, coupes, ctx)
+					_avec_bande(local, schema, coupes, ctx, feuilles)
+		elif TYPES.gabarit(type) != TYPES.G_HALLE:
+			feuilles.append(local)                        # une seule pièce
 		var monde: Array = []
 		for c: Array in coupes:                           # retour au repère du monde
 			var a: Vector2 = c[0]
 			var b: Vector2 = c[1]
 			monde.append([centre + u * a.x + v * a.y, centre + u * b.x + v * b.y, c[2]])
 		toutes.append(monde)
+		var usages := usages_pieces(feuilles, type, k, n)
+		var du_niveau: Array = []
+		for i in feuilles.size():
+			var f: PackedVector2Array = feuilles[i]
+			var fm := PackedVector2Array()
+			for q: Vector2 in f:
+				fm.append(centre + u * q.x + v * q.y)     # contour de la pièce en monde
+			du_niveau.append([fm, usages[i]])
+		pieces.append(du_niveau)
 	r["cloisons"] = toutes
+	r["pieces"] = pieces
 	return r
 
 
@@ -559,9 +576,8 @@ static func _dedans(r: Rect2, poly: PackedVector2Array) -> bool:
 # Couloir (1.37.0 : selon le schéma, de la porte au fond ou parallèle à la façade avec un hall) : les parts de
 # chaque côté sont coupées en pièces de la largeur du module, puis les murs du couloir reçoivent une porte vers
 # chaque pièce qui les touche. Le hall est ouvert sur le couloir.
-static func _avec_couloir(local: PackedVector2Array, schema: Dictionary, coupes: Array, ctx: Dictionary) -> void:
+static func _avec_couloir(local: PackedVector2Array, schema: Dictionary, coupes: Array, ctx: Dictionary, feuilles: Array) -> void:
 	var module: float = schema["module"]
-	var feuilles: Array = []
 	var parts: Array = []                                 # [morceau, axe le long du couloir]
 	if int(schema["genre"]) == S_COULOIR_V:
 		for cote: float in [-1.0, 1.0]:
@@ -594,10 +610,9 @@ static func _avec_couloir(local: PackedVector2Array, schema: Dictionary, coupes:
 
 # Halle avec une bande de pièces au fond (hangar : bureaux ; grande surface : réserves) : la bande est coupée
 # au module, une porte par pièce sur la halle.
-static func _avec_bande(local: PackedVector2Array, schema: Dictionary, coupes: Array, ctx: Dictionary) -> void:
+static func _avec_bande(local: PackedVector2Array, schema: Dictionary, coupes: Array, ctx: Dictionary, feuilles: Array) -> void:
 	var module: float = schema["module"]
 	var l: Array = schema["lignes"][0]
-	var feuilles: Array = []
 	for p: PackedVector2Array in _moitie_v(local, float(l[1]), true):
 		_couper(p, clampi(roundi(_boite(p).size.x / module), 1, PIECES_COULOIR_MAX), coupes, ctx, feuilles)
 	_mur_de_ligne(local, l, feuilles, coupes, ctx, Rect2())
@@ -1012,6 +1027,224 @@ static func fenetres(points: PackedVector2Array, coupes: PackedByteArray, porte:
 static func _sur_un_bout(a: Vector2, b: Vector2, bouts: PackedVector2Array) -> bool:
 	for q: Vector2 in bouts:
 		if q.distance_to(Geometry2D.get_closest_point_to_segment(q, a, b)) < 0.3:
+			return true
+	return false
+
+
+# --- Pièces nommées et fenêtres pièce par pièce (1.38.0) ----------------------------------------------------
+# Chaque pièce reçoit un usage d'après le type du bâtiment, son étage et sa taille : maison = séjour (la plus
+# grande), cuisine, chambres, salle de bains (la plus petite à l'étage), WC ; bâtiments à couloir = logements,
+# bureaux, chambres d'hôtel ou d'hôpital, classes, salles ; hangar = bureaux au fond ; grande surface = réserves.
+# Les fenêtres sont ensuite posées pièce par pièce, au milieu des morceaux de mur extérieur de la pièce (une
+# cloison n'aboutit donc jamais dans une fenêtre) : nombre et forme selon l'usage. Rien dans la cage
+# d'escalier ni sur les couloirs. De loin (au-delà de PROFIL « fenetres »), les aplats restent réguliers.
+
+const PLACARD := 6.0                                      # une pièce plus petite n'a pas de fenêtre (m²)
+## Usage de ce qui n'est dans aucune pièce, selon le découpage.
+const RESTES := {S_COULOIR_V: "circulation", S_COULOIR_H: "circulation", S_BANDE: "halle", S_RIEN: "halle"}
+## Usage des pièces des bâtiments à couloir et des halles, par type.
+const USAGES_TYPES := {TYPES.IMMEUBLE: "logement", TYPES.BUREAUX: "bureau", TYPES.HOTEL: "chambre_hotel",
+	TYPES.HOPITAL: "chambre_hopital", TYPES.ECOLE: "classe", TYPES.CHATEAU: "salle", TYPES.HANGAR: "bureau_atelier",
+	TYPES.COMMERCE: "reserve", TYPES.EGLISE: "nef"}
+## Fenêtres par usage : [largeur, allège, haut (au-dessus du plancher), fenêtres au plus par pièce (0 = selon la
+## longueur), écart visé (m)]. Sans entrée : pas de fenêtre. « halle » et « nef » se calculent d'après l'étage.
+const FENETRES_USAGES := {
+	"sejour": [1.4, 0.9, 2.2, 3, 2.6], "cuisine": [1.0, 1.1, 2.1, 1, 0.0], "chambre": [1.1, 0.9, 2.2, 1, 0.0],
+	"sdb": [0.6, 1.5, 2.1, 1, 0.0], "wc": [0.45, 1.6, 2.1, 1, 0.0], "piece": [1.0, 0.9, 2.2, 2, 2.8],
+	"logement": [1.2, 0.9, 2.2, 2, 2.6], "chambre_hotel": [1.0, 0.9, 2.2, 1, 0.0], "chambre_hopital": [1.2, 0.9, 2.2, 1, 0.0],
+	"bureau": [1.2, 0.9, 2.3, 0, 2.4], "bureau_atelier": [1.2, 0.9, 2.2, 1, 0.0], "classe": [1.6, 0.9, 2.4, 0, 2.2],
+	"salle": [1.0, 0.9, 2.4, 2, 3.0]}
+## Usages qui ont un balcon (immeubles de BALCON_NIVEAUX niveaux et plus, un sur deux) : un par pièce.
+const USAGES_BALCON := ["sejour", "logement", "chambre_hotel", "piece"]
+## Noms lisibles (commande « interieurs »).
+const NOMS_USAGES := {"sejour": "séjour", "cuisine": "cuisine", "chambre": "chambre", "sdb": "salle de bains", "wc": "WC",
+	"piece": "pièce", "logement": "logement", "chambre_hotel": "chambre d'hôtel", "chambre_hopital": "chambre d'hôpital",
+	"bureau": "bureau", "bureau_atelier": "bureau d'atelier", "classe": "classe", "salle": "salle", "reserve": "réserve",
+	"nef": "nef", "halle": "halle", "circulation": "couloir", "placard": "placard"}
+
+
+## Usage de chaque pièce (même ordre que « feuilles », contours dans n'importe quel repère) d'un étage k sur n.
+static func usages_pieces(feuilles: Array, type: int, k: int, n: int) -> PackedStringArray:
+	var r := PackedStringArray()
+	var aires: Array = []                                 # [aire, numéro]
+	for i in feuilles.size():
+		aires.append([absf(_aire(feuilles[i] as PackedVector2Array)), i])
+		r.append("piece")
+	if feuilles.is_empty():
+		return r
+	if TYPES.gabarit(type) != TYPES.G_MAISON:
+		var u: String = USAGES_TYPES.get(type, "piece")
+		for e: Array in aires:
+			r[int(e[1])] = "placard" if float(e[0]) < PLACARD else u
+		return r
+	aires.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) > float(y[0]))   # la plus grande d'abord
+	var nb := aires.size()
+	var grand: int = aires[0][1]
+	var petit: int = aires[nb - 1][1]
+	if k > 0:                                             # étage : chambres, la plus petite = salle de bains
+		for e: Array in aires:
+			r[int(e[1])] = "chambre"
+		if nb >= 2:
+			r[petit] = "sdb"
+	elif n == 1:                                          # plain-pied : séjour, cuisine, chambres, salle de bains
+		for e: Array in aires:
+			r[int(e[1])] = "chambre"
+		r[grand] = "sejour"
+		if nb >= 3:
+			r[int(aires[1][1])] = "cuisine"
+		if nb >= 4:
+			r[petit] = "sdb"
+	else:                                                 # rez-de-chaussée d'une maison à étage
+		r[grand] = "sejour"
+		if nb >= 2:
+			r[int(aires[1][1])] = "cuisine"
+		if nb >= 3:
+			r[petit] = "wc"
+	for e: Array in aires:
+		if float(e[0]) < PLACARD and r[int(e[1])] != "wc":
+			r[int(e[1])] = "placard"                      # trop petite : débarras sans fenêtre
+	return r
+
+
+## Fenêtres posées pièce par pièce d'après le plan (« plan », même format que PLAN.plan, contours en monde) :
+## même format que « fenetres ». points = contour extérieur (même repère que « dedans » = contour intérieur
+## utilisé par le plan, au décalage près : seules les longueurs le long des murs comptent).
+static func fenetres_pieces(points: PackedVector2Array, dedans: PackedVector2Array, coupes: PackedByteArray, porte: int, bords: PackedVector2Array,
+		plancher: float, graine: int, mitoyens: Array, pl: Dictionary) -> Array:
+	var r: Array = []
+	var n: int = pl.get("niveaux", 0)
+	if n == 0 or not pl.has("pieces") or dedans.size() != points.size():
+		return r
+	var etage: float = pl["etage"]
+	var balcons := n >= BALCON_NIVEAUX and hasard(graine, 901) < PART_BALCONS
+	var normales := normales_dehors(points)
+	var m := points.size()
+	var reste: String = pl.get("reste", "piece")
+	var cage := PackedVector2Array()                      # cage de l'escalier avec ses paliers : pas de fenêtre
+	var esc: Dictionary = pl["escalier"]
+	if not esc.is_empty():
+		var o: Vector2 = esc["pied"]
+		var d: Vector2 = esc["dir"]
+		var c: Vector2 = esc["cote"]
+		var l := float(esc["largeur"]) * int(esc["voies"])
+		var lg: float = esc["longueur"]
+		cage = PackedVector2Array([o - d * PALIER, o + d * (lg + PALIER), o + d * (lg + PALIER) + c * l, o - d * PALIER + c * l])
+	for k in n:
+		var y := plancher + k * etage                     # plancher de cet étage
+		var cloisons: Array = pl["cloisons"][k]
+		var pieces: Array = pl["pieces"][k]
+		var morceaux := {}                                # pièce (-1 = reste) → [[mur, début, fin, décalage]…] en coordonnées du mur intérieur
+		for i in m:
+			if normales[i] == Vector2.ZERO or (i < coupes.size() and coupes[i] == 1):
+				continue                                  # mur nul ou coupure de tuile
+			var a := dedans[i]
+			var b := dedans[(i + 1) % m]
+			var longueur := a.distance_to(b)
+			if longueur < 0.5:
+				continue
+			var dir := (b - a) / longueur
+			var decal := (points[i] - normales[i] * EPAISSEUR - a).dot(dir)   # début du mur extérieur, sur le mur intérieur
+			var coupures := PackedFloat32Array([0.0, longueur])
+			for cl: Array in cloisons:                    # bouts de cloisons posés sur ce mur
+				for e: Vector2 in [cl[0] as Vector2, cl[1] as Vector2]:
+					if e.distance_to(Geometry2D.get_closest_point_to_segment(e, a, b)) < 0.15:
+						coupures.append(clampf((e - a).dot(dir), 0.0, longueur))
+			coupures.sort()
+			for j in range(coupures.size() - 1):
+				var s0 := coupures[j]
+				var s1 := coupures[j + 1]
+				if s1 - s0 < 0.05:
+					continue
+				var milieu := a + dir * ((s0 + s1) * 0.5) - normales[i] * 0.3   # juste dedans
+				var piece := -1
+				for p in pieces.size():
+					if Geometry2D.is_point_in_polygon(milieu, pieces[p][0] as PackedVector2Array):
+						piece = p
+						break
+				if not morceaux.has(piece):
+					morceaux[piece] = []
+				(morceaux[piece] as Array).append([i, s0, s1, decal])
+		for piece: int in morceaux:
+			var usage: String = pieces[piece][1] if piece >= 0 else reste
+			var f := _forme_fenetre(usage, etage)
+			if f.is_empty():
+				continue                                  # pas de fenêtre pour cette pièce
+			var largeur: float = f[0]
+			var y0 := y + float(f[1])
+			var y1 := y + float(f[2])
+			var restant: int = f[3]                       # 0 = sans limite
+			var ecart: float = f[4]
+			if y1 - y0 < 0.5:
+				continue
+			var liste: Array = morceaux[piece]
+			liste.sort_custom(func(p: Array, q: Array) -> bool: return float(p[2]) - float(p[1]) > float(q[2]) - float(q[1]))   # le plus long d'abord
+			var balcon_pose := false
+			for mc: Array in liste:
+				var i: int = mc[0]
+				var s0: float = mc[1]
+				var s1: float = mc[2]
+				var decal: float = mc[3]
+				var utile := (s1 - s0) - 2.0 * FENETRE_BORD - largeur
+				if utile < 0.0:
+					continue                              # morceau trop court
+				var nombre := floori(utile / ecart) + 1 if ecart > 0.0 else 1
+				if restant > 0:
+					nombre = mini(nombre, restant)
+				var pas := (s1 - s0) / nombre
+				var a := dedans[i]
+				var dir := (dedans[(i + 1) % m] - a).normalized()
+				var long_ext := points[i].distance_to(points[(i + 1) % m])
+				for j in nombre:
+					var c := s0 + pas * (j + 0.5)         # milieu de la fenêtre (mur intérieur)
+					var d0 := c - largeur * 0.5 - decal   # début sur le mur extérieur
+					var d1 := d0 + largeur
+					if d0 < FENETRE_BORD * 0.5 or d1 > long_ext - FENETRE_BORD * 0.5:
+						continue                          # trop près d'un angle extérieur
+					if not cage.is_empty() and _pres_de(a + dir * (c - largeur * 0.5), a + dir * (c + largeur * 0.5), cage, 0.4):
+						continue                          # cage d'escalier
+					if k == 0 and i == porte and bords.size() == 2:
+						var p0 := points[i].distance_to(bords[0])
+						var p1 := points[i].distance_to(bords[1])
+						if d1 > minf(p0, p1) - FENETRE_PORTE and d0 < maxf(p0, p1) + FENETRE_PORTE:
+							continue                      # contre la porte d'entrée
+					if i < mitoyens.size() and _bloque_entre(mitoyens[i] as PackedFloat32Array, (d0 - FENETRE_BORD) / long_ext, (d1 + FENETRE_BORD) / long_ext):
+						continue                          # un voisin est collé là
+					var balcon := balcons and k >= 1 and not balcon_pose and usage in USAGES_BALCON and long_ext >= BALCON_MUR_MIN
+					var b0 := y if balcon else y0
+					var b1 := y + minf(PORTE_FENETRE, etage - 0.3) if balcon else y1
+					r.append([i, Rect2(d0, b0, largeur, b1 - b0), balcon])
+					balcon_pose = balcon_pose or balcon
+					if restant > 0:
+						restant -= 1
+				if restant == 0 and int(f[3]) > 0:
+					break                                 # assez de fenêtres pour cette pièce
+	return r
+
+
+# Forme des fenêtres d'un usage pour un étage de hauteur « etage » : [largeur, bas, haut, au plus, écart] ;
+# vide si l'usage n'a pas de fenêtre.
+static func _forme_fenetre(usage: String, etage: float) -> Array:
+	if usage == "halle":                                  # bandeau haut, larges baies
+		var bas := maxf(FENETRE_ALLEGE, etage - 2.6)
+		return [2.0, bas, minf(bas + 1.6, etage - 0.4), 0, 5.0]
+	if usage == "nef":                                    # hautes et étroites
+		return [1.2, minf(2.0, etage * 0.3), etage - 1.0, 0, 4.0]
+	if not FENETRES_USAGES.has(usage):
+		return []
+	var f: Array = FENETRES_USAGES[usage]
+	var ecart: float = f[4]
+	return [f[0], f[1], minf(float(f[2]), etage - 0.45), f[3], ecart if ecart > 0.0 else FENETRE_ECART]
+
+
+# Vrai si le segment p → q passe à moins de « marge » du polygone convexe (ou dedans).
+static func _pres_de(p: Vector2, q: Vector2, poly: PackedVector2Array, marge: float) -> bool:
+	if Geometry2D.is_point_in_polygon((p + q) * 0.5, poly):
+		return true
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var c := Geometry2D.get_closest_points_between_segments(p, q, a, b)
+		if c[0].distance_to(c[1]) < marge:
 			return true
 	return false
 

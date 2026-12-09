@@ -56,6 +56,7 @@ var _tuiles := {}                                         # Vector2i → liste d
 var _boites := {}                                         # Vector2i (tuile) → tableau où le fil range sa liste
 var _carreaux := {}                                       # Vector2i → {noeud, nombre, complet, corps, forme, faces}
 var _chantier := {}                                       # carreau en cours ; vide = aucun
+var _orphelins: Array[int] = []                           # (1.38.0) calculs de plans d'un carreau abandonné, à attendre
 var _attente := {}                                        # Vector2i → instant (s) où le carreau a été voulu pour la 1re fois
 var _materiau: StandardMaterial3D                         # matière commune (couleur des sommets)
 var _materiau_vitres: StandardMaterial3D                  # (1.36.0) vitres : transparentes, brillantes
@@ -88,7 +89,7 @@ func distance_fenetres() -> float:
 
 ## Efface tout (téléportation : l'origine change ; les tuiles lues restent, elles sont en latitude / longitude).
 func vider() -> void:
-	_chantier = {}
+	_abandonner()
 	for cle: Vector2i in _carreaux.keys():
 		_retirer(cle)
 	_attente.clear()
@@ -104,6 +105,10 @@ func _process(_delta: float) -> void:
 		return
 	visible = active
 	_ranger_lectures()
+	for g: int in _orphelins.duplicate():                 # (1.38.0) calculs abandonnés : attendus une fois finis
+		if WorkerThreadPool.is_group_task_completed(g):
+			WorkerThreadPool.wait_for_group_task_completion(g)
+			_orphelins.erase(g)
 	var d := distance()
 	var p := Vector2(cible.position.x, cible.position.z)
 	# 1. Carreaux trop loin (un carreau de marge) : retirés.
@@ -122,12 +127,12 @@ func _process(_delta: float) -> void:
 		_a_refaire = false
 		for cle: Vector2i in _carreaux:
 			_carreaux[cle]["complet"] = false             # refait quand son tour revient
-		_chantier = {}
+		_abandonner()
 	_suivre_collisions(p)
 	if not active:
 		return
 	if not _chantier.is_empty() and _distance_carreau(_chantier["cle"], p) > d:
-		_chantier = {}                                    # plus voulu
+		_abandonner()                                     # plus voulu
 	var budget := BUDGET_CHARGEMENT_MS if bool(cible.get("gele")) else BUDGET_MS
 	var fin_us := Time.get_ticks_usec() + budget * 1000
 	# 2. Prochain carreau : le plus proche des absents ou incomplets dont les tuiles sont lues.
@@ -411,24 +416,41 @@ func _commencer(cle: Vector2i) -> void:
 		"couleurs": PackedColorArray(), "debut": Time.get_ticks_usec(), "duree": 0, "interieurs": [],
 		"fin": _distance_carreau(cle, Vector2(cible.position.x, cible.position.z)) <= distance_fenetres(),
 		"vitres_s": PackedVector3Array(), "vitres_n": PackedVector3Array(), "vitres_c": PackedColorArray(),
-		"centre": Vector3((cle.x + 0.5) * CARREAU, 0.0, (cle.y + 0.5) * CARREAU)}
+		"centre": Vector3((cle.x + 0.5) * CARREAU, 0.0, (cle.y + 0.5) * CARREAU), "mesures": [], "groupe": -1}
 
 
-# Construit des bâtiments jusqu'à fin_us (µs), puis pose le carreau.
+# Construit des bâtiments jusqu'à fin_us (µs), puis pose le carreau. Trois temps : mesures (relief), puis pour
+# un carreau fin les plans et fenêtres pièce par pièce dans des fils (1.38.0), puis les maillages.
 func _avancer(fin_us: int) -> void:
 	var c := _chantier
 	var t0 := Time.get_ticks_usec()
 	var liste: Array = c["liste"]
-	var k: int = c["k"]
+	var mesures: Array = c["mesures"]
+	var centre: Vector3 = c["centre"]
+	if mesures.size() < liste.size():                     # 1. mesures
+		while mesures.size() < liste.size():
+			mesures.append(_mesurer(liste[mesures.size()], centre))
+			if Time.get_ticks_usec() > fin_us:
+				break
+		c["duree"] = int(c["duree"]) + Time.get_ticks_usec() - t0
+		if mesures.size() < liste.size() or not bool(c["fin"]):
+			return
+		c["groupe"] = WorkerThreadPool.add_group_task(_tache_plans.bind(liste, mesures, centre), liste.size())
+		return
+	if int(c["groupe"]) >= 0:                             # 2. plans dans les fils : on attend qu'ils aient fini
+		if not WorkerThreadPool.is_group_task_completed(int(c["groupe"])):
+			return
+		WorkerThreadPool.wait_for_group_task_completion(int(c["groupe"]))
+		c["groupe"] = -1
+	var k: int = c["k"]                                   # 3. maillages
 	var sommets: PackedVector3Array = c["sommets"]        # (copies locales, remises en place à la fin)
 	var normales: PackedVector3Array = c["normales"]
 	var couleurs: PackedColorArray = c["couleurs"]
-	var centre: Vector3 = c["centre"]
 	var vitres_s: PackedVector3Array = c["vitres_s"]
 	var vitres_n: PackedVector3Array = c["vitres_n"]
 	var vitres_c: PackedColorArray = c["vitres_c"]
 	while k < liste.size():
-		_boite(liste[k], centre, sommets, normales, couleurs, c["interieurs"], bool(c["fin"]), vitres_s, vitres_n, vitres_c)
+		_boite(liste[k], mesures[k], centre, sommets, normales, couleurs, c["interieurs"], bool(c["fin"]), vitres_s, vitres_n, vitres_c)
 		k += 1
 		if Time.get_ticks_usec() > fin_us:
 			break
@@ -444,16 +466,24 @@ func _avancer(fin_us: int) -> void:
 		_poser()
 
 
-# Une boîte : murs sur le contour (du pied enterré au toit), toit plat triangulé. Coordonnées depuis le centre du carreau.
-# Un bâtiment avec porte ajoute à « interieurs » ce qu'il faut pour construire son intérieur (voir _poser).
-# fines (1.36.0) : fenêtres percées (vitres dans vitres_s/n/c, surface transparente à part) ; sinon aplats.
-func _boite(b: Array, centre: Vector3, sommets: PackedVector3Array, normales: PackedVector3Array, couleurs: PackedColorArray, interieurs: Array,
-		fines: bool, vitres_s: PackedVector3Array, vitres_n: PackedVector3Array, vitres_c: PackedColorArray) -> void:
+# (Fil) Plan du bâtiment i d'un carreau (chaque tâche n'écrit que dans ses propres mesures).
+static func _tache_plans(i: int, liste: Array, mesures: Array, centre: Vector3) -> void:
+	calculer_plan(liste[i], mesures[i], centre)
+
+
+# Abandonne le carreau en cours ; ses plans encore en calcul seront attendus plus tard.
+func _abandonner() -> void:
+	if not _chantier.is_empty() and int(_chantier.get("groupe", -1)) >= 0:
+		_orphelins.append(int(_chantier["groupe"]))
+	_chantier = {}
+
+
+# Mesures d'un bâtiment (relief lu ici, sur le fil principal) : contour depuis le centre du carreau, pied, toit,
+# porte et plancher. Vide si le relief manque.
+func _mesurer(b: Array, centre: Vector3) -> Dictionary:
 	var ll: PackedVector2Array = b[0]
 	var haut: float = b[1]
 	var bas_osm: float = b[2]
-	var graine: int = b[4]
-	var type: int = b[9] if b.size() > 9 else TYPES.MAISON   # (1.37.0) type deviné
 	var points := PackedVector2Array()                    # contour en mètres (x, z) depuis le centre du carreau
 	for q: Vector2 in ll:
 		var p := GEO.xz(q.y, q.x)
@@ -469,14 +499,10 @@ func _boite(b: Array, centre: Vector3, sommets: PackedVector3Array, normales: Pa
 		somme += h
 		n += 1
 	if n == 0 or bas_sol < -50.0:
-		return                                            # (relief absent)
+		return {}                                         # (relief absent)
 	var sol_moyen := somme / n
 	var toit := sol_moyen + haut
 	var pied := bas_sol - ENFOUI if bas_osm <= 0.0 else sol_moyen + bas_osm
-	var nuance := lerpf(0.88, 1.08, FORET.alea(graine, 0, 71))   # murs plus clairs ou plus sombres
-	var mur := Color(CHARTE.BATI_MUR.r * nuance, CHARTE.BATI_MUR.g * nuance, CHARTE.BATI_MUR.b * nuance)
-	var dessus := CHARTE.BATI_TOIT * lerpf(0.9, 1.1, FORET.alea(graine, 0, 72))
-	dessus.a = 1.0
 	# Porte : sur le mur choisi à la lecture, plancher au niveau du sol juste devant elle.
 	var m := points.size()
 	var porte: int = b[5] if b.size() > 5 else -1
@@ -491,6 +517,56 @@ func _boite(b: Array, centre: Vector3, sommets: PackedVector3Array, normales: Pa
 			plancher = maxf(plancher, pied + 0.1)         # (jamais sous le pied des murs)
 			if toit - plancher < SOUS_PLAFOND:
 				bords = PackedVector2Array()              # trop bas sous le toit (relief en pente) : pas de porte
+	return {"points": points, "toit": toit, "pied": pied, "plancher": plancher, "bords": bords, "porte": porte,
+		"normales_murs": normales_murs}
+
+
+## (Fil, 1.38.0) Plan et fenêtres pièce par pièce d'un bâtiment à porte (mesures « mz », complétées par
+## « plan » et « fenetres »). Même calcul que l'intérieur (interieurs.gd), qui reprend ce plan.
+static func calculer_plan(b: Array, mz: Dictionary, centre: Vector3) -> void:
+	if mz.is_empty() or (mz["bords"] as PackedVector2Array).is_empty():
+		return                                            # pas de porte : pas d'intérieur
+	var decalage := Vector2(centre.x, centre.z)
+	var pts := PackedVector2Array()                       # contour en mètres du monde
+	for q: Vector2 in (mz["points"] as PackedVector2Array):
+		pts.append(q + decalage)
+	var bords: PackedVector2Array = mz["bords"]
+	var bords_monde := PackedVector2Array([bords[0] + decalage, bords[1] + decalage])
+	var dedans := PLAN.decaler(pts, PLAN.normales_dehors(pts), PLAN.EPAISSEUR)
+	if Geometry2D.triangulate_polygon(dedans).is_empty():
+		return                                            # contour emmêlé : pas de plan (comme l'intérieur)
+	var type: int = b[9] if b.size() > 9 else TYPES.MAISON
+	var plancher: float = mz["plancher"]
+	var plafond: float = float(mz["toit"]) - PLAN.SOUS_TOIT
+	var pl := PLAN.plan(dedans, bords_monde, int(b[4]), plafond - plancher, [], type)
+	var coupes: PackedByteArray = b[7] if b.size() > 7 else PackedByteArray()
+	var mitoyens: Array = b[8] if b.size() > 8 else []
+	mz["fenetres"] = PLAN.fenetres_pieces(pts, dedans, coupes, int(mz["porte"]), bords_monde, plancher, int(b[4]), mitoyens, pl)
+	mz["plan"] = pl
+
+
+# Une boîte : murs sur le contour (du pied enterré au toit), toit plat triangulé. Coordonnées depuis le centre du carreau.
+# Un bâtiment avec porte ajoute à « interieurs » ce qu'il faut pour construire son intérieur (voir _poser).
+# fines (1.36.0) : fenêtres percées (vitres dans vitres_s/n/c, surface transparente à part) ; sinon aplats.
+func _boite(b: Array, mz: Dictionary, centre: Vector3, sommets: PackedVector3Array, normales: PackedVector3Array, couleurs: PackedColorArray, interieurs: Array,
+		fines: bool, vitres_s: PackedVector3Array, vitres_n: PackedVector3Array, vitres_c: PackedColorArray) -> void:
+	if mz.is_empty():
+		return                                            # (relief absent)
+	var graine: int = b[4]
+	var type: int = b[9] if b.size() > 9 else TYPES.MAISON   # (1.37.0) type deviné
+	var points: PackedVector2Array = mz["points"]
+	var toit: float = mz["toit"]
+	var pied: float = mz["pied"]
+	var plancher: float = mz["plancher"]
+	var bords: PackedVector2Array = mz["bords"]
+	var porte: int = mz["porte"]
+	var bas_osm: float = b[2]
+	var m := points.size()
+	var normales_murs: PackedVector2Array = mz["normales_murs"]
+	var nuance := lerpf(0.88, 1.08, FORET.alea(graine, 0, 71))   # murs plus clairs ou plus sombres
+	var mur := Color(CHARTE.BATI_MUR.r * nuance, CHARTE.BATI_MUR.g * nuance, CHARTE.BATI_MUR.b * nuance)
+	var dessus := CHARTE.BATI_TOIT * lerpf(0.9, 1.1, FORET.alea(graine, 0, 72))
+	dessus.a = 1.0
 	# Fenêtres et balcons (1.36.0) : seulement sur les bâtiments à porte (ceux qui ont un intérieur), calculés
 	# d'après le contour comme l'intérieur (mêmes étages). De près (carreau « fin »), les murs sont percés, avec
 	# embrasures et vitres ; de loin, une fenêtre n'est qu'un aplat sombre posé sur le mur.
@@ -499,7 +575,10 @@ func _boite(b: Array, centre: Vector3, sommets: PackedVector3Array, normales: Pa
 	if not bords.is_empty():
 		var coupes: PackedByteArray = b[7] if b.size() > 7 else PackedByteArray()
 		var mitoyens: Array = b[8] if b.size() > 8 else []
-		fenetres = PLAN.fenetres(points, coupes, porte, bords, plancher, toit - PLAN.SOUS_TOIT, graine, mitoyens, type)
+		if mz.has("fenetres"):                            # (1.38.0) posées pièce par pièce (carreau fin, calculées dans un fil)
+			fenetres = mz["fenetres"]
+		else:                                             # de loin : réparties régulièrement d'après le contour
+			fenetres = PLAN.fenetres(points, coupes, porte, bords, plancher, toit - PLAN.SOUS_TOIT, graine, mitoyens, type)
 		for f: Array in fenetres:
 			var i_mur: int = f[0]
 			if not par_mur.has(i_mur):
@@ -552,7 +631,7 @@ func _boite(b: Array, centre: Vector3, sommets: PackedVector3Array, normales: Pa
 			monde_pts.append(q + Vector2(centre.x, centre.z))
 		interieurs.append({"points": monde_pts, "plancher": plancher, "toit": toit, "porte": porte,
 			"bords": PackedVector2Array([bords[0] + Vector2(centre.x, centre.z), bords[1] + Vector2(centre.x, centre.z)]),
-			"id": b[6], "graine": graine, "fenetres": fenetres, "type": type})
+			"id": b[6], "graine": graine, "fenetres": fenetres, "type": type, "plan": mz.get("plan", {})})
 	# Toit plat.
 	var tris := Geometry2D.triangulate_polygon(points)
 	for i in range(0, tris.size(), 3):
@@ -711,6 +790,10 @@ func _retirer_collision(cle: Vector2i) -> void:
 
 
 func _exit_tree() -> void:
+	_abandonner()
+	for g: int in _orphelins:
+		WorkerThreadPool.wait_for_group_task_completion(g)   # aucun fil ne travaille encore en quittant
+	_orphelins.clear()
 	for cle: Vector2i in _carreaux.keys():
 		_retirer_collision(cle)                           # rien ne reste dans le moteur physique en quittant
 

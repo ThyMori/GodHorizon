@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.38.0] - 2026-12-09
+
+- Fenêtres selon la pièce : pièces nommées (séjour, cuisine, chambres, salle de bains…), fenêtres posées pièce par pièce, rien dans la cage d'escalier
+
 ## [1.37.0] - 2026-12-09
 
 - Plans par type de bâtiment : type deviné (point d'intérêt, zone, taille), couloirs pour immeubles/hôtels/bureaux/hôpitaux, halle avec bande de bureaux pour hangars et grandes surfaces

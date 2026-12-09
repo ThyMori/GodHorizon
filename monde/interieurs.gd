@@ -143,8 +143,8 @@ static func _calculer(c: Dictionary) -> void:
 		var dir := (points[(i_mur + 1) % points.size()] - a).normalized()
 		var vers_dedans := -normales_dehors[i_mur] * PLAN.EPAISSEUR
 		vitres.append([a + dir * o.position.x + vers_dedans, a + dir * o.end.x + vers_dedans])
-	var plan := {}
-	if forme == dedans and porte >= 0 and bords.size() == 2:
+	var plan: Dictionary = b.get("plan", {})              # (1.38.0) déjà calculé avec les fenêtres pièce par pièce
+	if plan.is_empty() and forme == dedans and porte >= 0 and bords.size() == 2:
 		plan = PLAN.plan(dedans, bords, int(b["graine"]), plafond - plancher, vitres, int(b.get("type", 0)))   # (1.37.0) gabarit du type
 	c["normales_dehors"] = normales_dehors
 	c["dedans"] = dedans
@@ -493,5 +493,15 @@ func detail() -> String:
 		cloisons += int(_poses[cle]["cloisons"])
 		if int(_poses[cle]["niveaux"]) > 1:
 			a_etage += 1
-	return "Intérieurs %s : %d bâtiments à moins de %.0f m (%d à étages), %d cloisons, %d triangles, dernier maillage en %.1f ms (plan calculé à part)." % [
-		"actifs" if active else "coupés", _poses.size(), distance(), a_etage, cloisons, triangles, duree]
+	var usages := {}                                      # (1.38.0) pièces par usage
+	for cle: String in _poses:
+		var pl: Dictionary = _poses[cle]["plan"]
+		for niveau: Array in pl.get("pieces", []):
+			for pc: Array in niveau:
+				var nom: String = PLAN.NOMS_USAGES.get(str(pc[1]), str(pc[1]))
+				usages[nom] = int(usages.get(nom, 0)) + 1
+	var liste := PackedStringArray()
+	for nom: String in usages:
+		liste.append("%s %d" % [nom, usages[nom]])
+	return "Intérieurs %s : %d bâtiments à moins de %.0f m (%d à étages), %d cloisons, %d triangles, dernier maillage en %.1f ms (plan calculé à part).\nPièces : %s." % [
+		"actifs" if active else "coupés", _poses.size(), distance(), a_etage, cloisons, triangles, duree, ", ".join(liste) if not liste.is_empty() else "aucune"]
