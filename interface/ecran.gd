@@ -97,7 +97,11 @@ func _process(_delta: float) -> void:
 	if sac != null and sac.visible:
 		_centre.text = ""                                # fenêtre du sac ouverte : elle a ses propres messages
 	var cueillette := monde.get_node_or_null("Cueillette")
-	_indice.text = "" if cueillette == null or joueur.get("gele") else str(cueillette.get("indice"))   # (1.41.0) action possible ici
+	var boire := monde.get_node_or_null("Boire")
+	var indice := "" if cueillette == null else str(cueillette.get("indice"))   # (1.41.0) fruit à cueillir ici
+	if indice == "" and boire != null:
+		indice = str(boire.get("indice"))                # (1.42.0) sinon : eau à boire (ou eau de mer)
+	_indice.text = "" if joueur.get("gele") else indice
 
 
 # Nombre à la française (virgule), sans décimale s'il est rond.

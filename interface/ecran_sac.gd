@@ -1,5 +1,5 @@
 # Fenêtre du sac (1.41.0, touche I) : ce que le personnage porte, une ligne par objet avec un bouton
-# « Manger » (un appui = un objet mangé). Le monde continue de vivre pendant qu'elle est ouverte ;
+# « Manger » (un appui = un objet mangé) ; en tête la gourde et son bouton « Boire » (1.42.0). Le monde continue de vivre pendant qu'elle est ouverte ;
 # le joueur ne bouge plus et la souris sert à cliquer. I ou Échap la ferme.
 extends Control
 
@@ -82,23 +82,35 @@ func _remplir() -> void:
 	var sac := _monde.get_node("Sac")
 	var contenu: Dictionary = sac.contenu
 	_titre.text = "SAC   %d / %d" % [SAC.total(contenu), SAC.PLACES]
+	_liste.add_child(_ligne("Gourde : %d / %d gorgées   (soif −%d %% chacune)" % [int(sac.gourde), SAC.GOURDE_MAX, roundi(SAC.SOIF_GORGEE * 100.0)], "Boire", _boire))   # (1.42.0)
 	if contenu.is_empty():
-		_liste.add_child(_texte("Vide. Approche-toi d'une ronce ou d'un arbre aux fruits mûrs et appuie sur E.", 15, CHARTE.TEXTE))
+		_liste.add_child(_texte("Pas de nourriture. Approche-toi d'une ronce ou d'un arbre aux fruits mûrs et appuie sur E.", 15, CHARTE.TEXTE))
 		return
 	for objet: String in contenu:
 		var o: Dictionary = SAC.OBJETS[objet]
-		var ligne := HBoxContainer.new()
-		var l := _texte("%s × %d   (faim −%d %%)" % [str(o["nom"]), int(contenu[objet]), roundi(float(o["faim"]) * 100.0)], 16, CHARTE.TEXTE)
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		ligne.add_child(l)
-		var b := Button.new()
-		b.text = "Manger"
-		b.custom_minimum_size = Vector2(110.0, 40.0)     # grande zone à cliquer
-		b.add_theme_font_override("font", CHARTE.texte_moyen())
-		b.add_theme_font_size_override("font_size", 16)
-		b.pressed.connect(_manger.bind(objet))           # un appui = un objet mangé
-		ligne.add_child(b)
-		_liste.add_child(ligne)
+		_liste.add_child(_ligne("%s × %d   (faim −%d %%)" % [str(o["nom"]), int(contenu[objet]), roundi(float(o["faim"]) * 100.0)], "Manger", _manger.bind(objet)))   # un appui = un objet mangé
+
+
+# Une ligne : texte à gauche, bouton à droite.
+func _ligne(texte: String, action: String, quoi: Callable) -> HBoxContainer:
+	var ligne := HBoxContainer.new()
+	var l := _texte(texte, 16, CHARTE.TEXTE)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ligne.add_child(l)
+	var b := Button.new()
+	b.text = action
+	b.custom_minimum_size = Vector2(110.0, 40.0)         # grande zone à cliquer
+	b.add_theme_font_override("font", CHARTE.texte_moyen())
+	b.add_theme_font_size_override("font_size", 16)
+	b.pressed.connect(quoi)
+	ligne.add_child(b)
+	return ligne
+
+
+# (1.42.0) Boit une gorgée de la gourde et remet la liste à jour.
+func _boire() -> void:
+	_message.text = str(_monde.get_node("Sac").boire())
+	_remplir()
 
 
 # Mange un objet et remet la liste à jour.

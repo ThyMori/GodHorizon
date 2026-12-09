@@ -1,4 +1,4 @@
-[gd_scene load_steps=39 format=3]
+[gd_scene load_steps=40 format=3]
 
 [ext_resource type="Script" path="res://monde/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://noyau/temps.gd" id="2_temps"]
@@ -32,6 +32,7 @@
 [ext_resource type="Script" path="res://jeu/sac.gd" id="30_sac"]
 [ext_resource type="Script" path="res://jeu/cueillette.gd" id="31_cueillette"]
 [ext_resource type="Script" path="res://interface/ecran_sac.gd" id="32_ecran_sac"]
+[ext_resource type="Script" path="res://jeu/boire.gd" id="33_boire"]
 
 [sub_resource type="ShaderMaterial" id="Ciel_materiau"]
 shader = ExtResource("14_ciel")
@@ -174,6 +175,9 @@ script = ExtResource("30_sac")
 
 [node name="Cueillette" type="Node" parent="."]
 script = ExtResource("31_cueillette")
+
+[node name="Boire" type="Node" parent="."]
+script = ExtResource("33_boire")
 
 [node name="Interface" type="CanvasLayer" parent="."]
 process_mode = 3

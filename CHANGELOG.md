@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.42.0] - 2026-12-09
+
+- Boire au bord d'un lac ou d'une rivière (E), gourde de 4 gorgées remplie à la source et bue depuis le sac ; l'eau de mer ne se boit pas
+
 ## [1.41.0] - 2026-12-09
 
 - Cueillette (E) des mûres, raisin et fruits mûrs, qui repoussent en quelques jours ; sac de 40 places (I) ; manger
