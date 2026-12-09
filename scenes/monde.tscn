@@ -1,4 +1,4 @@
-[gd_scene load_steps=45 format=3]
+[gd_scene load_steps=47 format=3]
 
 [ext_resource type="Script" path="res://monde/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://noyau/temps.gd" id="2_temps"]
@@ -38,6 +38,8 @@
 [ext_resource type="Script" path="res://interface/fenetre_repere.gd" id="41_fenetre_repere"]
 [ext_resource type="Script" path="res://jeu/sommeil.gd" id="42_sommeil"]
 [ext_resource type="Script" path="res://jeu/objectifs.gd" id="43_objectifs"]
+[ext_resource type="Script" path="res://noyau/adresses.gd" id="50_adresses"]
+[ext_resource type="Script" path="res://monde/plaques.gd" id="51_plaques"]
 
 [sub_resource type="ShaderMaterial" id="Ciel_materiau"]
 shader = ExtResource("14_ciel")
@@ -91,6 +93,9 @@ script = ExtResource("3_tuiles")
 [node name="TuilesOsm" type="Node" parent="."]
 script = ExtResource("22_tuiles_osm")
 
+[node name="Adresses" type="Node" parent="."]
+script = ExtResource("50_adresses")
+
 [node name="Cotes" type="Node" parent="."]
 script = ExtResource("18_cotes")
 
@@ -126,6 +131,9 @@ script = ExtResource("26_batiments")
 
 [node name="Interieurs" type="Node3D" parent="."]
 script = ExtResource("27_interieurs")
+
+[node name="Plaques" type="Node3D" parent="."]
+script = ExtResource("51_plaques")
 
 [node name="Soleil" type="DirectionalLight3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 0.5, 0.866025, 0, -0.866025, 0.5, 0, 0, 0)

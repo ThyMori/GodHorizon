@@ -20,6 +20,9 @@ const ROUILLE := Color(0.722, 0.384, 0.184)         # objet abîmé (état bas)
 # Repères personnels (1.44.0, jeu/reperes.gd) : fanion et nom dans le monde, point sur la carte.
 const REPERE := Color(0.96, 0.70, 0.25)             # ambre vif : se distingue des noms de villes
 const REPERE_MAT := Color(0.30, 0.25, 0.20)         # mât du piquet : bois sombre
+# Plaques de numéro près des portes (1.48.0, monde/plaques.gd) : bleu et blanc des plaques françaises.
+const PLAQUE_FOND := Color(0.13, 0.22, 0.42)        # bleu sombre, un peu passé
+const PLAQUE_TEXTE := Color(0.92, 0.91, 0.86)       # chiffres blanc cassé
 # Couleurs d'état, les mêmes partout dans le jeu.
 const ETAT_EN_LIGNE := Color(0.42, 0.72, 0.38)      # vert : en ligne, tout est chargé
 const ETAT_CHARGEMENT := Color(0.90, 0.62, 0.20)    # orange : chargement en cours

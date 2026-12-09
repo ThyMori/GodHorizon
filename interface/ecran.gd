@@ -92,7 +92,9 @@ func _process(_delta: float) -> void:
 		heure = "TEMPS DE TEST%s (« reel » pour revenir)   %s" % ["" if temps.vitesse == 1.0 else " ×" + _nombre(temps.vitesse), heure]
 	lignes.append(heure)
 	lignes.append(monde.get_node("Meteo").texte())     # temps qu'il fait (réel, gardé, simulé ou de test)
-	lignes.append("%s   altitude %d m   %s" % [GEO.texte(GEO.lat_lon(p.x, p.z)), roundi(p.y), _allure(joueur)])
+	var adresses := monde.get_node_or_null("Adresses")
+	var adresse := "" if adresses == null else str(adresses.get("ici"))   # (1.48.0) « 12, rue Victor-Hugo »
+	lignes.append("%s%s   altitude %d m   %s" % [adresse + "   " if adresse != "" else "", GEO.texte(GEO.lat_lon(p.x, p.z)), roundi(p.y), _allure(joueur)])
 	var etat := "%d i/s" % Engine.get_frames_per_second()
 	if tuiles.hors_ligne:
 		etat += "   HORS LIGNE (essai)"

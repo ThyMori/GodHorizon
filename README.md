@@ -57,6 +57,8 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `carte` | ouvre la carte du monde : molette = zoom, glisser = déplacer, clic sur un lieu puis 2e clic ou Entrée = s'y téléporter, P = ta position réelle (localisation de Windows, sinon d'après ta connexion), Échap = fermer |
 | `repere` | le repère personnel le plus proche ; `repere Mon hôtel` : en poser un ici (comme B) (1.44.0) |
 | `reperes` | liste des repères (numéro, nom, date de pose, distance) ; `reperes aller 2` ou `reperes aller theatre` : s'y téléporter ; `reperes effacer 2` ; `reperes renommer 2 Le théâtre` ; `reperes non` / `oui` : les cacher / montrer dans le monde (toujours sur la carte) (1.44.0) |
+| `adresse` | rue et numéro les plus proches, et ce que les tuiles OSM en savent autour (1.48.0) |
+| `plaques` | plaques de numéro posées près des portes ; `plaques non` / `oui` : les cacher / les montrer (1.48.0) |
 | `soleil` | hauteur et direction du soleil |
 | `lune` | hauteur, direction et phase de la Lune |
 | `position` | latitude, longitude et altitude du joueur |
@@ -156,6 +158,8 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `interface/objectifs.gd` | la liste des objectifs en haut à gauche (J) |
 | `jeu/sommeil.gd` | dormir à l'abri : se coucher (E), fatigue qui s'en va en temps réel, sommeil pendant l'absence, commande `dormir` |
 | `jeu/feux.gd` | feux de camp : allumer, entretenir, s'éteindre en temps réel, dessin greybox, commande `feu` |
+| `noyau/adresses.gd` | noms des rues et numéros des maisons lus dans les tuiles OSM, adresse la plus proche, commande `adresse` |
+| `monde/plaques.gd` | plaques bleues de numéro à côté des portes, commande `plaques` |
 | `jeu/reperes.gd` | repères personnels : liste, fichier `user://reperes.cfg`, piquets et noms dans le monde, commandes `repere` et `reperes` |
 | `jeu/boire.gd` | boire avec E au bord d'un lac ou d'une rivière, remplir la gourde, eau de mer refusée |
 | `jeu/cueillette.gd` | cueillir avec E les fruits mûrs proches, indice à l'écran, repousse, commande `cueillir` |
@@ -176,6 +180,10 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `docs/notes-versions.md`, `docs/ancien-jeu.md`, `docs/batiments.md` | notes techniques détaillées par version, description de l'ancien jeu, résumé des bâtiments |
 
 ## Fonctions
+
+### Adresse et numéros des maisons (1.48.0)
+La ligne du bas commence par l'adresse la plus proche : « 16, rue Victor-Hugo » devant une maison numérotée, sinon le nom de la rue où tu es (à moins de 40 m). À côté de la porte de chaque bâtiment numéroté dans OpenStreetMap, une plaque bleue à chiffres blancs, comme en France (jusqu'à 60 m autour de toi).
+Tout vient des tuiles OpenStreetMap déjà gardées pour le sol et les bâtiments : rien de plus à télécharger, et ça marche hors ligne dans une zone déjà visitée. Là où OSM n'a pas de numéros (beaucoup de villages), seule la rue s'affiche.
 
 ### Saisons des feuillus et de l'herbe (1.46.0, saisons et biomes, étape 1 sur 4)
 Demande de Thierry : « les saisons me manquent cruellement ». Calendrier d'un climat tempéré (Canéjan) ; hémisphère sud : six mois de décalage. Le calendrier suivra le climat réel à l'étape des biomes.
@@ -663,10 +671,10 @@ Le climat (`donnees/climat.bin`) ne sert pas encore dans la nouvelle base : il r
 - [x] J0 Base propre (1.0.0 à 1.2.0) : squelette en couches, menu Échap, console ², sauvegarde, heure réelle du lieu (UTC + vrais fuseaux).
 - [ ] J1 Monde greybox : relief réel (tuiles Terrarium zoom 13, secours ETOPO), mer réelle à vagues, marée et nage (1.5.0), terre et mer d'après le vrai trait de côte (1.6.0), lacs (1.13.0), rivières (1.14.0) ; sol en aplats de couleur (1.17.0) ; forêt en formes simples (1.22.0), herbe des prairies et champs (1.23.0), sous-bois (1.24.0), vieillissement des arbres (1.25.0), fleurs, fruits et baies de saison (1.26.0) ; reste puis les autres classes du sol une à une, maisons en boîtes, hors ligne vérifié.
 - [ ] J2 Temps et ciel : soleil, Lune et étoiles réels et carte (1.3.0), météo réelle ou simulée (1.4.0), feuillus et herbe au fil des saisons (1.46.0) ; reste biomes, neige au sol, cultures.
-- [x] J3 Survivre une nuit (fini en 1.47.0, en attente des essais de Thierry), une version par étape : (1) personnage visible et vue à la 3e personne (1.39.0) ; (2) jauges faim / soif / fatigue (1.40.0) ; (3) ramasser et sac (baies, fruits) (1.41.0) ; (4) boire, remplir la gourde (1.42.0) ; (5) bois mort, feu et cuisson (1.43.0) ; (6) dormir dans un abri, en quittant le jeu (1.45.0) ; (7) objectifs à l'écran (1.47.0). Ensuite : vêtements, chaleur, froid, humidité (demande de Thierry, sur la base des emplacements d'habits).
+- [x] J3 Survivre une nuit (fini en 1.47.0, en attente des essais de Thierry), une version par étape : (1) personnage visible et vue à la 3e personne (1.39.0) ; (2) jauges faim / soif / fatigue (1.40.0) ; (3) ramasser et sac (baies, fruits) (1.41.0) ; (4) boire, remplir la gourde (1.42.0) ; (5) bois mort, feu et cuisson (1.43.0) ; (6) dormir dans un abri, en quittant le jeu (1.48.0) ; (7) objectifs à l'écran (1.47.0). Ensuite : vêtements, chaleur, froid, humidité (demande de Thierry, sur la base des emplacements d'habits).
 - [ ] J4 Récolte et artisanat.
 - [ ] J5 Construction.
 - [ ] J6 Agriculture.
 - [ ] Ensuite : faune, PNJ, couche JdR.
 
-**Plus tard** : toutes les villes du monde de plus de 1 000 habitants sur la carte (GeoNames, script à lancer chez Thierry : bloqué depuis le conteneur) ; lacs et rivières dessinés sur l'horizon lointain ; profils de déplacement réglés pour chaque véhicule (cheval, voiture, paquebot), avec relief préparé dans un fil à part si la voiture va trop vite pour le budget par image ; relief IGN RGE ALTI 1 m autour du joueur (France), voilier et navigation, annexe, froid et vêtements mouillés, blessures et soins, pêche et chasse, multijoueur en petit cercle, passes de beauté (mer à vagues, maisons détaillées, herbe, textures photo, personnage animé : voir la branche d'archive).
+**Plus tard** : toutes les villes du monde de plus de 1 000 habitants sur la carte (GeoNames, script à lancer chez Thierry : bloqué depuis le conteneur) ; lacs et rivières dessinés sur l'horizon lointain ; profils de déplacement réglés pour chaque véhicule (cheval, voiture, paquebot), avec relief préparé dans un fil à part si la voiture va trop vite pour le budget par image ; relief IGN RGE ALTI 1 m autour du joueur (France), voilier et navigation, annexe, froid et vêtements mouillés, blessures et soins, pêche et chasse, multijoueur en petit cercle, plaques de rue aux carrefours et noms des rues sur la carte (après 1.48.0), passes de beauté (mer à vagues, maisons détaillées, herbe, textures photo, personnage animé : voir la branche d'archive).

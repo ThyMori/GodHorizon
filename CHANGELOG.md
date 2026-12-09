@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.48.0] - 2026-12-09
+
+- adresse la plus proche (rue et numéro) dans la ligne du bas ; plaques de numéro près des portes (OpenStreetMap)
+
 ## [1.47.0] - 2026-12-09
 
 - Objectifs « Survivre une nuit » en haut à gauche (J), cochés au fil du jeu ; fin du jalon J3
