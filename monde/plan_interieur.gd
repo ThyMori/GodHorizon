@@ -136,6 +136,15 @@ static func choisir_porte(points: PackedVector2Array, routes: Dictionary, etendu
 	return meilleur if meilleur >= 0 else plus_long
 
 
+## Murs de coupure de tuile d'un contour (unités de tuile) : 1 pour chaque mur qui longe un bord de la tuile.
+static func murs_coupes(points: PackedVector2Array, etendue: float) -> PackedByteArray:
+	var r := PackedByteArray()
+	r.resize(points.size())
+	for i in points.size():
+		r[i] = 1 if _sur_le_bord(points[i], points[(i + 1) % points.size()], etendue) else 0
+	return r
+
+
 # Vrai si le mur a → e longe un bord de la tuile (carré 0 … etendue).
 static func _sur_le_bord(a: Vector2, e: Vector2, etendue: float) -> bool:
 	for k in 2:
@@ -223,7 +232,8 @@ static func niveaux(hauteur: float) -> int:
 ## escalier (vide, ou {pied, dir, cote, largeur, longueur, marches, voies} en monde : pied = coin du bas, dir = sens
 ## de la montée, cote = sens de la largeur ; voies = 2 au-delà de deux étages, voir « volee »), cloisons (une liste par étage de [a, b, passages] : a → b en mètres du
 ## monde, passages = Vector2(début, fin) en mètres depuis a).
-static func plan(dedans: PackedVector2Array, bords: PackedVector2Array, graine: int, hauteur: float) -> Dictionary:
+## « vitres » (1.36.0) : fenêtres sur les murs intérieurs, [début, fin] en monde : aucune cloison n'y aboutit.
+static func plan(dedans: PackedVector2Array, bords: PackedVector2Array, graine: int, hauteur: float, vitres: Array = []) -> Dictionary:
 	var r := {"niveaux": 1, "etage": hauteur, "escalier": {}, "cloisons": [[]]}
 	if dedans.size() < 3 or bords.size() != 2:
 		return r
@@ -237,6 +247,14 @@ static func plan(dedans: PackedVector2Array, bords: PackedVector2Array, graine: 
 		local.append(Vector2((p - centre).dot(u), (p - centre).dot(v)))
 	var aire := absf(_aire(local))
 	var boite := _boite(local)
+	var fenetres_locales: Array = []                      # fenêtres dans le repère local, allongées de FENETRE_JONCTION
+	for f: Array in vitres:
+		var f0: Vector2 = f[0]
+		var f1: Vector2 = f[1]
+		var l0 := Vector2((f0 - centre).dot(u), (f0 - centre).dot(v))
+		var l1 := Vector2((f1 - centre).dot(u), (f1 - centre).dot(v))
+		var sens := (l1 - l0).normalized()
+		fenetres_locales.append([l0 - sens * FENETRE_JONCTION, l1 + sens * FENETRE_JONCTION])
 	var couloir := aire <= AIRE_HALLE and boite.size.y >= COULOIR_PROFONDEUR and boite.size.x >= COULOIR_LARGEUR
 	var n := niveaux(hauteur)
 	var esc := {}
@@ -256,7 +274,8 @@ static func plan(dedans: PackedVector2Array, bords: PackedVector2Array, graine: 
 	for k in n:
 		var coupes: Array = []                            # [a, b, passages] dans le repère local
 		if aire >= AIRE_SANS_CLOISON and aire <= AIRE_HALLE:
-			var ctx := {"graine": graine + k * 7919, "k": 0, "passages": [], "zone": esc.get("zone", Rect2()), "emprise": local}
+			var ctx := {"graine": graine + k * 7919, "k": 0, "passages": [], "zone": esc.get("zone", Rect2()), "emprise": local,
+				"fenetres": fenetres_locales}
 			if k == 0:                                    # la porte d'entrée compte comme un passage
 				ctx["passages"].append([Vector2(-LARGEUR_PORTE * 0.5, EPAISSEUR), Vector2(LARGEUR_PORTE * 0.5, EPAISSEUR)])
 			var surface := SURFACE_ETAGE if k > 0 else (SURFACE_PLAIN_PIED if n == 1 else SURFACE_REZ)
@@ -458,7 +477,7 @@ static func _ligne(boite: Rect2, sur_u: bool, c: float) -> PackedVector2Array:
 # pas l'escalier, et dont chaque morceau de cloison peut recevoir un passage qui ne débouche pas sur
 # l'escalier (sinon une pièce serait enfermée) ; NAN s'il n'y en a pas.
 static func _coupe_libre(piece: PackedVector2Array, boite: Rect2, sur_u: bool, voulu: float, lo: float, hi: float, ctx: Dictionary) -> float:
-	for i in 25:
+	for i in 41:                                          # (1.36.0 : ±5 m, les fenêtres laissent moins de places)
 		var c := voulu + (0.25 * ceilf(i * 0.5) * (1.0 if i % 2 == 1 else -1.0))   # voulu, +0,25, −0,25, +0,5…
 		if c < lo or c > hi:
 			continue
@@ -468,9 +487,21 @@ static func _coupe_libre(piece: PackedVector2Array, boite: Rect2, sur_u: bool, v
 		for seg: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(_ligne(boite, sur_u, c), piece):
 			if not _passage_possible(seg[0], seg[seg.size() - 1], ctx):
 				possible = false
+			if _contre_fenetre(seg[0], ctx) or _contre_fenetre(seg[seg.size() - 1], ctx):
+				possible = false                          # la cloison finirait devant une fenêtre
 		if possible:
 			return c
 	return NAN
+
+
+# Vrai si le point p (bout d'une cloison) touche une fenêtre (ou en est à moins de FENETRE_JONCTION le long du mur).
+static func _contre_fenetre(p: Vector2, ctx: Dictionary) -> bool:
+	for f: Array in ctx.get("fenetres", []):
+		var a: Vector2 = f[0]
+		var b: Vector2 = f[1]
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) < 0.1:
+			return true
+	return false
 
 
 # Vrai si la cloison a → b peut recevoir un passage qui ne débouche pas sur l'escalier (ou si elle est assez
@@ -652,3 +683,140 @@ static func _tirer(etat: Dictionary) -> float:
 	var k: int = etat["k"]
 	etat["k"] = k + 1
 	return hasard(int(etat["graine"]), k)
+
+
+# --- Fenêtres et balcons (1.36.0) -------------------------------------------------------------------------
+# Calculés d'après le contour seul, avec le même nombre d'étages que l'intérieur : le dehors (batiments.gd)
+# et le dedans (interieurs.gd) percent les murs aux mêmes endroits. Sur chaque mur, des fenêtres réparties
+# régulièrement, les mêmes à chaque étage (façade cohérente) ; pas sur les murs de coupure de tuile, pas
+# devant la porte. Immeubles (BALCON_NIVEAUX niveaux et plus), une fois sur deux selon le bâtiment : une
+# colonne de fenêtres sur deux devient porte-fenêtre avec balcon, à partir du 1er étage.
+
+const FENETRE_LARGEUR := 1.0                              # largeur d'une fenêtre (m)
+const FENETRE_ALLEGE := 0.9                               # bas de la fenêtre au-dessus du plancher (m)
+const FENETRE_HAUT := 2.2                                 # haut de la fenêtre au-dessus du plancher, au plus (m)
+const FENETRE_ECART := 2.8                                # écart visé entre deux fenêtres (m, centre à centre)
+const FENETRE_BORD := 0.6                                 # mur gardé à chaque angle (m)
+const FENETRE_PORTE := 0.5                                # mur gardé entre la porte d'entrée et une fenêtre (m)
+const PORTE_FENETRE := 2.1                                # hauteur d'une porte-fenêtre (m)
+const BALCON_NIVEAUX := 3                                 # balcons seulement à partir de ce nombre de niveaux
+const PART_BALCONS := 0.5                                 # part des immeubles qui ont des balcons
+const BALCON_MUR_MIN := 4.0                               # pas de balcon sur un mur plus court (m)
+const BALCON_PROFONDEUR := 1.0                            # avancée du balcon (m)
+const BALCON_DEBORD := 0.4                                # il dépasse la porte-fenêtre de chaque côté (m)
+const BALCON_DALLE := 0.15                                # épaisseur de la dalle (m)
+const FENETRE_JONCTION := 0.2                            # une cloison s'arrête au moins à ça d'une fenêtre (m, trumeau)
+const VITRE_RETRAIT := 0.06                               # la vitre est en retrait du nu du mur (m)
+const SOUS_TOIT := 0.25                                   # le plafond du dernier niveau est sous le toit de ça (m)
+
+
+## Fenêtres d'un bâtiment : liste de [numéro du mur, Rect2(début le long du mur depuis son 1er point, bas
+## (y du monde), largeur, hauteur), balcon]. « coupes » : 1 pour un mur de coupure de tuile (pas une façade).
+## plancher et plafond comme l'intérieur (plafond = sous le toit).
+static func fenetres(points: PackedVector2Array, coupes: PackedByteArray, porte: int, bords: PackedVector2Array, plancher: float, plafond: float, graine: int) -> Array:
+	var r: Array = []
+	var hauteur := plafond - plancher
+	if hauteur < 2.0:
+		return r
+	var n := niveaux(hauteur)
+	var etage := hauteur / n
+	var balcons := n >= BALCON_NIVEAUX and hasard(graine, 901) < PART_BALCONS
+	var normales := normales_dehors(points)
+	var bouts := bouts_couloir(points, bords)             # murs du couloir : pas de fenêtre là où ils aboutissent
+	var m := points.size()
+	for i in m:
+		if normales[i] == Vector2.ZERO or (i < coupes.size() and coupes[i] == 1):
+			continue                                      # mur nul ou coupure de tuile
+		var a := points[i]
+		var longueur := a.distance_to(points[(i + 1) % m])
+		var dir := (points[(i + 1) % m] - a) / maxf(longueur, 0.001)   # le long du mur
+		var utile := longueur - 2.0 * FENETRE_BORD - FENETRE_LARGEUR
+		if utile < 0.0:
+			continue                                      # trop court pour une fenêtre
+		var nombre := floori(utile / FENETRE_ECART) + 1   # fenêtres sur ce mur
+		var pas := longueur / nombre                      # réparties régulièrement
+		var porte_d := Vector2(INF, -INF)                 # étendue de la porte le long du mur
+		if i == porte and bords.size() == 2:
+			var p0 := a.distance_to(bords[0])
+			var p1 := a.distance_to(bords[1])
+			porte_d = Vector2(minf(p0, p1), maxf(p0, p1))
+		for k in n:
+			var y := plancher + k * etage                 # plancher de cet étage
+			for j in nombre:
+				var d0 := pas * (j + 0.5) - FENETRE_LARGEUR * 0.5
+				var d1 := d0 + FENETRE_LARGEUR
+				if k == 0 and d1 > porte_d.x - FENETRE_PORTE and d0 < porte_d.y + FENETRE_PORTE:
+					continue                              # contre la porte d'entrée
+				if _sur_un_bout(a + dir * (d0 - ECART_JONCTION) - normales[i] * EPAISSEUR, a + dir * (d1 + ECART_JONCTION) - normales[i] * EPAISSEUR, bouts):
+					continue                              # un mur du couloir aboutit là
+				var balcon := balcons and k >= 1 and j % 2 == 0 and longueur >= BALCON_MUR_MIN
+				var y0 := y if balcon else y + FENETRE_ALLEGE
+				var y1 := y + (minf(PORTE_FENETRE, etage - 0.3) if balcon else minf(FENETRE_HAUT, etage - 0.45))
+				if y1 - y0 < 0.5:
+					continue                              # étage trop bas
+				r.append([i, Rect2(d0, y0, FENETRE_LARGEUR, y1 - y0), balcon])
+	return r
+
+
+# Vrai si un des points « bouts » est à moins de 0,3 m du segment a → b.
+static func _sur_un_bout(a: Vector2, b: Vector2, bouts: PackedVector2Array) -> bool:
+	for q: Vector2 in bouts:
+		if q.distance_to(Geometry2D.get_closest_point_to_segment(q, a, b)) < 0.3:
+			return true
+	return false
+
+
+## Bouts des murs du couloir (en monde, sur le contour intérieur) quand le plan en aura un (même règle que
+## « plan ») : aucune fenêtre n'est mise là, sinon le mur du couloir finirait au milieu d'une vitre.
+static func bouts_couloir(points: PackedVector2Array, bords: PackedVector2Array) -> PackedVector2Array:
+	var r := PackedVector2Array()
+	if points.size() < 3 or bords.size() != 2:
+		return r
+	var dedans := decaler(points, normales_dehors(points), EPAISSEUR)
+	var centre := (bords[0] + bords[1]) * 0.5             # repère de la porte (comme « plan »)
+	var u := (bords[1] - bords[0]).normalized()
+	var v := Vector2(-u.y, u.x)
+	if Geometry2D.is_point_in_polygon(centre - v * 0.5, dedans) or not Geometry2D.is_point_in_polygon(centre + v * 0.5, dedans):
+		v = -v
+	var local := PackedVector2Array()
+	for p: Vector2 in dedans:
+		local.append(Vector2((p - centre).dot(u), (p - centre).dot(v)))
+	var aire := absf(_aire(local))
+	var boite := _boite(local)
+	if aire < AIRE_SANS_CLOISON or aire > AIRE_HALLE or boite.size.y < COULOIR_PROFONDEUR or boite.size.x < COULOIR_LARGEUR:
+		return r                                          # pas de couloir
+	for x: float in [-DEMI_COULOIR, DEMI_COULOIR]:
+		for seg: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([Vector2(x, boite.position.y - 1.0), Vector2(x, boite.end.y + 1.0)]), local):
+			for q: Vector2 in [seg[0], seg[seg.size() - 1]]:
+				r.append(centre + u * q.x + v * q.y)
+	return r
+
+
+## Pans pleins d'un mur de « longueur » m, de « bas » à « haut », percé d'ouvertures (Rect2 : x = début le long
+## du mur, y = bas, taille). Rend des Rect2 de même forme, par tranches horizontales.
+static func pans(longueur: float, bas: float, haut: float, ouvertures: Array) -> Array:
+	var r: Array = []
+	var ys := PackedFloat32Array([bas, haut])
+	for o: Rect2 in ouvertures:
+		ys.append(clampf(o.position.y, bas, haut))
+		ys.append(clampf(o.end.y, bas, haut))
+	ys.sort()
+	for t in range(ys.size() - 1):
+		var ya := ys[t]
+		var yb := ys[t + 1]
+		if yb - ya < 0.001:
+			continue                                      # tranche vide (deux bords confondus)
+		var actives: Array = []                           # ouvertures qui traversent toute la tranche
+		for o: Rect2 in ouvertures:
+			if o.position.y <= ya + 0.001 and o.end.y >= yb - 0.001:
+				actives.append(o)
+		actives.sort_custom(func(p: Rect2, q: Rect2) -> bool: return p.position.x < q.position.x)
+		var x := 0.0
+		for o: Rect2 in actives:
+			var o0 := clampf(o.position.x, 0.0, longueur)
+			if o0 > x + 0.001:
+				r.append(Rect2(x, ya, o0 - x, yb - ya))   # plein avant l'ouverture
+			x = maxf(x, clampf(o.end.x, 0.0, longueur))
+		if longueur > x + 0.001:
+			r.append(Rect2(x, ya, longueur - x, yb - ya))   # dernier plein
+	return r

@@ -123,15 +123,29 @@ static func _calculer(c: Dictionary) -> void:
 	var porte: int = b["porte"]
 	var bords: PackedVector2Array = b["bords"]
 	var plancher: float = b["plancher"]
-	var plafond: float = float(b["toit"]) - 0.25          # sous l'épaisseur du toit
+	var plafond: float = float(b["toit"]) - PLAN.SOUS_TOIT   # sous l'épaisseur du toit
 	var normales_dehors := PLAN.normales_dehors(points)
 	var dedans := PLAN.decaler(points, normales_dehors, PLAN.EPAISSEUR)   # pied des murs intérieurs
 	var forme := dedans                                   # plancher : contour intérieur, sinon extérieur s'il est emmêlé
 	if Geometry2D.triangulate_polygon(forme).is_empty():
 		forme = points
+	# Fenêtres (1.36.0) sur le nu intérieur : aucune cloison n'y aboutit (une par place, tous étages confondus).
+	var vitres: Array = []
+	var vues := {}
+	for f: Array in b.get("fenetres", []):
+		var i_mur: int = f[0]
+		var o: Rect2 = f[1]
+		var cle := "%d_%d" % [i_mur, roundi(o.position.x * 100.0)]
+		if vues.has(cle):
+			continue                                      # même place à un autre étage
+		vues[cle] = true
+		var a := points[i_mur]
+		var dir := (points[(i_mur + 1) % points.size()] - a).normalized()
+		var vers_dedans := -normales_dehors[i_mur] * PLAN.EPAISSEUR
+		vitres.append([a + dir * o.position.x + vers_dedans, a + dir * o.end.x + vers_dedans])
 	var plan := {}
 	if forme == dedans and porte >= 0 and bords.size() == 2:
-		plan = PLAN.plan(dedans, bords, int(b["graine"]), plafond - plancher)
+		plan = PLAN.plan(dedans, bords, int(b["graine"]), plafond - plancher, vitres)
 	c["normales_dehors"] = normales_dehors
 	c["dedans"] = dedans
 	c["forme"] = forme
@@ -143,7 +157,7 @@ func _construire(cle: String, b: Dictionary, calcul: Dictionary) -> void:
 	var t0 := Time.get_ticks_usec()
 	var points: PackedVector2Array = b["points"]
 	var plancher: float = b["plancher"]
-	var plafond: float = float(b["toit"]) - 0.25          # sous l'épaisseur du toit
+	var plafond: float = float(b["toit"]) - PLAN.SOUS_TOIT   # sous l'épaisseur du toit
 	var porte: int = b["porte"]
 	var bords: PackedVector2Array = b["bords"]
 	var normales_dehors: PackedVector2Array = calcul["normales_dehors"]
@@ -159,7 +173,18 @@ func _construire(cle: String, b: Dictionary, calcul: Dictionary) -> void:
 	c_mur.a = 1.0
 	var c_cloison := CHARTE.BATI_CLOISON * nuance           # cloisons un peu plus sombres : on lit les pièces
 	c_cloison.a = 1.0
-	# Murs intérieurs : tournés vers le dedans ; celui de la porte a son ouverture.
+	# Murs intérieurs : tournés vers le dedans, percés de la porte et des fenêtres (1.36.0 : mêmes places que
+	# dehors, ramenées le long du mur intérieur ; les embrasures et les vitres sont dans batiments.gd).
+	var ouvertures_par_mur := {}                          # numéro du mur → Rect2 (début depuis points[i], bas, largeur, hauteur)
+	for f: Array in b.get("fenetres", []):
+		var i_mur: int = f[0]
+		if not ouvertures_par_mur.has(i_mur):
+			ouvertures_par_mur[i_mur] = []
+		(ouvertures_par_mur[i_mur] as Array).append(f[1])
+	if porte >= 0 and bords.size() == 2:
+		if not ouvertures_par_mur.has(porte):
+			ouvertures_par_mur[porte] = []
+		(ouvertures_par_mur[porte] as Array).append(Rect2(points[porte].distance_to(bords[0]), plancher, bords[0].distance_to(bords[1]), PLAN.HAUTEUR_PORTE))
 	for i in m:
 		if normales_dehors[i] == Vector2.ZERO:
 			continue
@@ -167,14 +192,17 @@ func _construire(cle: String, b: Dictionary, calcul: Dictionary) -> void:
 		var e := dedans[(i + 1) % m] - origine
 		var n := -normales_dehors[i]                      # vers l'intérieur
 		var nm := Vector3(n.x, 0.0, n.y)
-		if i == porte:
-			var d0 := bords[0] + n * PLAN.EPAISSEUR - origine   # bords de la porte, côté intérieur
-			var d1 := bords[1] + n * PLAN.EPAISSEUR - origine
-			_mur(sommets, normales, couleurs, a, d0, plancher, plafond, nm, c_mur)
-			_mur(sommets, normales, couleurs, d1, e, plancher, plafond, nm, c_mur)
-			_mur(sommets, normales, couleurs, d0, d1, haut_porte, plafond, nm, c_mur)
-		else:
-			_mur(sommets, normales, couleurs, a, e, plancher, plafond, nm, c_mur)
+		var dir := (e - a).normalized()                   # le long du mur
+		var longueur := a.distance_to(e)
+		if longueur < 0.001:
+			continue                                      # mur intérieur nul
+		var decalage := (points[i] + n * PLAN.EPAISSEUR - dedans[i]).dot(dir)   # début du mur dehors, compté le long du mur dedans
+		var ouvertures: Array = []
+		if dir.dot(points[(i + 1) % m] - points[i]) > 0.0:   # (mur retourné par un angle très aigu : plein)
+			for o: Rect2 in ouvertures_par_mur.get(i, []):
+				ouvertures.append(Rect2(o.position.x + decalage, o.position.y, o.size.x, o.size.y))
+		for r: Rect2 in PLAN.pans(longueur, plancher, plafond, ouvertures):
+			_mur(sommets, normales, couleurs, a + dir * r.position.x, a + dir * r.end.x, r.position.y, r.end.y, nm, c_mur)
 	# Embrasure de la porte : deux tableaux, le dessous du linteau et le seuil (entre le mur extérieur et le dedans).
 	if porte >= 0 and bords.size() == 2:
 		var n := -normales_dehors[porte]

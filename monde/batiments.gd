@@ -57,6 +57,7 @@ var _carreaux := {}                                       # Vector2i → {noeud,
 var _chantier := {}                                       # carreau en cours ; vide = aucun
 var _attente := {}                                        # Vector2i → instant (s) où le carreau a été voulu pour la 1re fois
 var _materiau: StandardMaterial3D                         # matière commune (couleur des sommets)
+var _materiau_vitres: StandardMaterial3D                  # (1.36.0) vitres : transparentes, brillantes
 var _a_refaire := false                                   # vrai : tous les carreaux sont refaits (relief changé)
 
 
@@ -66,10 +67,22 @@ func _ready() -> void:
 	_materiau.vertex_color_is_srgb = true                 # (couleurs de la charte, en sRGB)
 	_materiau.roughness = 0.95                            # crépi, béton : mat
 	_materiau.cull_mode = BaseMaterial3D.CULL_DISABLED    # (1.33.0) murs et toit vus aussi de l'intérieur, par la porte
+	_materiau_vitres = StandardMaterial3D.new()
+	_materiau_vitres.vertex_color_use_as_albedo = true    # teinte et transparence de la charte (alpha)
+	_materiau_vitres.vertex_color_is_srgb = true
+	_materiau_vitres.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA   # on voit à travers
+	_materiau_vitres.roughness = 0.08                     # verre : reflets nets
+	_materiau_vitres.metallic_specular = 0.9              # reflets marqués (le ciel s'y voit)
+	_materiau_vitres.cull_mode = BaseMaterial3D.CULL_DISABLED   # vue des deux côtés
 
 
 func distance() -> float:
 	return distance_voulue if distance_voulue >= 0.0 else PROFIL.valeur("batiments")
+
+
+## (1.36.0) Distance jusqu'où les murs sont percés de vraies fenêtres (au-delà : aplats sombres).
+func distance_fenetres() -> float:
+	return PROFIL.valeur("fenetres")
 
 
 ## Efface tout (téléportation : l'origine change ; les tuiles lues restent, elles sont en latitude / longitude).
@@ -96,6 +109,14 @@ func _process(_delta: float) -> void:
 	for cle: Vector2i in _carreaux.keys():
 		if _distance_carreau(cle, p) > d + CARREAU:
 			_retirer(cle)
+	# 1 bis (1.36.0). Carreaux à repercer : fin de près, simple de loin (demi-carreau de marge : pas de va-et-vient).
+	var df := distance_fenetres()
+	for cle: Vector2i in _carreaux:
+		var b: Dictionary = _carreaux[cle]
+		var dc := _distance_carreau(cle, p)
+		var fin: bool = b.get("fin", false)
+		if (fin and dc > df + CARREAU * 0.5) or (not fin and dc <= df):
+			b["complet"] = false                          # refait à son tour avec l'autre finesse
 	if _a_refaire:
 		_a_refaire = false
 		for cle: Vector2i in _carreaux:
@@ -201,7 +222,7 @@ func _tache_lire(t: Vector2i, fichier: String, boite: Array) -> void:
 ## Logique pure : bâtiments d'une tuile déjà décodée. Chaque contour extérieur (les trous sont ignorés) est
 ## coupé aux bornes de la tuile (le reste vient de la tuile voisine). Élément : [contour en (longitude,
 ## latitude), hauteur (m), hauteur du bas (m), centre (longitude, latitude), graine, mur de la porte (numéro
-## dans le contour, -1 = pas de porte), numéro OSM].
+## dans le contour, -1 = pas de porte), numéro OSM, murs de coupure de tuile (1 par mur, 1.36.0)].
 static func lire_batiments(couches: Dictionary, t: Vector2i) -> Array:
 	var liste: Array = []
 	if not couches.has("building"):
@@ -258,7 +279,9 @@ static func lire_batiments(couches: Dictionary, t: Vector2i) -> Array:
 					var p := TUILES_OSM.en_lon_lat(q, t, et)
 					ll.append(p)
 					centre += p
-				liste.append([ll, haut, maxf(0.0, bas), centre / morceau.size(), int(o["id"]) & 0xffff, porte, int(o["id"])])
+				liste.append([ll, haut, maxf(0.0, bas), centre / morceau.size(), int(o["id"]) & 0xffff, porte, int(o["id"]),
+					PLAN.murs_coupes(morceau, float(et))])   # (1.36.0) murs de coupure de tuile : pas de fenêtres
+
 	return liste
 
 
@@ -300,6 +323,8 @@ func _commencer(cle: Vector2i) -> void:
 				liste.append(b)
 	_chantier = {"cle": cle, "liste": liste, "k": 0, "sommets": PackedVector3Array(), "normales": PackedVector3Array(),
 		"couleurs": PackedColorArray(), "debut": Time.get_ticks_usec(), "duree": 0, "interieurs": [],
+		"fin": _distance_carreau(cle, Vector2(cible.position.x, cible.position.z)) <= distance_fenetres(),
+		"vitres_s": PackedVector3Array(), "vitres_n": PackedVector3Array(), "vitres_c": PackedColorArray(),
 		"centre": Vector3((cle.x + 0.5) * CARREAU, 0.0, (cle.y + 0.5) * CARREAU)}
 
 
@@ -313,8 +338,11 @@ func _avancer(fin_us: int) -> void:
 	var normales: PackedVector3Array = c["normales"]
 	var couleurs: PackedColorArray = c["couleurs"]
 	var centre: Vector3 = c["centre"]
+	var vitres_s: PackedVector3Array = c["vitres_s"]
+	var vitres_n: PackedVector3Array = c["vitres_n"]
+	var vitres_c: PackedColorArray = c["vitres_c"]
 	while k < liste.size():
-		_boite(liste[k], centre, sommets, normales, couleurs, c["interieurs"])
+		_boite(liste[k], centre, sommets, normales, couleurs, c["interieurs"], bool(c["fin"]), vitres_s, vitres_n, vitres_c)
 		k += 1
 		if Time.get_ticks_usec() > fin_us:
 			break
@@ -322,6 +350,9 @@ func _avancer(fin_us: int) -> void:
 	c["sommets"] = sommets
 	c["normales"] = normales
 	c["couleurs"] = couleurs
+	c["vitres_s"] = vitres_s
+	c["vitres_n"] = vitres_n
+	c["vitres_c"] = vitres_c
 	c["duree"] = int(c["duree"]) + Time.get_ticks_usec() - t0
 	if k >= liste.size():
 		_poser()
@@ -329,7 +360,9 @@ func _avancer(fin_us: int) -> void:
 
 # Une boîte : murs sur le contour (du pied enterré au toit), toit plat triangulé. Coordonnées depuis le centre du carreau.
 # Un bâtiment avec porte ajoute à « interieurs » ce qu'il faut pour construire son intérieur (voir _poser).
-func _boite(b: Array, centre: Vector3, sommets: PackedVector3Array, normales: PackedVector3Array, couleurs: PackedColorArray, interieurs: Array) -> void:
+# fines (1.36.0) : fenêtres percées (vitres dans vitres_s/n/c, surface transparente à part) ; sinon aplats.
+func _boite(b: Array, centre: Vector3, sommets: PackedVector3Array, normales: PackedVector3Array, couleurs: PackedColorArray, interieurs: Array,
+		fines: bool, vitres_s: PackedVector3Array, vitres_n: PackedVector3Array, vitres_c: PackedColorArray) -> void:
 	var ll: PackedVector2Array = b[0]
 	var haut: float = b[1]
 	var bas_osm: float = b[2]
@@ -371,7 +404,19 @@ func _boite(b: Array, centre: Vector3, sommets: PackedVector3Array, normales: Pa
 			plancher = maxf(plancher, pied + 0.1)         # (jamais sous le pied des murs)
 			if toit - plancher < SOUS_PLAFOND:
 				bords = PackedVector2Array()              # trop bas sous le toit (relief en pente) : pas de porte
-	var haut_porte := plancher + PLAN.HAUTEUR_PORTE
+	# Fenêtres et balcons (1.36.0) : seulement sur les bâtiments à porte (ceux qui ont un intérieur), calculés
+	# d'après le contour comme l'intérieur (mêmes étages). De près (carreau « fin »), les murs sont percés, avec
+	# embrasures et vitres ; de loin, une fenêtre n'est qu'un aplat sombre posé sur le mur.
+	var par_mur := {}                                     # numéro du mur → liste de [Rect2, balcon]
+	var fenetres: Array = []
+	if not bords.is_empty():
+		var coupes: PackedByteArray = b[7] if b.size() > 7 else PackedByteArray()
+		fenetres = PLAN.fenetres(points, coupes, porte, bords, plancher, toit - PLAN.SOUS_TOIT, graine)
+		for f: Array in fenetres:
+			var i_mur: int = f[0]
+			if not par_mur.has(i_mur):
+				par_mur[i_mur] = []
+			(par_mur[i_mur] as Array).append([f[1], f[2]])
 	# Murs : normale vers l'extérieur (vérifiée par un point juste devant le mur : le sens des contours varie).
 	for i in m:
 		var a := points[i]
@@ -380,22 +425,46 @@ func _boite(b: Array, centre: Vector3, sommets: PackedVector3Array, normales: Pa
 			continue
 		var n2 := normales_murs[i]
 		var nm := Vector3(n2.x, 0.0, n2.y)
+		var dir := (e - a).normalized()                   # le long du mur
+		var longueur := a.distance_to(e)
+		var ouvertures: Array = []                        # trous du mur : Rect2(début le long du mur, bas, largeur, hauteur)
 		if i == porte and not bords.is_empty():
-			var d0 := bords[0]
-			var d1 := bords[1]
-			_mur(sommets, normales, couleurs, a, d0, pied, toit, nm, mur)            # avant la porte
-			_mur(sommets, normales, couleurs, d1, e, pied, toit, nm, mur)            # après la porte
-			_mur(sommets, normales, couleurs, d0, d1, pied, plancher, nm, mur)       # sous le seuil
-			_mur(sommets, normales, couleurs, d0, d1, haut_porte, toit, nm, mur)     # au-dessus (linteau)
-		else:
-			_mur(sommets, normales, couleurs, a, e, pied, toit, nm, mur)
+			ouvertures.append(Rect2(a.distance_to(bords[0]), plancher, bords[0].distance_to(bords[1]), PLAN.HAUTEUR_PORTE))
+		var du_mur: Array = par_mur.get(i, [])
+		if fines:
+			for f: Array in du_mur:
+				ouvertures.append(f[0])                   # de près : les fenêtres sont des trous
+		for r: Rect2 in PLAN.pans(longueur, pied, toit, ouvertures):
+			_mur(sommets, normales, couleurs, a + dir * r.position.x, a + dir * r.end.x, r.position.y, r.end.y, nm, mur)
+		for f: Array in du_mur:
+			var o: Rect2 = f[0]
+			var balcon: bool = f[1]
+			var q0 := a + dir * o.position.x              # bords de la fenêtre sur le nu du mur
+			var q1 := a + dir * o.end.x
+			var y0 := o.position.y
+			var y1 := o.end.y
+			if fines:
+				var i0 := q0 - n2 * PLAN.EPAISSEUR        # mêmes bords sur le nu intérieur
+				var i1 := q1 - n2 * PLAN.EPAISSEUR
+				_mur(sommets, normales, couleurs, q0, i0, y0, y1, Vector3(dir.x, 0.0, dir.y), mur)     # tableau côté q0
+				_mur(sommets, normales, couleurs, q1, i1, y0, y1, Vector3(-dir.x, 0.0, -dir.y), mur)   # tableau côté q1
+				_quad_plat(sommets, normales, couleurs, q0, q1, i1, i0, y1, Vector3.DOWN, mur)        # dessous du linteau
+				_quad_plat(sommets, normales, couleurs, q0, q1, i1, i0, y0, Vector3.UP, mur)          # appui (seuil d'un balcon)
+				if not balcon:                            # vitre en retrait du nu du mur (porte-fenêtre de balcon : ouverte)
+					var v0 := q0 - n2 * PLAN.VITRE_RETRAIT
+					var v1 := q1 - n2 * PLAN.VITRE_RETRAIT
+					_mur(vitres_s, vitres_n, vitres_c, v0, v1, y0, y1, nm, CHARTE.BATI_VITRE)
+			else:
+				_mur(sommets, normales, couleurs, q0 + n2 * 0.02, q1 + n2 * 0.02, y0, y1, nm, CHARTE.BATI_VITRE_LOIN)   # aplat sombre
+			if balcon:
+				_balcon(sommets, normales, couleurs, q0, q1, n2, y0)
 	if not bords.is_empty():
 		var monde_pts := PackedVector2Array()             # contour en mètres du monde (x, z)
 		for q: Vector2 in points:
 			monde_pts.append(q + Vector2(centre.x, centre.z))
 		interieurs.append({"points": monde_pts, "plancher": plancher, "toit": toit, "porte": porte,
 			"bords": PackedVector2Array([bords[0] + Vector2(centre.x, centre.z), bords[1] + Vector2(centre.x, centre.z)]),
-			"id": b[6], "graine": graine})
+			"id": b[6], "graine": graine, "fenetres": fenetres})
 	# Toit plat.
 	var tris := Geometry2D.triangulate_polygon(points)
 	for i in range(0, tris.size(), 3):
@@ -421,6 +490,34 @@ static func _mur(sommets: PackedVector3Array, normales: PackedVector3Array, coul
 	var e1 := Vector3(e.x, y1, e.y)
 	_triangle(sommets, normales, couleurs, a0, e0, e1, n, couleur)
 	_triangle(sommets, normales, couleurs, a0, e1, a1, n, couleur)
+
+
+# Un quadrilatère horizontal p0 p1 p2 p3 (x, z) à la hauteur y, tourné vers « n » (haut ou bas).
+static func _quad_plat(sommets: PackedVector3Array, normales: PackedVector3Array, couleurs: PackedColorArray, p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, y: float, n: Vector3, couleur: Color) -> void:
+	_triangle(sommets, normales, couleurs, Vector3(p0.x, y, p0.y), Vector3(p1.x, y, p1.y), Vector3(p2.x, y, p2.y), n, couleur)
+	_triangle(sommets, normales, couleurs, Vector3(p0.x, y, p0.y), Vector3(p2.x, y, p2.y), Vector3(p3.x, y, p3.y), n, couleur)
+
+
+# Balcon (1.36.0) devant la porte-fenêtre q0 → q1 (nu du mur), dehors = n2, dessus de la dalle à y (plancher de
+# l'étage) : dalle qui dépasse la porte-fenêtre de chaque côté, garde-corps plein sur trois côtés.
+static func _balcon(sommets: PackedVector3Array, normales: PackedVector3Array, couleurs: PackedColorArray, q0: Vector2, q1: Vector2, n2: Vector2, y: float) -> void:
+	var dir := (q1 - q0).normalized()                     # le long du mur
+	var b0 := q0 - dir * PLAN.BALCON_DEBORD               # contre le mur
+	var b1 := q1 + dir * PLAN.BALCON_DEBORD
+	var f0 := b0 + n2 * PLAN.BALCON_PROFONDEUR            # devant
+	var f1 := b1 + n2 * PLAN.BALCON_PROFONDEUR
+	var yb := y - PLAN.BALCON_DALLE                       # dessous de la dalle
+	var yh := y + PLAN.GARDE_CORPS                        # haut du garde-corps
+	var nd := Vector3(n2.x, 0.0, n2.y)
+	var cd := Vector3(dir.x, 0.0, dir.y)
+	_quad_plat(sommets, normales, couleurs, b0, b1, f1, f0, y, Vector3.UP, CHARTE.BATI_BALCON)      # dessus
+	_quad_plat(sommets, normales, couleurs, b0, b1, f1, f0, yb, Vector3.DOWN, CHARTE.BATI_BALCON)   # dessous
+	_mur(sommets, normales, couleurs, f0, f1, yb, y, nd, CHARTE.BATI_BALCON)                        # chants
+	_mur(sommets, normales, couleurs, b0, f0, yb, y, -cd, CHARTE.BATI_BALCON)
+	_mur(sommets, normales, couleurs, b1, f1, yb, y, cd, CHARTE.BATI_BALCON)
+	_mur(sommets, normales, couleurs, f0, f1, y, yh, nd, CHARTE.BATI_RAMBARDE)                      # garde-corps
+	_mur(sommets, normales, couleurs, b0, f0, y, yh, -cd, CHARTE.BATI_RAMBARDE)
+	_mur(sommets, normales, couleurs, b1, f1, y, yh, cd, CHARTE.BATI_RAMBARDE)
 
 
 # Ajoute un triangle tourné vers « n » (Godot : face avant dans le sens des aiguilles d'une montre vue de devant).
@@ -453,9 +550,26 @@ func _poser() -> void:
 		maillage.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tableaux)
 		noeud.mesh = maillage
 		noeud.material_override = _materiau
+	var vitres_s: PackedVector3Array = c["vitres_s"]
+	if not vitres_s.is_empty():                           # (1.36.0) vitres : nœud à part, sans ombre (la lumière entre)
+		var tableaux := []
+		tableaux.resize(Mesh.ARRAY_MAX)
+		tableaux[Mesh.ARRAY_VERTEX] = vitres_s
+		tableaux[Mesh.ARRAY_NORMAL] = c["vitres_n"]
+		tableaux[Mesh.ARRAY_COLOR] = c["vitres_c"]
+		var maillage := ArrayMesh.new()
+		maillage.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tableaux)
+		var vitres := MeshInstance3D.new()
+		vitres.name = "Vitres"
+		vitres.mesh = maillage
+		vitres.material_override = _materiau_vitres
+		vitres.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		noeud.add_child(vitres)
 	add_child(noeud)
-	_carreaux[cle] = {"noeud": noeud, "nombre": (c["liste"] as Array).size(), "complet": true, "faces": sommets,
-		"interieurs": c["interieurs"]}
+	var faces := sommets.duplicate()
+	faces.append_array(vitres_s)                          # les vitres bloquent aussi
+	_carreaux[cle] = {"noeud": noeud, "nombre": (c["liste"] as Array).size(), "complet": true, "faces": faces,
+		"interieurs": c["interieurs"], "fin": bool(c["fin"]), "vitres": vitres_s.size() / 6}
 	version += 1                                          # (les intérieurs déjà construits sont revus)
 	duree_carreau = int(c["duree"]) / 1000.0
 	_chantier = {}
@@ -548,9 +662,14 @@ func detail() -> String:
 	var portes := 0
 	for cle: Vector2i in _carreaux:
 		portes += (_carreaux[cle].get("interieurs", []) as Array).size()
+	var fins := 0                                         # (1.36.0) carreaux aux fenêtres percées
+	var vitres := 0
+	for cle: Vector2i in _carreaux:
+		fins += 1 if bool(_carreaux[cle].get("fin", false)) else 0
+		vitres += int(_carreaux[cle].get("vitres", 0))
 	var lues := 0
 	for t: Vector2i in _tuiles:
 		lues += 1 if _tuiles[t] is Array else 0
-	return "Bâtiments %s : %d carreaux de %d m, %d bâtiments (%d avec porte), jusqu'à %.0f m, dernier carreau en %.0f ms de calcul%s.\nTuiles OSM lues : %d. Collisions : %d carreaux (jusqu'à %.0f m)." % [
+	return "Bâtiments %s : %d carreaux de %d m, %d bâtiments (%d avec porte), jusqu'à %.0f m, dernier carreau en %.0f ms de calcul%s.\nTuiles OSM lues : %d. Collisions : %d carreaux (jusqu'à %.0f m).\nFenêtres percées : %d carreaux (jusqu'à %.0f m), %d vitres ; au-delà, aplats sombres." % [
 		"affichés" if active else "cachés", _carreaux.size(), int(CARREAU), nombre, portes, distance(), duree_carreau,
-		" (construction en cours)" if not _chantier.is_empty() else "", lues, corps, PROFIL.valeur("collisions")]
+		" (construction en cours)" if not _chantier.is_empty() else "", lues, corps, PROFIL.valeur("collisions"), fins, distance_fenetres(), vitres]

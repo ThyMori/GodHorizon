@@ -15,12 +15,13 @@ extends RefCounted
 ## herbe : distance (m) jusqu'où pousse l'herbe des prairies et champs (monde/herbe.gd) ;
 ## collisions : distance (m) jusqu'où les troncs, rochers et murs bloquent (monde/foret.gd 1.30.0, monde/batiments.gd) ;
 ## batiments : distance (m) jusqu'où les bâtiments sont construits (monde/batiments.gd, 1.32.0) ;
-## interieurs : distance (m) jusqu'où les bâtiments à porte ont leur intérieur (monde/interieurs.gd, 1.33.0).
+## interieurs : distance (m) jusqu'où les bâtiments à porte ont leur intérieur (monde/interieurs.gd, 1.33.0) ;
+## fenetres : distance (m) jusqu'où les fenêtres sont de vrais trous vitrés, au-delà des aplats sombres (monde/batiments.gd, 1.36.0).
 const PROFILS := {
-	"a_pied": {"rayon_fin": 1, "rayon": 7, "avance": 0.0, "mer": 1200.0, "vagues_fin": 560.0, "sol_net": 1024.0, "arbres": 400.0, "arbres_detail": 150.0, "herbe": 60.0, "collisions": 150.0, "batiments": 1200.0, "interieurs": 40.0},     # marche, course, voilier
-	"cheval": {"rayon_fin": 2, "rayon": 7, "avance": 3.0, "mer": 1200.0, "vagues_fin": 560.0, "sol_net": 1024.0, "arbres": 400.0, "arbres_detail": 150.0, "herbe": 60.0, "collisions": 150.0, "batiments": 1200.0, "interieurs": 40.0},     # galop, jetski (≈ 15 m/s)
-	"voiture": {"rayon_fin": 2, "rayon": 10, "avance": 5.0, "mer": 1200.0, "vagues_fin": 560.0, "sol_net": 1536.0, "arbres": 600.0, "arbres_detail": 200.0, "herbe": 40.0, "collisions": 250.0, "batiments": 1500.0, "interieurs": 40.0},   # voiture rapide (jusqu'à 80 m/s)
-	"paquebot": {"rayon_fin": 1, "rayon": 7, "avance": 0.0, "mer": 3000.0, "vagues_fin": 1400.0, "sol_net": 1024.0, "arbres": 400.0, "arbres_detail": 150.0, "herbe": 40.0, "interieurs": 40.0},  # yeux à 30 m, lent
+	"a_pied": {"rayon_fin": 1, "rayon": 7, "avance": 0.0, "mer": 1200.0, "vagues_fin": 560.0, "sol_net": 1024.0, "arbres": 400.0, "arbres_detail": 150.0, "herbe": 60.0, "collisions": 150.0, "batiments": 1200.0, "interieurs": 40.0, "fenetres": 200.0},     # marche, course, voilier
+	"cheval": {"rayon_fin": 2, "rayon": 7, "avance": 3.0, "mer": 1200.0, "vagues_fin": 560.0, "sol_net": 1024.0, "arbres": 400.0, "arbres_detail": 150.0, "herbe": 60.0, "collisions": 150.0, "batiments": 1200.0, "interieurs": 40.0, "fenetres": 200.0},     # galop, jetski (≈ 15 m/s)
+	"voiture": {"rayon_fin": 2, "rayon": 10, "avance": 5.0, "mer": 1200.0, "vagues_fin": 560.0, "sol_net": 1536.0, "arbres": 600.0, "arbres_detail": 200.0, "herbe": 40.0, "collisions": 250.0, "batiments": 1500.0, "interieurs": 40.0, "fenetres": 300.0},   # voiture rapide (jusqu'à 80 m/s)
+	"paquebot": {"rayon_fin": 1, "rayon": 7, "avance": 0.0, "mer": 3000.0, "vagues_fin": 1400.0, "sol_net": 1024.0, "arbres": 400.0, "arbres_detail": 150.0, "herbe": 40.0, "collisions": 150.0, "batiments": 1200.0, "interieurs": 40.0, "fenetres": 200.0},  # yeux à 30 m, lent
 }
 
 ## Nom du profil en cours (le même pour tout le jeu).

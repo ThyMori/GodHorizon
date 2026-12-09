@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.36.0] - 2026-12-09
+
+- Fenêtres et balcons : murs percés de près (vitres, embrasures), aplats de loin, balcons sur les immeubles, cloisons jamais devant une fenêtre
+
 ## [1.35.0] - 2026-12-09
 
 - étages et escalier dans les bâtiments, pièces moins nombreuses et plus grandes, jonctions des cloisons corrigées

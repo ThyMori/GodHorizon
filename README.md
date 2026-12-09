@@ -55,7 +55,7 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `position` | latitude, longitude et altitude du joueur |
 | `foret` | où en est la forêt (blocs, arbres) ; `foret non` / `foret oui` : la cacher / la montrer (comparer les i/s) ; `foret distance <m>` ou `foret distance profil` : jusqu'où planter ; `foret vitesse <n>` : vitesse du vieillissement (52 = un an d'arbre par semaine, défaut ; gardée) ; le texte donne les arbres par stade et les collisions (1.30.0) |
 | `herbe` | où en est l'herbe et le sous-bois (blocs, plantes) ; `herbe non` / `herbe oui` : les cacher / les montrer ; `herbe distance <m>` ou `herbe distance profil` |
-| `batiments` | où en sont les bâtiments (carreaux, nombre, collisions) ; `batiments non` / `batiments oui` : les cacher / les montrer ; `batiments distance <m>` ou `batiments distance profil` : jusqu'où les construire (1.32.0) |
+| `batiments` | où en sont les bâtiments (carreaux, nombre, collisions, fenêtres percées en 1.36.0) ; `batiments non` / `batiments oui` : les cacher / les montrer ; `batiments distance <m>` ou `batiments distance profil` : jusqu'où les construire (1.32.0) |
 | `interieurs` | intérieurs construits autour de toi (bâtiments à porte, à étages, triangles, temps) ; `interieurs non` / `interieurs oui` : les couper / les remettre (1.33.0) |
 | `fruits` | fleurs et fruits de chaque espèce aujourd'hui, au lieu du personnage (vrai calendrier, hémisphère du lieu), et feuilles de la vigne |
 | `legende` | montre ou cache la légende des couleurs du sol (en haut à droite) |
@@ -141,6 +141,14 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `scripts/bump-version.mjs` | change le numéro de version |
 
 ## Fonctions
+
+### Fenêtres et balcons (1.36.0)
+- Bâtiments concernés : ceux qui ont une porte (donc un intérieur). Les cabanes, les bâtiments sur pilotis et les murs coupés au bord d'une tuile OSM n'en ont pas.
+- Fenêtres : 1 m de large, appui à 90 cm du plancher, haut à 2,2 m (moins si l'étage est bas), réparties régulièrement sur chaque mur (une tous les 2,8 m environ, 60 cm de mur gardés aux angles, 50 cm à côté de la porte). Mêmes places à chaque étage : la façade est alignée, et elle suit les étages de l'intérieur.
+- Balcons : immeubles de 3 niveaux et plus, un sur deux (au hasard fixe par bâtiment) ; dès le 1er étage, une fenêtre sur deux de chaque mur de 4 m et plus devient porte-fenêtre ouverte avec un balcon d'1 m de profondeur (dalle en béton, garde-corps plein d'1 m sur trois côtés). On sort dessus depuis l'intérieur.
+- De près (jusqu'à 200 m, 300 m en voiture : profil `fenetres`), les murs sont percés : embrasures de 20 cm, vitre transparente un peu en retrait (sans ombre : le soleil entre et éclaire les pièces). On ne passe pas à travers une vitre. Au-delà, une fenêtre n'est qu'un aplat sombre sur le mur (moins de triangles). Un carreau de 256 m est refait quand il passe d'un côté à l'autre (avec une marge d'un demi-carreau).
+- Dedans : les murs intérieurs sont percés aux mêmes places, et aucune cloison ne finit devant une fenêtre (20 cm de mur au moins entre les deux). Pas de fenêtre là où le mur d'un couloir rejoint la façade.
+- Commande `batiments` : carreaux aux fenêtres percées et nombre de vitres en plus.
 
 ### Étages, escalier et pièces plus grandes (1.35.0, étape 3 sur 3)
 Retour sur la 1.34.0 : jonctions ratées, trop de petites pièces, et un bâtiment de 7 m n'avait qu'un niveau.
