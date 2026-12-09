@@ -163,6 +163,9 @@ Le code est rangé en couches qui ne se mélangent pas.
 
 ## Fonctions
 
+### Plus de pluie sous un toit (1.43.1)
+Dans un bâtiment (ou sous n'importe quel toit, plafond ou plancher d'étage), la pluie et la neige ne tombent plus : un rayon lancé vers le ciel depuis la caméra cherche un toit à moins de 60 m.
+
 ### Bois mort, feu, cuisson (1.43.0, jalon J3, étape 5)
 Au pied d'un arbre mort ou mourant, l'écran affiche « E : ramasser du bois mort » : 3 branches. D'autres branches retombent un jour plus tard.
 Dans le sac (I), avec 3 branches : « Faire un feu ». Le feu se pose devant toi (un cercle de pierres, des bûches, une flamme qui danse et une lumière orangée). Il brûle 20 min par branche en temps réel, même jeu fermé, 4 h au plus, et baisse dans ses 40 dernières minutes. Près du feu, E y ajoute une branche ; l'écran dit combien de temps il reste. Éteint, il laisse des cendres un jour.

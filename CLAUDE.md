@@ -40,7 +40,7 @@ Un monde parallèle au monde réel (relief, heure, météo, saisons réels) où 
 - `jeu/` : survie (faim, soif, fatigue), sac (+ gourde, cuisson), cueillette (+ bois mort), boire, feux. Ordre de E : cueillette → feux → boire. `noyau/cueillies.gd` : places cueillies. `interface/` : ecran (ligne du bas, message au centre), jauges, voyant, console, menu, ecran_touches, ecran_sac, carte, legende_sol, charte.
 - `outils/*.py` : préparation des données de `donnees/` (hors jeu). `docs/` : notes (ignoré par Godot).
 
-## État (2026-12-09, version 1.43.0)
+## État (2026-12-09, version 1.43.1)
 - Saisons faites : soleil, météo (neige qui tombe), âge des arbres, fruits, vigne, roseaux. Manquent : feuillus en automne/hiver, herbe saisonnière, neige au sol, cultures. Biomes : flore « tempérée » partout, `donnees/climat.bin` pas branché (réponse à Thierry, 2026-12-09).
 - J0 base, J1 monde greybox (relief, mer, côte, lacs, rivières, sol OSM, forêt, herbe, zones OSM, bâtiments visitables à étages), J2 ciel et météo réels : faits. Restent de J1/J2 : biomes, saisons hors arbres.
 - Bâtiments : résumé à lire avant d'y toucher dans `docs/batiments.md`. Intérieurs à pièces, escaliers, fenêtres selon la pièce, hauteurs inventées quand OSM n'en donne pas (1.38.1). Validés par Thierry le 2026-12-09 (« c'est nickel »).
@@ -51,7 +51,7 @@ Un monde parallèle au monde réel (relief, heure, météo, saisons réels) où 
 3. ✓ 1.41.0 E cueille mûres, raisin, fruits mûrs (`jeu/cueillette.gd`, places dans `noyau/cueillies.gd`, repousse 2-6 j réels), sac 40 places (`jeu/sac.gd`, fenêtre I `interface/ecran_sac.gd`, Manger). En attente de l'essai. Ancien inventaire plus riche (sac 8 × 6) sur `archive-0.45` (`docs/ancien-jeu.md`) si besoin plus tard.
 4. ✓ 1.42.0 E boit au bord d'un lac ou d'une rivière (`jeu/boire.gd`, soif −25 %) et remplit la gourde (`sac.gourde`, 4 gorgées de −12 %, « Boire » dans le sac) ; eau de mer refusée. En attente de l'essai.
 5. ✓ 1.43.0 E ramasse du bois mort (arbres morts ou mourants, 3 branches), « Faire un feu » dans le sac (`jeu/feux.gd`, 20 min par branche, 4 h max, temps réel, E entretient), « Cuire » châtaignes et pommes près du feu. En attente de l'essai.
-6. ○ Dormir dans un bâtiment (abri). À trancher avec Thierry : « saut jusqu'au matin » contre temps réel. À régler : la pluie (particules) tombe aussi dans les intérieurs.
+6. ○ Dormir dans un bâtiment (abri). À trancher avec Thierry : « saut jusqu'au matin » contre temps réel. Pluie dans les intérieurs réglée en 1.43.1 (rayon vers le ciel, `precipitations.abrite`).
 7. ○ Objectifs à l'écran.
 Ensuite (demande de Thierry) : vêtements, chaleur, froid, humidité sur la base de `corps.habits` et de `jeu/survie.gd`.
 

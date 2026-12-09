@@ -1,5 +1,6 @@
 # Pluie et neige autour de la caméra, selon la météo (noyau/meteo.gd) : traits de pluie ou flocons,
 # plus ou moins nombreux selon l'intensité, penchés et poussés par le vent. Greybox : formes simples.
+# (1.43.1) Sous un toit (un rayon lancé vers le ciel touche quelque chose : plafond, toit), plus rien ne tombe.
 extends Node3D
 
 const MAX_PLUIE := 6000                                # gouttes au plus (averse très forte)
@@ -8,6 +9,9 @@ const MAX_NEIGE := 5000                                # flocons au plus
 @onready var _meteo: Node = $"../Meteo"
 var _pluie := GPUParticles3D.new()                     # traits de pluie
 var _neige := GPUParticles3D.new()                     # flocons
+## Vrai quand la caméra est sous un toit ou un plafond (pas de pluie ni de neige).
+var abrite := false
+const HAUT_ABRI := 60.0                                # (m) hauteur où l'on cherche un toit au-dessus de la caméra
 
 
 func _ready() -> void:
@@ -50,6 +54,19 @@ func _preparer(p: GPUParticles3D, nombre: int, vie: float, taille: Vector2, coul
 	add_child(p)
 
 
+# Cherche un toit au-dessus de la caméra (dans la boucle de la physique : l'espace physique y est sûr).
+func _physics_process(_delta: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var depart := camera.global_position
+	var requete := PhysicsRayQueryParameters3D.create(depart, depart + Vector3.UP * HAUT_ABRI, 1)   # couche 1 : murs, toits, planchers
+	var joueur := get_node_or_null("../Joueur") as CollisionObject3D
+	if joueur != null:
+		requete.exclude = [joueur.get_rid()]            # pas le personnage lui-même
+	abrite = not get_world_3d().direct_space_state.intersect_ray(requete).is_empty()
+
+
 func _process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
@@ -59,6 +76,10 @@ func _process(_delta: float) -> void:
 	var neige: bool = _meteo.neige
 	# Part des particules allumées : 0,1 mm/h = quelques gouttes, 8 mm/h et plus = averse pleine.
 	var part := clampf(sqrt(mm_h / 8.0), 0.0, 1.0) if mm_h > 0.02 else 0.0
+	if abrite:
+		part = 0.0                                       # (1.43.1) sous un toit : rien ne tombe
+	_pluie.visible = not abrite                          # les gouttes déjà lâchées disparaissent aussi
+	_neige.visible = not abrite
 	_regler(_pluie, 0.0 if neige else part)
 	_regler(_neige, part if neige else 0.0)
 	# Vent : il pousse les gouttes (accélération horizontale) vers où il va.

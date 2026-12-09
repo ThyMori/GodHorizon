@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.43.1] - 2026-12-09
+
+- Plus de pluie ni de neige sous un toit (intérieurs des bâtiments)
+
 ## [1.43.0] - 2026-12-09
 
 - Bois mort (E au pied des arbres morts), feu de camp depuis le sac (3 branches, brûle en temps réel, E pour l'entretenir), cuisson des châtaignes et des pommes
