@@ -56,7 +56,7 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `foret` | où en est la forêt (blocs, arbres) ; `foret non` / `foret oui` : la cacher / la montrer (comparer les i/s) ; `foret distance <m>` ou `foret distance profil` : jusqu'où planter ; `foret vitesse <n>` : vitesse du vieillissement (52 = un an d'arbre par semaine, défaut ; gardée) ; le texte donne les arbres par stade et les collisions (1.30.0) |
 | `herbe` | où en est l'herbe et le sous-bois (blocs, plantes) ; `herbe non` / `herbe oui` : les cacher / les montrer ; `herbe distance <m>` ou `herbe distance profil` |
 | `batiments` | où en sont les bâtiments (carreaux, nombre, collisions) ; `batiments non` / `batiments oui` : les cacher / les montrer ; `batiments distance <m>` ou `batiments distance profil` : jusqu'où les construire (1.32.0) |
-| `interieurs` | intérieurs construits autour de toi (bâtiments à porte, triangles, temps) ; `interieurs non` / `interieurs oui` : les couper / les remettre (1.33.0) |
+| `interieurs` | intérieurs construits autour de toi (bâtiments à porte, à étages, triangles, temps) ; `interieurs non` / `interieurs oui` : les couper / les remettre (1.33.0) |
 | `fruits` | fleurs et fruits de chaque espèce aujourd'hui, au lieu du personnage (vrai calendrier, hémisphère du lieu), et feuilles de la vigne |
 | `legende` | montre ou cache la légende des couleurs du sol (en haut à droite) |
 | `saccades` | images lentes de la dernière minute et quel système les a ralenties (relief, horizon, sol réel…, dessin) ; `saccades zero` : repartir de zéro |
@@ -142,14 +142,21 @@ Le code est rangé en couches qui ne se mélangent pas.
 
 ## Fonctions
 
+### Étages, escalier et pièces plus grandes (1.35.0, étape 3 sur 3)
+Retour sur la 1.34.0 : jonctions ratées, trop de petites pièces, et un bâtiment de 7 m n'avait qu'un niveau.
+- Jonctions : une cloison ne s'appuie plus jamais dans un passage (avant : bout de mur suspendu au milieu d'une porte), chaque passage garde au moins 45 cm de mur de chaque côté, et un passage n'est jamais posé là où il buterait contre un mur extérieur (angle rentrant) ou contre l'escalier.
+- Pièces : on vise un nombre de pièces d'après la surface au lieu de couper jusqu'à 18 m² : environ 32 m² par pièce au rez-de-chaussée d'une maison à étage (séjour, cuisine), 18 m² à l'étage (chambres), 22 m² pour une maison de plain-pied, 24 m² le long d'un couloir. Chaque coupe partage la pièce au prorata du nombre de pièces de chaque côté : tailles plus régulières. Couloir seulement dans les grands bâtiments (12 m de profondeur et 10 m de largeur au moins).
+- Étages : un par tranche de 2,7 m de hauteur libre sous le toit (6 au plus), hauteur partagée également. Un bâtiment de 7 m a donc deux niveaux, un de 5 m (hauteur par défaut sans donnée OSM) un seul.
+- Escalier droit d'1 m de large (marches de 19 cm au plus, 25 cm de profondeur), posé près de l'entrée et contre un mur si possible, jamais devant la porte ; 1 m libre en bas et en haut, et aucune cloison à moins d'1 m. Au-delà de deux niveaux, la cage est double : on fait demi-tour sur le palier à chaque étage. Trémie dans le plancher au-dessus, garde-corps d'1 m sur trois côtés. S'il n'y a pas la place d'un escalier, le bâtiment garde un seul niveau.
+- On monte sur une pente lisse cachée sous les marches (une marche de 19 cm arrêterait le joueur, comme le seuil en 1.33.1).
+- Le plan est calculé dans un fil (jusqu'à 10 ms pour un grand bâtiment) ; seul le maillage se fait dans l'image.
+- Chaque étage a ses propres pièces. Même bâtiment = même plan.
+- Commande `interieurs` : nombre de bâtiments à étages en plus.
+
 ### Pièces et couloirs dans les bâtiments (1.34.0, étape 2 sur 3)
-L'intérieur est maintenant découpé en pièces d'après la forme du bâtiment.
-- Bâtiment profond (9 m ou plus) et large (8 m ou plus) : un couloir de 1,2 m va de la porte d'entrée jusqu'au fond, les deux côtés sont découpés en pièces, et chaque pièce qui touche le couloir y a une porte.
-- Sinon : le bâtiment est coupé en deux le long de son plus grand côté, puis chaque moitié encore en deux, jusqu'à des pièces de moins de 18 m² environ. Chaque cloison a un passage de 1 m : toutes les pièces sont reliées.
-- Une seule pièce sous 25 m² ; pas de cloisons au-dessus de 600 m² (hall, entrepôt, magasin).
-- Les coupes suivent les murs de la porte d'entrée et ne tombent jamais devant elle. Même bâtiment = même plan.
+L'intérieur est découpé en pièces d'après la forme du bâtiment (règles revues en 1.35.0, voir plus haut).
+- Coupes successives en deux le long du plus grand côté, un passage de 1 m dans chaque cloison : toutes les pièces sont reliées. Une seule pièce sous 25 m² ; pas de cloisons au-dessus de 600 m² (hall, entrepôt, magasin).
 - Cloisons de 10 cm, un peu plus sombres que les murs, passages de 2,05 m de haut. Elles bloquent.
-- La commande `interieurs` compte aussi les cloisons.
 ### Relief sans bosses inventées (1.33.2)
 Le sol paraissait bosselé là où le vrai terrain est presque plat (allée de Rouillac à Canéjan).
 - Cause : depuis la 1.0.0, des bosses inventées de 1,5 m tous les 25 m environ s'ajoutaient au relief réel à terre, pour « donner du détail » sous la finesse des tuiles (12 m). Autour de Canéjan, le vrai relief ne varie que de 20 cm environ d'un point à l'autre : les bosses inventées étaient 4 à 5 fois plus fortes.
@@ -163,7 +170,7 @@ Les bâtiments ont maintenant une porte et un intérieur inventé d'après leur 
 - Construit seulement à moins de 40 m de toi (profil `interieurs`), un bâtiment par image, retiré quand tu t'éloignes. Le même bâtiment a toujours le même intérieur : rien n'est sauvegardé.
 - Le plancher et les murs intérieurs bloquent.
 - Rampe devant la porte (1.33.1) : le seuil est calculé sur le relief exact, mais le sol où l'on marche est simplifié (un point tous les 4 m), avec jusqu'à 30 cm d'écart. Une marche de plus de 9 cm suffisait à bloquer le joueur. Une petite rampe en béton (1,8 m, 18°) rattrape l'écart ; si le sol est plus haut, elle disparaît dessous.
-- Étapes suivantes : pièces, couloirs et passages (étape 2, faite en 1.34.0), puis étages et escalier (étape 3).
+- Étapes suivantes : pièces, couloirs et passages (étape 2, faite en 1.34.0), puis étages et escalier (étape 3, faite en 1.35.0).
 - Commande `interieurs` (combien, triangles, temps de construction) ; `interieurs non` / `interieurs oui`.
 
 ### Bâtiments en boîtes greybox (1.32.0)

@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.35.0] - 2026-12-09
+
+- étages et escalier dans les bâtiments, pièces moins nombreuses et plus grandes, jonctions des cloisons corrigées
+
 ## [1.34.0] - 2026-12-09
 
 - Pièces et couloirs inventés dans les bâtiments (étape 2)

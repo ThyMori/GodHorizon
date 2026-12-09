@@ -1,7 +1,7 @@
 # Plan des intérieurs inventés (1.33.0) : logique pure, sans nœud ni affichage, pour pouvoir l'essayer seule.
-# Un bâtiment OSM n'a qu'un contour ; on en déduit une porte (sur le mur tourné vers la route la plus proche)
-# et des murs intérieurs épais (le contour décalé vers l'intérieur). Les pièces, couloirs et étages
-# viendront ici aussi (étapes 2 et 3), toujours d'après la forme seule : même bâtiment = même plan.
+# Un bâtiment OSM n'a qu'un contour ; on en déduit une porte (sur le mur tourné vers la route la plus proche),
+# des murs intérieurs épais (le contour décalé vers l'intérieur), puis les étages, l'escalier et les pièces
+# (1.34.0, refaits en 1.35.0), toujours d'après la forme seule : même bâtiment = même plan.
 extends RefCounted
 
 const LARGEUR_PORTE := 1.1                                # largeur de la porte (m) : la capsule du joueur (rayon 0,3) passe
@@ -167,25 +167,43 @@ static func _route_devant(p: Vector2, n: Vector2, routes: Dictionary, portee: fl
 	return meilleure
 
 
-# --- Pièces et couloirs (1.34.0, étape 2) ---------------------------------------------------------------
+# --- Étages, escalier, pièces (1.34.0 ; refaits en 1.35.0) ------------------------------------------------
 # L'emprise intérieure est vue dans le repère de la porte : u le long du mur de la porte, v vers l'intérieur,
 # origine au milieu de la porte. Les coupes sont droites dans ce repère (les maisons suivent leurs murs).
-# Bâtiment profond et large : un couloir part de la porte jusqu'au fond, les deux côtés sont découpés en
-# pièces, chaque pièce qui le touche y a une porte. Sinon : découpe en deux, puis encore en deux… (BSP),
-# un passage dans chaque cloison : toutes les pièces sont reliées. Même graine = même plan.
+# Nombre d'étages d'après la hauteur libre ; s'il y en a plusieurs, un escalier droit est posé d'abord (près
+# de l'entrée, contre un mur) et aucune cloison ne le traverse, à aucun étage. Chaque étage est ensuite
+# découpé en un nombre de pièces visé (surface ÷ surface d'une pièce : grandes au rez-de-chaussée, chambres
+# à l'étage), en deux puis encore en deux, un passage dans chaque cloison : toutes les pièces sont reliées.
+# Jonctions : une cloison ne s'appuie jamais dans un passage, et un passage garde un vrai morceau de mur
+# de chaque côté. Grands bâtiments profonds : un couloir de la porte au fond, les pièces de chaque côté.
 
 const LARGEUR_PASSAGE := 1.0                              # passage dans une cloison (m) : la capsule (0,6 m) passe
 const HAUTEUR_PASSAGE := 2.05                             # hauteur des passages au-dessus du plancher (m)
 const EPAISSEUR_CLOISON := 0.1                            # épaisseur des cloisons (m)
 const DEMI_COULOIR := 0.6                                 # couloir de 1,2 m
-const COULOIR_PROFONDEUR := 9.0                           # couloir si le bâtiment est au moins aussi profond (m)…
-const COULOIR_LARGEUR := 8.0                              # …et aussi large (m)
-const PIECE_AIRE := 18.0                                  # une pièce plus petite n'est plus coupée (m²)
-const PIECE_COTE := 5.0                                   # ni une pièce dont les deux côtés sont plus courts (m)
-const PIECE_MIN := 2.4                                    # une coupe laisse au moins ça de chaque côté (m)
+const COULOIR_PROFONDEUR := 12.0                          # couloir si le bâtiment est au moins aussi profond (m)…
+const COULOIR_LARGEUR := 10.0                             # …et aussi large (m) : immeubles, pas les maisons
+const PIECE_MIN := 2.6                                    # une coupe laisse au moins ça de chaque côté (m)
 const AIRE_SANS_CLOISON := 25.0                           # sous cette surface : une seule pièce (m²)
 const AIRE_HALLE := 600.0                                 # au-dessus : grand hall sans cloisons (entrepôt, magasin)
-const PROFONDEUR_MAX := 7                                 # coupes successives au plus (≈ 128 pièces)
+const SURFACE_REZ := 32.0                                 # surface visée par pièce au rez-de-chaussée d'une maison à étage (m²)
+const SURFACE_ETAGE := 18.0                               # à l'étage (chambres)
+const SURFACE_PLAIN_PIED := 22.0                          # maison sans étage
+const SURFACE_COULOIR := 24.0                             # pièces le long d'un couloir (immeubles)
+const PIECES_MAX := 12                                    # pièces au plus par étage (ou par côté du couloir)
+const BORD_PASSAGE := 0.45                                # mur gardé entre un passage et le bout de sa cloison (m)
+const ECART_JONCTION := 0.35                              # une cloison ne s'appuie pas à moins de ça d'un passage (m)
+const HAUTEUR_ETAGE := 2.7                                # un étage fait au moins ça, plancher à plancher (m)
+const NIVEAUX_MAX := 6                                    # étages au plus (rez-de-chaussée compris)
+const EPAISSEUR_DALLE := 0.2                              # épaisseur des planchers des étages (m)
+const LARGEUR_ESCALIER := 1.0                             # largeur de l'escalier (m)
+const MARCHE_HAUTEUR := 0.19                              # hauteur d'une marche au plus (m)
+const MARCHE_GIRON := 0.25                                # profondeur d'une marche (m) : pente d'environ 37°
+const PALIER := 1.0                                       # place libre au pied et en haut de l'escalier (m)
+const GARDE_CORPS := 1.0                                  # hauteur du garde-corps autour de la trémie (m)
+const PAS_RECHERCHE := 1.0                                # pas de la recherche de la place de l'escalier (m)
+const PORTEE_ESCALIER := 12.0                            # escalier cherché à moins de ça de la porte (m) : grands bâtiments rapides
+const DEGAGEMENT := 1.0                                   # aucune cloison à moins de ça de l'escalier et de ses paliers (m)
 
 
 ## Hasard fixe : nombre de 0 à 1 d'après la graine du bâtiment et un numéro de tirage.
@@ -194,16 +212,21 @@ static func hasard(graine: int, k: int) -> float:
 	return x - floorf(x)                                  # partie décimale
 
 
-## Cloisons d'un bâtiment. « dedans » = contour intérieur (monde x, z), bords = extrémités de la porte sur le
-## mur extérieur. Rend [a, b, passages] par cloison : a → b en mètres du monde, passages = Vector2(début, fin)
-## en mètres depuis a. Vide = une seule pièce.
-static func cloisons(dedans: PackedVector2Array, bords: PackedVector2Array, graine: int) -> Array:
-	var resultat: Array = []
+## Nombre d'étages (rez-de-chaussée compris) d'après la hauteur libre sous le toit (m).
+static func niveaux(hauteur: float) -> int:
+	return clampi(floori(hauteur / HAUTEUR_ETAGE), 1, NIVEAUX_MAX)
+
+
+## Plan d'un bâtiment. « dedans » = contour intérieur (monde x, z), bords = extrémités de la porte sur le mur
+## extérieur, hauteur = du plancher au plafond du dernier étage (m). Rend un dictionnaire :
+## niveaux (nombre d'étages), etage (hauteur d'un étage, plancher à plancher),
+## escalier (vide, ou {pied, dir, cote, largeur, longueur, marches, voies} en monde : pied = coin du bas, dir = sens
+## de la montée, cote = sens de la largeur ; voies = 2 au-delà de deux étages, voir « volee »), cloisons (une liste par étage de [a, b, passages] : a → b en mètres du
+## monde, passages = Vector2(début, fin) en mètres depuis a).
+static func plan(dedans: PackedVector2Array, bords: PackedVector2Array, graine: int, hauteur: float) -> Dictionary:
+	var r := {"niveaux": 1, "etage": hauteur, "escalier": {}, "cloisons": [[]]}
 	if dedans.size() < 3 or bords.size() != 2:
-		return resultat
-	var aire := absf(_aire(dedans))
-	if aire < AIRE_SANS_CLOISON or aire > AIRE_HALLE:
-		return resultat                                   # petite pièce unique, ou grand hall
+		return r
 	var centre := (bords[0] + bords[1]) * 0.5             # repère de la porte
 	var u := (bords[1] - bords[0]).normalized()
 	var v := Vector2(-u.y, u.x)
@@ -212,30 +235,145 @@ static func cloisons(dedans: PackedVector2Array, bords: PackedVector2Array, grai
 	var local := PackedVector2Array()
 	for p: Vector2 in dedans:
 		local.append(Vector2((p - centre).dot(u), (p - centre).dot(v)))
-	var coupes: Array = []                                # [a, b, passages] dans le repère local
+	var aire := absf(_aire(local))
 	var boite := _boite(local)
-	var etat := {"graine": graine, "k": 0}
-	if boite.size.y >= COULOIR_PROFONDEUR and boite.size.x >= COULOIR_LARGEUR:
-		_avec_couloir(local, boite, coupes, etat)
-	else:
-		_couper(local, coupes, etat, 0, true)
-	for c: Array in coupes:                               # retour au repère du monde
-		var a: Vector2 = c[0]
-		var b: Vector2 = c[1]
-		resultat.append([centre + u * a.x + v * a.y, centre + u * b.x + v * b.y, c[2]])
-	return resultat
+	var couloir := aire <= AIRE_HALLE and boite.size.y >= COULOIR_PROFONDEUR and boite.size.x >= COULOIR_LARGEUR
+	var n := niveaux(hauteur)
+	var esc := {}
+	if n > 1:
+		esc = _placer_escalier(local, hauteur / n, couloir, 2 if n > 2 else 1)
+		if esc.is_empty():
+			n = 1                                         # pas de place pour un escalier : un seul niveau
+	r["niveaux"] = n
+	r["etage"] = hauteur / n
+	if not esc.is_empty():                                # escalier dans le repère du monde
+		var pied: Vector2 = esc["pied"]
+		var d: Vector2 = esc["dir"]
+		var c: Vector2 = esc["cote"]
+		r["escalier"] = {"pied": centre + u * pied.x + v * pied.y, "dir": u * d.x + v * d.y, "cote": u * c.x + v * c.y,
+			"largeur": LARGEUR_ESCALIER, "longueur": esc["longueur"], "marches": esc["marches"], "voies": esc["voies"]}
+	var toutes: Array = []
+	for k in n:
+		var coupes: Array = []                            # [a, b, passages] dans le repère local
+		if aire >= AIRE_SANS_CLOISON and aire <= AIRE_HALLE:
+			var ctx := {"graine": graine + k * 7919, "k": 0, "passages": [], "zone": esc.get("zone", Rect2()), "emprise": local}
+			if k == 0:                                    # la porte d'entrée compte comme un passage
+				ctx["passages"].append([Vector2(-LARGEUR_PORTE * 0.5, EPAISSEUR), Vector2(LARGEUR_PORTE * 0.5, EPAISSEUR)])
+			var surface := SURFACE_ETAGE if k > 0 else (SURFACE_PLAIN_PIED if n == 1 else SURFACE_REZ)
+			if couloir:
+				_avec_couloir(local, boite, coupes, ctx, SURFACE_COULOIR)
+			else:
+				_couper(local, _nombre(aire, surface), coupes, ctx, [])
+		var monde: Array = []
+		for c: Array in coupes:                           # retour au repère du monde
+			var a: Vector2 = c[0]
+			var b: Vector2 = c[1]
+			monde.append([centre + u * a.x + v * a.y, centre + u * b.x + v * b.y, c[2]])
+		toutes.append(monde)
+	r["cloisons"] = toutes
+	return r
+
+
+# Nombre de pièces visé pour une surface.
+static func _nombre(aire: float, surface: float) -> int:
+	return clampi(roundi(aire / surface), 1, PIECES_MAX)
+
+
+# Place de l'escalier (repère local) : un rectangle droit (« voies » volées côte à côte), avec PALIER libre au
+# pied et en haut, entièrement dans l'emprise, hors du passage de la porte d'entrée (et du couloir). Le plus
+# près de l'entrée, contre un mur de préférence. Vide s'il n'y a pas la place.
+static func _placer_escalier(local: PackedVector2Array, etage: float, couloir: bool, voies: int) -> Dictionary:
+	var marches := ceili(etage / MARCHE_HAUTEUR)          # marches pour monter d'un étage
+	var longueur := marches * MARCHE_GIRON                # longueur de l'escalier (m)
+	var large := LARGEUR_ESCALIER * voies                 # largeur de la cage
+	var boite := _boite(local)
+	var entree := Rect2(-LARGEUR_PORTE * 0.5 - 0.4, -1.0, LARGEUR_PORTE + 0.8, 2.7)   # devant la porte : libre
+	# 1) Candidats (sans calcul coûteux) : chaque sens de montée, chaque place calée sur un mur de l'emprise ;
+	#    note de départ = éloignement de l'entrée.
+	var candidats: Array = []                             # [note, pied, dir, cote, zone]
+	for dir: Vector2 in [Vector2(0, 1), Vector2(0, -1), Vector2(1, 0), Vector2(-1, 0)]:
+		var cote := Vector2(-dir.y, dir.x)                # sens de la largeur
+		var r1 := -dir * PALIER                           # coins opposés de la zone, depuis le pied
+		var r2 := dir * (longueur + PALIER) + cote * large
+		var decalage := Vector2(minf(r1.x, r2.x), minf(r1.y, r2.y))   # coin bas-gauche de la zone, depuis le pied
+		var taille := (r2 - r1).abs()
+		# Coins de zone essayés : en partant de chaque bord de l'emprise (2 cm dedans), pour pouvoir coller un mur.
+		var xs := _places(boite.position.x, boite.end.x, taille.x)
+		var ys := _places(boite.position.y, boite.end.y, taille.y)
+		for zx: float in xs:
+			if absf(zx - decalage.x) > PORTEE_ESCALIER:
+				continue                                  # trop loin de la porte
+			for zy: float in ys:
+				var pied := Vector2(zx, zy) - decalage    # coin du bas de l'escalier
+				var loin := pied.distance_to(Vector2(0.0, 1.0))
+				if loin > PORTEE_ESCALIER:
+					continue
+				var zone := Rect2(Vector2(zx, zy), taille)
+				if zone.intersects(entree):
+					continue                              # gênerait l'entrée
+				if couloir and zone.position.x < DEMI_COULOIR + DEGAGEMENT and zone.end.x > -DEMI_COULOIR - DEGAGEMENT:
+					continue                              # dans le couloir ou trop près (on doit passer entre les deux)
+				candidats.append([loin * 0.3, pied, dir, cote, zone])
+	candidats.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) < float(y[0]))
+	# 2) Du plus près au plus loin : on s'arrête dès que plus aucun ne peut battre le meilleur (gros bâtiments).
+	var meilleur := {}
+	var meilleure_note := INF
+	for cand: Array in candidats:
+		var note: float = cand[0]
+		if note >= meilleure_note:
+			break                                         # les suivants sont encore plus loin
+		var zone: Rect2 = cand[4]
+		if not _dedans(zone, local):
+			continue                                      # déborde de l'emprise
+		var pied: Vector2 = cand[1]
+		var dir: Vector2 = cand[2]
+		var cote: Vector2 = cand[3]
+		var haut := pied + dir * longueur
+		var contre := not _dedans(_rect_de(pied - cote * 0.15, haut), local) \
+			or not _dedans(_rect_de(pied + cote * large, haut + cote * (large + 0.15)), local)
+		if not contre:
+			note += 5.0                                   # au milieu d'une pièce : moins bien
+		if note < meilleure_note:
+			meilleure_note = note
+			meilleur = {"pied": pied, "dir": dir, "cote": cote, "longueur": longueur, "marches": marches, "zone": zone, "voies": voies}
+	return meilleur
+
+
+# Positions du bas d'un segment de longueur « taille » dans [debut, fin], tous les PAS_RECHERCHE, comptées depuis
+# chaque bout (2 cm dedans) : l'escalier peut toucher l'un ou l'autre mur.
+static func _places(debut: float, fin: float, taille: float) -> PackedFloat32Array:
+	var r := PackedFloat32Array()
+	var x := debut + 0.02
+	while x + taille <= fin - 0.02:
+		r.append(x)
+		r.append(fin - 0.02 - taille - (x - debut - 0.02))   # la même, depuis l'autre bout
+		x += PAS_RECHERCHE
+	return r
+
+
+# Rectangle droit qui contient deux points.
+static func _rect_de(a: Vector2, b: Vector2) -> Rect2:
+	return Rect2(a, Vector2.ZERO).expand(b)
+
+
+# Vrai si le rectangle est entièrement dans le polygone.
+static func _dedans(r: Rect2, poly: PackedVector2Array) -> bool:
+	var coins := _rect(r)
+	for q: Vector2 in coins:
+		if not Geometry2D.is_point_in_polygon(q, poly):
+			return false                                  # (test rapide d'abord)
+	return Geometry2D.clip_polygons(coins, poly).is_empty()   # rien ne dépasse (angle rentrant, mur en biais)
 
 
 # Couloir de la porte au fond (u entre ±DEMI_COULOIR), pièces de chaque côté, une porte par pièce sur le couloir.
-static func _avec_couloir(local: PackedVector2Array, boite: Rect2, coupes: Array, etat: Dictionary) -> void:
+static func _avec_couloir(local: PackedVector2Array, boite: Rect2, coupes: Array, ctx: Dictionary, surface: float) -> void:
 	var bas := boite.position.y - 1.0
 	var haut := boite.end.y + 1.0
 	for cote: float in [-1.0, 1.0]:
 		var x := cote * DEMI_COULOIR                      # ligne du mur du couloir
-		var pieces := _moitie(local, x, cote > 0.0)       # ce qui est de ce côté
 		var feuilles: Array = []
-		for p: PackedVector2Array in pieces:
-			_couper(p, coupes, etat, 0, false, feuilles)
+		for p: PackedVector2Array in _moitie(local, x, cote > 0.0):
+			_couper(p, _nombre(absf(_aire(p)), surface), coupes, ctx, feuilles)
 		# Murs du couloir : la ligne x coupée par l'emprise, avec une porte vers chaque pièce qui la touche.
 		for seg: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([Vector2(x, bas), Vector2(x, haut)]), local):
 			var a := seg[0]
@@ -247,10 +385,14 @@ static func _avec_couloir(local: PackedVector2Array, boite: Rect2, coupes: Array
 			var passages := PackedVector2Array()
 			for f: PackedVector2Array in feuilles:
 				var contact := _contact(f, x)             # étendue (v) où la pièce touche le couloir
-				var d0 := maxf(contact.x, a.y) - a.y
-				var d1 := minf(contact.y, b.y) - a.y
-				if d1 - d0 >= LARGEUR_PASSAGE + 0.4:
-					var m := (d0 + d1) * 0.5
+				var d0 := maxf(contact.x, a.y) - a.y + BORD_PASSAGE
+				var d1 := minf(contact.y, b.y) - a.y - BORD_PASSAGE
+				if d1 - d0 >= LARGEUR_PASSAGE:
+					var m := lerpf(d0 + LARGEUR_PASSAGE * 0.5, d1 - LARGEUR_PASSAGE * 0.5, _tirer(ctx))
+					var q := d0 + LARGEUR_PASSAGE * 0.5
+					while not _passage_libre(a + Vector2(0.0, m), Vector2(1.0, 0.0), ctx) and q <= d1 - LARGEUR_PASSAGE * 0.5:
+						m = q                             # débouchait sur l'escalier : première place libre
+						q += 0.25
 					passages.append(Vector2(m - LARGEUR_PASSAGE * 0.5, m + LARGEUR_PASSAGE * 0.5))
 			coupes.append([a, b, passages])
 
@@ -268,47 +410,198 @@ static func _contact(piece: PackedVector2Array, x: float) -> Vector2:
 	return r
 
 
-# Coupe une pièce en deux (le long de son plus grand côté), un passage dans la cloison, puis recommence.
-# « entree » : la pièce touche le mur de la porte (on ne coupe pas devant la porte). Les pièces finales vont dans « feuilles ».
-static func _couper(piece: PackedVector2Array, coupes: Array, etat: Dictionary, profondeur: int, entree: bool, feuilles: Array = []) -> void:
-	var boite := _boite(piece)
-	var aire := absf(_aire(piece))
-	if profondeur >= PROFONDEUR_MAX or aire < PIECE_AIRE or (boite.size.x < PIECE_COTE and boite.size.y < PIECE_COTE):
+# Coupe une pièce en « nombre » pièces : en deux (perpendiculairement à son plus grand côté, au prorata du
+# nombre de pièces de chaque côté), un passage dans la cloison, puis chaque moitié recommence. La coupe est
+# déplacée si elle tomberait dans un passage ou sur l'escalier. Les pièces finales vont dans « feuilles ».
+static func _couper(piece: PackedVector2Array, nombre: int, coupes: Array, ctx: Dictionary, feuilles: Array) -> void:
+	if nombre <= 1:
 		feuilles.append(piece)
 		return
-	var sur_u := boite.size.x >= boite.size.y             # coupe perpendiculaire au plus grand côté
-	var lo := (boite.position.x if sur_u else boite.position.y) + PIECE_MIN
-	var hi := (boite.end.x if sur_u else boite.end.y) - PIECE_MIN
-	if hi <= lo:
-		feuilles.append(piece)                            # trop étroite pour deux pièces
+	var boite := _boite(piece)
+	var aire := absf(_aire(piece))
+	var prefere_u := boite.size.x >= boite.size.y        # coupe perpendiculaire au plus grand côté d'abord
+	for essai in 2:
+		var sur_u := prefere_u if essai == 0 else not prefere_u
+		var debut := boite.position.x if sur_u else boite.position.y
+		var fin := boite.end.x if sur_u else boite.end.y
+		var lo := debut + PIECE_MIN
+		var hi := fin - PIECE_MIN
+		if hi <= lo:
+			continue                                      # trop étroite dans ce sens
+		var n1 := nombre / 2                              # pièces d'un côté
+		var part := float(n1) / float(nombre) + (_tirer(ctx) - 0.5) * 0.12   # un peu de hasard
+		var c := _coupe_libre(piece, boite, sur_u, clampf(lerpf(debut, fin, part), lo, hi), lo, hi, ctx)
+		if is_nan(c):
+			continue                                      # aucune place sans mauvaise jonction
+		var ligne := _ligne(boite, sur_u, c)
+		for seg: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(ligne, piece):
+			var a := seg[0]
+			var b := seg[seg.size() - 1]
+			coupes.append([a, b, _passage(a, b, ctx)])
+		for cote: bool in [false, true]:
+			var moities := _moitie(piece, c, cote) if sur_u else _moitie_v(piece, c, cote)
+			for m: PackedVector2Array in moities:
+				var nm := maxi(1, roundi(float(nombre) * absf(_aire(m)) / aire))   # pièces de ce morceau
+				_couper(m, nm, coupes, ctx, feuilles)
 		return
-	var c := lerpf(lo, hi, lerpf(0.3, 0.7, _tirer(etat)))
-	if sur_u and entree and absf(c) < LARGEUR_PORTE:      # la cloison tomberait dans la porte d'entrée
-		c = LARGEUR_PORTE if c >= 0.0 else -LARGEUR_PORTE
+	feuilles.append(piece)                                # impossible à couper : une seule pièce
+
+
+# Ligne de coupe qui traverse toute la boîte (u = c si sur_u, sinon v = c).
+static func _ligne(boite: Rect2, sur_u: bool, c: float) -> PackedVector2Array:
+	if sur_u:
+		return PackedVector2Array([Vector2(c, boite.position.y - 1.0), Vector2(c, boite.end.y + 1.0)])
+	return PackedVector2Array([Vector2(boite.position.x - 1.0, c), Vector2(boite.end.x + 1.0, c)])
+
+
+# Position de coupe proche de « voulu » (entre lo et hi) qui ne s'appuie pas dans un passage, ne traverse
+# pas l'escalier, et dont chaque morceau de cloison peut recevoir un passage qui ne débouche pas sur
+# l'escalier (sinon une pièce serait enfermée) ; NAN s'il n'y en a pas.
+static func _coupe_libre(piece: PackedVector2Array, boite: Rect2, sur_u: bool, voulu: float, lo: float, hi: float, ctx: Dictionary) -> float:
+	for i in 25:
+		var c := voulu + (0.25 * ceilf(i * 0.5) * (1.0 if i % 2 == 1 else -1.0))   # voulu, +0,25, −0,25, +0,5…
 		if c < lo or c > hi:
-			c = -c
-			if c < lo or c > hi:
-				feuilles.append(piece)
-				return
-	var ligne := PackedVector2Array([Vector2(c, boite.position.y - 1.0), Vector2(c, boite.end.y + 1.0)]) if sur_u \
-		else PackedVector2Array([Vector2(boite.position.x - 1.0, c), Vector2(boite.end.x + 1.0, c)])
-	for seg: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(ligne, piece):
-		var a := seg[0]
-		var b := seg[seg.size() - 1]
-		var longueur := a.distance_to(b)
-		var passages := PackedVector2Array()
-		if longueur < LARGEUR_PASSAGE + 2.0 * 0.3:
-			passages.append(Vector2(0.0, longueur))       # trop courte : laissée ouverte
-		else:
-			var m := lerpf(0.3 + LARGEUR_PASSAGE * 0.5, longueur - 0.3 - LARGEUR_PASSAGE * 0.5, _tirer(etat))
-			passages.append(Vector2(m - LARGEUR_PASSAGE * 0.5, m + LARGEUR_PASSAGE * 0.5))
-		coupes.append([a, b, passages])
-	var bas_v := boite.position.y                         # le mur de la porte est en bas (v le plus petit)
-	for cote: bool in [false, true]:
-		var moities := _moitie(piece, c, cote) if sur_u else _moitie_v(piece, c, cote)
-		for m: PackedVector2Array in moities:
-			var touche_entree := entree and _boite(m).position.y <= bas_v + 0.01   # cette moitié touche-t-elle le mur de la porte ?
-			_couper(m, coupes, etat, profondeur + 1, touche_entree, feuilles)
+			continue
+		if _coupe_genante(boite, sur_u, c, ctx):
+			continue
+		var possible := true
+		for seg: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(_ligne(boite, sur_u, c), piece):
+			if not _passage_possible(seg[0], seg[seg.size() - 1], ctx):
+				possible = false
+		if possible:
+			return c
+	return NAN
+
+
+# Vrai si la cloison a → b peut recevoir un passage qui ne débouche pas sur l'escalier (ou si elle est assez
+# courte pour rester ouverte).
+static func _passage_possible(a: Vector2, b: Vector2, ctx: Dictionary) -> bool:
+	var longueur := a.distance_to(b)
+	if longueur < LARGEUR_PASSAGE + 2.0 * BORD_PASSAGE:
+		return true                                       # laissée ouverte
+	var dir := (b - a) / longueur
+	var d0 := BORD_PASSAGE + LARGEUR_PASSAGE * 0.5
+	var d1 := longueur - d0
+	var m := d0
+	while m <= d1 + 0.001:                                # toutes les places, tous les 25 cm
+		if _passage_libre(a + dir * m, Vector2(-dir.y, dir.x), ctx):
+			return true
+		m += 0.25
+	return false
+
+
+# Vrai si un passage centré sur p (cloison de normale n) ne débouche ni sur l'escalier et ses paliers, ni
+# contre un mur extérieur (cloison qui frôle un angle rentrant) : on peut le franchir des deux côtés.
+static func _passage_libre(p: Vector2, n: Vector2, ctx: Dictionary) -> bool:
+	var zone: Rect2 = ctx["zone"]
+	var emprise: PackedVector2Array = ctx["emprise"]
+	var z := zone.grow(0.05)
+	for k: float in [-0.5, 0.0, 0.5]:                     # le passage sur toute sa largeur, des deux côtés
+		var q := p + Vector2(n.y, -n.x) * k
+		for cote: float in [0.6, -0.6]:
+			var r := q + n * cote
+			if zone.has_area() and z.has_point(r):
+				return false
+			if not Geometry2D.is_point_in_polygon(r, emprise):
+				return false
+	return true
+
+
+# Vrai si la ligne de coupe c (u = c si sur_u, sinon v = c) dans la boîte d'une pièce aboutirait dans un
+# passage d'une cloison perpendiculaire (ou la porte d'entrée), ou traverserait l'escalier et ses paliers.
+static func _coupe_genante(boite: Rect2, sur_u: bool, c: float, ctx: Dictionary) -> bool:
+	var k := 0 if sur_u else 1                            # axe de la coupe
+	var autre := 1 - k                                    # axe le long de la coupe
+	for ps: Array in ctx["passages"]:
+		var p: Vector2 = ps[0]
+		var q: Vector2 = ps[1]
+		if absf(p[autre] - q[autre]) > 0.01:
+			continue                                      # passage parallèle à la coupe : pas de jonction
+		if p[autre] < boite.position[autre] - 0.15 or p[autre] > boite.end[autre] + 0.15:
+			continue                                      # pas sur le bord de cette pièce
+		if c > minf(p[k], q[k]) - ECART_JONCTION and c < maxf(p[k], q[k]) + ECART_JONCTION:
+			return true                                   # la cloison finirait dans le passage
+	var zone: Rect2 = ctx["zone"]
+	if zone.has_area() and boite.intersects(zone.grow(DEGAGEMENT)):
+		if c > zone.position[k] - DEGAGEMENT and c < zone.end[k] + DEGAGEMENT:
+			return true                                   # couperait l'escalier, ou laisserait un passage trop étroit
+	return false
+
+
+# Passage d'une cloison a → b (Vector2(début, fin) depuis a) : un vrai morceau de mur de chaque côté, pas
+# devant l'escalier ; cloison trop courte : laissée ouverte. Le passage est noté (jonctions des coupes suivantes).
+static func _passage(a: Vector2, b: Vector2, ctx: Dictionary) -> PackedVector2Array:
+	var longueur := a.distance_to(b)
+	var r := PackedVector2Array()
+	if longueur < LARGEUR_PASSAGE + 2.0 * BORD_PASSAGE:
+		r.append(Vector2(0.0, longueur))                  # trop courte : tout ouvert (pas de bout de mur isolé)
+		ctx["passages"].append([a, b])
+		return r
+	var dir := (b - a) / longueur
+	var n := Vector2(-dir.y, dir.x)
+	var d0 := BORD_PASSAGE + LARGEUR_PASSAGE * 0.5        # centre du passage au plus près de a…
+	var d1 := longueur - BORD_PASSAGE - LARGEUR_PASSAGE * 0.5   # …et de b
+	var depart := _tirer(ctx)
+	var m := lerpf(d0, d1, depart)
+	var trouve := false
+	for i in 8:
+		var essai := lerpf(d0, d1, fposmod(depart + i * 0.618, 1.0))   # positions variées, toujours les mêmes
+		if _passage_libre(a + dir * essai, n, ctx):
+			m = essai
+			trouve = true
+			break
+	var place := d0
+	while not trouve and place <= d1 + 0.001:             # sinon la première place libre (il y en a une : _coupe_libre)
+		if _passage_libre(a + dir * place, n, ctx):
+			m = place
+			trouve = true
+		place += 0.25
+	r.append(Vector2(m - LARGEUR_PASSAGE * 0.5, m + LARGEUR_PASSAGE * 0.5))
+	ctx["passages"].append([a + dir * (m - LARGEUR_PASSAGE * 0.5), a + dir * (m + LARGEUR_PASSAGE * 0.5)])
+	return r
+
+
+## Volée k de l'escalier (de l'étage k à l'étage k + 1), même forme que l'escalier. Une seule voie : toutes
+## au même endroit (deux étages : une seule volée). Deux voies : volées paires dans la première, qui montent,
+## volées impaires dans la seconde, en sens inverse (on fait demi-tour sur le palier) : la volée du dessus
+## n'est jamais au-dessus de la tête.
+static func volee(esc: Dictionary, k: int) -> Dictionary:
+	if int(esc["voies"]) < 2 or k % 2 == 0:
+		return esc
+	var o: Vector2 = esc["pied"]
+	var d: Vector2 = esc["dir"]
+	var c: Vector2 = esc["cote"]
+	var l: float = esc["largeur"]
+	var lg: float = esc["longueur"]
+	var r := esc.duplicate()
+	r["pied"] = o + c * l + d * lg                        # départ au bout de la première voie, à côté
+	r["dir"] = -d                                         # on redescend le long de la cage en montant
+	return r
+
+
+## Plancher d'un étage percé de la trémie de l'escalier (monde) : morceaux de « dedans » sans trou (à côté,
+## avant et après l'escalier), chacun triangulable.
+static func dalle(dedans: PackedVector2Array, esc: Dictionary) -> Array:
+	if esc.is_empty():
+		return [dedans]
+	var o: Vector2 = esc["pied"]
+	var d: Vector2 = esc["dir"]
+	var c: Vector2 = esc["cote"]
+	var l: float = esc["largeur"]
+	var lg: float = esc["longueur"]
+	var g := 1.0e4                                        # « l'infini » à l'échelle d'un bâtiment
+	var bandes: Array = [[-g, 0.0, -g, g], [l, g, -g, g], [0.0, l, -g, 0.0], [0.0, l, lg, g]]   # [s0, s1, t0, t1]
+	var r: Array = []
+	for bd: Array in bandes:
+		var s0: float = bd[0]
+		var s1: float = bd[1]
+		var t0: float = bd[2]
+		var t1: float = bd[3]
+		var quad := PackedVector2Array([o + c * s0 + d * t0, o + c * s1 + d * t0, o + c * s1 + d * t1, o + c * s0 + d * t1])
+		for m: PackedVector2Array in Geometry2D.intersect_polygons(dedans, quad):
+			if m.size() >= 3 and absf(_aire(m)) > 0.01:
+				r.append(m)                               # (polygone ∩ bande convexe : jamais de trou)
+	return r
 
 
 # Part d'un polygone du côté u > x (plus) ou u < x.
