@@ -30,6 +30,7 @@ const CHARTE := preload("res://interface/charte.gd")      # couleurs des arbres
 const SHADER := preload("res://monde/arbre.gdshader")     # couleur des sommets × nuance de l'arbre
 const AGE := preload("res://noyau/age_arbres.gd")         # stades de la vie des arbres (logique pure)
 const FRUITS := preload("res://noyau/fruits.gd")          # calendrier des fleurs et des fruits (logique pure)
+const CUEILLIES := preload("res://noyau/cueillies.gd")    # (1.41.0) places déjà cueillies (fruits pas encore repoussés)
 
 const BLOC := 128.0                                       # côté d'un bloc d'arbres (m)
 const PAS := 6.0                                          # écart moyen entre deux places possibles (m)
@@ -225,6 +226,7 @@ func _commencer(cle: Vector2i) -> void:
 		"jusqua": maintenant() + VALIDITE_MAX,              # instant où un arbre du bloc changera de stade
 		"stades": PackedInt32Array([0, 0, 0, 0, 0, 0, 0]),  # nombre d'arbres par stade (commande foret)
 		"complet": true, "debut": Time.get_ticks_usec(), "duree": 0,
+		"cueillables": [],                                  # (1.41.0) fruitiers aux fruits mûrs : [clé, espèce, pied, rayon]
 		"sol_attendu": int(sol_reel.en_chargement()) > 0,   # vrai : des cartes du sol arrivent encore
 	}
 
@@ -426,7 +428,14 @@ func _planter(i: int, j: int, dlat: float, dlon: float, x0: float, z0: float) ->
 		base.x.z, base.y.z, base.z.z, o.z,
 		nuance * (1.0 + chaud) * teinte.x, nuance * teinte.y, nuance * (1.0 - chaud) * teinte.z, 1.0])
 	if fruitier and (stade == AGE.MATURE or stade == AGE.VIEUX or stade == AGE.TRES_VIEUX):
-		var c := couleur_saison(espece, FRUITS.jour_du_lieu(float(_chantier["instant"]), lat))   # fleurs ou fruits de la saison
+		var jour := FRUITS.jour_du_lieu(float(_chantier["instant"]), lat)
+		var c := couleur_saison(espece, jour)             # fleurs ou fruits de la saison
+		if c.a > 0.0 and CUEILLIES.murs(espece, jour):    # (1.41.0) fruits mûrs : à cueillir, sauf si on vient de le faire
+			var cle := CUEILLIES.cle("a", i, j, g)        # place et génération de cet arbre
+			if CUEILLIES.cueillie(cle, float(_chantier["instant"])):
+				c.a = 0.0                                 # cueilli : plus de fruits jusqu'à ce qu'ils repoussent
+			else:
+				(_chantier["cueillables"] as Array).append([cle, espece, Vector3(p.x, h, p.y), 1.2])   # au pied (branches basses, fruits tombés)
 		if c.a > 0.0:
 			var cl := c.srgb_to_linear()
 			var en_fleurs := FRUITS.etat(espece, FRUITS.jour_du_lieu(float(_chantier["instant"]), lat)).x > SEUIL_POINTS
@@ -530,6 +539,35 @@ static func rocher(cotes: int, anneaux: int, graine: int, couleur: Color) -> Arr
 	return st.commit()
 
 
+## (1.41.0) Fruitiers aux fruits mûrs à moins de « portee » m du point p (bord de la zone sous l'arbre) :
+## liste de [clé, espèce, pied, rayon], sans ceux qu'on vient de cueillir.
+func cueillables_pres(p: Vector3, portee: float) -> Array:
+	var liste := []
+	var instant := maintenant()
+	var centre := Vector2i(floori(p.x / BLOC), floori(p.z / BLOC))
+	for dz in range(-1, 2):
+		for dx in range(-1, 2):
+			var cle := centre + Vector2i(dx, dz)
+			if not _blocs.has(cle):
+				continue
+			for f: Array in _blocs[cle]["cueillables"]:
+				var q: Vector3 = f[2]
+				var rayon: float = f[3]
+				if Vector2(q.x - p.x, q.z - p.z).length() - rayon > portee or absf(q.y - p.y) > 3.0:
+					continue                              # trop loin
+				if CUEILLIES.cueillie(str(f[0]), instant):
+					continue                              # déjà cueilli
+				liste.append(f)
+	return liste
+
+
+## (1.41.0) Replante le bloc qui contient ce point (fruits cueillis ou repoussés).
+func replanter_pres(p: Vector3) -> void:
+	var cle := Vector2i(floori(p.x / BLOC), floori(p.z / BLOC))
+	if _blocs.has(cle):
+		_blocs[cle]["complet"] = false                    # replanté quand son tour revient
+
+
 ## Couleur des fleurs ou des fruits d'une espèce au jour j (du lieu), d'après la charte ; alpha 0 = rien
 ## à montrer (hors saison, rien en hiver).
 static func couleur_saison(espece: String, j: float) -> Color:
@@ -586,7 +624,8 @@ func _poser() -> void:
 	_blocs[cle] = {"noeud": noeud, "arbres": total, "complet": bool(c["complet"]),
 		"depuis": float(c["instant"]) - 1.0, "jusqua": float(c["jusqua"]), "stades": c["stades"],
 		"fruitiers": int(c.get("fruitiers", 0)), "points": ((tampons[POINTS] as PackedFloat32Array).size() + (tampons[FLEURS] as PackedFloat32Array).size()) / 16,
-		"obstacles": tampons[NB_FORMES]}                  # (1.30.0) collisions du bloc (5 nombres par obstacle)
+		"obstacles": tampons[NB_FORMES],                  # (1.30.0) collisions du bloc (5 nombres par obstacle)
+		"cueillables": c["cueillables"]}                  # (1.41.0) fruitiers aux fruits mûrs
 	_retirer_collision(cle)                               # anciens troncs : refaits à l'image suivante avec les nouveaux
 	duree_bloc = int(c["duree"]) / 1000.0
 	_chantier = {}

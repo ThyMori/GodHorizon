@@ -12,6 +12,7 @@ var _centre: Label                                       # message de chargement
 var _sous_l_eau: ColorRect                               # voile bleu-vert quand la caméra est sous la mer
 var _voyant: Control                                     # rond vert / orange / rouge de la connexion
 var _jauges: Control                                     # faim, soif, fatigue en bas à droite
+var _indice: Label                                       # (1.41.0) « E : cueillir… » sous le centre de l'écran
 
 
 func _ready() -> void:
@@ -37,6 +38,12 @@ func _ready() -> void:
 	_centre.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_centre.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_centre.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_indice = _texte(18)
+	_indice.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_indice.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_indice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_indice.offset_top = 70.0                            # un peu sous le centre (le viseur, les messages)
+	_indice.offset_bottom = 100.0
 
 
 # Crée un texte avec ombre, à la police de la charte.
@@ -86,6 +93,11 @@ func _process(_delta: float) -> void:
 		_centre.text = "Chargement du relief réel…\n%d tuiles attendues, %d morceaux prêts" % [tuiles.en_attente(), av.x]
 	else:
 		_centre.text = str(monde.get("avertissement"))   # message passager (mur invisible…), "" sinon
+	var sac := monde.get_node_or_null("Interface/FenetreSac")
+	if sac != null and sac.visible:
+		_centre.text = ""                                # fenêtre du sac ouverte : elle a ses propres messages
+	var cueillette := monde.get_node_or_null("Cueillette")
+	_indice.text = "" if cueillette == null or joueur.get("gele") else str(cueillette.get("indice"))   # (1.41.0) action possible ici
 
 
 # Nombre à la française (virgule), sans décimale s'il est rond.

@@ -23,10 +23,10 @@ const ACTIONS := [
 	["tourner_droite", "Regarder à droite", KEY_RIGHT, true],
 	["lever_tete", "Regarder en haut", KEY_UP, true],
 	["baisser_tete", "Regarder en bas", KEY_DOWN, true],
-	["activer", "Activer, prendre, parler (plus tard)", KEY_E, false],
+	["activer", "Activer, prendre, cueillir", KEY_E, true],
 	["degainer", "Dégainer, ranger (plus tard)", KEY_R, false],
 	["vue", "Vue 1re / 3e personne", KEY_F, true],
-	["inventaire", "Inventaire (plus tard)", KEY_I, false],
+	["inventaire", "Sac (inventaire)", KEY_I, true],
 	["favoris", "Favoris (plus tard)", KEY_Q, false],     # A sur AZERTY
 	["attendre", "Attendre (plus tard)", KEY_T, false],
 	["journal", "Journal (plus tard)", KEY_J, false],

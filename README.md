@@ -36,7 +36,9 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | C | **avance automatique** (Z ou S l'arrête) |
 | Espace | sauter ; dans l'eau : remonter plus vite ; en vol : monter |
 | F | **vue** à la 1re ou à la 3e personne (la caméra derrière l'épaule s'avance devant les murs) |
-| E, R, I, A, T, J | réservées (activer, dégainer, inventaire, favoris, attendre, journal : plus tard) |
+| E | **cueillir** (près d'une ronce, d'un cep ou d'un arbre fruitier aux fruits mûrs : l'écran l'indique) |
+| I | **sac** : ce que tu portes, bouton « Manger » sur chaque ligne (I ou Échap le ferme) |
+| R, A, T, J | réservées (dégainer, favoris, attendre, journal : plus tard) |
 | Souris ou flèches | regarder |
 | Clic | reprendre la souris |
 | Échap | menu (pause) : Reprendre, **Touches** (changer chaque touche), Quitter |
@@ -54,6 +56,8 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `soleil` | hauteur et direction du soleil |
 | `lune` | hauteur, direction et phase de la Lune |
 | `position` | latitude, longitude et altitude du joueur |
+| `sac` | contenu du sac ; `sac manger pomme` ; `sac donner pomme 5` (essai) ; `sac vider` (1.41.0) |
+| `cueillir` | fruits mûrs à cueillir à moins de 30 m, places cueillies en attente ; `cueillir oublier` : tout repousse (1.41.0) |
 | `survie` | faim, soif, fatigue et ce que le corps permet ; `survie manger` / `boire` / `dormir` : remettre une jauge à zéro (en attendant les vraies actions) ; `survie soif 80` : régler une jauge en % ; `survie vitesse 60` : rythme ×60 ; `survie non` / `oui` : figer / reprendre (1.40.0) |
 | `camera` | passe de la 1re à la 3e personne et inversement (comme F) (1.39.0) |
 | `habits` | ce que porte le personnage ; `habits retirer veste` / `habits porter veste` (aussi `pantalon`, `chaussures`) : essai des emplacements d'habits (1.39.0) |
@@ -137,6 +141,10 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `joueur/corps.gd`, `bras_vue.gd`, `personnage.gdshader` | corps visible et animé, mains en 1re personne, vue à la 3e personne (F), habits par emplacement |
 | `jeu/` | **les systèmes de jeu** |
 | `jeu/survie.gd` | besoins du corps : faim, soif, fatigue (rythmes, seuils, effets sur l'allure, commande `survie`) |
+| `jeu/sac.gd` | le sac : objets (nourriture), 40 places, manger, commande `sac` |
+| `jeu/cueillette.gd` | cueillir avec E les fruits mûrs proches, indice à l'écran, repousse, commande `cueillir` |
+| `noyau/cueillies.gd` | places déjà cueillies et délais de repousse (logique pure, gardé dans la sauvegarde) |
+| `interface/ecran_sac.gd` | fenêtre du sac (touche I) |
 | `persistance/sauvegarde.gd` | sauvegarde de la partie (`sauvegarde.cfg`) : lieu, regard, vol, distance de vue, faim / soif / fatigue |
 | `interface/` | **ce qui s'affiche par-dessus** |
 | `interface/ecran.gd` | ligne du bas (date, heure, lieu, altitude, version, i/s) et message de chargement |
@@ -151,6 +159,11 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `docs/notes-versions.md`, `docs/ancien-jeu.md`, `docs/batiments.md` | notes techniques détaillées par version, description de l'ancien jeu, résumé des bâtiments |
 
 ## Fonctions
+
+### Cueillir, sac, manger (1.41.0, jalon J3, étape 3)
+Près d'une ronce aux mûres mûres, d'un cep au raisin mûr ou d'un pommier, poirier, merisier ou châtaignier aux fruits mûrs, l'écran affiche « E : cueillir des pommes ». E met les fruits dans le sac : une ronce donne 2 poignées de mûres, une vigne 2 grappes, un pommier 4 pommes, un poirier 3 poires, un merisier 3 poignées de cerises, un châtaignier 3 poignées de châtaignes. Les fruits disparaissent de la plante et repoussent quelques jours plus tard en temps réel, même jeu fermé (ronce 2 j, vigne et merisier 4 j, pommier, poirier et châtaignier 6 j).
+Le sac a 40 places. I ouvre sa fenêtre : une ligne par objet, un bouton « Manger » qui calme la faim (pomme −8 %, poignée de mûres −3 %…) et un peu la soif pour les fruits juteux. Quand tu n'as plus faim, le jeu refuse (rien n'est perdu). Le sac et les places cueillies sont gardés dans la sauvegarde.
+Les fruits ne sont là qu'à leur vraie saison (rien en décembre dans l'hémisphère nord) : pour essayer, `temps -2200` ramène à début septembre.
 
 ### Faim, soif, fatigue (1.40.0, jalon J3, étape 2)
 Trois jauges en bas à droite. Chaque barre se remplit quand le besoin monte : grise tant que ça va, ambre quand il devient fort, rouge quand tu es à bout.
@@ -598,7 +611,7 @@ Le climat (`donnees/climat.bin`) ne sert pas encore dans la nouvelle base : il r
 - [x] J0 Base propre (1.0.0 à 1.2.0) : squelette en couches, menu Échap, console ², sauvegarde, heure réelle du lieu (UTC + vrais fuseaux).
 - [ ] J1 Monde greybox : relief réel (tuiles Terrarium zoom 13, secours ETOPO), mer réelle à vagues, marée et nage (1.5.0), terre et mer d'après le vrai trait de côte (1.6.0), lacs (1.13.0), rivières (1.14.0) ; sol en aplats de couleur (1.17.0) ; forêt en formes simples (1.22.0), herbe des prairies et champs (1.23.0), sous-bois (1.24.0), vieillissement des arbres (1.25.0), fleurs, fruits et baies de saison (1.26.0) ; reste puis les autres classes du sol une à une, maisons en boîtes, hors ligne vérifié.
 - [ ] J2 Temps et ciel : soleil, Lune et étoiles réels et carte (1.3.0), météo réelle ou simulée (1.4.0) ; reste saisons et biomes.
-- [ ] J3 Survivre une nuit, une version par étape : (1) personnage visible et vue à la 3e personne (1.39.0) ; (2) jauges faim / soif / fatigue (1.40.0) ; (3) ramasser et sac (baies, fruits) ; (4) boire, remplir la gourde ; (5) bois mort, feu et cuisson ; (6) dormir dans un abri (bâtiments visitables ; « saut jusqu'au matin » à accorder avec le temps réel) ; (7) objectifs à l'écran. Ensuite : vêtements, chaleur, froid, humidité (demande de Thierry, sur la base des emplacements d'habits).
+- [ ] J3 Survivre une nuit, une version par étape : (1) personnage visible et vue à la 3e personne (1.39.0) ; (2) jauges faim / soif / fatigue (1.40.0) ; (3) ramasser et sac (baies, fruits) (1.41.0) ; (4) boire, remplir la gourde ; (5) bois mort, feu et cuisson ; (6) dormir dans un abri (bâtiments visitables ; « saut jusqu'au matin » à accorder avec le temps réel) ; (7) objectifs à l'écran. Ensuite : vêtements, chaleur, froid, humidité (demande de Thierry, sur la base des emplacements d'habits).
 - [ ] J4 Récolte et artisanat.
 - [ ] J5 Construction.
 - [ ] J6 Agriculture.

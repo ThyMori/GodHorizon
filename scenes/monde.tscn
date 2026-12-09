@@ -1,4 +1,4 @@
-[gd_scene load_steps=36 format=3]
+[gd_scene load_steps=39 format=3]
 
 [ext_resource type="Script" path="res://monde/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://noyau/temps.gd" id="2_temps"]
@@ -29,6 +29,9 @@
 [ext_resource type="Script" path="res://monde/interieurs.gd" id="27_interieurs"]
 [ext_resource type="Script" path="res://joueur/corps.gd" id="28_corps"]
 [ext_resource type="Script" path="res://jeu/survie.gd" id="29_survie"]
+[ext_resource type="Script" path="res://jeu/sac.gd" id="30_sac"]
+[ext_resource type="Script" path="res://jeu/cueillette.gd" id="31_cueillette"]
+[ext_resource type="Script" path="res://interface/ecran_sac.gd" id="32_ecran_sac"]
 
 [sub_resource type="ShaderMaterial" id="Ciel_materiau"]
 shader = ExtResource("14_ciel")
@@ -166,6 +169,12 @@ far = 6000.0
 [node name="Survie" type="Node" parent="."]
 script = ExtResource("29_survie")
 
+[node name="Sac" type="Node" parent="."]
+script = ExtResource("30_sac")
+
+[node name="Cueillette" type="Node" parent="."]
+script = ExtResource("31_cueillette")
+
 [node name="Interface" type="CanvasLayer" parent="."]
 process_mode = 3
 
@@ -180,3 +189,6 @@ script = ExtResource("8_menu")
 
 [node name="Carte" type="Control" parent="Interface"]
 script = ExtResource("13_carte")
+
+[node name="FenetreSac" type="Control" parent="Interface"]
+script = ExtResource("32_ecran_sac")

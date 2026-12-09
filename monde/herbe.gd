@@ -19,6 +19,9 @@ const CHARTE := preload("res://interface/charte.gd")      # couleurs de l'herbe
 const FORET := preload("res://monde/foret.gd")            # hasard fixe (alea) et bruit lent (bruit)
 const SHADER := preload("res://monde/herbe.gdshader")     # couleur, vent, fondu au loin
 const FRUITS := preload("res://noyau/fruits.gd")          # calendrier des fleurs et des baies (1.26.0)
+const CUEILLIES := preload("res://noyau/cueillies.gd")    # (1.41.0) places déjà cueillies (fruits pas encore repoussés)
+## (1.41.0) Espèces de la strate basse dont on cueille les fruits mûrs.
+const CUEILLABLES := ["ronce", "vigne"]
 
 const BLOC := 32.0                                        # côté d'un bloc d'herbe (m)
 const PAS := 0.75                                         # écart moyen entre deux places (m)
@@ -63,7 +66,7 @@ var distance_voulue := -1.0
 ## L'horloge du jeu (temps.gd) : saison des fleurs et des mûres. Sans elle : l'heure du PC.
 var temps: Node
 
-var _blocs := {}                                          # Vector2i → {noeud, touffes, complet}
+var _blocs := {}                                          # Vector2i → {noeud, touffes, complet, cueillables}
 var _chantier := {}                                       # bloc en cours ; vide = aucun
 var _attente := {}                                        # Vector2i → instant (s) de la 1re demande
 var _maillages: Array[ArrayMesh] = []                    # une plante par forme (hauteur 1)
@@ -230,6 +233,8 @@ func _commencer(cle: Vector2i) -> void:
 		"j": 0, "j_fin": 0, "rangee": false,
 		"donnees": [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()], "complet": true, "duree": 0,
 		"saison": _saison_lineaire(),                       # fleurs ou fruits de chaque espèce (couleurs linéaires, alpha 0 : rien)
+		"murs": _murs(),                                    # (1.41.0) espèces aux fruits mûrs en ce moment
+		"cueillables": [],                                  # (1.41.0) fruits mûrs du bloc : [clé, espèce, position, rayon]
 		"sol_attendu": int(sol_reel.en_chargement()) > 0,
 	}
 
@@ -408,7 +413,7 @@ func _sous_bois(i: int, j: int, lat: float, lon: float, u: float, v: float, p: V
 		FOUGERE: d_fougere.append_array(d)
 		_:
 			d_ronce.append_array(d)
-			_saisonnier(BAIES, "ronce", base, o, FORET.alea(i, j, 30))   # fleurs ou mûres, même rythme au vent que sa ronce
+			_saisonnier(BAIES, "ronce", base, o, FORET.alea(i, j, 30), i, j)   # fleurs ou mûres, même rythme au vent que sa ronce
 
 
 # Couleurs de saison du chantier, en linéaire (alpha 0 : rien à montrer).
@@ -544,7 +549,7 @@ func _buisson(i: int, j: int, p: Vector2, d_ronce: PackedFloat32Array) -> void:
 	var teinte: Color = CHARTE.SOUS_BOIS_RONCE if ronce else CHARTE.BUISSON
 	d_ronce.append_array(_instance(base, o, teinte.srgb_to_linear() * lerpf(0.8, 1.1, FORET.alea(i, j, 29)), phase))
 	if ronce:
-		_saisonnier(BAIES, "ronce", base, o, phase)       # fleurs ou mûres
+		_saisonnier(BAIES, "ronce", base, o, phase, i, j)   # fleurs ou mûres
 
 
 # Laisse de mer (1.29.1, demande de Thierry : discrète) : en haut de plage (LAISSE_BAS à LAISSE_HAUT m),
@@ -623,11 +628,61 @@ func _ajouter(forme: int, base: Basis, o: Vector3, couleur: Color, phase: float)
 
 
 # Fleurs ou fruits d'une espèce sur sa plante (même place, même taille), s'il y en a en ce moment.
-func _saisonnier(forme: int, espece: String, base: Basis, o: Vector3, phase: float) -> void:
+# (1.41.0) i, j : place de la plante sur la grille ; pas de fruits si on vient de les cueillir ; mûrs : notés
+# parmi les fruits à cueillir du bloc.
+func _saisonnier(forme: int, espece: String, base: Basis, o: Vector3, phase: float, i := 0, j := 0) -> void:
 	var saison: Dictionary = _chantier["saison"]
 	var c: Color = saison[espece]
-	if c.a > 0.0:
-		_ajouter(forme, base, o, c, phase)
+	if c.a <= 0.0:
+		return                                            # rien en ce moment
+	if CUEILLABLES.has(espece):
+		var cle := CUEILLIES.cle("h", i, j)               # place de cette plante
+		var murs: Dictionary = _chantier["murs"]
+		if bool(murs.get(espece, false)):
+			if CUEILLIES.cueillie(cle, maintenant()):
+				return                                    # déjà cueillie : fruits pas encore repoussés
+			var centre := Vector3(float(_chantier["x0"]) + BLOC * 0.5, 0.0, float(_chantier["z0"]) + BLOC * 0.5)
+			(_chantier["cueillables"] as Array).append([cle, espece, centre + o, maxf(0.4, base.x.length() * 0.5)])   # rayon du buisson
+	_ajouter(forme, base, o, c, phase)
+
+
+# (1.41.0) Espèces de CUEILLABLES dont les fruits sont mûrs au lieu du joueur, maintenant.
+func _murs() -> Dictionary:
+	var ll := GEO.lat_lon(cible.position.x, cible.position.z)
+	var jour := FRUITS.jour_du_lieu(maintenant(), ll.x)
+	var d := {}
+	for espece: String in CUEILLABLES:
+		d[espece] = CUEILLIES.murs(espece, jour)
+	return d
+
+
+## (1.41.0) Fruits mûrs à cueillir à moins de « portee » m du point p (bord du buisson) :
+## liste de [clé, espèce, position, rayon], sans ceux qu'on vient de cueillir.
+func cueillables_pres(p: Vector3, portee: float) -> Array:
+	var liste := []
+	var instant := maintenant()
+	var centre := Vector2i(floori(p.x / BLOC), floori(p.z / BLOC))
+	for dz in range(-1, 2):
+		for dx in range(-1, 2):
+			var cle := centre + Vector2i(dx, dz)
+			if not _blocs.has(cle):
+				continue
+			for f: Array in _blocs[cle]["cueillables"]:
+				var q: Vector3 = f[2]
+				var rayon: float = f[3]
+				if Vector2(q.x - p.x, q.z - p.z).length() - rayon > portee or absf(q.y - p.y) > 2.5:
+					continue                              # trop loin
+				if CUEILLIES.cueillie(str(f[0]), instant):
+					continue                              # déjà cueilli
+				liste.append(f)
+	return liste
+
+
+## (1.41.0) Replante le bloc qui contient ce point (fruits cueillis ou repoussés).
+func replanter_pres(p: Vector3) -> void:
+	var cle := Vector2i(floori(p.x / BLOC), floori(p.z / BLOC))
+	if _blocs.has(cle):
+		_blocs[cle]["complet"] = false                    # replanté quand son tour revient (quelques images)
 
 
 # Vigne (1.27.0) : rangs de ceps est-ouest sur la grille fixe (sans décalage : rangs droits), de l'herbe
@@ -662,7 +717,7 @@ func _cep_ici(i: int, j: int, dlat: float, dlon: float) -> bool:
 		var o_f := o + Vector3(0.0, 0.55 * taille, 0.0)   # pied des pampres = hauteur du cordon
 		var teinte := lerpf(0.96, 1.04, FORET.alea(i, j, 36))   # nuance faible : pas de damier le long du rang
 		_ajouter(PAMPRES, base_f, o_f, Color(feuilles.r * teinte, feuilles.g * teinte, feuilles.b * teinte), phase)
-		_saisonnier(RAISIN, "vigne", base, o, phase)      # grappes (ou fleurs) de la saison, sous les feuilles
+		_saisonnier(RAISIN, "vigne", base, o, phase, i, j)   # grappes (ou fleurs) de la saison, sous les feuilles
 	return true
 
 
@@ -743,7 +798,7 @@ func _poser() -> void:
 	if _blocs.has(cle):
 		(_blocs[cle]["noeud"] as Node).queue_free()
 	add_child(noeud)
-	_blocs[cle] = {"noeud": noeud, "touffes": total, "complet": bool(c["complet"])}
+	_blocs[cle] = {"noeud": noeud, "touffes": total, "complet": bool(c["complet"]), "cueillables": c["cueillables"]}
 	duree_bloc = int(c["duree"]) / 1000.0
 	_chantier = {}
 

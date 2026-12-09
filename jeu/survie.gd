@@ -103,6 +103,12 @@ func _appliquer_effets() -> void:
 		_niveaux[b] = n
 
 
+## (1.41.0) Baisse un besoin (manger, boire…) de « part » (0 à 1) ; son message pourra revenir.
+func soulager(besoin: String, part: float) -> void:
+	valeurs[besoin] = clampf(float(valeurs[besoin]) - part, 0.0, 1.0)
+	_niveaux[besoin] = mini(int(_niveaux[besoin]), niveau(float(valeurs[besoin])))
+
+
 ## Valeurs à sauvegarder (persistance/sauvegarde.gd).
 func pour_sauvegarde() -> Dictionary:
 	return valeurs.duplicate()

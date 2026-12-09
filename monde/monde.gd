@@ -29,6 +29,7 @@ const CORPS := preload("res://joueur/corps.gd")          # emplacements des habi
 @onready var _console: Control = $Interface/Console
 @onready var _menu: Control = $Interface/Menu
 @onready var _carte: Control = $Interface/Carte
+@onready var _fenetre_sac: Control = $Interface/FenetreSac   # (1.41.0) fenêtre du sac (touche I)
 var _legende: Control = preload("res://interface/legende_sol.gd").new()   # couleurs du sol (commande legende)
 var _chrono := CHRONO.new()                              # temps de chaque système par image (commande saccades)
 @onready var _horizon: MeshInstance3D = $Horizon
@@ -94,6 +95,7 @@ func _ready() -> void:
 	_console.ouverte_change.connect(_fenetre_change)     # console ouverte : le joueur ne bouge plus
 	_menu.ouvert_change.connect(_fenetre_change)
 	_carte.ouvert_change.connect(_fenetre_change)
+	_fenetre_sac.ouvert_change.connect(_fenetre_change)  # (1.41.0) sac ouvert : le joueur ne bouge plus
 	_legende.name = "LegendeSol"
 	$Interface/Ecran.add_child(_legende)                 # panneau des couleurs du sol, fermé au départ
 	_chrono.name = "Chrono"
@@ -105,7 +107,7 @@ func _ready() -> void:
 
 # Console ou menu ouvert : le joueur ignore le clavier.
 func _fenetre_change(_ouvert: bool) -> void:
-	_joueur.commandes_actives = not (_console.ouverte() or _menu.visible or _carte.visible)
+	_joueur.commandes_actives = not (_console.ouverte() or _menu.visible or _carte.visible or _fenetre_sac.visible)
 
 
 func _process(_delta: float) -> void:

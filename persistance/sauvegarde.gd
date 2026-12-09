@@ -1,6 +1,6 @@
 # Sauvegarde de la partie dans user://sauvegarde.cfg : où est le personnage (latitude,
 # longitude, altitude), où il regarde, s'il vole, la distance de vue et l'état du corps
-# (faim, soif, fatigue, section [corps]).
+# (faim, soif, fatigue, section [corps]), le sac ([sac]) et les places cueillies ([monde] cueillies).
 # L'heure n'est PAS gardée : le jeu suit toujours le temps réel (UTC), donc au retour le temps
 # s'est écoulé comme dans la réalité ; un temps de test (console) s'efface en quittant.
 # Le fichier a déjà une section [monde] avec un numéro de format, pour y ranger plus tard
@@ -9,6 +9,7 @@
 extends Node
 
 const GEO := preload("res://noyau/geo.gd")            # latitude / longitude ↔ mètres
+const CUEILLIES := preload("res://noyau/cueillies.gd")   # (1.41.0) places où l'on a cueilli
 
 const CHEMIN := "user://sauvegarde.cfg"               # fichier de sauvegarde
 const FORMAT := 1                                     # numéro du format du fichier
@@ -26,6 +27,9 @@ func _enter_tree() -> void:
 	if _lu.load(CHEMIN) == OK and _lu.has_section_key("joueur", "lat"):
 		_a_lu = true
 		GEO.origine = Vector2(float(_lu.get_value("joueur", "lat")), float(_lu.get_value("joueur", "lon")))
+		var places: Variant = _lu.get_value("monde", "cueillies", {})   # (1.41.0) places cueillies, avant la plantation
+		if places is Dictionary:
+			CUEILLIES.places = (places as Dictionary).duplicate(true)
 
 
 func _ready() -> void:
@@ -54,6 +58,12 @@ func _appliquer() -> void:
 		for cle: String in _lu.get_section_keys("corps"):
 			besoins[cle] = float(_lu.get_value("corps", cle))
 		survie.call("reprendre", besoins)
+	var sac := _monde.get_node_or_null("Sac")
+	if sac != null and _lu.has_section("sac"):        # (1.41.0) contenu du sac (jeu/sac.gd)
+		var contenu := {}
+		for cle: String in _lu.get_section_keys("sac"):
+			contenu[cle] = int(_lu.get_value("sac", cle))
+		sac.call("reprendre", contenu)
 	_joueur.vol = bool(_lu.get_value("joueur", "vol", false))
 	if _joueur.vol:                                   # en vol : on le remet à son altitude une fois posé
 		var y := float(_lu.get_value("joueur", "altitude", 0.0))
@@ -93,6 +103,12 @@ func enregistrer() -> void:
 		for cle: String in besoins.keys():
 			f.set_value("corps", cle, float(besoins[cle]))
 	f.set_value("monde", "format", FORMAT)            # place réservée aux changements du monde
+	f.set_value("monde", "cueillies", CUEILLIES.places)   # (1.41.0) fruits cueillis, pas encore repoussés
+	var sac := _monde.get_node_or_null("Sac")
+	if sac != null:                                   # (1.41.0) contenu du sac
+		var contenu: Dictionary = sac.call("pour_sauvegarde")
+		for cle: String in contenu:
+			f.set_value("sac", cle, int(contenu[cle]))
 	var tmp := CHEMIN + ".tmp"                        # on écrit à côté puis on remplace : jamais de fichier à moitié écrit
 	if f.save(tmp) == OK:
 		DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(CHEMIN))

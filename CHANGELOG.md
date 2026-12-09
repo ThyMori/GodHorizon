@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.41.0] - 2026-12-09
+
+- Cueillette (E) des mûres, raisin et fruits mûrs, qui repoussent en quelques jours ; sac de 40 places (I) ; manger
+
 ## [1.40.0] - 2026-12-09
 
 - Faim, soif et fatigue : jauges à l'écran, rythme selon l'allure, plus de sprint puis marche seule quand le corps est à bout, commande survie

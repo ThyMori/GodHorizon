@@ -1,0 +1,118 @@
+# Fenêtre du sac (1.41.0, touche I) : ce que le personnage porte, une ligne par objet avec un bouton
+# « Manger » (un appui = un objet mangé). Le monde continue de vivre pendant qu'elle est ouverte ;
+# le joueur ne bouge plus et la souris sert à cliquer. I ou Échap la ferme.
+extends Control
+
+const CHARTE := preload("res://interface/charte.gd")    # couleurs et polices de l'interface
+const SAC := preload("res://jeu/sac.gd")                # objets connus (noms, faim calmée)
+
+## Envoyé quand la fenêtre s'ouvre ou se ferme (le joueur ne bouge plus pendant qu'elle est ouverte).
+signal ouvert_change(ouvert: bool)
+
+var _monde: Node                                          # le nœud Monde
+var _liste: VBoxContainer                                 # une ligne par objet
+var _titre: Label                                         # « SAC  n / 40 »
+var _message: Label                                       # dernier message (« Tu manges… »)
+
+
+func _ready() -> void:
+	_monde = get_parent().get_parent()                   # Interface → Monde
+	visible = false
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)   # couvre l'écran (les clics à côté ne passent pas au jeu)
+	var cadre := PanelContainer.new()                    # panneau au centre
+	var style := StyleBoxFlat.new()
+	style.bg_color = CHARTE.FOND
+	style.border_color = CHARTE.BORD
+	style.set_border_width_all(1)
+	style.set_content_margin_all(24.0)
+	cadre.add_theme_stylebox_override("panel", style)
+	cadre.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	cadre.grow_horizontal = Control.GROW_DIRECTION_BOTH  # grandit autour du centre
+	cadre.grow_vertical = Control.GROW_DIRECTION_BOTH
+	add_child(cadre)
+	var colonne := VBoxContainer.new()
+	colonne.add_theme_constant_override("separation", 10)
+	colonne.custom_minimum_size = Vector2(460.0, 0.0)    # largeur fixe : la fenêtre ne saute pas
+	cadre.add_child(colonne)
+	_titre = _texte("SAC", 26, CHARTE.AMBRE)
+	_titre.add_theme_font_override("font", CHARTE.titre())
+	_titre.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	colonne.add_child(_titre)
+	_liste = VBoxContainer.new()
+	_liste.add_theme_constant_override("separation", 6)
+	colonne.add_child(_liste)
+	_message = _texte("", 15, CHARTE.DOUX)
+	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	colonne.add_child(_message)
+	var aide := _texte("I ou Échap : fermer", 13, CHARTE.DOUX)
+	aide.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	colonne.add_child(aide)
+
+
+# Texte à la police de la charte.
+func _texte(t: String, taille: int, couleur: Color) -> Label:
+	var l := Label.new()
+	l.text = t
+	l.add_theme_font_override("font", CHARTE.texte())
+	l.add_theme_font_size_override("font_size", taille)
+	l.add_theme_color_override("font_color", couleur)
+	return l
+
+
+## Ouvre la fenêtre.
+func ouvrir() -> void:
+	_message.text = ""
+	_remplir()
+	visible = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE          # souris libre pour cliquer
+	ouvert_change.emit(true)
+
+
+## Ferme la fenêtre et rend la main au joueur.
+func fermer() -> void:
+	visible = false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED         # la souris sert de nouveau à regarder
+	ouvert_change.emit(false)
+
+
+# Une ligne par objet du sac : nom × nombre, faim calmée, bouton « Manger ».
+func _remplir() -> void:
+	for n: Node in _liste.get_children():
+		n.queue_free()                                   # anciennes lignes
+	var sac := _monde.get_node("Sac")
+	var contenu: Dictionary = sac.contenu
+	_titre.text = "SAC   %d / %d" % [SAC.total(contenu), SAC.PLACES]
+	if contenu.is_empty():
+		_liste.add_child(_texte("Vide. Approche-toi d'une ronce ou d'un arbre aux fruits mûrs et appuie sur E.", 15, CHARTE.TEXTE))
+		return
+	for objet: String in contenu:
+		var o: Dictionary = SAC.OBJETS[objet]
+		var ligne := HBoxContainer.new()
+		var l := _texte("%s × %d   (faim −%d %%)" % [str(o["nom"]), int(contenu[objet]), roundi(float(o["faim"]) * 100.0)], 16, CHARTE.TEXTE)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ligne.add_child(l)
+		var b := Button.new()
+		b.text = "Manger"
+		b.custom_minimum_size = Vector2(110.0, 40.0)     # grande zone à cliquer
+		b.add_theme_font_override("font", CHARTE.texte_moyen())
+		b.add_theme_font_size_override("font_size", 16)
+		b.pressed.connect(_manger.bind(objet))           # un appui = un objet mangé
+		ligne.add_child(b)
+		_liste.add_child(ligne)
+
+
+# Mange un objet et remet la liste à jour.
+func _manger(objet: String) -> void:
+	_message.text = str(_monde.get_node("Sac").manger(objet))
+	_remplir()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	if visible and (event.physical_keycode == KEY_ESCAPE or event.is_action("inventaire")):
+		fermer()                                          # I ou Échap : ferme (le menu ne s'ouvre pas)
+		get_viewport().set_input_as_handled()
+	elif not visible and event.is_action("inventaire") and bool(_monde.get_node("Joueur").commandes_actives) and not bool(_monde.get_node("Joueur").gele):
+		ouvrir()
+		get_viewport().set_input_as_handled()
