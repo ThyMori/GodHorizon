@@ -55,7 +55,7 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `position` | latitude, longitude et altitude du joueur |
 | `foret` | où en est la forêt (blocs, arbres) ; `foret non` / `foret oui` : la cacher / la montrer (comparer les i/s) ; `foret distance <m>` ou `foret distance profil` : jusqu'où planter ; `foret vitesse <n>` : vitesse du vieillissement (52 = un an d'arbre par semaine, défaut ; gardée) ; le texte donne les arbres par stade et les collisions (1.30.0) |
 | `herbe` | où en est l'herbe et le sous-bois (blocs, plantes) ; `herbe non` / `herbe oui` : les cacher / les montrer ; `herbe distance <m>` ou `herbe distance profil` |
-| `batiments` | où en sont les bâtiments (carreaux, nombre, collisions, fenêtres percées en 1.36.0, types en 1.37.0) ; `batiments non` / `batiments oui` : les cacher / les montrer ; `batiments distance <m>` ou `batiments distance profil` : jusqu'où les construire (1.32.0) |
+| `batiments` | où en sont les bâtiments (carreaux, nombre, collisions, fenêtres percées en 1.36.0, types en 1.37.0, hauteurs inventées en 1.38.1) ; `batiments non` / `batiments oui` : les cacher / les montrer ; `batiments distance <m>` ou `batiments distance profil` : jusqu'où les construire (1.32.0) |
 | `interieurs` | intérieurs construits autour de toi (bâtiments à porte, à étages, triangles, temps ; pièces par usage en 1.38.0) ; `interieurs non` / `interieurs oui` : les couper / les remettre (1.33.0) |
 | `fruits` | fleurs et fruits de chaque espèce aujourd'hui, au lieu du personnage (vrai calendrier, hémisphère du lieu), et feuilles de la vigne |
 | `legende` | montre ou cache la légende des couleurs du sol (en haut à droite) |
@@ -141,6 +141,13 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `scripts/bump-version.mjs` | change le numéro de version |
 
 ## Fonctions
+
+### Hauteurs inventées quand OSM ne les donne pas (1.38.1)
+Ton doute était fondé : autour de Canéjan, sur 48 881 bâtiments OSM, seuls 24 ont une hauteur et 539 un nombre d'étages (environ 1 %). Les tuiles OpenMapTiles mettent alors 5 m, donc un seul niveau partout. Maintenant, quand la hauteur manque (5 m pile sans autre indication) :
+- maison : à étage (6 à 7,2 m, deux niveaux) avec une chance qui dépend de l'emprise : 65 % sous 60 m², 50 % sous 100 m², 40 % sous 150 m², 30 % sous 250 m², 25 % jusqu'à 400 m² ; 20 % de plus si elle est collée à une voisine (maisons de ville). Sinon plain-pied (3,6 à 4,6 m) ;
+- établissements reconnus : bureaux 9,5-10,5 m, hôtel 9,5-12,5, hôpital 12-13, école 6,5-7,5, château 10-12, hangar 6-9, grande surface 5-7, lieu de culte 10-15 ;
+- grands bâtiments inconnus (plus de 400 m²) : 5 m comme avant.
+Le tirage dépend du numéro OSM du bâtiment : il reste le même d'une partie à l'autre. Une maison de 250 à 400 m² tirée à étage devient un petit immeuble. Commande `batiments` : nombre de hauteurs inventées.
 
 ### Fenêtres selon la pièce (1.38.0)
 - Chaque pièce a un usage : maison = séjour (la plus grande pièce du rez-de-chaussée), cuisine, WC ; à l'étage chambres et salle de bains (la plus petite) ; plain-pied : séjour, cuisine, chambres, salle de bains. Immeuble = logements, bureaux, chambres d'hôtel ou d'hôpital, classes, salles de château ; hangar = bureaux au fond ; grande surface = réserves (sans fenêtre). Moins de 6 m² : débarras sans fenêtre.

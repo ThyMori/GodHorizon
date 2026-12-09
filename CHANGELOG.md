@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.38.1] - 2026-12-09
+
+- Hauteurs inventées quand OSM ne les donne pas : maisons à étage selon l'emprise, hauteur typique des établissements
+
 ## [1.38.0] - 2026-12-09
 
 - Fenêtres selon la pièce : pièces nommées (séjour, cuisine, chambres, salle de bains…), fenêtres posées pièce par pièce, rien dans la cage d'escalier

@@ -82,3 +82,55 @@ static func gabarit(type: int) -> int:
 ## Nom d'un type.
 static func nom(type: int) -> String:
 	return NOMS[clampi(type, 0, NOMS.size() - 1)]
+
+
+# --- Hauteur inventée (1.38.1) --------------------------------------------------------------------------------
+# OpenMapTiles donne render_height = hauteur OSM, sinon étages × 3,66, sinon 5 m. Autour de Canéjan, à peine 1 %
+# des bâtiments OSM ont une hauteur ou des étages : presque tout tombait à 5 m, donc un seul niveau. Quand la
+# hauteur manque, on l'invente : maisons à étage selon leur emprise (plus souvent si elles sont petites ou
+# collées à une voisine), hauteur typique pour les établissements. Toujours la même pour un même bâtiment.
+
+const HAUTEUR_REPLI := 5                                  # valeur d'OpenMapTiles quand rien n'est renseigné (m)
+## Part des maisons à étage selon l'emprise : [emprise au plus (m²), part].
+const PARTS_ETAGE := [[60.0, 0.65], [100.0, 0.5], [150.0, 0.4], [250.0, 0.3], [400.0, 0.25]]
+const PART_COLLEE := 0.2                                  # en plus pour une maison collée à une voisine (maisons de ville)
+## Hauteur inventée par type d'établissement : [min, max] (m).
+const HAUTEURS_TYPES := {BUREAUX: [9.5, 10.5], HOTEL: [9.5, 12.5], HOPITAL: [12.0, 13.0], ECOLE: [6.5, 7.5],
+	CHATEAU: [10.0, 12.0], HANGAR: [6.0, 9.0], COMMERCE: [5.0, 7.0], EGLISE: [10.0, 15.0]}
+
+
+## Vrai si la hauteur des étiquettes n'est que le repli d'OpenMapTiles (ni hauteur, ni étages).
+static func hauteur_absente(tags: Dictionary) -> bool:
+	if tags.has("height") or tags.has("building:levels"):
+		return false                                      # (données OSM brutes : renseignées)
+	if not tags.has("render_height"):
+		return true
+	return str(tags["render_height"]).to_float() == HAUTEUR_REPLI
+
+
+## Hauteur inventée (m) d'un bâtiment sans hauteur, d'après le type deviné avec 5 m, l'emprise (m²), une graine
+## et s'il touche un voisin.
+static func hauteur_inventee(type: int, aire: float, graine: int, collee: bool) -> float:
+	var h1 := _hasard(graine, 1)
+	var h2 := _hasard(graine, 2)
+	if HAUTEURS_TYPES.has(type):
+		var b: Array = HAUTEURS_TYPES[type]
+		return lerpf(float(b[0]), float(b[1]), h1)
+	if type != MAISON or aire > 400.0:
+		return float(HAUTEUR_REPLI)                       # grand bâtiment inconnu : on garde le repli
+	var part := 0.0
+	for e: Array in PARTS_ETAGE:
+		if aire <= float(e[0]):
+			part = e[1]
+			break
+	if collee:
+		part += PART_COLLEE
+	if h1 < part:
+		return lerpf(6.0, 7.2, h2)                        # maison à étage : deux niveaux
+	return lerpf(3.6, 4.6, h2)                            # plain-pied
+
+
+# Hasard fixe de 0 à 1 (même formule que PLAN.hasard, ce fichier ne dépend pas de lui).
+static func _hasard(graine: int, k: int) -> float:
+	var x := sin(float(graine) * 12.9898 + float(k) * 78.233) * 43758.5453
+	return x - floorf(x)

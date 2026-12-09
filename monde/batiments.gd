@@ -278,7 +278,7 @@ static func lire_batiments(couches: Dictionary, t: Vector2i) -> Array:
 			for brut: PackedVector2Array in Geometry2D.intersect_polygons(anneau, carre):
 				var morceau := PLAN.nettoyer(brut, 0.5 / metres)   # sans murs de moins de 0,5 m
 				if morceau.size() >= 3:
-					morceaux.append([morceau, haut, bas, int(o["id"])])
+					morceaux.append([morceau, haut, bas, int(o["id"]), TYPES.hauteur_absente(tags)])
 	# (1.36.1) Murs collés à un autre bâtiment (maisons de ville, bâtiment en plusieurs parties) : ni porte ni
 	# fenêtre de ce côté-là. Relevé tous les 0,5 m, voisin cherché à 0,8 m devant le mur.
 	var contours: Array = []
@@ -330,11 +330,21 @@ static func lire_batiments(couches: Dictionary, t: Vector2i) -> Array:
 			ll.append(p)
 			centre += p
 		var surface := absf(aire(morceau)) * metres * metres   # surface au sol (m²)
-		var type := TYPES.deviner(surface, haut, interet_dans(morceau, interets), zone_sous(morceau, zones))
+		var interet := interet_dans(morceau, interets)
+		var usage := zone_sous(morceau, zones)
+		var type := TYPES.deviner(surface, haut, interet, usage)
+		var inventee: bool = morceaux[k][4]
+		if inventee:                                       # (1.38.1) hauteur absente d'OSM : inventée selon le type
+			var collee := false
+			for t_mur: PackedFloat32Array in (mitoyens[k] as Array):
+				collee = collee or not t_mur.is_empty()
+			haut = TYPES.hauteur_inventee(type, surface, id & 0xffff, collee)
+			type = TYPES.deviner(surface, haut, interet, usage)
 		liste.append([ll, haut, maxf(0.0, bas), centre / morceau.size(), id & 0xffff, porte, id,
 			PLAN.murs_coupes(morceau, float(et)),          # (1.36.0) murs de coupure de tuile : pas de fenêtres
 			mitoyens[k],                                   # (1.36.1) places des voisins collés, par mur
-			type])                                         # (1.37.0) type deviné
+			type,                                          # (1.37.0) type deviné
+			inventee])                                     # (1.38.1) hauteur inventée (absente d'OSM)
 	return liste
 
 
@@ -846,9 +856,16 @@ func detail() -> String:
 	var types := PackedStringArray()
 	for nom: String in par_type:
 		types.append("%s %d" % [nom, par_type[nom]])
+	var total := 0                                        # (1.38.1) bâtiments lus et hauteurs inventées
+	var inventees := 0
+	for t: Vector2i in _tuiles:
+		if _tuiles[t] is Array:
+			for e: Array in (_tuiles[t] as Array):
+				total += 1
+				inventees += 1 if e.size() > 10 and bool(e[10]) else 0
 	var lues := 0
 	for t: Vector2i in _tuiles:
 		lues += 1 if _tuiles[t] is Array else 0
-	return "Bâtiments %s : %d carreaux de %d m, %d bâtiments (%d avec porte), jusqu'à %.0f m, dernier carreau en %.0f ms de calcul%s.\nTuiles OSM lues : %d. Collisions : %d carreaux (jusqu'à %.0f m).\nFenêtres percées : %d carreaux (jusqu'à %.0f m), %d vitres ; au-delà, aplats sombres.\nTypes (bâtiments à porte) : %s." % [
+	return "Bâtiments %s : %d carreaux de %d m, %d bâtiments (%d avec porte), jusqu'à %.0f m, dernier carreau en %.0f ms de calcul%s.\nTuiles OSM lues : %d. Collisions : %d carreaux (jusqu'à %.0f m).\nFenêtres percées : %d carreaux (jusqu'à %.0f m), %d vitres ; au-delà, aplats sombres.\nTypes (bâtiments à porte) : %s.\nHauteurs absentes d'OSM, inventées : %d sur %d bâtiments lus." % [
 		"affichés" if active else "cachés", _carreaux.size(), int(CARREAU), nombre, portes, distance(), duree_carreau,
-		" (construction en cours)" if not _chantier.is_empty() else "", lues, corps, PROFIL.valeur("collisions"), fins, distance_fenetres(), vitres, ", ".join(types) if not types.is_empty() else "aucun"]
+		" (construction en cours)" if not _chantier.is_empty() else "", lues, corps, PROFIL.valeur("collisions"), fins, distance_fenetres(), vitres, ", ".join(types) if not types.is_empty() else "aucun", inventees, total]
