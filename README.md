@@ -198,6 +198,9 @@ Pour laisser une trace là où tu es passé en vrai. B ouvre une petite fenêtre
 Près d'un repère (15 m), B le modifie : nouveau nom, ou « Effacer ce repère ». Sur la carte (`carte`), chaque repère est un point ambre avec son nom ; un clic dessus puis Entrée t'y emmène. La console liste tout (`reperes` : numéro, nom, date de pose, distance) et `reperes aller hotel` t'y téléporte (nom sans accents ni majuscules, ou numéro).
 Les repères sont gardés à part dans `user://reperes.cfg`, écrits dès que tu en poses un : `sauvegarde oublier` ne les efface pas.
 
+### Foyers éteints : cendres, et on les rallume (1.48.2)
+Demande de Thierry : un feu éteint laisse un foyer, avec le sol noirci, les bûches carbonisées et un tas de cendres grises qui se tasse peu à peu. Le foyer reste trois jours réels, puis disparaît. Près d'un foyer éteint, E le rallume avec 2 branches (40 min de feu). Les foyers sont gardés dans la sauvegarde.
+
 ### La lumière du feu s'arrête aux murs (1.48.1)
 Retour de Thierry : le feu éclairait le sol de l'autre côté d'un mur. Cause : sa lumière n'avait pas d'ombre. Elle en a maintenant une, calculée en cube : le mode moins cher, en deux demi-sphères, laissait encore passer la lumière sous les grands murs plats. Pour ménager la carte graphique, l'ombre d'un feu s'arrête à 36 m du joueur et sa lumière s'efface vers 60 m.
 

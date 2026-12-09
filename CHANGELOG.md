@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.48.2] - 2026-12-09
+
+- Les feux éteints laissent un foyer (sol noirci, bûches carbonisées, cendres) trois jours ; E le rallume avec 2 branches
+
 ## [1.48.1] - 2026-12-09
 
 - La lumière du feu ne traverse plus les murs (ombres en cube, effacées au loin)

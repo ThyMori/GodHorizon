@@ -122,6 +122,9 @@ const FEU_FLAMME := Color(1.00, 0.55, 0.15)         # flamme orangée (émissive
 const FEU_BRAISE := Color(0.55, 0.12, 0.04)         # braises rougeoyantes (feu presque éteint)
 const FEU_BUCHE := Color(0.30, 0.20, 0.12)          # bois du foyer
 const FEU_CENDRE := Color(0.18, 0.17, 0.16)         # bois brûlé, feu éteint
+const FEU_CHARBON := Color(0.07, 0.065, 0.06)       # (1.48.2) bûches carbonisées
+const FEU_CENDRES := Color(0.58, 0.57, 0.55)        # (1.48.2) tas de cendres grises
+const FEU_NOIRCI := Color(0.10, 0.095, 0.09)        # (1.48.2) sol noirci du foyer
 const FEU_LUMIERE := Color(1.00, 0.62, 0.30)        # lumière du feu
 const FRUITS_COULEURS := {
 	"pommier": [Color(0.96, 0.86, 0.88), Color(0.66, 0.55, 0.18), Color(0.72, 0.20, 0.12)],     # fleurs rosées, pommes rouges

@@ -1,7 +1,9 @@
 # Feux de camp (1.43.0, jalon « survivre une nuit ») : depuis le sac (I), « Faire un feu » brûle
 # 3 branches de bois mort et pose un feu devant le personnage. Il brûle en temps réel (20 min par branche,
-# 4 h au plus), même jeu fermé, puis s'éteint ; ses cendres restent un jour. Près d'un feu allumé,
-# E y ajoute une branche, et le sac propose « Cuire » pour les châtaignes et les pommes.
+# 4 h au plus), même jeu fermé, puis s'éteint. Près d'un feu allumé, E y ajoute une branche, et le sac
+# propose « Cuire » pour les châtaignes et les pommes. (1.48.2, demande de Thierry) Un feu éteint laisse
+# un foyer : sol noirci, bûches carbonisées, tas de cendres grises qui se tasse peu à peu ; E le rallume
+# avec 2 branches ; trois jours réels sans feu et il disparaît.
 # Chaque feu est gardé par sa latitude, sa longitude et l'instant où il s'éteint (sauvegarde [monde] feux).
 # Greybox : pierres, bûches, une flamme qui vacille et une lumière orangée.
 extends Node
@@ -13,8 +15,10 @@ const BRANCHES_ALLUMAGE := 3
 ## Durée (s) de feu apportée par une branche, et durée maximale d'un feu.
 const DUREE_BRANCHE := 20.0 * 60.0
 const DUREE_MAX := 4.0 * 3600.0
-## Durée (s) pendant laquelle les cendres d'un feu éteint restent visibles.
-const CENDRES := 86400.0
+## Durée (s) pendant laquelle les cendres d'un feu éteint restent visibles (1.48.2 : trois jours).
+const CENDRES := 3.0 * 86400.0
+## (1.48.2) Branches pour rallumer un foyer éteint.
+const BRANCHES_RALLUMAGE := 2
 ## Distance (m) du feu où l'on peut l'entretenir et cuire.
 const PORTEE := 2.5
 ## (1.47.1) Distance (m) du joueur au-delà de laquelle la lumière d'un feu s'efface (et son ombre plus tôt).
@@ -66,26 +70,41 @@ func _process(delta: float) -> void:
 	if _recherche > 0.0:
 		return
 	_recherche = 0.25
-	_proche = feu_proche(_joueur.global_position)
+	_proche = foyer_proche(_joueur.global_position)
 	indice = ""
 	if _proche < 0 or not _joueur.commandes_actives or _joueur.gele:
 		return
 	var f: Array = feux[_proche]
 	var r := reste(float(f[3]), instant)
-	if int(_monde.get_node("Sac").contenu.get("branche", 0)) > 0:
+	var branches := int(_monde.get_node("Sac").contenu.get("branche", 0))
+	if r <= 0.0:                                          # (1.48.2) foyer éteint : on peut le rallumer
+		if branches >= BRANCHES_RALLUMAGE:
+			indice = "E : rallumer le foyer (%d branches)" % BRANCHES_RALLUMAGE
+		else:
+			indice = "Foyer éteint : %d branches pour le rallumer" % BRANCHES_RALLUMAGE
+	elif branches > 0:
 		indice = "E : ajouter une branche au feu (encore %s)" % duree_texte(r)
 	else:
 		indice = "Feu : encore %s (ramasse du bois mort pour l'entretenir)" % duree_texte(r)
 
 
-## Numéro du feu ALLUMÉ le plus proche à moins de PORTEE m de p, ou -1.
-func feu_proche(p: Vector3) -> int:
+## (1.48.2) Numéro du foyer (allumé ou éteint) le plus proche à moins de PORTEE m de p, ou -1 ; un feu
+## allumé passe avant un foyer éteint.
+func foyer_proche(p: Vector3) -> int:
+	var k := feu_proche(p)
+	if k >= 0:
+		return k
+	return feu_proche(p, true)
+
+
+## Numéro du feu ALLUMÉ le plus proche à moins de PORTEE m de p, ou -1 (éteints compris si « eteints »).
+func feu_proche(p: Vector3, eteints := false) -> int:
 	var instant := _maintenant()
 	var meilleur := -1
 	var meilleure_d := PORTEE
 	for k: int in feux.size():
 		var f: Array = feux[k]
-		if reste(float(f[3]), instant) <= 0.0:
+		if reste(float(f[3]), instant) <= 0.0 and not eteints:
 			continue                                      # éteint
 		var q := _position(f)
 		var d := Vector2(q.x - p.x, q.z - p.z).length()
@@ -118,11 +137,20 @@ func allumer(sans_bois := false) -> String:
 	return "Tu allumes un feu (%s)." % duree_texte(DUREE_BRANCHE * BRANCHES_ALLUMAGE)
 
 
-## Ajoute une branche au feu le plus proche.
+## Ajoute une branche au feu le plus proche (ou rallume le foyer éteint avec BRANCHES_RALLUMAGE branches).
 func entretenir() -> void:
-	if _proche < 0 or not bool(_monde.get_node("Sac").retirer("branche", 1)):
+	if _proche < 0:
 		return
 	var f: Array = feux[_proche]
+	if reste(float(f[3]), _maintenant()) <= 0.0:          # (1.48.2) foyer éteint
+		if not bool(_monde.get_node("Sac").retirer("branche", BRANCHES_RALLUMAGE)):
+			return
+		f[3] = _maintenant() + DUREE_BRANCHE * BRANCHES_RALLUMAGE
+		_monde.avertir("Tu rallumes le foyer (%s)." % duree_texte(DUREE_BRANCHE * BRANCHES_RALLUMAGE), 2.5)
+		_recherche = 0.0
+		return
+	if not bool(_monde.get_node("Sac").retirer("branche", 1)):
+		return
 	f[3] = avec_branche(float(f[3]), _maintenant())
 	_monde.avertir("Tu ajoutes une branche : encore %s de feu." % duree_texte(reste(float(f[3]), _maintenant())), 2.5)
 	_recherche = 0.0
@@ -169,9 +197,14 @@ func _dessiner(k: int, instant: float, delta: float) -> void:
 	var force := clampf(r / (DUREE_BRANCHE * 2.0), 0.0, 1.0)   # le feu baisse pendant ses 40 dernières minutes
 	flamme.visible = r > 0.0
 	lumiere.visible = r > 0.0
-	(buches.material_override as StandardMaterial3D).albedo_color = CHARTE.FEU_BUCHE if r > 0.0 else CHARTE.FEU_CENDRE
-	if r <= 0.0:
+	(buches.material_override as StandardMaterial3D).albedo_color = CHARTE.FEU_BUCHE if r > 0.0 else CHARTE.FEU_CHARBON
+	buches.scale = Vector3(1.0, 1.0, 1.0) if r > 0.0 else Vector3(0.75, 0.6, 0.75)   # (1.48.2) éteint : bûches carbonisées, rétrécies
+	var cendres := n.get_node("Cendres") as MeshInstance3D
+	if r <= 0.0:                                          # (1.48.2) le tas de cendres se tasse au fil des trois jours
+		var age := clampf((instant - float(f[3])) / CENDRES, 0.0, 1.0)
+		cendres.scale = Vector3(lerpf(1.0, 0.6, age), lerpf(1.0, 0.3, age), lerpf(1.0, 0.6, age))
 		return
+	cendres.scale = Vector3(0.7, 0.5, 0.7)                 # sous un feu allumé : un peu de cendre déjà
 	var t := Time.get_ticks_msec() / 1000.0
 	var vacille := 1.0 + 0.12 * sin(t * 11.0 + k) + 0.08 * sin(t * 17.3 + 2.0 * k)   # flamme qui danse
 	var taille := lerpf(0.35, 1.0, force) * vacille
@@ -193,6 +226,27 @@ func _construire() -> Node3D:
 	buches.mesh = _buches()
 	buches.material_override = _matiere(CHARTE.FEU_BUCHE, false)
 	n.add_child(buches)
+	var noirci := MeshInstance3D.new()                    # (1.48.2) sol noirci autour du foyer
+	var disque := CylinderMesh.new()
+	disque.top_radius = 0.6
+	disque.bottom_radius = 0.6
+	disque.height = 0.02
+	disque.radial_segments = 12
+	noirci.mesh = disque
+	noirci.position = Vector3(0.0, 0.01, 0.0)
+	noirci.material_override = _matiere(CHARTE.FEU_NOIRCI, false)
+	n.add_child(noirci)
+	var cendres := MeshInstance3D.new()                   # (1.48.2) tas de cendres grises au milieu
+	cendres.name = "Cendres"
+	var tas := CylinderMesh.new()
+	tas.top_radius = 0.12
+	tas.bottom_radius = 0.34
+	tas.height = 0.1
+	tas.radial_segments = 10
+	cendres.mesh = tas
+	cendres.position = Vector3(0.0, 0.04, 0.0)
+	cendres.material_override = _matiere(CHARTE.FEU_CENDRES, false)
+	n.add_child(cendres)
 	var flamme := MeshInstance3D.new()
 	flamme.name = "Flamme"
 	var cone := CylinderMesh.new()                        # flamme : cône pointu
