@@ -1,4 +1,4 @@
-[gd_scene load_steps=33 format=3]
+[gd_scene load_steps=34 format=3]
 
 [ext_resource type="Script" path="res://monde/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://noyau/temps.gd" id="2_temps"]
@@ -26,6 +26,7 @@
 [ext_resource type="Script" path="res://monde/foret.gd" id="24_foret"]
 [ext_resource type="Script" path="res://monde/herbe.gd" id="25_herbe"]
 [ext_resource type="Script" path="res://monde/batiments.gd" id="26_batiments"]
+[ext_resource type="Script" path="res://monde/interieurs.gd" id="27_interieurs"]
 
 [sub_resource type="ShaderMaterial" id="Ciel_materiau"]
 shader = ExtResource("14_ciel")
@@ -111,6 +112,9 @@ script = ExtResource("25_herbe")
 
 [node name="Batiments" type="Node3D" parent="."]
 script = ExtResource("26_batiments")
+
+[node name="Interieurs" type="Node3D" parent="."]
+script = ExtResource("27_interieurs")
 
 [node name="Soleil" type="DirectionalLight3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 0.5, 0.866025, 0, -0.866025, 0.5, 0, 0, 0)

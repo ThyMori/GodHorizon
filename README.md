@@ -56,6 +56,7 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `foret` | où en est la forêt (blocs, arbres) ; `foret non` / `foret oui` : la cacher / la montrer (comparer les i/s) ; `foret distance <m>` ou `foret distance profil` : jusqu'où planter ; `foret vitesse <n>` : vitesse du vieillissement (52 = un an d'arbre par semaine, défaut ; gardée) ; le texte donne les arbres par stade et les collisions (1.30.0) |
 | `herbe` | où en est l'herbe et le sous-bois (blocs, plantes) ; `herbe non` / `herbe oui` : les cacher / les montrer ; `herbe distance <m>` ou `herbe distance profil` |
 | `batiments` | où en sont les bâtiments (carreaux, nombre, collisions) ; `batiments non` / `batiments oui` : les cacher / les montrer ; `batiments distance <m>` ou `batiments distance profil` : jusqu'où les construire (1.32.0) |
+| `interieurs` | intérieurs construits autour de toi (bâtiments à porte, triangles, temps) ; `interieurs non` / `interieurs oui` : les couper / les remettre (1.33.0) |
 | `fruits` | fleurs et fruits de chaque espèce aujourd'hui, au lieu du personnage (vrai calendrier, hémisphère du lieu), et feuilles de la vigne |
 | `legende` | montre ou cache la légende des couleurs du sol (en haut à droite) |
 | `saccades` | images lentes de la dernière minute et quel système les a ralenties (relief, horizon, sol réel…, dessin) ; `saccades zero` : repartir de zéro |
@@ -141,12 +142,21 @@ Le code est rangé en couches qui ne se mélangent pas.
 
 ## Fonctions
 
+### Entrer dans les bâtiments (1.33.0, étape 1 sur 3)
+Les bâtiments ont maintenant une porte et un intérieur inventé d'après leur forme.
+- Porte : un trou de 1,1 × 2,1 m sur le mur tourné vers la route ou le chemin le plus proche (jusqu'à 40 m, devant le mur), sinon sur le plus long mur. Pas de porte sur les petits abris (moins de 9 m²), les bâtiments sur pilotis ou ceux trop bas sous le toit.
+- Intérieur : plancher au niveau du sol devant la porte, plafond sous le toit, murs intérieurs épais de 20 cm, embrasure de la porte. Un seul grand volume pour l'instant.
+- Construit seulement à moins de 40 m de toi (profil `interieurs`), un bâtiment par image, retiré quand tu t'éloignes. Le même bâtiment a toujours le même intérieur : rien n'est sauvegardé.
+- Le plancher et les murs intérieurs bloquent.
+- Étapes suivantes : pièces, couloirs et passages (étape 2), puis étages et escalier (étape 3).
+- Commande `interieurs` (combien, triangles, temps de construction) ; `interieurs non` / `interieurs oui`.
+
 ### Bâtiments en boîtes greybox (1.32.0)
 5e zone du sol réel : chaque bâtiment d'OpenStreetMap devient une boîte grise.
 - Murs droits sur le vrai contour du bâtiment, toit plat, à sa hauteur OSM (hauteur fournie par la carte, sinon nombre d'étages × 3 m, sinon 5 m).
 - Posés sur le relief : le pied descend sous le point le plus bas (pente), le toit est à la hauteur du bâtiment au-dessus du sol moyen.
 - Construits jusqu'à 1,2 km autour de toi (profil `batiments`), par carreaux de 256 m, peu à peu (2 ms par image).
-- Les murs bloquent (jusqu'à 150 m, comme les arbres). On ne peut pas encore entrer.
+- Les murs bloquent (jusqu'à 150 m, comme les arbres). Depuis la 1.33.0, on entre par la porte.
 - Pas encore : cours intérieures (couvertes par le toit), toits en pente, portes et fenêtres, ruines (passe de beauté).
 - Les données viennent des tuiles OSM déjà gardées pour le sol réel : rien de plus à télécharger, marche hors ligne là où tu es déjà passé.
 

@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.33.0] - 2026-12-09
+
+- Entrer dans les bâtiments : porte côté route et intérieur d'un seul volume (étape 1)
+
 ## [1.32.0] - 2026-12-08
 
 - Bâtiments en boîtes greybox à la hauteur OSM, murs avec collisions

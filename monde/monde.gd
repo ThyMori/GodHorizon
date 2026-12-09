@@ -19,6 +19,7 @@ const FRUITS := preload("res://noyau/fruits.gd")         # calendrier des fleurs
 @onready var _foret: Node3D = $Foret                     # arbres des forêts (formes simples)
 @onready var _herbe: Node3D = $Herbe                     # herbe des prairies et champs (formes simples)
 @onready var _batiments: Node3D = $Batiments             # bâtiments en boîtes (1.32.0)
+@onready var _interieurs: Node3D = $Interieurs           # intérieurs des bâtiments proches (1.33.0)
 @onready var _rivieres: Node = $Rivieres                # rivières réelles (OpenStreetMap)
 @onready var _cache: Node = $Cache                      # zones gardées sur le disque (taille, purge)
 @onready var _temps: Node = $Temps
@@ -77,6 +78,8 @@ func _ready() -> void:
 	_batiments.sol = _sol                                # bâtiments : relief sous les murs,
 	_batiments.tuiles_osm = $TuilesOsm                   # tuiles OSM (contours, hauteurs),
 	_batiments.cible = _joueur                           # autour du joueur
+	_interieurs.batiments = _batiments                   # intérieurs : bâtiments à porte proches
+	_interieurs.cible = _joueur                          # du joueur
 	_sol_reel.carte_changee.connect(_regler_sol_reel)    # nouvelle carte : coin et image réglés dans la même image (sinon saute)
 	_sol_reel.carte_changee.connect(func() -> void: _chrono.signaler("carte du sol envoyée"))   # noté pour « saccades »
 	_sol_reel.palette = PackedColorArray(CHARTE.PALETTE_SOL)   # couleurs du sol réel (déclarées dans la charte)
@@ -213,6 +216,7 @@ func teleporter(lat: float, lon: float) -> String:
 	_foret.vider()                                       # et la forêt replantée
 	_herbe.vider()                                       # et l'herbe
 	_batiments.vider()                                   # et les bâtiments
+	_interieurs.vider()                                  # et leurs intérieurs
 	_horizon.vider()                                     # l'horizon aussi
 	_tuiles.oublier_echecs()                             # on redemande les tuiles qui avaient échoué
 	$TuilesOsm.oublier_echecs()                          # et les tuiles vectorielles
@@ -300,6 +304,10 @@ func _declarer_commandes() -> void:
 		elif m.size() >= 2 and m[0] == "distance":
 			_batiments.distance_voulue = -1.0 if m[1] == "profil" else maxf(0.0, m[1].to_float())
 		return _batiments.detail())
+	_console.ajouter("interieurs", "interieurs : intérieurs construits autour de toi (bâtiments à porte, à moins de 40 m à pied) ; interieurs non / oui : les couper / les remettre", func(m: PackedStringArray) -> String:
+		if m.size() >= 1 and (m[0] == "non" or m[0] == "oui"):
+			_interieurs.active = m[0] == "oui"
+		return _interieurs.detail())
 	_console.ajouter("fruits", "fruits : fleurs et fruits de chaque espèce aujourd'hui, ici (vrai calendrier, hémisphère du lieu)", func(_m: PackedStringArray) -> String:
 		var j := FRUITS.jour_du_lieu(_temps.maintenant(), _temps.lieu.x)   # jour de l'année qui vaut ici
 		var lignes := PackedStringArray()
