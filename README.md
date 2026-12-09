@@ -198,6 +198,9 @@ Pour laisser une trace là où tu es passé en vrai. B ouvre une petite fenêtre
 Près d'un repère (15 m), B le modifie : nouveau nom, ou « Effacer ce repère ». Sur la carte (`carte`), chaque repère est un point ambre avec son nom ; un clic dessus puis Entrée t'y emmène. La console liste tout (`reperes` : numéro, nom, date de pose, distance) et `reperes aller hotel` t'y téléporte (nom sans accents ni majuscules, ou numéro).
 Les repères sont gardés à part dans `user://reperes.cfg`, écrits dès que tu en poses un : `sauvegarde oublier` ne les efface pas.
 
+### La lumière du feu s'arrête aux murs (1.48.1)
+Retour de Thierry : le feu éclairait le sol de l'autre côté d'un mur. Cause : sa lumière n'avait pas d'ombre. Elle en a maintenant une, calculée en cube : le mode moins cher, en deux demi-sphères, laissait encore passer la lumière sous les grands murs plats. Pour ménager la carte graphique, l'ombre d'un feu s'arrête à 36 m du joueur et sa lumière s'efface vers 60 m.
+
 ### Objectifs « Survivre une nuit » (1.47.0, jalon J3, étape 7, fin du jalon)
 En haut à gauche, une courte liste : manger, boire, ramasser du bois mort, allumer un feu, cuire, dormir à l'abri. Chaque ligne se coche (✓ ambre) quand tu le fais pour la première fois. J montre ou cache la liste. Quand tout est coché : « Tu sais survivre une nuit » et la liste se replie. Gardée dans la sauvegarde.
 

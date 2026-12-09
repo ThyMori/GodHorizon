@@ -40,7 +40,7 @@ Un monde parallèle au monde réel (relief, heure, météo, saisons réels) où 
 - `jeu/` : survie (faim, soif, fatigue), sac (+ gourde, cuisson), cueillette (+ bois mort), boire, feux, sommeil, objectifs (J), reperes (repères personnels, B, `user://reperes.cfg` à part). Ordre de E : cueillette → feux → boire → sommeil. `noyau/cueillies.gd` : places cueillies. `interface/` : ecran (ligne du bas, message au centre), jauges, voyant, console, menu, ecran_touches, ecran_sac, objectifs, fenetre_repere, carte, legende_sol, charte.
 - `outils/*.py` : préparation des données de `donnees/` (hors jeu). `docs/` : notes (ignoré par Godot).
 
-## État (2026-12-09, version 1.48.0)
+## État (2026-12-09, version 1.48.1)
 - Saisons faites : soleil, météo (neige qui tombe), âge des arbres, fruits, vigne, roseaux, feuillus et herbe et fougères et sol de loin (1.46.0, `noyau/saisons.gd`, `monde/saisons.gd`, commande `saison`). Biomes : flore « tempérée » partout, `donnees/climat.bin` pas branché.
 - Chantier « saisons et biomes » (fil à part du jalon J3, demande de Thierry 2026-12-09) : 1 ✓ 1.46.0 feuillus, herbe, sol de loin (en attente de l'essai) ; 2 ○ biomes (climat.bin, Köppen : flore et calendrier par climat ; ancien `climat.gd` dans `docs/ancien-jeu.md` 0.25.0) ; 3 ○ neige au sol ; 4 ○ cultures.
 - J0 base, J1 monde greybox (relief, mer, côte, lacs, rivières, sol OSM, forêt, herbe, zones OSM, bâtiments visitables à étages), J2 ciel et météo réels : faits. Restent de J1/J2 : biomes, neige au sol, cultures.
@@ -52,7 +52,7 @@ Un monde parallèle au monde réel (relief, heure, météo, saisons réels) où 
 2. ✓ 1.40.0 Jauges faim (12 h), soif (6 h), fatigue (16 h) en marchant ; effort par allure ; ≥ 75 % plus de sprint, ≥ 90 % marche seule ; rien quand le jeu est fermé ; pas de santé ni de mort ; commande `survie`. Essayée (« on continue »).
 3. ✓ 1.41.0 E cueille mûres, raisin, fruits mûrs (`jeu/cueillette.gd`, places dans `noyau/cueillies.gd`, repousse 2-6 j réels), sac 40 places (`jeu/sac.gd`, fenêtre I `interface/ecran_sac.gd`, Manger). En attente de l'essai. Ancien inventaire plus riche (sac 8 × 6) sur `archive-0.45` (`docs/ancien-jeu.md`) si besoin plus tard.
 4. ✓ 1.42.0 E boit au bord d'un lac ou d'une rivière (`jeu/boire.gd`, soif −25 %) et remplit la gourde (`sac.gourde`, 4 gorgées de −12 %, « Boire » dans le sac) ; eau de mer refusée. En attente de l'essai.
-5. ✓ 1.43.0 E ramasse du bois mort (arbres morts ou mourants, 3 branches), « Faire un feu » dans le sac (`jeu/feux.gd`, 20 min par branche, 4 h max, temps réel, E entretient), « Cuire » châtaignes et pommes près du feu. En attente de l'essai.
+5. ✓ 1.43.0 E ramasse du bois mort (arbres morts ou mourants, 3 branches), « Faire un feu » dans le sac (`jeu/feux.gd`, 20 min par branche, 4 h max, temps réel, E entretient), « Cuire » châtaignes et pommes près du feu. 1.48.1 : lumière avec ombre en cube (ne traverse plus les murs).
 6. ✓ 1.45.0 Dormir à l'abri (choix de Thierry : en quittant le jeu, pas de saut au matin) : E sous un toit (`precipitations.abrite`, 1.43.1) couche (`jeu/sommeil.gd`, `joueur.endormi`), fatigue −1/8 h en temps réel, aussi pendant l'absence si on quitte couché (`[corps] couche`). En attente de l'essai.
 7. ✓ 1.47.0 Objectifs « Survivre une nuit » en haut à gauche (`jeu/objectifs.gd`, `interface/objectifs.gd`, J), cochés par les systèmes (`marquer`). J3 fini, en attente des essais de Thierry.
 Ensuite (demande de Thierry) : vêtements, chaleur, froid, humidité sur la base de `corps.habits` et de `jeu/survie.gd`.

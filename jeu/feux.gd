@@ -17,6 +17,8 @@ const DUREE_MAX := 4.0 * 3600.0
 const CENDRES := 86400.0
 ## Distance (m) du feu où l'on peut l'entretenir et cuire.
 const PORTEE := 2.5
+## (1.47.1) Distance (m) du joueur au-delà de laquelle la lumière d'un feu s'efface (et son ombre plus tôt).
+const PORTEE_LUMIERE := 60.0
 ## Distance (m) devant le personnage où l'on pose le feu.
 const DEVANT := 1.3
 
@@ -208,7 +210,12 @@ func _construire() -> Node3D:
 	lumiere.light_color = CHARTE.FEU_LUMIERE
 	lumiere.omni_range = 9.0                              # éclaire autour du campement
 	lumiere.position = Vector3(0.0, 0.8, 0.0)
-	lumiere.shadow_enabled = false                        # (ombres coûteuses sur l'Iris Xe)
+	lumiere.shadow_enabled = true                         # (1.47.1) la lumière s'arrête aux murs (sans ombre, elle les traversait)
+	lumiere.omni_shadow_mode = OmniLight3D.SHADOW_CUBE   # cube : le mode « deux demi-sphères », moins cher, laisse passer la lumière sous les grands murs plats
+	lumiere.distance_fade_enabled = true                  # loin du joueur : la lumière (et son ombre) s'efface, rien à calculer
+	lumiere.distance_fade_begin = PORTEE_LUMIERE
+	lumiere.distance_fade_length = 20.0
+	lumiere.distance_fade_shadow = PORTEE_LUMIERE * 0.6   # l'ombre (6 vues, la partie chère) s'arrête avant la lumière
 	n.add_child(lumiere)
 	return n
 

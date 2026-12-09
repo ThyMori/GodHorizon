@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.48.1] - 2026-12-09
+
+- La lumière du feu ne traverse plus les murs (ombres en cube, effacées au loin)
+
 ## [1.48.0] - 2026-12-09
 
 - adresse la plus proche (rue et numéro) dans la ligne du bas ; plaques de numéro près des portes (OpenStreetMap)
