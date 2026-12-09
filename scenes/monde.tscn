@@ -1,4 +1,4 @@
-[gd_scene load_steps=35 format=3]
+[gd_scene load_steps=36 format=3]
 
 [ext_resource type="Script" path="res://monde/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://noyau/temps.gd" id="2_temps"]
@@ -28,6 +28,7 @@
 [ext_resource type="Script" path="res://monde/batiments.gd" id="26_batiments"]
 [ext_resource type="Script" path="res://monde/interieurs.gd" id="27_interieurs"]
 [ext_resource type="Script" path="res://joueur/corps.gd" id="28_corps"]
+[ext_resource type="Script" path="res://jeu/survie.gd" id="29_survie"]
 
 [sub_resource type="ShaderMaterial" id="Ciel_materiau"]
 shader = ExtResource("14_ciel")
@@ -161,6 +162,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.65, 0)
 [node name="Camera3D" type="Camera3D" parent="Joueur/Tete"]
 cull_mask = 1048573
 far = 6000.0
+
+[node name="Survie" type="Node" parent="."]
+script = ExtResource("29_survie")
 
 [node name="Interface" type="CanvasLayer" parent="."]
 process_mode = 3

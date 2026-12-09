@@ -47,6 +47,10 @@ var nage := false
 var discretion := false
 ## Vrai = on avance tout seul (C) ; avancer ou reculer l'arrête.
 var avance_auto := false
+## Faux quand le corps n'en peut plus (jeu/survie.gd : soif ou fatigue fortes) : pas de sprint.
+var peut_sprinter := true
+## Faux quand le corps est à bout (jeu/survie.gd) : on ne peut que marcher.
+var peut_courir := true
 ## Allure de la dernière image, pour l'écran : "marche", "course", "sprint", "discrétion", "nage", "vol" ou "" (arrêté).
 var allure := ""
 
@@ -110,6 +114,7 @@ func _physics_process(delta: float) -> void:
 		entree.y = -1.0                                     # avance seul (on peut encore aller de côté)
 	var direction := (transform.basis * Vector3(entree.x, 0.0, entree.y)).normalized()
 	var sprint := actif and Input.is_action_pressed("sprinter") and entree.y < 0.0   # sprint seulement vers l'avant
+	var sprint_terre := sprint and peut_sprinter               # à pied, le corps doit pouvoir sprinter (en vol et à la nage : toujours)
 	if vol:
 		nage = false                                        # en vol on ne nage pas
 		_accroupir(false)
@@ -140,6 +145,8 @@ func _physics_process(delta: float) -> void:
 	var court := TOUCHES.toujours_courir
 	if actif and Input.is_action_pressed("marcher_courir"):
 		court = not court                                   # Maj maintenue : l'autre allure
+	court = court and peut_courir                           # à bout de forces : marche seule
+	sprint = sprint_terre and peut_courir                    # à pied : sprint seulement si le corps le permet
 	if sprint and discretion:
 		_accroupir(false)                                   # sprinter relève (comme Skyrim)
 	var v := vitesse_sprint if sprint else (vitesse_course if court else vitesse_marche)

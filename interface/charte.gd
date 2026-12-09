@@ -23,6 +23,11 @@ const ETAT_CHARGEMENT := Color(0.90, 0.62, 0.20)    # orange : chargement en cou
 const ETAT_HORS_LIGNE := Color(0.82, 0.27, 0.22)    # rouge : hors ligne
 const ETAT_MER_SIMULEE := Color(0.30, 0.55, 0.92)   # bleu : mer simulée (pas la vraie houle ni la vraie marée)
 const ETAT_METEO_SIMULEE := Color(0.95, 0.95, 0.95) # blanc : météo simulée (pas la vraie météo)
+# Jauges des besoins du corps (1.40.0, interface/jauges.gd) : la barre se remplit quand le besoin monte.
+const JAUGE_FOND := Color(0.078, 0.086, 0.078, 0.55) # fond de la barre : presque noir, transparent
+const JAUGE_CALME := Color(0.604, 0.616, 0.584)     # besoin faible : gris-vert (comme le texte secondaire)
+const JAUGE_ALERTE := Color(0.820, 0.647, 0.290)    # besoin fort (dès 75 %) : ambre
+const JAUGE_DANGER := Color(0.82, 0.27, 0.22)       # à bout (dès 90 %) : rouge
 # Couleurs du sol réel en greybox (aplats, 1.17.0), les mêmes partout : terrain proche, horizon, plus tard la carte.
 # Même ordre que les classes de noyau/sol_reel.gd. Désaturées, façon Road to Vostok.
 const SOL_RIEN := Color(0.46, 0.46, 0.44)           # rien de connu : le gris d'avant

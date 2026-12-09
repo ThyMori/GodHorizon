@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.40.0] - 2026-12-09
+
+- Faim, soif et fatigue : jauges à l'écran, rythme selon l'allure, plus de sprint puis marche seule quand le corps est à bout, commande survie
+
 ## [1.39.0] - 2026-12-09
 
 - Personnage visible (corps animé de l'ancien jeu) et vue à la 3e personne sur F, caméra qui ne traverse pas les murs ; habits par emplacement

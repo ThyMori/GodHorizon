@@ -1,0 +1,54 @@
+# Jauges des besoins du corps (faim, soif, fatigue) en bas à droite de l'écran : une barre
+# par besoin qui se remplit quand il monte, grise tant que ça va, ambre quand il est fort
+# (plus de sprint), rouge à bout (marche seule). Créées par ecran.gd, lues dans le nœud Survie.
+extends Control
+
+const CHARTE := preload("res://interface/charte.gd")   # couleurs et polices
+const SURVIE := preload("res://jeu/survie.gd")         # liste des besoins, noms, seuils
+
+const LARGEUR := 150.0                                 # longueur d'une barre (pixels)
+const HAUTEUR := 6.0                                   # épaisseur d'une barre
+const ECART := 22.0                                    # distance entre deux lignes
+const MARGE := 14.0                                    # marge au bord de l'écran
+const COLONNE := 62.0                                  # place du nom à gauche de la barre
+
+## Le nœud Survie (réglé par ecran.gd) ; rien n'est dessiné sans lui.
+var survie: Node = null
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE         # les clics traversent
+
+
+func _process(_delta: float) -> void:
+	var n := SURVIE.BESOINS.size()
+	size = Vector2(COLONNE + LARGEUR, ECART * n)
+	position = get_parent().size - size - Vector2(MARGE, MARGE)   # coin bas droit, recalé à chaque image
+	queue_redraw()                                     # les valeurs bougent un peu à chaque image
+
+
+func _draw() -> void:
+	if survie == null:
+		return
+	var police := CHARTE.texte()
+	var valeurs: Dictionary = survie.get("valeurs")
+	var y := 0.0
+	for b: String in SURVIE.BESOINS:
+		var x := clampf(float(valeurs.get(b, 0.0)), 0.0, 1.0)
+		var nom: String = SURVIE.NOMS[b]
+		draw_string(police, Vector2(1, y + 13), nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0, 0, 0, 0.7))   # ombre
+		draw_string(police, Vector2(0, y + 12), nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, CHARTE.TEXTE)
+		var cadre := Rect2(COLONNE, y + 6, LARGEUR, HAUTEUR)
+		draw_rect(cadre, CHARTE.JAUGE_FOND)            # fond de la barre
+		draw_rect(Rect2(cadre.position, Vector2(LARGEUR * x, HAUTEUR)), _couleur(x))   # part remplie
+		y += ECART
+
+
+# Couleur de la barre selon le niveau du besoin (mêmes seuils que les effets).
+func _couleur(x: float) -> Color:
+	var n := SURVIE.niveau(x)
+	if n >= 3:
+		return CHARTE.JAUGE_DANGER
+	if n >= 2:
+		return CHARTE.JAUGE_ALERTE
+	return CHARTE.JAUGE_CALME

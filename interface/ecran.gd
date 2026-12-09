@@ -11,6 +11,7 @@ var _bas: Label                                          # ligne du bas
 var _centre: Label                                       # message de chargement
 var _sous_l_eau: ColorRect                               # voile bleu-vert quand la caméra est sous la mer
 var _voyant: Control                                     # rond vert / orange / rouge de la connexion
+var _jauges: Control                                     # faim, soif, fatigue en bas à droite
 
 
 func _ready() -> void:
@@ -30,6 +31,8 @@ func _ready() -> void:
 	add_child(_voyant)
 	_voyant.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_voyant.position = Vector2(12, get_viewport_rect().size.y - 12 - 16)   # recalé à chaque image (taille de la fenêtre)
+	_jauges = preload("res://interface/jauges.gd").new()
+	add_child(_jauges)
 	_centre = _texte(22)
 	_centre.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_centre.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -58,6 +61,8 @@ func _process(_delta: float) -> void:
 	var tuiles = monde.get_node("Tuiles")
 	var p := joueur.position
 	_voyant.monde = monde
+	_jauges.survie = monde.get_node_or_null("Survie")      # besoins du corps (jeu/survie.gd)
+	_jauges.visible = not joueur.get("gele")              # pas pendant le chargement
 	_voyant.position = Vector2(12, size.y - 12 - 16)      # au niveau de la ligne de la version
 	var camera := get_viewport().get_camera_3d()
 	_sous_l_eau.visible = camera != null and monde.get_node("Mer").sous_l_eau(camera.global_position)

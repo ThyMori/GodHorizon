@@ -54,6 +54,7 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `soleil` | hauteur et direction du soleil |
 | `lune` | hauteur, direction et phase de la Lune |
 | `position` | latitude, longitude et altitude du joueur |
+| `survie` | faim, soif, fatigue et ce que le corps permet ; `survie manger` / `boire` / `dormir` : remettre une jauge à zéro (en attendant les vraies actions) ; `survie soif 80` : régler une jauge en % ; `survie vitesse 60` : rythme ×60 ; `survie non` / `oui` : figer / reprendre (1.40.0) |
 | `camera` | passe de la 1re à la 3e personne et inversement (comme F) (1.39.0) |
 | `habits` | ce que porte le personnage ; `habits retirer veste` / `habits porter veste` (aussi `pantalon`, `chaussures`) : essai des emplacements d'habits (1.39.0) |
 | `foret` | où en est la forêt (blocs, arbres) ; `foret non` / `foret oui` : la cacher / la montrer (comparer les i/s) ; `foret distance <m>` ou `foret distance profil` : jusqu'où planter ; `foret vitesse <n>` : vitesse du vieillissement (52 = un an d'arbre par semaine, défaut ; gardée) ; le texte donne les arbres par stade et les collisions (1.30.0) |
@@ -133,9 +134,13 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `monde/mer.gdshader` | dessin de la mer : vagues, couleur des crêtes, vue d'en dessous, courbure de la Terre |
 | `monde/grille.gdshader` | sol gris quadrillé (10 m et 100 m), pentes raides plus sombres |
 | `joueur/joueur.gd` | déplacements, regard, mode vol, nage et plongée |
-| `persistance/sauvegarde.gd` | sauvegarde de la partie (`sauvegarde.cfg`) : lieu, regard, vol, distance de vue |
+| `joueur/corps.gd`, `bras_vue.gd`, `personnage.gdshader` | corps visible et animé, mains en 1re personne, vue à la 3e personne (F), habits par emplacement |
+| `jeu/` | **les systèmes de jeu** |
+| `jeu/survie.gd` | besoins du corps : faim, soif, fatigue (rythmes, seuils, effets sur l'allure, commande `survie`) |
+| `persistance/sauvegarde.gd` | sauvegarde de la partie (`sauvegarde.cfg`) : lieu, regard, vol, distance de vue, faim / soif / fatigue |
 | `interface/` | **ce qui s'affiche par-dessus** |
 | `interface/ecran.gd` | ligne du bas (date, heure, lieu, altitude, version, i/s) et message de chargement |
+| `interface/jauges.gd` | jauges faim, soif, fatigue en bas à droite |
 | `interface/voyant.gd` | voyant de connexion en bas à gauche (vert, orange, rouge ; bleu = mer simulée, blanc = météo simulée) et commande `reseau` |
 | `interface/console.gd` | console ² ; chaque partie du jeu y ajoute ses commandes (`ajouter`) |
 | `interface/menu.gd` | menu Échap (pause) ; les étapes suivantes y ajoutent leurs boutons (`ajouter_bouton`) |
@@ -144,6 +149,14 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `scripts/bump-version.mjs` | change le numéro de version |
 
 ## Fonctions
+
+### Faim, soif, fatigue (1.40.0, jalon J3, étape 2)
+Trois jauges en bas à droite. Chaque barre se remplit quand le besoin monte : grise tant que ça va, ambre quand il devient fort, rouge quand tu es à bout.
+- **Rythme** (temps du jeu pendant que tu joues) : en marchant, la soif se remplit en 6 h, la faim en 12 h, la fatigue en 16 h. À l'arrêt c'est 0,6 fois moins vite ; en courant ×1,3 ; en sprint ×2,5 ; à la nage ×2. En vol libre (essai), rien ne bouge.
+- **Effets** : à 50 % un message (« Tu as soif. ») ; dès 75 % de soif ou de fatigue, plus de sprint ; dès 75 % de faim ou de soif, la fatigue vient 1,5 fois plus vite ; à 90 % (« à bout »), tu ne peux plus que marcher. Un message au centre de l'écran prévient à chaque seuil franchi.
+- **Temps compté** : le temps qui passe en jouant, accéléré si tu changes la vitesse du temps (`vitesse 60`). Un saut d'heure (`temps +2`) ne compte pas, et rien ne bouge quand le jeu est fermé.
+- **Sauvegarde** : les trois valeurs sont gardées (section `[corps]` de `sauvegarde.cfg`).
+- Manger, boire et dormir arrivent aux étapes suivantes ; en attendant, `survie manger`, `survie boire`, `survie dormir` remettent une jauge à zéro. Pas encore de santé ni de mort.
 
 ### Personnage visible, vue à la 3e personne (1.39.0, jalon J3, étape 1)
 Le personnage de l'ancien jeu revient : corps humain texturé de Quaternius (CC0), habillé (veste olive, pantalon sombre, chaussures de marche) et animé selon ce que tu fais : immobile, marche, course, sprint, accroupi (discrétion), saut, nage. En reculant, l'animation passe à l'envers.
@@ -583,7 +596,7 @@ Le climat (`donnees/climat.bin`) ne sert pas encore dans la nouvelle base : il r
 - [x] J0 Base propre (1.0.0 à 1.2.0) : squelette en couches, menu Échap, console ², sauvegarde, heure réelle du lieu (UTC + vrais fuseaux).
 - [ ] J1 Monde greybox : relief réel (tuiles Terrarium zoom 13, secours ETOPO), mer réelle à vagues, marée et nage (1.5.0), terre et mer d'après le vrai trait de côte (1.6.0), lacs (1.13.0), rivières (1.14.0) ; sol en aplats de couleur (1.17.0) ; forêt en formes simples (1.22.0), herbe des prairies et champs (1.23.0), sous-bois (1.24.0), vieillissement des arbres (1.25.0), fleurs, fruits et baies de saison (1.26.0) ; reste puis les autres classes du sol une à une, maisons en boîtes, hors ligne vérifié.
 - [ ] J2 Temps et ciel : soleil, Lune et étoiles réels et carte (1.3.0), météo réelle ou simulée (1.4.0) ; reste saisons et biomes.
-- [ ] J3 Survivre une nuit, une version par étape : (1) personnage visible et vue à la 3e personne (1.39.0) ; (2) jauges faim / soif / fatigue ; (3) ramasser et sac (baies, fruits) ; (4) boire, remplir la gourde ; (5) bois mort, feu et cuisson ; (6) dormir dans un abri (bâtiments visitables ; « saut jusqu'au matin » à accorder avec le temps réel) ; (7) objectifs à l'écran. Ensuite : vêtements, chaleur, froid, humidité (demande de Thierry, sur la base des emplacements d'habits).
+- [ ] J3 Survivre une nuit, une version par étape : (1) personnage visible et vue à la 3e personne (1.39.0) ; (2) jauges faim / soif / fatigue (1.40.0) ; (3) ramasser et sac (baies, fruits) ; (4) boire, remplir la gourde ; (5) bois mort, feu et cuisson ; (6) dormir dans un abri (bâtiments visitables ; « saut jusqu'au matin » à accorder avec le temps réel) ; (7) objectifs à l'écran. Ensuite : vêtements, chaleur, froid, humidité (demande de Thierry, sur la base des emplacements d'habits).
 - [ ] J4 Récolte et artisanat.
 - [ ] J5 Construction.
 - [ ] J6 Agriculture.
