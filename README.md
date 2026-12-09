@@ -35,7 +35,8 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | Ctrl | **discrétion** : accroupi, moitié moins vite (rappuyer pour se relever) ; dans l'eau : plonger ; en vol : descendre |
 | C | **avance automatique** (Z ou S l'arrête) |
 | Espace | sauter ; dans l'eau : remonter plus vite ; en vol : monter |
-| E, R, F, I, A, T, J | réservées (activer, dégainer, vue, inventaire, favoris, attendre, journal : plus tard) |
+| F | **vue** à la 1re ou à la 3e personne (la caméra derrière l'épaule s'avance devant les murs) |
+| E, R, I, A, T, J | réservées (activer, dégainer, inventaire, favoris, attendre, journal : plus tard) |
 | Souris ou flèches | regarder |
 | Clic | reprendre la souris |
 | Échap | menu (pause) : Reprendre, **Touches** (changer chaque touche), Quitter |
@@ -53,6 +54,8 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `soleil` | hauteur et direction du soleil |
 | `lune` | hauteur, direction et phase de la Lune |
 | `position` | latitude, longitude et altitude du joueur |
+| `camera` | passe de la 1re à la 3e personne et inversement (comme F) (1.39.0) |
+| `habits` | ce que porte le personnage ; `habits retirer veste` / `habits porter veste` (aussi `pantalon`, `chaussures`) : essai des emplacements d'habits (1.39.0) |
 | `foret` | où en est la forêt (blocs, arbres) ; `foret non` / `foret oui` : la cacher / la montrer (comparer les i/s) ; `foret distance <m>` ou `foret distance profil` : jusqu'où planter ; `foret vitesse <n>` : vitesse du vieillissement (52 = un an d'arbre par semaine, défaut ; gardée) ; le texte donne les arbres par stade et les collisions (1.30.0) |
 | `herbe` | où en est l'herbe et le sous-bois (blocs, plantes) ; `herbe non` / `herbe oui` : les cacher / les montrer ; `herbe distance <m>` ou `herbe distance profil` |
 | `batiments` | où en sont les bâtiments (carreaux, nombre, collisions, fenêtres percées en 1.36.0, types en 1.37.0, hauteurs inventées en 1.38.1) ; `batiments non` / `batiments oui` : les cacher / les montrer ; `batiments distance <m>` ou `batiments distance profil` : jusqu'où les construire (1.32.0) |
@@ -141,6 +144,13 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `scripts/bump-version.mjs` | change le numéro de version |
 
 ## Fonctions
+
+### Personnage visible, vue à la 3e personne (1.39.0, jalon J3, étape 1)
+Le personnage de l'ancien jeu revient : corps humain texturé de Quaternius (CC0), habillé (veste olive, pantalon sombre, chaussures de marche) et animé selon ce que tu fais : immobile, marche, course, sprint, accroupi (discrétion), saut, nage. En reculant, l'animation passe à l'envers.
+- **1re personne** (au départ) : en baissant les yeux tu vois tes mains, ton torse et tes jambes. La tête est effacée pour la caméra seulement : ton ombre au sol garde sa tête.
+- **3e personne** : touche **F** (comme Skyrim, modifiable dans Échap > Touches) ou commande `camera`. Caméra 3 m derrière et un peu à droite de la tête. Une boule de 20 cm est lancée de la tête vers sa place : la caméra s'arrête avant le premier obstacle (mur, plafond, cloison, tronc), donc elle reste dans la pièce quand tu es à l'intérieur ; elle avance d'un coup et recule en douceur. En pas de côté, le corps se tourne vers où il va.
+- **Habits par emplacement** (veste, pantalon, chaussures) : chaque emplacement est une zone peinte sur le corps ; un emplacement vide montre la peau (commande `habits`). C'est la base des vêtements du jalon : plus tard chaque habit aura sa chaleur et sa résistance à la pluie, et le corps un état (faim, soif, fatigue, chaleur, humidité) géré par un système à part (`jeu/`).
+- Première ouverture dans l'éditeur : Godot importe le modèle (quelques secondes) et crée des fichiers `.import` à côté ; ils ne sont pas dans le dépôt, c'est normal.
 
 ### Hauteurs inventées quand OSM ne les donne pas (1.38.1)
 Ton doute était fondé : autour de Canéjan, sur 48 881 bâtiments OSM, seuls 24 ont une hauteur et 539 un nombre d'étages (environ 1 %). Les tuiles OpenMapTiles mettent alors 5 m, donc un seul niveau partout. Maintenant, quand la hauteur manque (5 m pile sans autre indication) :
@@ -573,7 +583,7 @@ Le climat (`donnees/climat.bin`) ne sert pas encore dans la nouvelle base : il r
 - [x] J0 Base propre (1.0.0 à 1.2.0) : squelette en couches, menu Échap, console ², sauvegarde, heure réelle du lieu (UTC + vrais fuseaux).
 - [ ] J1 Monde greybox : relief réel (tuiles Terrarium zoom 13, secours ETOPO), mer réelle à vagues, marée et nage (1.5.0), terre et mer d'après le vrai trait de côte (1.6.0), lacs (1.13.0), rivières (1.14.0) ; sol en aplats de couleur (1.17.0) ; forêt en formes simples (1.22.0), herbe des prairies et champs (1.23.0), sous-bois (1.24.0), vieillissement des arbres (1.25.0), fleurs, fruits et baies de saison (1.26.0) ; reste puis les autres classes du sol une à une, maisons en boîtes, hors ligne vérifié.
 - [ ] J2 Temps et ciel : soleil, Lune et étoiles réels et carte (1.3.0), météo réelle ou simulée (1.4.0) ; reste saisons et biomes.
-- [ ] J3 Survivre une nuit : jauges faim/soif/fatigue, ramasser, remplir la gourde, feu et cuisson, dormir dans un abri (saut jusqu'au matin), objectifs à l'écran.
+- [ ] J3 Survivre une nuit, une version par étape : (1) personnage visible et vue à la 3e personne (1.39.0) ; (2) jauges faim / soif / fatigue ; (3) ramasser et sac (baies, fruits) ; (4) boire, remplir la gourde ; (5) bois mort, feu et cuisson ; (6) dormir dans un abri (bâtiments visitables ; « saut jusqu'au matin » à accorder avec le temps réel) ; (7) objectifs à l'écran. Ensuite : vêtements, chaleur, froid, humidité (demande de Thierry, sur la base des emplacements d'habits).
 - [ ] J4 Récolte et artisanat.
 - [ ] J5 Construction.
 - [ ] J6 Agriculture.

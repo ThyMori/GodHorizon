@@ -25,7 +25,7 @@ const ACTIONS := [
 	["baisser_tete", "Regarder en bas", KEY_DOWN, true],
 	["activer", "Activer, prendre, parler (plus tard)", KEY_E, false],
 	["degainer", "Dégainer, ranger (plus tard)", KEY_R, false],
-	["vue", "Vue 1re / 3e personne (plus tard)", KEY_F, false],
+	["vue", "Vue 1re / 3e personne", KEY_F, true],
 	["inventaire", "Inventaire (plus tard)", KEY_I, false],
 	["favoris", "Favoris (plus tard)", KEY_Q, false],     # A sur AZERTY
 	["attendre", "Attendre (plus tard)", KEY_T, false],

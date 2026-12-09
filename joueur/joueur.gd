@@ -60,7 +60,7 @@ const TAILLE_ACCROUPI := 1.2                                # hauteur de la caps
 var _gravite: float = ProjectSettings.get_setting("physics/3d/default_gravity")   # 9,8 m/s²
 @onready var _tete: Node3D = $Tete                         # porte la caméra, ne bascule que de haut en bas
 @onready var _corps: CollisionShape3D = $Corps             # capsule de collision (rapetisse accroupi)
-@onready var _silhouette: MeshInstance3D = $Silhouette     # capsule visible (pour la 3e personne plus tard)
+@onready var _silhouette: MeshInstance3D = $Silhouette     # capsule visible, remplacée par le corps (joueur/corps.gd)
 
 
 func _ready() -> void:

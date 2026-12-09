@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.39.0] - 2026-12-09
+
+- Personnage visible (corps animé de l'ancien jeu) et vue à la 3e personne sur F, caméra qui ne traverse pas les murs ; habits par emplacement
+
 ## [1.38.1] - 2026-12-09
 
 - Hauteurs inventées quand OSM ne les donne pas : maisons à étage selon l'emprise, hauteur typique des établissements

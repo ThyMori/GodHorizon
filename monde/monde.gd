@@ -8,6 +8,7 @@ const RIVIERES := preload("res://noyau/rivieres.gd")     # courant de marée des
 const CHARTE := preload("res://interface/charte.gd")     # couleurs du sol réel (déclarées une seule fois, dans la charte)
 const CHRONO := preload("res://monde/chrono.gd")         # mesure des saccades
 const FRUITS := preload("res://noyau/fruits.gd")         # calendrier des fleurs et des fruits (commande fruits)
+const CORPS := preload("res://joueur/corps.gd")          # emplacements des habits du personnage (commande habits)
 
 @onready var _joueur: CharacterBody3D = $Joueur
 @onready var _sol: Node3D = $Sol
@@ -250,6 +251,11 @@ func _declarer_commandes() -> void:
 	_console.ajouter("vol", "vol libre oui/non (Espace monte, Ctrl descend, Maj ×5)", func(_m: PackedStringArray) -> String:
 		_joueur.vol = not _joueur.vol
 		return "Vol libre " + ("activé." if _joueur.vol else "coupé."))
+	_console.ajouter("camera", "camera : passe de la vue à la 1re personne à la 3e personne et inversement (comme la touche F)", func(_m: PackedStringArray) -> String:
+		var corps := _joueur.get_node("Personnage")
+		corps.basculer()
+		return "Vue à la 3e personne." if corps.troisieme else "Vue à la 1re personne.")
+	_console.ajouter("habits", "habits : ce que tu portes ; habits retirer <veste|pantalon|chaussures> ; habits porter <veste|pantalon|chaussures>", _cmd_habits)
 	_console.ajouter("vue", "vue <km> : distance de vue (3 à 200 ; 30 au départ) ; vue : distance actuelle", _cmd_vue)
 	_console.ajouter("courbure", "Terre ronde ou plate au loin (oui/non)", func(_m: PackedStringArray) -> String:
 		var m_h: ShaderMaterial = _horizon.material_override
@@ -471,3 +477,21 @@ func _cmd_vitesse(mots: PackedStringArray) -> String:
 	var v := clampf(_nombre(mots[0]), 0.0, 100000.0)
 	_temps.regler_vitesse(v)
 	return "Le temps passe ×%s." % mots[0]
+
+
+# Commande « habits » : liste, retire ou remet un habit du personnage (essai des emplacements).
+func _cmd_habits(m: PackedStringArray) -> String:
+	var corps := _joueur.get_node("Personnage")
+	if m.size() >= 2 and m[0] in ["retirer", "porter"]:
+		var e := m[1]
+		if not e in CORPS.EMPLACEMENTS:
+			return "Emplacements : " + ", ".join(CORPS.EMPLACEMENTS)
+		if m[0] == "retirer":
+			corps.retirer(e)                               # la peau apparaît
+		else:
+			var depart: Color = CORPS.HABITS_DEPART[e]
+			corps.porter(e, depart)                        # habit du départ remis
+	var portes: Array[String] = []
+	for e: String in CORPS.EMPLACEMENTS:
+		portes.append(e + (" : oui" if corps.habits.has(e) else " : non"))
+	return "Habits portés — " + ", ".join(portes)
