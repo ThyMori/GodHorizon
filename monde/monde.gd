@@ -33,6 +33,7 @@ const CORPS := preload("res://joueur/corps.gd")          # emplacements des habi
 @onready var _fenetre_repere: Control = $Interface/FenetreRepere   # (1.44.0) poser un repère personnel (touche B)
 var _legende: Control = preload("res://interface/legende_sol.gd").new()   # couleurs du sol (commande legende)
 var _chrono := CHRONO.new()                              # temps de chaque système par image (commande saccades)
+var _saisons: Node = preload("res://monde/saisons.gd").new()   # (1.46.0) saisons de la végétation (commande saison)
 @onready var _horizon: MeshInstance3D = $Horizon
 @onready var _camera: Camera3D = $Joueur/Tete/Camera3D
 @onready var _ambiance: Environment = ($Ambiance as WorldEnvironment).environment
@@ -103,6 +104,12 @@ func _ready() -> void:
 	_chrono.name = "Chrono"
 	add_child(_chrono)                                   # mesure des saccades (commande saccades)
 	_chrono.installer(self, _joueur)
+	_saisons.name = "Saisons"
+	_saisons.temps = _temps                              # (1.46.0) jour de l'année au lieu du personnage
+	_saisons.foret = _foret                              # feuillus
+	_saisons.herbe = _herbe                              # herbe, fougères
+	_saisons.materiaux = [_sol.materiau(), _horizon.material_override as ShaderMaterial]   # sol de loin
+	add_child(_saisons)
 	_declarer_commandes()
 	_poser_joueur()                                      # attend le sol, puis pose le joueur
 
@@ -326,6 +333,8 @@ func _declarer_commandes() -> void:
 		var f := FRUITS.feuillage("vigne", j)            # feuilles de la vigne (1.27.1)
 		lignes.append("vigne : %s" % ("nue" if f.x < 0.05 else ("feuilles d'automne" if f.y > 0.5 else ("feuilles qui poussent" if f.x < 0.95 else "en feuilles"))))
 		return "Jour %d de l'année%s : %s." % [int(j), " (hémisphère sud : six mois de décalage)" if _temps.lieu.x < 0.0 else "", ", ".join(lignes)])
+	_console.ajouter("saison", "saison : où en est la végétation ici (feuillus, herbe) ; saison <mois> ou <jour 0-364> : aperçu d'un autre moment de l'année (végétation seulement) ; saison reel : retour", func(m: PackedStringArray) -> String:
+		return _saisons.commande(m))
 	_console.ajouter("sol", "sol : où en est le sol réel (forêts, champs, routes… d'OpenStreetMap) ; ce qu'il y a sous tes pieds ; sol net <m> : carte à 1 m sur <m> autour de toi (0 = aucune, profil = celle du profil)", func(m: PackedStringArray) -> String:
 		if m.size() >= 2 and m[0] == "net":
 			if m[1] == "profil":

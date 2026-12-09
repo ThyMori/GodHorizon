@@ -62,6 +62,7 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `sac` | contenu du sac ; `sac boire` : une gorgée de la gourde ; `sac gourde 4` : la remplir (essai, 1.42.0) ; `sac manger pomme` ; `sac donner pomme 5` (essai) ; `sac vider` (1.41.0) |
 | `dormir` | se coucher où que tu sois (essai) ; `dormir absence 7` : simule 7 h d'absence endormi (1.45.0) |
 | `feu` | feux autour et temps restant ; `feu allumer` : un feu devant toi sans branches (essai) ; `feu eteindre` (1.43.0) |
+| `saison` | où en est la végétation ici (feuillus, herbe) ; `saison octobre` ou `saison 290` : aperçu d'un autre moment de l'année (végétation seulement) ; `saison reel` : retour (1.46.0) |
 | `cueillir` | fruits mûrs à cueillir à moins de 30 m, places cueillies en attente ; `cueillir oublier` : tout repousse (1.41.0) |
 | `survie` | faim, soif, fatigue et ce que le corps permet ; `survie manger` / `boire` / `dormir` : remettre une jauge à zéro (en attendant les vraies actions) ; `survie soif 80` : régler une jauge en % ; `survie vitesse 60` : rythme ×60 ; `survie non` / `oui` : figer / reprendre (1.40.0) |
 | `camera` | passe de la 1re à la 3e personne et inversement (comme F) (1.39.0) |
@@ -126,14 +127,16 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `noyau/cache.gd` | taille du cache sur le disque, dates de visite des zones, purge (commande `cache`) |
 | `noyau/trait_de_cote.gd` | du trait de côte à une carte terre / mer d'une case (recollage, découpe, îles, peinture) |
 | `noyau/profil.gd` | profil de déplacement : tailles des zones calculées autour du joueur (sol fin, préchargement, mer à vagues), en un seul endroit |
+| `noyau/saisons.gd` | calendrier de la végétation : feuillus, herbe, fougères, sol vu de loin (logique pure) |
 | `noyau/relief.gd` | lecture du relief mondial de secours (`donnees/relief.bin`) |
 | `monde/` | **ce qu'on voit** |
 | `monde/monde.gd` | chef d'orchestre : pose le joueur, téléportation, commandes de console |
 | `monde/sol.gd` | sol par morceaux de 256 m autour du joueur, collision près de lui |
 | `monde/foret.gd` | arbres en formes simples dans les forêts du sol réel (blocs de 128 m, toujours au même endroit) |
 | `monde/herbe.gd` | herbe en touffes simples dans les prairies et champs, sous-bois (herbes hautes, fougères, ronces) dans les forêts (blocs de 32 m, 60 m autour du joueur) |
+| `monde/saisons.gd` | envoie chaque seconde la saison du lieu aux arbres, à l'herbe et au sol ; commande `saison` |
 | `monde/herbe.gdshader` | couleur des touffes, vent, fondu avant la limite |
-| `monde/arbre.gdshader` | couleur des arbres (pièce × nuance de chaque arbre) |
+| `monde/arbre.gdshader` | couleur des arbres (pièce × nuance de chaque arbre) ; saisons des feuillus |
 | `monde/horizon.gd` | horizon lointain : une nappe de relief jusqu'à la distance de vue |
 | `monde/horizon.gdshader` | horizon gris, effacé sous le sol proche, abaissé par la courbure de la Terre |
 | `monde/ciel.gd` | ciel réel : place le soleil, la Lune et les étoiles, couleurs, brume, clair de lune |
@@ -169,6 +172,14 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `docs/notes-versions.md`, `docs/ancien-jeu.md`, `docs/batiments.md` | notes techniques détaillées par version, description de l'ancien jeu, résumé des bâtiments |
 
 ## Fonctions
+
+### Saisons des feuillus et de l'herbe (1.46.0, saisons et biomes, étape 1 sur 4)
+Demande de Thierry : « les saisons me manquent cruellement ». Calendrier d'un climat tempéré (Canéjan) ; hémisphère sud : six mois de décalage. Le calendrier suivra le climat réel à l'étape des biomes.
+- **Feuillus** (y compris saules, aulnes, fruitiers, rejets) : bourgeons début avril, jeunes feuilles vert tendre jusqu'à mi-mai, vert l'été, jaune d'or ou roux selon l'arbre fin septembre à fin octobre, chute jusqu'à début décembre, puis ramure nue (taches gris-brun) tout l'hiver. Chaque arbre a jusqu'à 20 jours d'avance ou de retard. Conifères : toujours verts.
+- **Herbe** : vert vif au printemps, jaunie par plaques en juillet-août, reverdit à l'automne, vert éteint l'hiver. **Fougères** : vertes de mai à septembre, rousses le reste de l'année.
+- **De loin** : les forêts sur le sol (au-delà des arbres dessinés) tirent vers le roux en automne et le brun gris l'hiver, les prés suivent l'herbe.
+- **Pour voir** : `saison` (état ici), `saison octobre`, `saison avril`, `saison 300` (jour de l'année), `saison reel`. Rien n'est replanté : la couleur change d'un coup.
+- **Étapes suivantes** : (2) biomes d'après le climat réel (`donnees/climat.bin`) ; (3) neige qui tient au sol ; (4) cultures des champs selon la saison.
 
 ### Repères personnels (1.44.0)
 Pour laisser une trace là où tu es passé en vrai. B ouvre une petite fenêtre : tu tapes un nom (« Mon hôtel », « Le théâtre »), Entrée, et un piquet à fanion ambre se plante juste devant toi. Au-dessus, son nom et sa distance restent lisibles à travers les murs et le relief jusqu'à 5 km : de quoi retrouver l'hôtel depuis le théâtre.
@@ -644,7 +655,7 @@ Le climat (`donnees/climat.bin`) ne sert pas encore dans la nouvelle base : il r
 **Jalons**
 - [x] J0 Base propre (1.0.0 à 1.2.0) : squelette en couches, menu Échap, console ², sauvegarde, heure réelle du lieu (UTC + vrais fuseaux).
 - [ ] J1 Monde greybox : relief réel (tuiles Terrarium zoom 13, secours ETOPO), mer réelle à vagues, marée et nage (1.5.0), terre et mer d'après le vrai trait de côte (1.6.0), lacs (1.13.0), rivières (1.14.0) ; sol en aplats de couleur (1.17.0) ; forêt en formes simples (1.22.0), herbe des prairies et champs (1.23.0), sous-bois (1.24.0), vieillissement des arbres (1.25.0), fleurs, fruits et baies de saison (1.26.0) ; reste puis les autres classes du sol une à une, maisons en boîtes, hors ligne vérifié.
-- [ ] J2 Temps et ciel : soleil, Lune et étoiles réels et carte (1.3.0), météo réelle ou simulée (1.4.0) ; reste saisons et biomes.
+- [ ] J2 Temps et ciel : soleil, Lune et étoiles réels et carte (1.3.0), météo réelle ou simulée (1.4.0), feuillus et herbe au fil des saisons (1.46.0) ; reste biomes, neige au sol, cultures.
 - [ ] J3 Survivre une nuit, une version par étape : (1) personnage visible et vue à la 3e personne (1.39.0) ; (2) jauges faim / soif / fatigue (1.40.0) ; (3) ramasser et sac (baies, fruits) (1.41.0) ; (4) boire, remplir la gourde (1.42.0) ; (5) bois mort, feu et cuisson (1.43.0) ; (6) dormir dans un abri, en quittant le jeu (1.45.0) ; (7) objectifs à l'écran. Ensuite : vêtements, chaleur, froid, humidité (demande de Thierry, sur la base des emplacements d'habits).
 - [ ] J4 Récolte et artisanat.
 - [ ] J5 Construction.

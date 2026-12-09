@@ -10,6 +10,8 @@
 #   pied) ; pas d'ombres ; touffes rétrécies avant la limite (herbe.gdshader). Hauteur du sol lue sur une
 #   grille de 4 m par bloc (le pas du relief fin), puis interpolée : 81 altitudes par bloc au lieu d'une
 #   par touffe. Plantation étalée : BUDGET_MS par image.
+# - 1.46.0 : saisons (noyau/saisons.gd) : touffes vert vif au printemps, jaunies l'été, ternes l'hiver ;
+#   fougères rousses d'octobre à avril. Couleur réglée dans le shader (regler_saison) : rien à replanter.
 extends Node3D
 
 const GEO := preload("res://noyau/geo.gd")                # mètres ↔ latitude / longitude
@@ -20,6 +22,7 @@ const FORET := preload("res://monde/foret.gd")            # hasard fixe (alea) e
 const SHADER := preload("res://monde/herbe.gdshader")     # couleur, vent, fondu au loin
 const FRUITS := preload("res://noyau/fruits.gd")          # calendrier des fleurs et des baies (1.26.0)
 const CUEILLIES := preload("res://noyau/cueillies.gd")    # (1.41.0) places déjà cueillies (fruits pas encore repoussés)
+const SAISONS := preload("res://noyau/saisons.gd")        # (1.46.0) herbe et fougères au fil de l'année
 ## (1.41.0) Espèces de la strate basse dont on cueille les fruits mûrs.
 const CUEILLABLES := ["ronce", "vigne"]
 
@@ -71,6 +74,8 @@ var _chantier := {}                                       # bloc en cours ; vide
 var _attente := {}                                        # Vector2i → instant (s) de la 1re demande
 var _maillages: Array[ArrayMesh] = []                    # une plante par forme (hauteur 1)
 var _materiau: ShaderMaterial                             # matière commune
+var _materiau_herbe: ShaderMaterial                       # (1.46.0) touffes d'herbe : couleur de la saison
+var _materiau_fougere: ShaderMaterial                     # (1.46.0) fougères : rousses d'octobre à avril
 var _a_refaire := false                                   # vrai : tout replanter (relief changé)
 var duree_bloc := 0.0                                     # temps de calcul du dernier bloc (ms)
 var _saison := {}                                         # couleur des fleurs / fruits de chaque espèce au moment de la plantation (vide : pas encore vue)
@@ -80,6 +85,10 @@ var _revue := 0.0                                         # instant (s, horloge 
 func _ready() -> void:
 	_materiau = ShaderMaterial.new()
 	_materiau.shader = SHADER
+	_materiau_herbe = ShaderMaterial.new()                # même shader, autre couleur de saison
+	_materiau_herbe.shader = SHADER
+	_materiau_fougere = ShaderMaterial.new()
+	_materiau_fougere.shader = SHADER
 	_maillages = [_touffe(), _fougere(), _ronce(), FORET.points_sur(Vector3.ZERO, Vector3(0.5, 0.9, 0.5), 20, 0.035, true),
 		_cep(), FORET.points_sur(Vector3(0.0, 0.6, 0.0), Vector3(0.75, 0.12, 0.2), 10, 0.05, false), _pampres(), _roseau(), _jonc(),
 		FORET.rocher(5, 3, 7, Color.WHITE), _bois()]      # caillou, bois flotté : couleur de l'instance
@@ -114,7 +123,35 @@ func distance() -> float:
 
 ## Force du vent (m/s) : les brins ploient plus ou moins.
 func regler_vent(vitesse: float) -> void:
-	_materiau.set_shader_parameter("vent", clampf(vitesse / 12.0, 0.15, 1.0))
+	for m: ShaderMaterial in [_materiau, _materiau_herbe, _materiau_fougere]:
+		m.set_shader_parameter("vent", clampf(vitesse / 12.0, 0.15, 1.0))
+
+
+## (1.46.0) Couleur de l'herbe au jour j (charte) : rgb = couleur vers laquelle elle tire (vert vif au
+## printemps, paille l'été, vert éteint l'hiver), alpha = de combien (0 à 0,7). Sert aussi au sol de loin.
+static func couleur_herbe(j: float) -> Color:
+	var h := SAISONS.herbe(j)                             # [tendre, sèche, terne]
+	var poids: Array[float] = [h.x * 0.45, h.y * 0.6, h.z * 0.7]   # part de chaque couleur de saison
+	var couleurs: Array[Color] = [CHARTE.HERBE_TENDRE, CHARTE.HERBE_SECHE, CHARTE.HERBE_HIVER]
+	var total := 0.0
+	var vers := Color(0.0, 0.0, 0.0)
+	for k: int in 3:
+		vers += couleurs[k] * poids[k]                    # moyenne pondérée des couleurs de saison
+		total += poids[k]
+	if total > 0.001:
+		vers = vers / total
+	vers.a = minf(total, 0.7)                             # part de la couleur de saison
+	return vers
+
+
+## (1.46.0) Saison de l'herbe et des fougères au jour j de l'année du lieu (monde/saisons.gd, une fois par
+## seconde) : couleur vers laquelle elles tirent (charte) et de combien. Rien à replanter.
+func regler_saison(j: float) -> void:
+	var c := couleur_herbe(j)                             # couleur de la saison (rgb) et sa part (alpha)
+	_materiau_herbe.set_shader_parameter("saison_vers", Color(c.r, c.g, c.b))
+	_materiau_herbe.set_shader_parameter("saison_part", c.a)
+	_materiau_fougere.set_shader_parameter("saison_vers", CHARTE.FOUGERE_ROUSSE)
+	_materiau_fougere.set_shader_parameter("saison_part", (1.0 - SAISONS.fougeres(j)) * 0.85)   # rousses quand elles ne sont pas vertes
 
 
 ## Efface tout (téléportation).
@@ -136,7 +173,8 @@ func _process(_delta: float) -> void:
 		return
 	visible = active
 	var d := distance()
-	_materiau.set_shader_parameter("fin", d)
+	for m: ShaderMaterial in [_materiau, _materiau_herbe, _materiau_fougere]:
+		m.set_shader_parameter("fin", d)                  # (les trois matières)
 	var p := Vector2(cible.position.x, cible.position.z)
 	var centre := Vector2i(floori(p.x / BLOC), floori(p.y / BLOC))
 	var r := int(ceil(d / BLOC))
@@ -792,7 +830,7 @@ func _poser() -> void:
 		mm.buffer = donnees
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
-		mi.material_override = _materiau
+		mi.material_override = _materiau_herbe if forme == TOUFFE else (_materiau_fougere if forme == FOUGERE else _materiau)   # (1.46.0) herbe et fougères suivent la saison
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # l'herbe ne fait pas d'ombre (coûteux)
 		noeud.add_child(mi)
 	if _blocs.has(cle):

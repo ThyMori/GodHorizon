@@ -18,6 +18,8 @@
 #   n'est sauvegardé, la forêt a avancé quand on revient. Chaque place vit des générations successives
 #   (l'espèce peut changer d'une génération à l'autre). Un bloc est replanté quand un de ses arbres
 #   change de stade (ou au plus tard toutes les VALIDITE_MAX secondes, pour la croissance).
+# - 1.46.0 : saisons des feuillus (monde/arbre.gdshader) : jeunes feuilles, jaune-roux en octobre, chute
+#   en novembre, ramure nue l'hiver ; chaque arbre a son avance ou son retard (instance : a).
 # - 1.26.0 : quelques feuillus sont des fruitiers sauvages (pommier, poirier, merisier, châtaignier) qui
 #   vieillissent plus vite (un an par mois) et fleurissent puis portent leurs fruits au vrai calendrier
 #   (noyau/fruits.gd) : des points de couleur sur la couronne, de près seulement. Rien en hiver.
@@ -29,6 +31,7 @@ const SOL_REEL := preload("res://noyau/sol_reel.gd")      # numéros des classes
 const CHARTE := preload("res://interface/charte.gd")      # couleurs des arbres
 const SHADER := preload("res://monde/arbre.gdshader")     # couleur des sommets × nuance de l'arbre
 const AGE := preload("res://noyau/age_arbres.gd")         # stades de la vie des arbres (logique pure)
+const SAISONS := preload("res://noyau/saisons.gd")        # (1.46.0) calendrier des feuillus
 const FRUITS := preload("res://noyau/fruits.gd")          # calendrier des fleurs et des fruits (logique pure)
 const CUEILLIES := preload("res://noyau/cueillies.gd")    # (1.41.0) places déjà cueillies (fruits pas encore repoussés)
 
@@ -92,6 +95,15 @@ var duree_bloc := 0.0                                     # temps de plantation 
 func _ready() -> void:
 	_materiau = ShaderMaterial.new()
 	_materiau.shader = SHADER
+	_materiau.set_shader_parameter("debourre", SAISONS.DEBOURRE)   # (1.46.0) calendrier des feuillus (noyau/saisons.gd)
+	_materiau.set_shader_parameter("jaunit", SAISONS.JAUNIT)
+	_materiau.set_shader_parameter("chute", SAISONS.CHUTE)
+	_materiau.set_shader_parameter("ecart", SAISONS.ECART_ARBRES)
+	_materiau.set_shader_parameter("ramure", SAISONS.RAMURE)
+	_materiau.set_shader_parameter("couleur_tendre", CHARTE.FEUILLE_TENDRE)   # couleurs de la charte (sRGB : le shader les convertit)
+	_materiau.set_shader_parameter("couleur_jaune", CHARTE.FEUILLE_JAUNE)
+	_materiau.set_shader_parameter("couleur_roux", CHARTE.FEUILLE_ROUSSE)
+	_materiau.set_shader_parameter("couleur_ramure", CHARTE.ARBRE_RAMURE)
 	_maillages = [
 		[_conifere(8), _conifere(4)],
 		[_feuillu(8), _feuillu(4)],
@@ -103,6 +115,12 @@ func _ready() -> void:
 		[points_sur(Vector3(0.0, 0.68, 0.0), Vector3(0.29, 0.32, 0.29), 90, 0.013, false), null],   # fleurs (de près seulement)
 		[rocher(8, 5, 0, CHARTE.ROCHER.srgb_to_linear()), rocher(5, 3, 0, CHARTE.ROCHER.srgb_to_linear())],   # rochers (taille 1 m)
 	]
+
+
+## (1.46.0) Saison des feuillus : jour de l'année du lieu (hémisphère nord ; monde/saisons.gd l'envoie
+## une fois par seconde). Tout se fait dans le shader : rien à replanter.
+func regler_saison(jour: float) -> void:
+	_materiau.set_shader_parameter("jour", jour)
 
 
 ## Instant du jeu (s depuis 1970, UTC).
@@ -426,7 +444,7 @@ func _planter(i: int, j: int, dlat: float, dlon: float, x0: float, z0: float) ->
 		base.x.x, base.y.x, base.z.x, o.x,
 		base.x.y, base.y.y, base.z.y, o.y,
 		base.x.z, base.y.z, base.z.z, o.z,
-		nuance * (1.0 + chaud) * teinte.x, nuance * teinte.y, nuance * (1.0 - chaud) * teinte.z, 1.0])
+		nuance * (1.0 + chaud) * teinte.x, nuance * teinte.y, nuance * (1.0 - chaud) * teinte.z, alea(i, j, g + 8)])   # a : avance ou retard de l'arbre sur la saison (1.46.0)
 	if forme == MORT or forme == CONIF_SURANNE or forme == FEUILLU_SURANNE:   # (1.43.0) bois mort au pied des arbres morts ou mourants
 		(_chantier["cueillables"] as Array).append([CUEILLIES.cle("b", i, j, g), "bois_mort", Vector3(p.x, h, p.y), 0.8])   # (déjà ramassé : écarté à la recherche)
 	if fruitier and (stade == AGE.MATURE or stade == AGE.VIEUX or stade == AGE.TRES_VIEUX):
@@ -771,11 +789,19 @@ func _conifere(cotes: int) -> ArrayMesh:
 	return _finir(st)
 
 
+## (1.46.0) Couleur (charte, sRGB) d'une couronne caduque : en linéaire, alpha 0,5 = « suit les saisons »
+## (monde/arbre.gdshader : jaunit, se vide l'hiver).
+static func caduque(c: Color) -> Color:
+	var l := c.srgb_to_linear()                           # couleurs des sommets en linéaire
+	l.a = 0.5                                             # marque lue par le shader
+	return l
+
+
 # Feuillu : tronc et boule un peu aplatie.
 func _feuillu(cotes: int) -> ArrayMesh:
 	var st := _outil()
 	_tronc_de_cone(st, Transform3D.IDENTITY, 0.022, 0.016, 0.0, 0.55, maxi(3, cotes - 2), CHARTE.ARBRE_TRONC.srgb_to_linear())
-	_boule(st, Vector3(0.0, 0.68, 0.0), Vector3(0.28, 0.31, 0.28), cotes, maxi(3, cotes / 2 + 1), CHARTE.ARBRE_FEUILLU.srgb_to_linear())
+	_boule(st, Vector3(0.0, 0.68, 0.0), Vector3(0.28, 0.31, 0.28), cotes, maxi(3, cotes / 2 + 1), caduque(CHARTE.ARBRE_FEUILLU))
 	return _finir(st)
 
 
@@ -802,7 +828,7 @@ func _conifere_suranne(cotes: int) -> ArrayMesh:
 # Feuillu suranné : couronne clairsemée (trois petites boules séparées, des trous entre elles).
 func _feuillu_suranne(cotes: int) -> ArrayMesh:
 	var st := _outil()
-	var vert := CHARTE.ARBRE_FEUILLU.srgb_to_linear()
+	var vert := caduque(CHARTE.ARBRE_FEUILLU)            # (1.46.0) couronne qui suit les saisons
 	_tronc_de_cone(st, Transform3D.IDENTITY, 0.024, 0.014, 0.0, 0.7, maxi(3, cotes - 2), CHARTE.ARBRE_TRONC.srgb_to_linear())
 	var anneaux := maxi(3, cotes / 2 + 1)
 	_boule(st, Vector3(0.12, 0.62, 0.05), Vector3(0.13, 0.12, 0.13), cotes, anneaux, vert)
@@ -818,7 +844,7 @@ func _rejets(cotes: int) -> ArrayMesh:
 	var st := _outil()
 	_tronc_de_cone(st, Transform3D.IDENTITY, 0.35, 0.28, 0.0, 0.7, cotes, CHARTE.ARBRE_MORT.srgb_to_linear(), false)
 	_tronc_de_cone(st, Transform3D(Basis(), Vector3(0.0, 0.7, 0.0)), 0.28, 0.0, 0.0, 0.0001, cotes, CHARTE.ARBRE_MORT.srgb_to_linear())   # dessus de la souche
-	var vert := CHARTE.ARBRE_FEUILLU.srgb_to_linear()
+	var vert := caduque(CHARTE.ARBRE_FEUILLU)            # (1.46.0) pousses qui perdent leurs feuilles l'hiver
 	var pousses := 5 if cotes >= 6 else 3
 	for k: int in pousses:
 		var a := TAU * k / pousses + 0.4

@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.46.0] - 2026-12-09
+
+- Saisons : feuillus (bourgeons, jaune-roux, chute, ramure nue), herbe et fougères au fil de l'année, forêts et prés vus de loin ; commande saison
+
 ## [1.45.0] - 2026-12-09
 
 - Dormir à l'abri (E sous un toit) : la fatigue s'en va en temps réel, aussi jeu fermé si l'on quitte endormi ; au retour, « tu as dormi X h »

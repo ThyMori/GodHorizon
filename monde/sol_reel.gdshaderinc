@@ -17,6 +17,10 @@ uniform bool sol_actif = false;                    // faux : pas encore de carte
 uniform vec2 sol_coin = vec2(0.0);                 // coin sud-ouest de la fenêtre, depuis l'origine (latitude, longitude)
 uniform float sol_etendue = 0.15;                  // côté de la fenêtre (degrés)
 uniform float sol_origine_lat = 45.0;              // latitude du point x = 0, z = 0
+uniform vec3 sol_saison_bois : source_color = vec3(0.36, 0.33, 0.29);   // (1.46.0) forêts vues de loin : roux d'automne, brun gris d'hiver
+uniform float sol_saison_bois_part = 0.0;          // part de cette couleur (0 : vert de la charte)
+uniform vec3 sol_saison_pre : source_color = vec3(0.62, 0.55, 0.34);    // prairies vues de loin : couleur de l'herbe de saison
+uniform float sol_saison_pre_part = 0.0;           // part de cette couleur
 
 const float SOL_PORTEE = 2.0;                       // distance au bord gardée dans la carte (points), comme noyau/peinture_sol.gd
 
@@ -59,8 +63,8 @@ vec3 sol_lisse(sampler2D carte, vec2 q, float pixel) {
 	return teinte;
 }
 
-// Couleur du sol réel au point xz du monde ; « defaut » là où rien n'est connu.
-vec3 couleur_sol_reel(vec2 xz, vec3 defaut) {
+// Couleur du sol réel au point xz du monde, sans la saison (voir couleur_sol_reel).
+vec3 couleur_sol_brute(vec2 xz, vec3 defaut) {
 	float lat = -xz.y / 111320.0;                                    // depuis l'origine, en degrés (le nord est vers -z)
 	float lon = xz.x / (111320.0 * max(0.002, cos(radians(sol_origine_lat + lat))));
 	vec2 uv = vec2((lon - sol_coin.y) / sol_etendue, (sol_coin.x + sol_etendue - lat) / sol_etendue);
@@ -92,4 +96,17 @@ vec3 couleur_sol_reel(vec2 xz, vec3 defaut) {
 		return grossier;
 	}
 	return mix(sol_lisse(sol_nette, q_net, pixel_net), grossier, part_grossier);
+}
+
+
+// (1.46.0) Couleur du sol réel au point xz du monde, saison comprise ; « defaut » là où rien n'est connu.
+// Les couleurs « végétales » (vert dominant : forêts, prairies, zones humides) tirent vers la couleur de la
+// saison : les plus sombres (forêts) vers sol_saison_bois, les plus claires (prés) vers sol_saison_pre.
+vec3 couleur_sol_reel(vec2 xz, vec3 defaut) {
+	vec3 c = couleur_sol_brute(xz, defaut);
+	float vert = (c.g - max(c.r, c.b)) / max(c.g, 0.001);           // part de vert en plus (0 : pas une plante)
+	float vegetal = smoothstep(0.08, 0.3, vert);                      // 1 : forêt, prairie ; 0 : routes, villes, champs, sable
+	float bois = 1.0 - smoothstep(0.08, 0.16, c.g);                   // 1 : vert sombre (forêt) ; 0 : vert clair (pré)
+	c = mix(c, sol_saison_bois, sol_saison_bois_part * vegetal * bois);
+	return mix(c, sol_saison_pre, sol_saison_pre_part * vegetal * (1.0 - bois));
 }

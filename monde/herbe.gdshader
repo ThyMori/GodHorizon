@@ -1,11 +1,16 @@
 // Touffes d'herbe en formes simples (1.23.0, monde/herbe.gd) : couleur de la touffe (données de l'instance,
 // déjà linéaire) × clarté du point (couleur des sommets : sombre au pied, clair à la pointe) ; balancement
 // au vent (plus fort en haut) ; touffes rétrécies avant la limite de l'herbe (pas de bord net).
+// 1.46.0 : saisons. La matière des touffes et celle des fougères tirent leur couleur vers celle de la saison
+// (saison_vers, saison_part, envoyés par monde/herbe.gd) ; par plaques : chaque plante plus ou moins.
+// Les autres plantes (fleurs, fruits, vigne, roseaux…) gardent saison_part = 0.
 shader_type spatial;
 render_mode cull_disabled, specular_disabled;   // brins vus des deux côtés ; pas de reflet
 
 uniform float fin = 60.0;                   // distance (m) où l'herbe s'arrête
 uniform float vent = 0.5;                   // force du vent (0 calme à 1 tempête)
+uniform vec3 saison_vers : source_color = vec3(0.6, 0.55, 0.34);   // couleur de la saison (herbe sèche, d'hiver, fougère rousse…)
+uniform float saison_part = 0.0;            // part de cette couleur (0 : couleur de la plante)
 
 varying vec3 teinte;                        // couleur de ce point
 
@@ -18,6 +23,8 @@ void vertex() {
 	VERTEX.x += sin(TIME * 1.6 + phase) * 0.12 * vent * h * h;   // la pointe ploie, le pied reste
 	VERTEX.z += cos(TIME * 1.3 + phase) * 0.06 * vent * h * h;
 	teinte = INSTANCE_CUSTOM.rgb * COLOR.rgb; // couleur de la plante × couleur du point (clarté en gris ; cep : bois et feuilles)
+	float plaque = 0.55 + 0.9 * fract(INSTANCE_CUSTOM.a * 5.71 + pied.x * 0.013 + pied.z * 0.017);   // chaque plante plus ou moins avancée
+	teinte = mix(teinte, saison_vers * COLOR.rgb, clamp(saison_part * plaque, 0.0, 1.0));   // couleur de la saison
 }
 
 void fragment() {

@@ -96,6 +96,16 @@ const ALGUES := Color(0.20, 0.20, 0.13)             # laisse de mer (1.29.1) : a
 const COQUILLAGE := Color(0.86, 0.83, 0.76)         # coquillages : blanc cassé
 const BOIS_FLOTTE := Color(0.64, 0.60, 0.54)        # bois flotté : gris argenté
 const OYAT := Color(0.56, 0.62, 0.46)               # oyat des dunes (1.29.0) : vert glauque, pâle
+# Saisons (1.46.0, noyau/saisons.gd) : feuillus, herbe, fougères et sol de loin au fil de l'année.
+const FEUILLE_TENDRE := Color(0.45, 0.58, 0.25)     # jeunes feuilles d'avril-mai : vert tendre
+const FEUILLE_JAUNE := Color(0.64, 0.56, 0.26)      # feuilles d'octobre : jaune d'or (bouleaux, peupliers, charmes)
+const FEUILLE_ROUSSE := Color(0.54, 0.34, 0.19)     # feuilles d'octobre : roux (chênes, hêtres, châtaigniers)
+const ARBRE_RAMURE := Color(0.36, 0.32, 0.30)       # branches nues de l'hiver : gris-brun violacé
+const HERBE_TENDRE := Color(0.46, 0.66, 0.22)       # herbe qui pousse au printemps : vert vif
+const HERBE_HIVER := Color(0.42, 0.42, 0.31)        # herbe d'hiver : vert éteint, grisé
+const FOUGERE_ROUSSE := Color(0.46, 0.32, 0.20)     # fougère sèche (octobre à avril) : roux brun
+const SOL_AUTOMNE := Color(0.50, 0.36, 0.20)        # forêts vues de loin en octobre : roux
+const SOL_HIVER := Color(0.36, 0.33, 0.29)          # forêts vues de loin l'hiver : brun gris des bois nus
 const ARBRE_SAULE := Vector3(1.12, 1.08, 1.12)      # saule (1.28.0) : feuillu plus clair et argenté (× couleur du feuillu)
 const ARBRE_AULNE := Vector3(0.78, 0.86, 0.80)      # aulne : feuillu plus sombre
 const LANDE_BRUYERE := Color(0.30, 0.30, 0.20)      # bruyère : vert brun sombre, ras
