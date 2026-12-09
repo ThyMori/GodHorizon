@@ -108,7 +108,8 @@ static func ranger_routes(lignes: Array) -> Dictionary:
 ## PORTEE_ROUTE m), parmi les murs assez longs et pas sur le bord de la tuile (« etendue », coupure : l'autre
 ## morceau est dans la tuile voisine) ; sans route, le plus long. -1 : aucun mur ne convient.
 ## « metres » = mètres par unité de tuile.
-static func choisir_porte(points: PackedVector2Array, routes: Dictionary, etendue: float, metres: float) -> int:
+## « mitoyens » (1.36.1, facultatif) : voir murs_mitoyens ; un mur dont le milieu touche un voisin n'a pas de porte.
+static func choisir_porte(points: PackedVector2Array, routes: Dictionary, etendue: float, metres: float, mitoyens: Array = []) -> int:
 	var normales := normales_dehors(points)
 	var portee := PORTEE_ROUTE / metres                   # portée en unités de tuile
 	var minimum := (LARGEUR_PORTE + 2.0 * MARGE_PORTE) / metres   # mur le plus court qui prend une porte
@@ -126,6 +127,8 @@ static func choisir_porte(points: PackedVector2Array, routes: Dictionary, etendu
 		var milieu := (a + e) * 0.5
 		if _sur_le_bord(a, e, etendue):
 			continue                                      # mur de coupure de tuile : ce n'est pas une façade
+		if i < mitoyens.size() and _bloque_entre(mitoyens[i] as PackedFloat32Array, 0.35, 0.65):
+			continue                                      # le milieu du mur touche un autre bâtiment
 		if longueur > longueur_max:
 			longueur_max = longueur
 			plus_long = i
@@ -134,6 +137,66 @@ static func choisir_porte(points: PackedVector2Array, routes: Dictionary, etendu
 			meilleure_d = d
 			meilleur = i
 	return meilleur if meilleur >= 0 else plus_long
+
+
+## Murs mitoyens (1.36.1) : pour chaque contour (unités de tuile, mêmes unités pour tous), pour chaque mur, les
+## places (part de la longueur du mur, 0 au 1er point → 1) où un autre bâtiment touche le mur : le point à
+## « ecart » devant le mur (dehors) est dans un autre contour. Relevé tous les « pas ». Logique pure.
+static func murs_mitoyens(contours: Array, pas: float, ecart: float) -> Array:
+	var cases := {}                                       # case → numéros des contours dont la boîte la touche
+	var boites: Array[Rect2] = []
+	for k in contours.size():
+		var c: PackedVector2Array = contours[k]
+		var b := Rect2(c[0], Vector2.ZERO)
+		for q: Vector2 in c:
+			b = b.expand(q)
+		boites.append(b)
+		for cy in range(floori(b.position.y / CELLULE), floori(b.end.y / CELLULE) + 1):
+			for cx in range(floori(b.position.x / CELLULE), floori(b.end.x / CELLULE) + 1):
+				var cle := Vector2i(cx, cy)
+				if not cases.has(cle):
+					cases[cle] = PackedInt32Array()
+				var l: PackedInt32Array = cases[cle]
+				l.append(k)
+				cases[cle] = l                            # (copie : on la remet)
+	var r: Array = []
+	for k in contours.size():
+		var c: PackedVector2Array = contours[k]
+		var normales := normales_dehors(c)
+		var murs: Array = []
+		for i in c.size():
+			var places := PackedFloat32Array()
+			var a := c[i]
+			var e := c[(i + 1) % c.size()]
+			var longueur := a.distance_to(e)
+			var proches := PackedInt32Array()             # voisins dont la boîte touche la bande devant le mur
+			if normales[i] != Vector2.ZERO and longueur > 0.0:
+				var bande := Rect2(a + normales[i] * ecart, Vector2.ZERO).expand(e + normales[i] * ecart)
+				for cy in range(floori(bande.position.y / CELLULE), floori(bande.end.y / CELLULE) + 1):
+					for cx in range(floori(bande.position.x / CELLULE), floori(bande.end.x / CELLULE) + 1):
+						for v: int in cases.get(Vector2i(cx, cy), PackedInt32Array()) as PackedInt32Array:
+							if v != k and not proches.has(v) and boites[v].grow(0.001).intersects(bande, true):
+								proches.append(v)
+			if not proches.is_empty():
+				var n := maxi(1, ceili(longueur / pas))
+				for j in n + 1:
+					var t := float(j) / float(n)
+					var q := a.lerp(e, t) + normales[i] * ecart   # juste devant le mur
+					for v: int in proches:
+						if boites[v].has_point(q) and Geometry2D.is_point_in_polygon(q, contours[v] as PackedVector2Array):
+							places.append(t)              # un voisin est collé là
+							break
+			murs.append(places)
+		r.append(murs)
+	return r
+
+
+# Vrai si une des places (parts de la longueur) est entre t0 et t1.
+static func _bloque_entre(places: PackedFloat32Array, t0: float, t1: float) -> bool:
+	for t: float in places:
+		if t >= t0 and t <= t1:
+			return true
+	return false
 
 
 ## Murs de coupure de tuile d'un contour (unités de tuile) : 1 pour chaque mur qui longe un bord de la tuile.
@@ -697,6 +760,7 @@ const FENETRE_ALLEGE := 0.9                               # bas de la fenêtre a
 const FENETRE_HAUT := 2.2                                 # haut de la fenêtre au-dessus du plancher, au plus (m)
 const FENETRE_ECART := 2.8                                # écart visé entre deux fenêtres (m, centre à centre)
 const FENETRE_BORD := 0.6                                 # mur gardé à chaque angle (m)
+const ECART_MITOYEN := 0.8                                # (1.36.1) un bâtiment à moins de ça devant un mur le rend mitoyen (m)
 const FENETRE_PORTE := 0.5                                # mur gardé entre la porte d'entrée et une fenêtre (m)
 const PORTE_FENETRE := 2.1                                # hauteur d'une porte-fenêtre (m)
 const BALCON_NIVEAUX := 3                                 # balcons seulement à partir de ce nombre de niveaux
@@ -713,7 +777,8 @@ const SOUS_TOIT := 0.25                                   # le plafond du dernie
 ## Fenêtres d'un bâtiment : liste de [numéro du mur, Rect2(début le long du mur depuis son 1er point, bas
 ## (y du monde), largeur, hauteur), balcon]. « coupes » : 1 pour un mur de coupure de tuile (pas une façade).
 ## plancher et plafond comme l'intérieur (plafond = sous le toit).
-static func fenetres(points: PackedVector2Array, coupes: PackedByteArray, porte: int, bords: PackedVector2Array, plancher: float, plafond: float, graine: int) -> Array:
+## « mitoyens » (1.36.1) : places des voisins collés par mur (voir murs_mitoyens) : pas de fenêtre en face d'eux.
+static func fenetres(points: PackedVector2Array, coupes: PackedByteArray, porte: int, bords: PackedVector2Array, plancher: float, plafond: float, graine: int, mitoyens: Array = []) -> Array:
 	var r: Array = []
 	var hauteur := plafond - plancher
 	if hauteur < 2.0:
@@ -747,6 +812,8 @@ static func fenetres(points: PackedVector2Array, coupes: PackedByteArray, porte:
 				var d1 := d0 + FENETRE_LARGEUR
 				if k == 0 and d1 > porte_d.x - FENETRE_PORTE and d0 < porte_d.y + FENETRE_PORTE:
 					continue                              # contre la porte d'entrée
+				if i < mitoyens.size() and _bloque_entre(mitoyens[i] as PackedFloat32Array, (d0 - FENETRE_BORD) / longueur, (d1 + FENETRE_BORD) / longueur):
+					continue                              # un autre bâtiment est collé à ce mur : la fenêtre donnerait chez lui
 				if _sur_un_bout(a + dir * (d0 - ECART_JONCTION) - normales[i] * EPAISSEUR, a + dir * (d1 + ECART_JONCTION) - normales[i] * EPAISSEUR, bouts):
 					continue                              # un mur du couloir aboutit là
 				var balcon := balcons and k >= 1 and j % 2 == 0 and longueur >= BALCON_MUR_MIN

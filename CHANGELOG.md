@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.36.1] - 2026-12-09
+
+- Fenêtres et portes jamais sur un mur collé à un autre bâtiment (elles donnaient chez le voisin)
+
 ## [1.36.0] - 2026-12-09
 
 - Fenêtres et balcons : murs percés de près (vitres, embrasures), aplats de loin, balcons sur les immeubles, cloisons jamais devant une fenêtre

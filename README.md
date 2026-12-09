@@ -142,6 +142,9 @@ Le code est rangé en couches qui ne se mélangent pas.
 
 ## Fonctions
 
+### Pas de fenêtre sur un mur mitoyen (1.36.1)
+Retour sur la 1.36.0 : des fenêtres donnaient dans la maison voisine (maisons de ville collées, bâtiment dessiné en plusieurs parties dans OSM). Chaque mur est maintenant sondé tous les 50 cm : s'il y a un autre bâtiment à moins de 80 cm devant lui, pas de fenêtre en face, et pas de porte si le milieu du mur est collé. Les fenêtres ne donnent donc que dehors. Limite : un voisin rangé dans une autre tuile OSM (environ 2,4 km de côté) n'est pas vu.
+
 ### Fenêtres et balcons (1.36.0)
 - Bâtiments concernés : ceux qui ont une porte (donc un intérieur). Les cabanes, les bâtiments sur pilotis et les murs coupés au bord d'une tuile OSM n'en ont pas.
 - Fenêtres : 1 m de large, appui à 90 cm du plancher, haut à 2,2 m (moins si l'étage est bas), réparties régulièrement sur chaque mur (une tous les 2,8 m environ, 60 cm de mur gardés aux angles, 50 cm à côté de la porte). Mêmes places à chaque étage : la façade est alignée, et elle suit les étages de l'intérieur.

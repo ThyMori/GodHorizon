@@ -222,7 +222,8 @@ func _tache_lire(t: Vector2i, fichier: String, boite: Array) -> void:
 ## Logique pure : bâtiments d'une tuile déjà décodée. Chaque contour extérieur (les trous sont ignorés) est
 ## coupé aux bornes de la tuile (le reste vient de la tuile voisine). Élément : [contour en (longitude,
 ## latitude), hauteur (m), hauteur du bas (m), centre (longitude, latitude), graine, mur de la porte (numéro
-## dans le contour, -1 = pas de porte), numéro OSM, murs de coupure de tuile (1 par mur, 1.36.0)].
+## dans le contour, -1 = pas de porte), numéro OSM, murs de coupure de tuile (1 par mur, 1.36.0), voisins
+## collés par mur (1.36.1, voir PLAN.murs_mitoyens)].
 static func lire_batiments(couches: Dictionary, t: Vector2i) -> Array:
 	var liste: Array = []
 	if not couches.has("building"):
@@ -251,6 +252,7 @@ static func lire_batiments(couches: Dictionary, t: Vector2i) -> Array:
 	var lat_milieu := TUILES_OSM.en_lon_lat(Vector2(et * 0.5, et * 0.5), t, et).y
 	var metres := 40075016.7 * cos(deg_to_rad(lat_milieu)) / float(1 << TUILES_OSM.ZOOM) / float(et)   # mètres par unité de tuile
 	var carre := PackedVector2Array([Vector2(0, 0), Vector2(et, 0), Vector2(et, et), Vector2(0, et)])   # bornes de la tuile
+	var morceaux: Array = []                              # [contour (unités de tuile), hauteur, bas, id] de chaque morceau
 	for o: Dictionary in c["objets"]:
 		if int(o["genre"]) != MVT.SURFACE:
 			continue
@@ -268,20 +270,31 @@ static func lire_batiments(couches: Dictionary, t: Vector2i) -> Array:
 				continue                                  # trou (cour intérieure) ou anneau dégénéré
 			for brut: PackedVector2Array in Geometry2D.intersect_polygons(anneau, carre):
 				var morceau := PLAN.nettoyer(brut, 0.5 / metres)   # sans murs de moins de 0,5 m
-				if morceau.size() < 3:
-					continue
-				var porte := -1
-				if bas <= 0.0 and absf(aire(morceau)) * metres * metres >= AIRE_PORTE:
-					porte = PLAN.choisir_porte(morceau, routes, float(et), metres)
-				var ll := PackedVector2Array()
-				var centre := Vector2.ZERO
-				for q: Vector2 in morceau:
-					var p := TUILES_OSM.en_lon_lat(q, t, et)
-					ll.append(p)
-					centre += p
-				liste.append([ll, haut, maxf(0.0, bas), centre / morceau.size(), int(o["id"]) & 0xffff, porte, int(o["id"]),
-					PLAN.murs_coupes(morceau, float(et))])   # (1.36.0) murs de coupure de tuile : pas de fenêtres
-
+				if morceau.size() >= 3:
+					morceaux.append([morceau, haut, bas, int(o["id"])])
+	# (1.36.1) Murs collés à un autre bâtiment (maisons de ville, bâtiment en plusieurs parties) : ni porte ni
+	# fenêtre de ce côté-là. Relevé tous les 0,5 m, voisin cherché à 0,8 m devant le mur.
+	var contours: Array = []
+	for m: Array in morceaux:
+		contours.append(m[0])
+	var mitoyens := PLAN.murs_mitoyens(contours, 0.5 / metres, PLAN.ECART_MITOYEN / metres)
+	for k in morceaux.size():
+		var morceau: PackedVector2Array = morceaux[k][0]
+		var haut: float = morceaux[k][1]
+		var bas: float = morceaux[k][2]
+		var id: int = morceaux[k][3]
+		var porte := -1
+		if bas <= 0.0 and absf(aire(morceau)) * metres * metres >= AIRE_PORTE:
+			porte = PLAN.choisir_porte(morceau, routes, float(et), metres, mitoyens[k])
+		var ll := PackedVector2Array()
+		var centre := Vector2.ZERO
+		for q: Vector2 in morceau:
+			var p := TUILES_OSM.en_lon_lat(q, t, et)
+			ll.append(p)
+			centre += p
+		liste.append([ll, haut, maxf(0.0, bas), centre / morceau.size(), id & 0xffff, porte, id,
+			PLAN.murs_coupes(morceau, float(et)),          # (1.36.0) murs de coupure de tuile : pas de fenêtres
+			mitoyens[k]])                                  # (1.36.1) places des voisins collés, par mur
 	return liste
 
 
@@ -411,7 +424,8 @@ func _boite(b: Array, centre: Vector3, sommets: PackedVector3Array, normales: Pa
 	var fenetres: Array = []
 	if not bords.is_empty():
 		var coupes: PackedByteArray = b[7] if b.size() > 7 else PackedByteArray()
-		fenetres = PLAN.fenetres(points, coupes, porte, bords, plancher, toit - PLAN.SOUS_TOIT, graine)
+		var mitoyens: Array = b[8] if b.size() > 8 else []
+		fenetres = PLAN.fenetres(points, coupes, porte, bords, plancher, toit - PLAN.SOUS_TOIT, graine, mitoyens)
 		for f: Array in fenetres:
 			var i_mur: int = f[0]
 			if not par_mur.has(i_mur):
