@@ -14,6 +14,7 @@ const PROFIL := preload("res://noyau/profil.gd")          # distance des intéri
 const PLAN := preload("res://monde/plan_interieur.gd")    # décalage des murs, porte (logique pure)
 const CHARTE := preload("res://interface/charte.gd")      # couleurs du dedans
 const FORET := preload("res://monde/foret.gd")            # hasard fixe (nuance de chaque bâtiment)
+const CHRONO := preload("res://monde/chrono.gd")          # (1.48.3) étapes lentes notées pour « saccades »
 
 const PAR_IMAGE := 1                                      # intérieurs construits au plus par image
 const CALCULS_MAX := 4                                    # plans calculés en même temps dans des fils (1.35.0)
@@ -105,11 +106,12 @@ func _process(delta: float) -> void:
 				continue
 			WorkerThreadPool.wait_for_task_completion(int(c["tache"]))
 			_calculs.erase(cle)
-			_construire(cle, b, c)
+			_construire(cle, b, c["resultat"])
 			construits += 1
 		elif _calculs.size() < CALCULS_MAX:
-			var c := {"b": b}
-			c["tache"] = WorkerThreadPool.add_task(_calculer.bind(c), false, "Plan d'un intérieur")
+			var resultat := {"b": b}                      # (1.48.3) à part : seul le fil y écrit (pas de lecture croisée)
+			var c := {"b": b, "resultat": resultat}
+			c["tache"] = WorkerThreadPool.add_task(_calculer.bind(resultat), false, "Plan d'un intérieur")
 			_calculs[cle] = c
 			en_route = true
 	if construits > 0 or en_route:
@@ -150,11 +152,12 @@ static func _calculer(c: Dictionary) -> void:
 	c["dedans"] = dedans
 	c["forme"] = forme
 	c["plan"] = plan
+	_geometrie(b, c)                                      # (1.48.3) maillage préparé ici aussi, dans le fil
 
 
-# Construit l'intérieur d'un bâtiment (maillage et collision).
-func _construire(cle: String, b: Dictionary, calcul: Dictionary) -> void:
-	var t0 := Time.get_ticks_usec()
+# (Fil, 1.48.3) Géométrie de l'intérieur (murs, embrasure, rampe, planchers, cloisons, volées) : faite dans le
+# fil du plan, pour que le fil principal n'ait plus qu'à poser le maillage et la collision. Résultat dans calcul.
+static func _geometrie(b: Dictionary, calcul: Dictionary) -> void:
 	var points: PackedVector2Array = b["points"]
 	var plancher: float = b["plancher"]
 	var plafond: float = float(b["toit"]) - PLAN.SOUS_TOIT   # sous l'épaisseur du toit
@@ -275,6 +278,26 @@ func _construire(cle: String, b: Dictionary, calcul: Dictionary) -> void:
 	if not esc.is_empty():
 		for k in range(niveaux - 1):
 			_volee(sommets, normales, couleurs, physique, PLAN.volee(esc, k), origine, plancher + k * etage, etage)
+	calcul["sommets"] = sommets                           # rangés pour _construire (fil principal)
+	calcul["normales"] = normales
+	calcul["couleurs"] = couleurs
+	calcul["physique"] = physique
+	calcul["cloisons"] = nb_cloisons
+	calcul["niveaux"] = niveaux
+	calcul["origine"] = origine
+
+
+# Construit l'intérieur d'un bâtiment : pose le maillage et la collision préparés dans un fil (_geometrie).
+func _construire(cle: String, b: Dictionary, calcul: Dictionary) -> void:
+	var t0 := Time.get_ticks_usec()
+	var sommets: PackedVector3Array = calcul.get("sommets", PackedVector3Array())   # (1.48.3) faits dans le fil
+	var normales: PackedVector3Array = calcul.get("normales", PackedVector3Array())
+	var couleurs: PackedColorArray = calcul.get("couleurs", PackedColorArray())
+	var physique: PackedVector3Array = calcul.get("physique", PackedVector3Array())   # faces de la collision
+	var origine: Vector2 = calcul.get("origine", Vector2.ZERO)   # le maillage est posé là (nombres petits)
+	var plan: Dictionary = calcul["plan"]
+	var nb_cloisons: int = calcul.get("cloisons", 0)
+	var niveaux: int = calcul.get("niveaux", 1)
 	if sommets.is_empty():
 		return
 	var noeud := MeshInstance3D.new()
@@ -301,7 +324,7 @@ func _construire(cle: String, b: Dictionary, calcul: Dictionary) -> void:
 	PhysicsServer3D.body_set_collision_mask(corps, 0)
 	PhysicsServer3D.body_add_shape(corps, forme_physique)
 	_poses[cle] = {"description": b, "cloisons": nb_cloisons, "niveaux": niveaux, "plan": plan, "noeud": noeud, "corps": corps, "forme": forme_physique, "triangles": sommets.size() / 3}
-	duree = (Time.get_ticks_usec() - t0) / 1000.0
+	duree = CHRONO.etape("Interieurs pose", t0)
 
 
 # Un polygone horizontal (monde x, z) à la hauteur y, tourné vers n (plancher, plafond).

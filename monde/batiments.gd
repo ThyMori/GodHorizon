@@ -24,10 +24,12 @@ const FORET := preload("res://monde/foret.gd")            # hasard fixe (nuance 
 const PLAN := preload("res://monde/plan_interieur.gd")    # porte et intérieurs (logique pure)
 const TYPES := preload("res://monde/types_batiments.gd")  # (1.37.0) type deviné de chaque bâtiment
 const SOL_REEL := preload("res://noyau/sol_reel.gd")      # classes des voies (routes, chemins, rails)
+const CHRONO := preload("res://monde/chrono.gd")          # (1.48.3) étapes lentes notées pour « saccades »
 
 const CARREAU := 256.0                                    # côté d'un carreau de bâtiments (m)
 const BUDGET_MS := 2                                      # temps de construction par image (ms)
 const BUDGET_CHARGEMENT_MS := 20                          # pendant l'écran d'attente (joueur gelé)
+const MORCEAU_COLLISION := 4000                           # (1.48.3) triangles donnés au moteur physique par image (≈ 2-4 ms)
 const HAUTEUR_DEFAUT := 5.0                               # hauteur d'un bâtiment sans renseignement (m), comme OpenMapTiles
 const HAUTEUR_ETAGE := 3.0                                # hauteur d'un étage (m)
 const ENFOUI := 0.3                                       # le pied des murs descend sous le point le plus bas (m)
@@ -57,6 +59,7 @@ var _boites := {}                                         # Vector2i (tuile) →
 var _carreaux := {}                                       # Vector2i → {noeud, nombre, complet, corps, forme, faces}
 var _chantier := {}                                       # carreau en cours ; vide = aucun
 var _orphelins: Array[int] = []                           # (1.38.0) calculs de plans d'un carreau abandonné, à attendre
+var _poses_orphelines: Array[int] = []                    # (1.48.3) maillages d'un carreau abandonné, à attendre
 var _attente := {}                                        # Vector2i → instant (s) où le carreau a été voulu pour la 1re fois
 var _materiau: StandardMaterial3D                         # matière commune (couleur des sommets)
 var _materiau_vitres: StandardMaterial3D                  # (1.36.0) vitres : transparentes, brillantes
@@ -109,6 +112,10 @@ func _process(_delta: float) -> void:
 		if WorkerThreadPool.is_group_task_completed(g):
 			WorkerThreadPool.wait_for_group_task_completion(g)
 			_orphelins.erase(g)
+	for t: int in _poses_orphelines.duplicate():          # (1.48.3) maillages abandonnés : attendus une fois finis
+		if WorkerThreadPool.is_task_completed(t):
+			WorkerThreadPool.wait_for_task_completion(t)
+			_poses_orphelines.erase(t)
 	var d := distance()
 	var p := Vector2(cible.position.x, cible.position.z)
 	# 1. Carreaux trop loin (un carreau de marge) : retirés.
@@ -447,6 +454,11 @@ func _avancer(fin_us: int) -> void:
 			return
 		c["groupe"] = WorkerThreadPool.add_group_task(_tache_plans.bind(liste, mesures, centre), liste.size())
 		return
+	if c.has("pose"):                                     # 4. (1.48.3) maillages faits dans un fil : posés une fois finis
+		if WorkerThreadPool.is_task_completed(int(c["pose"])):
+			WorkerThreadPool.wait_for_task_completion(int(c["pose"]))
+			_poser()
+		return
 	if int(c["groupe"]) >= 0:                             # 2. plans dans les fils : on attend qu'ils aient fini
 		if not WorkerThreadPool.is_group_task_completed(int(c["groupe"])):
 			return
@@ -460,8 +472,10 @@ func _avancer(fin_us: int) -> void:
 	var vitres_n: PackedVector3Array = c["vitres_n"]
 	var vitres_c: PackedColorArray = c["vitres_c"]
 	while k < liste.size():
+		var tb := Time.get_ticks_usec()                   # (1.48.3) un bâtiment trop long est noté
 		_boite(liste[k], mesures[k], centre, sommets, normales, couleurs, c["interieurs"], bool(c["fin"]), vitres_s, vitres_n, vitres_c)
 		k += 1
+		CHRONO.etape("Batiments boite", tb)
 		if Time.get_ticks_usec() > fin_us:
 			break
 	c["k"] = k
@@ -473,7 +487,9 @@ func _avancer(fin_us: int) -> void:
 	c["vitres_c"] = vitres_c
 	c["duree"] = int(c["duree"]) + Time.get_ticks_usec() - t0
 	if k >= liste.size():
-		_poser()
+		var boite: Array = []                             # (1.48.3) le fil y dépose maillages et triangles
+		c["boite"] = boite
+		c["pose"] = WorkerThreadPool.add_task(_preparer_pose.bind(sommets, normales, couleurs, vitres_s, vitres_n, vitres_c, boite), false, "Maillage des bâtiments")
 
 
 # (Fil) Plan du bâtiment i d'un carreau (chaque tâche n'écrit que dans ses propres mesures).
@@ -485,6 +501,8 @@ static func _tache_plans(i: int, liste: Array, mesures: Array, centre: Vector3) 
 func _abandonner() -> void:
 	if not _chantier.is_empty() and int(_chantier.get("groupe", -1)) >= 0:
 		_orphelins.append(int(_chantier["groupe"]))
+	if _chantier.has("pose"):
+		_poses_orphelines.append(int(_chantier["pose"]))   # (1.48.3) maillages en calcul : attendus plus tard
 	_chantier = {}
 
 
@@ -709,47 +727,60 @@ static func _triangle(sommets: PackedVector3Array, normales: PackedVector3Array,
 		couleurs.append(couleur)
 
 
-# Carreau fini : un maillage au centre du carreau (remplace l'ancien).
-func _poser() -> void:
-	var c := _chantier
-	var cle: Vector2i = c["cle"]
-	var sommets: PackedVector3Array = c["sommets"]
-	_retirer(cle)
-	var noeud := MeshInstance3D.new()
-	noeud.position = c["centre"]
+# (Fil, 1.48.3) Maillages du carreau fini (murs et toits, vitres) et triangles de sa collision, rangés dans le
+# chantier c : la mise en forme pour la carte graphique prenait jusqu'à 10 ms sur le fil principal.
+static func _preparer_pose(sommets: PackedVector3Array, normales: PackedVector3Array, couleurs: PackedColorArray,
+		vitres_s: PackedVector3Array, vitres_n: PackedVector3Array, vitres_c: PackedColorArray, boite: Array) -> void:
+	var maillage: ArrayMesh = null                        # murs et toits (null : carreau vide)
 	if not sommets.is_empty():
 		var tableaux := []
 		tableaux.resize(Mesh.ARRAY_MAX)
 		tableaux[Mesh.ARRAY_VERTEX] = sommets
-		tableaux[Mesh.ARRAY_NORMAL] = c["normales"]
-		tableaux[Mesh.ARRAY_COLOR] = c["couleurs"]
-		var maillage := ArrayMesh.new()
+		tableaux[Mesh.ARRAY_NORMAL] = normales
+		tableaux[Mesh.ARRAY_COLOR] = couleurs
+		maillage = ArrayMesh.new()
 		maillage.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tableaux)
-		noeud.mesh = maillage
-		noeud.material_override = _materiau
-	var vitres_s: PackedVector3Array = c["vitres_s"]
-	if not vitres_s.is_empty():                           # (1.36.0) vitres : nœud à part, sans ombre (la lumière entre)
+	var maillage_vitres: ArrayMesh = null                 # (1.36.0) vitres : maillage à part, sans ombre (la lumière entre)
+	if not vitres_s.is_empty():
 		var tableaux := []
 		tableaux.resize(Mesh.ARRAY_MAX)
 		tableaux[Mesh.ARRAY_VERTEX] = vitres_s
-		tableaux[Mesh.ARRAY_NORMAL] = c["vitres_n"]
-		tableaux[Mesh.ARRAY_COLOR] = c["vitres_c"]
-		var maillage := ArrayMesh.new()
-		maillage.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tableaux)
+		tableaux[Mesh.ARRAY_NORMAL] = vitres_n
+		tableaux[Mesh.ARRAY_COLOR] = vitres_c
+		maillage_vitres = ArrayMesh.new()
+		maillage_vitres.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tableaux)
+	var faces := sommets.duplicate()
+	faces.append_array(vitres_s)                          # les vitres bloquent aussi
+	boite.append_array([maillage, maillage_vitres, faces])   # repris par _poser sur le fil principal
+
+
+# Carreau fini : un maillage au centre du carreau (remplace l'ancien), préparé dans un fil (_preparer_pose).
+func _poser() -> void:
+	var t0 := Time.get_ticks_usec()                       # (1.48.3) durée notée pour « saccades »
+	var c := _chantier
+	var cle: Vector2i = c["cle"]
+	_retirer(cle)
+	var boite: Array = c["boite"]                         # [maillage, maillage des vitres, triangles de la collision]
+	var noeud := MeshInstance3D.new()
+	noeud.position = c["centre"]
+	if boite[0] != null:
+		noeud.mesh = boite[0]
+		noeud.material_override = _materiau
+	if boite[1] != null:
 		var vitres := MeshInstance3D.new()
 		vitres.name = "Vitres"
-		vitres.mesh = maillage
+		vitres.mesh = boite[1]
 		vitres.material_override = _materiau_vitres
 		vitres.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		noeud.add_child(vitres)
 	add_child(noeud)
-	var faces := sommets.duplicate()
-	faces.append_array(vitres_s)                          # les vitres bloquent aussi
-	_carreaux[cle] = {"noeud": noeud, "nombre": (c["liste"] as Array).size(), "complet": true, "faces": faces,
+	var vitres_s: PackedVector3Array = c["vitres_s"]
+	_carreaux[cle] = {"noeud": noeud, "nombre": (c["liste"] as Array).size(), "complet": true, "faces": boite[2],
 		"interieurs": c["interieurs"], "fin": bool(c["fin"]), "vitres": vitres_s.size() / 6}
 	version += 1                                          # (les intérieurs déjà construits sont revus)
 	duree_carreau = int(c["duree"]) / 1000.0
 	_chantier = {}
+	CHRONO.etape("Batiments pose", t0)
 
 
 # Retire un carreau (maillage et collision).
@@ -762,31 +793,52 @@ func _retirer(cle: Vector2i) -> void:
 	version += 1
 
 
-# Collisions : les carreaux posés à moins de PROFIL « collisions » ont un corps statique (leurs triangles), un par image au plus.
+# Collisions : les carreaux posés à moins de PROFIL « collisions » ont un corps statique (leurs triangles).
+# (1.48.3) Une forme d'un seul tenant coûtait jusqu'à 40 ms (Jolt range tous les triangles d'un coup) : le corps
+# reçoit maintenant ses triangles par morceaux de MORCEAU_COLLISION, un morceau par image (le carreau le plus
+# proche d'abord), tous d'un coup derrière l'écran d'attente.
 func _suivre_collisions(p: Vector2) -> void:
 	var portee := PROFIL.valeur("collisions")
-	var cree := false
+	var plus_proche := Vector2i.MAX                       # carreau à compléter en premier
+	var plus_proche_d := INF
 	for cle: Vector2i in _carreaux:
 		var b: Dictionary = _carreaux[cle]
-		var proche := _distance_carreau(cle, p) <= portee
-		if b.has("corps") and _distance_carreau(cle, p) > portee + CARREAU * 0.5:
+		var dc := _distance_carreau(cle, p)
+		if b.has("corps") and dc > portee + CARREAU * 0.5:
 			_retirer_collision(cle)                       # trop loin
-		elif proche and not b.has("corps") and not cree:
-			var faces: PackedVector3Array = b["faces"]
-			if faces.is_empty():
-				continue
-			var forme := PhysicsServer3D.concave_polygon_shape_create()
-			PhysicsServer3D.shape_set_data(forme, {"faces": faces, "backface_collision": true})   # (murs coupés au bord des tuiles : deux faces)
-			var corps := PhysicsServer3D.body_create()
-			PhysicsServer3D.body_set_mode(corps, PhysicsServer3D.BODY_MODE_STATIC)
-			PhysicsServer3D.body_set_space(corps, get_world_3d().space)
-			PhysicsServer3D.body_set_state(corps, PhysicsServer3D.BODY_STATE_TRANSFORM, Transform3D(Basis(), (b["noeud"] as Node3D).position))
-			PhysicsServer3D.body_set_collision_layer(corps, 1)
-			PhysicsServer3D.body_set_collision_mask(corps, 0)
-			PhysicsServer3D.body_add_shape(corps, forme)
-			b["corps"] = corps
-			b["forme"] = forme
-			cree = true                                   # un seul par image (le moteur physique range les triangles)
+			continue
+		var faces: PackedVector3Array = b["faces"]
+		if dc <= portee and int(b.get("fait", 0)) < faces.size() and dc < plus_proche_d:
+			plus_proche = cle
+			plus_proche_d = dc
+	if plus_proche == Vector2i.MAX:
+		return
+	var tout := bool(cible.get("gele"))                   # écran d'attente : tout de suite
+	var t0 := Time.get_ticks_usec()                       # durée notée pour « saccades »
+	var b: Dictionary = _carreaux[plus_proche]
+	if not b.has("corps"):
+		var corps := PhysicsServer3D.body_create()
+		PhysicsServer3D.body_set_mode(corps, PhysicsServer3D.BODY_MODE_STATIC)
+		PhysicsServer3D.body_set_space(corps, get_world_3d().space)
+		PhysicsServer3D.body_set_state(corps, PhysicsServer3D.BODY_STATE_TRANSFORM, Transform3D(Basis(), (b["noeud"] as Node3D).position))
+		PhysicsServer3D.body_set_collision_layer(corps, 1)
+		PhysicsServer3D.body_set_collision_mask(corps, 0)
+		b["corps"] = corps
+		b["formes"] = []                                  # morceaux de triangles déjà donnés au corps
+		b["fait"] = 0                                     # sommets déjà donnés
+	var toutes: PackedVector3Array = b["faces"]
+	var fait: int = b["fait"]
+	while fait < toutes.size():
+		var fin := mini(fait + MORCEAU_COLLISION * 3, toutes.size())   # 3 sommets par triangle
+		var forme := PhysicsServer3D.concave_polygon_shape_create()
+		PhysicsServer3D.shape_set_data(forme, {"faces": toutes.slice(fait, fin), "backface_collision": true})   # (murs coupés au bord des tuiles : deux faces)
+		PhysicsServer3D.body_add_shape(b["corps"], forme)
+		(b["formes"] as Array).append(forme)
+		fait = fin
+		if not tout:
+			break                                         # un morceau par image en jeu
+	b["fait"] = fait
+	CHRONO.etape("Batiments collision", t0)
 
 
 func _retirer_collision(cle: Vector2i) -> void:
@@ -794,9 +846,11 @@ func _retirer_collision(cle: Vector2i) -> void:
 	if not b.has("corps"):
 		return
 	PhysicsServer3D.free_rid(b["corps"])
-	PhysicsServer3D.free_rid(b["forme"])
+	for forme: RID in b["formes"]:
+		PhysicsServer3D.free_rid(forme)
 	b.erase("corps")
-	b.erase("forme")
+	b.erase("formes")
+	b.erase("fait")
 
 
 func _exit_tree() -> void:
@@ -804,6 +858,9 @@ func _exit_tree() -> void:
 	for g: int in _orphelins:
 		WorkerThreadPool.wait_for_group_task_completion(g)   # aucun fil ne travaille encore en quittant
 	_orphelins.clear()
+	for t: int in _poses_orphelines:
+		WorkerThreadPool.wait_for_task_completion(t)
+	_poses_orphelines.clear()
 	for cle: Vector2i in _carreaux.keys():
 		_retirer_collision(cle)                           # rien ne reste dans le moteur physique en quittant
 

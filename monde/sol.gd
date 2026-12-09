@@ -237,6 +237,8 @@ func _process(delta: float) -> void:
 		_avancer_chantier(debut, budget)
 		if budget == BUDGET_MS:                           # (1.21.2) à l'écran d'attente, les longues étapes sont voulues
 			_noter_etape(nom_etape, fin_chantier, (Time.get_ticks_usec() - t_etape) / 1000.0)
+		if _chantier.has("tache"):
+			break                                         # (1.48.3) maillage dans un fil : la suite à l'image d'après
 	if not _masque_a_jour or _bas != _bas_masque:
 		_refaire_masque()                                 # l'horizon saura où le sol proche est prêt
 
@@ -314,8 +316,15 @@ func rapport_etapes() -> String:
 	return "Relief proche, étapes > %d ms : %s." % [int(LENTE_MS), " ; ".join(morceaux)]
 
 
+# (1.48.3) En quittant : aucun maillage ne se calcule plus dans un fil.
+func _exit_tree() -> void:
+	_abandonner_chantier()
+
+
 # Le chantier en cours est jeté (morceau sorti de la zone, ou changé de finesse ou de couture).
 func _abandonner_chantier() -> void:
+	if _chantier.has("tache"):                            # (1.48.3) maillage en calcul : on attend sa fin (rare)
+		WorkerThreadPool.wait_for_task_completion(int(_chantier["tache"]))
 	if _chantier.get("noeud") != null:
 		(_chantier["noeud"] as Node).free()               # jamais posé dans la scène : libéré tout de suite
 	_chantier = {}
@@ -346,8 +355,17 @@ func _avancer_chantier(debut: int, budget: int) -> void:
 		c["j"] = k
 		if k >= m * m:
 			c["etape"] = 1
-	elif etape == 1:
-		c["noeud"] = _maillage(c["h"], n, m, pas, bool(c["fin"]), x0, z0)
+	elif etape == 1:                                      # (1.48.3) maillage calculé dans un fil (jusqu'à 14 ms avant)
+		if not c.has("tache"):
+			var boite: Array = []                         # le fil y dépose le maillage
+			c["boite"] = boite
+			c["tache"] = WorkerThreadPool.add_task(_tache_maillage.bind(c["h"], n, m, pas, bool(c["fin"]), boite), false, "Maillage du relief")
+			return
+		if not WorkerThreadPool.is_task_completed(int(c["tache"])):
+			return                                        # pas encore fini : on revient à l'image d'après
+		WorkerThreadPool.wait_for_task_completion(int(c["tache"]))
+		c.erase("tache")
+		c["noeud"] = _noeud_maillage((c["boite"] as Array)[0], bool(c["fin"]), x0, z0)
 		c["etape"] = 2
 	elif etape == 2 or etape == 3:                        # eau des lacs (plate), puis des rivières (en pente)
 		var source: Node = altitude.lacs if etape == 2 else altitude.rivieres
@@ -378,8 +396,9 @@ func _avancer_chantier(debut: int, budget: int) -> void:
 		_chantier = {}
 
 
-# Maillage d'un morceau d'après ses altitudes (grille élargie m × m), avec sa jupe.
-func _maillage(h: PackedFloat32Array, n: int, m: int, pas: float, fin: bool, x0: float, z0: float) -> MeshInstance3D:
+# (Fil, 1.48.3) Maillage d'un morceau d'après ses altitudes (grille élargie m × m), avec sa jupe, déposé dans
+# boite. Ne touche à rien du jeu.
+static func _tache_maillage(h: PackedFloat32Array, n: int, m: int, pas: float, fin: bool, boite: Array) -> void:
 	var sommets := PackedVector3Array()                   # positions des points (repère du morceau)
 	var normales := PackedVector3Array()                  # orientation du sol en chaque point
 	var indices := PackedInt32Array()                     # triangles (3 numéros de points chacun)
@@ -419,6 +438,11 @@ func _maillage(h: PackedFloat32Array, n: int, m: int, pas: float, fin: bool, x0:
 	tableaux[Mesh.ARRAY_INDEX] = indices
 	var maillage := ArrayMesh.new()
 	maillage.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tableaux)
+	boite.append(maillage)                                # repris par _noeud_maillage sur le fil principal
+
+
+# Nœud d'un morceau (pas encore dans la scène) autour de son maillage.
+func _noeud_maillage(maillage: ArrayMesh, fin: bool, x0: float, z0: float) -> MeshInstance3D:
 	var noeud := MeshInstance3D.new()                     # le morceau (pas encore dans la scène)
 	noeud.mesh = maillage
 	noeud.material_override = _materiau

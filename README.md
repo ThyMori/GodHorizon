@@ -78,7 +78,7 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `interieurs` | intérieurs construits autour de toi (bâtiments à porte, à étages, triangles, temps ; pièces par usage en 1.38.0) ; `interieurs non` / `interieurs oui` : les couper / les remettre (1.33.0) |
 | `fruits` | fleurs et fruits de chaque espèce aujourd'hui, au lieu du personnage (vrai calendrier, hémisphère du lieu), et feuilles de la vigne |
 | `legende` | montre ou cache la légende des couleurs du sol (en haut à droite) |
-| `saccades` | images lentes de la dernière minute et quel système les a ralenties (relief, horizon, sol réel…, dessin) ; `saccades zero` : repartir de zéro |
+| `saccades` | images lentes de la dernière minute et quel système les a ralenties (relief, horizon, sol réel…, dessin), avec l'étape lente (1.49.2) ; `saccades zero` : repartir de zéro |
 | `geoloc` | position réelle de l'ordinateur : redemande à Windows (GPS, Wi-Fi…) et montre ce qu'il répond ; retape-la 30 s plus tard |
 | `vol` | vol libre (on traverse tout ; Espace monte, Ctrl descend, Maj ×5) ; retaper pour arrêter |
 | `temps` | date, heure locale du lieu du personnage, fuseau horaire et heure universelle (UTC) |
@@ -182,6 +182,13 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `docs/notes-versions.md`, `docs/ancien-jeu.md`, `docs/batiments.md` | notes techniques détaillées par version, description de l'ancien jeu, résumé des bâtiments |
 
 ## Fonctions
+
+### Moins de saccades (1.49.2)
+D'après ta mesure `saccades` (pires images 337, 101, 79 ms ; Bâtiments 74 ms, Intérieurs 38, Rivières 35, Feux 32) :
+- **Bâtiments** : les murs proches étaient donnés au moteur physique en un seul bloc (jusqu'à 40 ms dans le conteneur). Ils le sont maintenant par morceaux, un par image, le carreau le plus proche d'abord. Le maillage des carreaux est préparé dans un fil.
+- **Premier feu** : l'allumer gelait l'image (Godot préparait les shaders de l'ombre de sa lumière). Un feu d'essai est montré derrière l'écran d'attente : tout est prêt avant que tu joues.
+- **Intérieurs, relief proche, rivières** : les intérieurs et le maillage du relief sont préparés dans des fils, les rivières gardées sur le disque sont relues dans un fil.
+- **`saccades`** dit maintenant quelle étape d'un système a été lente (ex. « Batiments collision 5 ms ») ; l'image d'une téléportation n'est plus comptée comme une saccade.
 
 ### Biomes d'après le climat réel (1.49.0, saisons et biomes, étape 2 sur 4)
 Demande de Thierry : brancher les biomes sur le climat réel. La carte mondiale des climats (Köppen-Geiger, 3 km, `donnees/climat.bin`) choisit la végétation de chaque lieu.

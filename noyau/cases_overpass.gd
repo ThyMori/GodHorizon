@@ -8,6 +8,7 @@
 #   _lire(texte) : ce qu'il retient de la réponse (null si la réponse est refusée) ;
 #   _traiter(k, donnees) : la carte de la case k d'après ces données (puis _marquer_prete(k)) ;
 #   _charger(k) : relit la case gardée sur le disque (vrai si elle y était) ;
+#   ou bien (1.48.3, sans gel de l'image) _lit_en_fil() vrai, _relire(k, boite) dans un fil puis _ranger(k, lu) ;
 #   _avancer() : appelée à chaque image (calculs en cours) ;
 #   _zone_tuiles(k) et _traiter_tuiles(k, zone) : la même chose depuis les tuiles vectorielles.
 extends Node
@@ -39,6 +40,7 @@ var _derniere_demande := -INF                          # instant (s) de la derni
 var _serveur := 0                                      # serveur Overpass essayé
 var _lot := LOT_MAX                                    # cases par demande (÷ 2 après un refus)
 var _attend_tuiles := {}                               # Vector2i → vrai : ses tuiles vectorielles arrivent (Overpass pas demandé)
+var _lectures := {}                                    # (1.48.3) Vector2i → [tâche, boîte] : case relue du disque dans un fil
 @onready var _osm: Node = get_node_or_null("../TuilesOsm")   # tuiles vectorielles OSM, ou null
 
 
@@ -85,6 +87,7 @@ func _process(_delta: float) -> void:
 	for dy: int in range(-r, r + 1):
 		for dx: int in range(-r, r + 1):
 			_occuper(c + Vector2i(dy, dx))
+	_ranger_lectures()
 	_avancer()
 	_par_tuiles(c, r)
 	_telecharger(c, r)
@@ -94,10 +97,34 @@ func _process(_delta: float) -> void:
 func _occuper(k: Vector2i) -> void:
 	if _etats.has(k):
 		return
+	if _lit_en_fil():                                  # (1.48.3) relue dans un fil : l'image ne gèle plus
+		var boite: Array = []                          # le fil y dépose ce qu'il a lu
+		_etats[k] = ATTENTE                            # le sol patiente le temps de la lecture
+		_lectures[k] = [WorkerThreadPool.add_task(_relire.bind(k, boite), false, "Case relue"), boite]
+		return
 	if _charger(k):
 		_etats[k] = PRETE
 		return
 	_etats[k] = ATTENTE                                # tuiles vectorielles, sinon Overpass (hors ligne : voir _par_tuiles)
+
+
+# (1.48.3) Lectures du disque finies : rangées (case prête), sinon la case suit le chemin normal (tuiles, Overpass).
+func _ranger_lectures() -> void:
+	for k: Vector2i in _lectures.keys():
+		var l: Array = _lectures[k]
+		if not WorkerThreadPool.is_task_completed(int(l[0])):
+			continue                                   # encore en lecture
+		WorkerThreadPool.wait_for_task_completion(int(l[0]))
+		_lectures.erase(k)
+		var boite: Array = l[1]
+		if not boite.is_empty() and _ranger(k, boite[0]):
+			_etats[k] = PRETE                          # comme une case relue avant 1.48.3 (le sol l'attendait)
+
+
+func _exit_tree() -> void:
+	for k: Vector2i in _lectures:
+		WorkerThreadPool.wait_for_task_completion(int(_lectures[k][0]))   # aucun fil ne lit plus en quittant
+	_lectures.clear()
 
 
 # Toutes les cases manquantes autour du personnage en une demande (moins après un refus).
@@ -111,7 +138,7 @@ func _telecharger(c: Vector2i, r: int) -> void:
 	for dy: int in range(-r, r + 1):
 		for dx: int in range(-r, r + 1):
 			var k := c + Vector2i(dy, dx)
-			if _etats.get(k, PRETE) == PRETE or _occupees.has(k) or _attend_tuiles.has(k):
+			if _etats.get(k, PRETE) == PRETE or _occupees.has(k) or _attend_tuiles.has(k) or _lectures.has(k):
 				continue                               # déjà là, ou en cours de calcul
 			if maintenant < float(_echecs.get(k, -INF)):
 				continue                               # échec récent : on attend son tour
@@ -181,7 +208,7 @@ func _par_tuiles(c: Vector2i, r: int) -> void:
 	for dy: int in range(-r, r + 1):
 		for dx: int in range(-r, r + 1):
 			var k := c + Vector2i(dy, dx)
-			if _etats.get(k, PRETE) == PRETE or _occupees.has(k) or k in _demandees:
+			if _etats.get(k, PRETE) == PRETE or _occupees.has(k) or k in _demandees or _lectures.has(k):
 				continue
 			var zone := _zone_tuiles(k)
 			var e: int = 2 if _osm == null or zone.size == Vector2.ZERO else _osm.etat_rect(zone)
@@ -221,6 +248,22 @@ func _traiter(k: Vector2i, _donnees: Variant) -> void:
 
 
 func _charger(_k: Vector2i) -> bool:
+	return false
+
+
+# (1.48.3) Vrai si le système relit ses cases dans un fil (_relire puis _ranger) au lieu de _charger.
+func _lit_en_fil() -> bool:
+	return false
+
+
+# (1.48.3, fil) Lit la case k gardée sur le disque ; dépose dans « boite » ce qu'il faut à _ranger (rien si absente).
+# Ne touche à rien du jeu.
+func _relire(_k: Vector2i, _boite: Array) -> void:
+	pass
+
+
+# (1.48.3, fil principal) Range ce que _relire a lu ; vrai si la case est prête.
+func _ranger(_k: Vector2i, _lu: Variant) -> bool:
 	return false
 
 

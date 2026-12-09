@@ -8,6 +8,10 @@ extends Node
 
 const DUREE := 60.0                  # secondes d'images gardées
 const LENTE := 25.0                  # ms : au-delà, l'image compte comme une saccade (moins de 40 i/s)
+const TELEPORTATION := 2000.0       # (1.48.3) m/s : au-delà, l'image est celle d'un saut, comptée avec l'écran d'attente
+const ETAPE_LENTE := 4.0             # (1.48.3) ms : une étape d'un système plus longue est notée (voir etape)
+
+static var _actif: Node              # (1.48.3) chronomètre en service (pour etape, appelable de partout)
 
 var _bornes: Array[Node] = []        # bornes glissées entre les enfants du Monde
 var _noms: PackedStringArray = []    # nom du nœud mesuré par chaque borne
@@ -32,6 +36,7 @@ class Borne extends Node:
 ## Pose les bornes après chaque enfant du monde (appelé une fois tout le monde prêt).
 func installer(monde: Node, joueur: Node3D) -> void:
 	_joueur = joueur
+	_actif = self                                    # les systèmes peuvent noter leurs étapes lentes
 	process_priority = -1000                         # traité avant tous les autres nœuds : début de l'image
 	_noms.append("Monde (chef d'orchestre)")         # le Monde lui-même passe avant ses enfants
 	var enfants: Array[Node] = []                    # copie : l'arbre change pendant qu'on glisse les bornes
@@ -69,6 +74,7 @@ func _process(_d: float) -> void:
 		var physique := Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0   # pas de physique (joueur, collisions), ms
 		var compilees := _compter_compilations()       # shaders compilés depuis l'image d'avant (gèle l'image)
 		var chargement := _joueur != null and bool(_joueur.get("gele"))   # écran d'attente : saccades permises
+		chargement = chargement or vitesse > TELEPORTATION   # (1.48.3) image d'un saut (téléportation, repère) : pas une saccade en jeu
 		_images.append([t / 1000000.0, total, traitement, _temps.duplicate(), vitesse, physique, compilees - _compilations, _marques, chargement])
 		_compilations = compilees
 		_marques = []
@@ -77,6 +83,15 @@ func _process(_d: float) -> void:
 	_precedent = t
 	_debut = t
 	_temps.fill(0.0)
+
+
+## (1.48.3) Pour les systèmes : note une étape lente (≥ ETAPE_LENTE ms depuis debut_us, en µs de
+## Time.get_ticks_usec()), montrée à côté de la saccade, ex. « Batiments collision 40 ms ». Rend la durée (ms).
+static func etape(nom: String, debut_us: int) -> float:
+	var ms := (Time.get_ticks_usec() - debut_us) / 1000.0   # durée de l'étape
+	if ms >= ETAPE_LENTE and _actif != null:
+		_actif.signaler("%s %.0f ms" % [nom, ms])   # rangée avec l'image en cours
+	return ms
 
 
 ## (1.21.2) Note un événement de l'image en cours (montré à côté d'une saccade dans le rapport).
@@ -128,7 +143,7 @@ func rapport() -> String:
 				cumul[i] += tn[i]
 	var duree := float(_images[-1][0]) - float(_images[0][0])
 	var lignes: PackedStringArray = []
-	lignes.append("%d images en %.0f s : %.0f i/s en moyenne, %d saccades en jeu (> %.0f ms), %d images lentes à l'écran d'attente." % [_images.size(), duree, _images.size() / maxf(duree, 0.001), lentes.size(), LENTE, en_chargement])
+	lignes.append("%d images en %.0f s : %.0f i/s en moyenne, %d saccades en jeu (> %.0f ms), %d images lentes à l'écran d'attente ou en téléportation." % [_images.size(), duree, _images.size() / maxf(duree, 0.001), lentes.size(), LENTE, en_chargement])
 	lentes.sort_custom(func(a: Array, b: Array) -> bool: return float(a[1]) > float(b[1]))
 	for k: int in mini(6, lentes.size()):
 		var im: Array = lentes[k]

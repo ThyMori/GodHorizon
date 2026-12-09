@@ -36,6 +36,7 @@ var _joueur: CharacterBody3D                              # le personnage
 var _noeuds: Array[Node3D] = []                           # dessin de chaque feu (même ordre que feux)
 var _recherche := 0.0                                     # secondes avant la prochaine recherche
 var _proche := -1                                         # numéro du feu allumé le plus proche (-1 : aucun)
+var _echantillon: Node3D                                  # (1.48.3) feu d'essai montré derrière l'écran d'attente, gardé pour le prochain feu
 
 
 func _ready() -> void:
@@ -62,6 +63,10 @@ static func duree_texte(s: float) -> String:
 
 
 func _process(delta: float) -> void:
+	if _joueur.gele:
+		_prechauffer()                                    # (1.48.3) écran d'attente : shaders du feu compilés maintenant
+	elif _echantillon != null and _echantillon.visible:
+		_echantillon.visible = false                      # caché, gardé pour le prochain feu allumé
 	var instant := _maintenant()
 	_oublier_cendres(instant)
 	for k: int in feux.size():
@@ -186,7 +191,7 @@ func _oublier_cendres(instant: float) -> void:
 # Met à jour le dessin d'un feu : place, flamme qui vacille, lumière ; cendres une fois éteint.
 func _dessiner(k: int, instant: float, delta: float) -> void:
 	while _noeuds.size() <= k:
-		_noeuds.append(_construire())
+		_noeuds.append(_nouveau_dessin())
 	var n := _noeuds[k]
 	var f: Array = feux[k]
 	n.position = _position(f)
@@ -211,6 +216,29 @@ func _dessiner(k: int, instant: float, delta: float) -> void:
 	flamme.scale = Vector3(taille, taille * lerpf(0.8, 1.15, 0.5 + 0.5 * sin(t * 7.0)), taille)
 	(flamme.material_override as StandardMaterial3D).emission = CHARTE.FEU_BRAISE.lerp(CHARTE.FEU_FLAMME, force)
 	lumiere.light_energy = lerpf(0.6, 2.2, force) * vacille
+
+
+# (1.48.3) Allumer le premier feu figeait l'image (≈ 0,3 s) : Godot compilait les shaders de la flamme, des cendres
+# et surtout de l'ombre en cube de sa lumière sur le sol, l'herbe, les arbres et les murs autour. Pendant l'écran
+# d'attente, un feu d'essai est posé devant la caméra (caché par l'écran) : tout est compilé à ce moment-là.
+func _prechauffer() -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	if _echantillon == null:
+		_echantillon = _construire()
+	_echantillon.visible = true
+	_echantillon.global_position = camera.global_position - camera.global_transform.basis.z * 3.0 - Vector3(0.0, 1.0, 0.0)   # devant, en contrebas
+
+
+# Dessin d'un nouveau feu : le feu d'essai s'il est là (déjà construit et compilé), sinon un neuf.
+func _nouveau_dessin() -> Node3D:
+	if _echantillon != null:
+		var n := _echantillon
+		_echantillon = null
+		n.visible = true
+		return n
+	return _construire()
 
 
 # Construit le dessin d'un feu : un cercle de pierres, deux bûches croisées, une flamme, une lumière.

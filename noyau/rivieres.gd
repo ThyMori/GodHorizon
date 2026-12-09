@@ -310,28 +310,48 @@ static func _boite(points: PackedVector2Array, marge: float) -> Rect2:
 	return b.grow_individual(m / maxf(0.05, cos(deg_to_rad(b.get_center().y))), m, m / maxf(0.05, cos(deg_to_rad(b.get_center().y))), m)
 
 
-func _charger(k: Vector2i) -> bool:
+# (1.48.3) Les cases gardées sont relues dans un fil (jusqu'à 35 ms par case sur le fil principal avant).
+func _lit_en_fil() -> bool:
+	return true
+
+
+# (Fil) Relit la case k gardée sur le disque : [nombre, rivières, part de mer, courant] dans boite (rien si absente
+# ou abîmée). Ne touche à rien du jeu : _ranger range le résultat sur le fil principal.
+func _relire(k: Vector2i, boite: Array) -> void:
 	var f := FileAccess.open(DOSSIER + "%s_%d_%d.bin" % [VERSION, k.x, k.y], FileAccess.READ)
 	if f == null:
-		return false
+		return
 	var lu: Variant = f.get_var()                      # [nombre, octets compressés] ou [0] pour une case sans rivière
 	if not (lu is Array) or (lu as Array).is_empty():
-		return false
+		return
 	var a: Array = lu
-	_nombre[k] = int(a[0])
+	var resultat: Array = [int(a[0]), null, null, null]   # nombre, puis les trois cartes (null : absente)
 	if a.size() >= 2:
 		var octets: PackedByteArray = (a[1] as PackedByteArray).decompress(PIXELS * PIXELS * 12, FileAccess.COMPRESSION_ZSTD)
 		if octets.size() != PIXELS * PIXELS * 12:
-			return false
-		_donnees[k] = octets.to_float32_array()
+			return                                     # abîmée : refaite comme une case nouvelle
+		resultat[1] = octets.to_float32_array()
 	if a.size() >= 3 and not (a[2] as PackedByteArray).is_empty():
 		var mer: PackedByteArray = (a[2] as PackedByteArray).decompress(PIXELS * PIXELS * 4, FileAccess.COMPRESSION_ZSTD)
 		if mer.size() == PIXELS * PIXELS * 4:
-			_mer[k] = mer.to_float32_array()
+			resultat[2] = mer.to_float32_array()
 	if a.size() >= 4:
 		var courant: PackedByteArray = (a[3] as PackedByteArray).decompress(PIXELS * PIXELS * 8, FileAccess.COMPRESSION_ZSTD)
 		if courant.size() == PIXELS * PIXELS * 8:
-			_courant[k] = courant.to_float32_array()
+			resultat[3] = courant.to_float32_array()
+	boite.append(resultat)
+
+
+# Range une case relue (fil principal) : mêmes cartes qu'avant 1.48.3.
+func _ranger(k: Vector2i, lu: Variant) -> bool:
+	var r: Array = lu
+	_nombre[k] = int(r[0])
+	if r[1] != null:
+		_donnees[k] = r[1]
+	if r[2] != null:
+		_mer[k] = r[2]
+	if r[3] != null:
+		_courant[k] = r[3]
 	return true
 
 

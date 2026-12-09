@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.49.2] - 2026-12-09
+
+- Moins de saccades : collisions des bâtiments par morceaux, premier feu sans gel (shaders préparés à l'écran d'attente), rivières, intérieurs et maillages préparés dans des fils
+
 ## [1.49.1] - 2026-12-09
 
 - Pluie arrêtée par les toits : visible dehors depuis l'intérieur, plus de pluie dans les maisons vues de dehors
