@@ -148,7 +148,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `interface/charte.gd` | charte « Brume » : couleurs et polices |
 | `scripts/bump-version.mjs` | change le numéro de version |
 | `CLAUDE.md` | règles du projet et état du jeu pour Claude (court, à jour à chaque version) |
-| `docs/notes-versions.md`, `docs/ancien-jeu.md` | notes techniques détaillées par version, description de l'ancien jeu |
+| `docs/notes-versions.md`, `docs/ancien-jeu.md`, `docs/batiments.md` | notes techniques détaillées par version, description de l'ancien jeu, résumé des bâtiments |
 
 ## Fonctions
 

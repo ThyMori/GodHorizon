@@ -42,7 +42,7 @@ Un monde parallèle au monde réel (relief, heure, météo, saisons réels) où 
 
 ## État (2026-12-09, version 1.40.0)
 - J0 base, J1 monde greybox (relief, mer, côte, lacs, rivières, sol OSM, forêt, herbe, zones OSM, bâtiments visitables à étages), J2 ciel et météo réels : faits. Restent de J1/J2 : biomes, saisons hors arbres.
-- Bâtiments : intérieurs à pièces, escaliers, fenêtres selon la pièce, hauteurs inventées quand OSM n'en donne pas (1.38.1, en attente de l'essai de Thierry).
+- Bâtiments : résumé à lire avant d'y toucher dans `docs/batiments.md`. Intérieurs à pièces, escaliers, fenêtres selon la pièce, hauteurs inventées quand OSM n'en donne pas (1.38.1, en attente de l'essai de Thierry).
 
 ## Jalon en cours : J3 « survivre une nuit »
 1. ✓ 1.39.0 Personnage visible, vue 3e personne (F), caméra qui s'arrête aux murs, habits par emplacement (veste, pantalon, chaussures). Validé (« ok on continue »).
