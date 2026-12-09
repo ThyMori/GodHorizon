@@ -55,7 +55,7 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `position` | latitude, longitude et altitude du joueur |
 | `foret` | où en est la forêt (blocs, arbres) ; `foret non` / `foret oui` : la cacher / la montrer (comparer les i/s) ; `foret distance <m>` ou `foret distance profil` : jusqu'où planter ; `foret vitesse <n>` : vitesse du vieillissement (52 = un an d'arbre par semaine, défaut ; gardée) ; le texte donne les arbres par stade et les collisions (1.30.0) |
 | `herbe` | où en est l'herbe et le sous-bois (blocs, plantes) ; `herbe non` / `herbe oui` : les cacher / les montrer ; `herbe distance <m>` ou `herbe distance profil` |
-| `batiments` | où en sont les bâtiments (carreaux, nombre, collisions, fenêtres percées en 1.36.0) ; `batiments non` / `batiments oui` : les cacher / les montrer ; `batiments distance <m>` ou `batiments distance profil` : jusqu'où les construire (1.32.0) |
+| `batiments` | où en sont les bâtiments (carreaux, nombre, collisions, fenêtres percées en 1.36.0, types en 1.37.0) ; `batiments non` / `batiments oui` : les cacher / les montrer ; `batiments distance <m>` ou `batiments distance profil` : jusqu'où les construire (1.32.0) |
 | `interieurs` | intérieurs construits autour de toi (bâtiments à porte, à étages, triangles, temps) ; `interieurs non` / `interieurs oui` : les couper / les remettre (1.33.0) |
 | `fruits` | fleurs et fruits de chaque espèce aujourd'hui, au lieu du personnage (vrai calendrier, hémisphère du lieu), et feuilles de la vigne |
 | `legende` | montre ou cache la légende des couleurs du sol (en haut à droite) |
@@ -141,6 +141,16 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `scripts/bump-version.mjs` | change le numéro de version |
 
 ## Fonctions
+
+### Plans par type de bâtiment (1.37.0)
+Ta demande : des plans « classiques » (maison, bureaux, hôpital, hôtel, usine…) adaptés à chaque bâtiment. Les tuiles OSM ne disent pas ce qu'est un bâtiment (la couche des bâtiments n'a que la forme et la hauteur) : le jeu le devine.
+- Type deviné (`monde/types_batiments.gd`), dans cet ordre : un point d'intérêt OSM posé dans le contour (hôpital, clinique ; hôtel, auberge ; école, université ; lieu de culte ; château, manoir ; mairie, poste, bureaux ; grande surface), puis la zone dessous (enceinte d'hôpital ou d'école ; zone industrielle → hangar si bas, bureaux sinon ; zone commerciale), puis la taille (bas et ≥ 1 500 m² → hangar ; 3 niveaux ou plus → immeuble ; ≥ 400 m² sur un seul niveau → hangar ; sinon maison). Une boutique au pied d'un immeuble ne change pas l'immeuble.
+- Maison : comme avant (pièces découpées selon la forme, grandes en bas, chambres en haut), jamais de couloir.
+- Immeuble, hôtel, bureaux, hôpital, école, château : un couloir de 1,2 m dans la longueur, des pièces de largeur fixe de chaque côté (chambres d'hôtel 3,6 m, hôpital 4 m, bureaux 4,5 m, logements et château 6 m, classes 7 m), une porte par pièce sur le couloir. Porte sur le pignon : couloir de la porte au fond. Porte sur le long côté : couloir au milieu, parallèle à la façade, et un hall de 2 m de la porte au couloir. Si la forme ne s'y prête pas (trop étroite, couloir coupé par un angle), pièces découpées comme une maison.
+- Hangar et grande surface : un seul grand volume (un seul niveau, quelle que soit la hauteur), avec au fond une bande de bureaux (hangar, 4 m) ou de réserves (grande surface, 5 m) qui ouvrent sur la halle ; fenêtres en bandeau haut, 2 m de large.
+- Lieu de culte : un seul volume, hautes fenêtres étroites.
+- Commande `batiments` : nombre de bâtiments à porte par type.
+- Limites : bâtiments en L ou en T traités d'un seul tenant (le couloir suit la boîte englobante ; les ailes sont découpées en pièces) ; les cloisons des bureaux d'un hangar montent jusqu'au toit.
 
 ### Pas de fenêtre sur un mur mitoyen (1.36.1)
 Retour sur la 1.36.0 : des fenêtres donnaient dans la maison voisine (maisons de ville collées, bâtiment dessiné en plusieurs parties dans OSM). Chaque mur est maintenant sondé tous les 50 cm : s'il y a un autre bâtiment à moins de 80 cm devant lui, pas de fenêtre en face, et pas de porte si le milieu du mur est collé. Les fenêtres ne donnent donc que dehors. Limite : un voisin rangé dans une autre tuile OSM (environ 2,4 km de côté) n'est pas vu.

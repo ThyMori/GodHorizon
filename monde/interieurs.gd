@@ -145,7 +145,7 @@ static func _calculer(c: Dictionary) -> void:
 		vitres.append([a + dir * o.position.x + vers_dedans, a + dir * o.end.x + vers_dedans])
 	var plan := {}
 	if forme == dedans and porte >= 0 and bords.size() == 2:
-		plan = PLAN.plan(dedans, bords, int(b["graine"]), plafond - plancher, vitres)
+		plan = PLAN.plan(dedans, bords, int(b["graine"]), plafond - plancher, vitres, int(b.get("type", 0)))   # (1.37.0) gabarit du type
 	c["normales_dehors"] = normales_dehors
 	c["dedans"] = dedans
 	c["forme"] = forme

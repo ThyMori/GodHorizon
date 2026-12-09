@@ -22,6 +22,7 @@ const TUILES_OSM := preload("res://noyau/tuiles_osm.gd")  # numéros, bornes et 
 const CHARTE := preload("res://interface/charte.gd")      # couleurs des murs et des toits
 const FORET := preload("res://monde/foret.gd")            # hasard fixe (nuance de chaque bâtiment)
 const PLAN := preload("res://monde/plan_interieur.gd")    # porte et intérieurs (logique pure)
+const TYPES := preload("res://monde/types_batiments.gd")  # (1.37.0) type deviné de chaque bâtiment
 const SOL_REEL := preload("res://noyau/sol_reel.gd")      # classes des voies (routes, chemins, rails)
 
 const CARREAU := 256.0                                    # côté d'un carreau de bâtiments (m)
@@ -216,14 +217,15 @@ func _tache_lire(t: Vector2i, fichier: String, boite: Array) -> void:
 	if octets.is_empty():
 		boite.append([])
 		return
-	boite.append(lire_batiments(MVT.lire(octets, PackedStringArray(["building", "transportation"])), t))
+	boite.append(lire_batiments(MVT.lire(octets, PackedStringArray(["building", "transportation", "poi", "landuse"])), t))
 
 
 ## Logique pure : bâtiments d'une tuile déjà décodée. Chaque contour extérieur (les trous sont ignorés) est
 ## coupé aux bornes de la tuile (le reste vient de la tuile voisine). Élément : [contour en (longitude,
 ## latitude), hauteur (m), hauteur du bas (m), centre (longitude, latitude), graine, mur de la porte (numéro
 ## dans le contour, -1 = pas de porte), numéro OSM, murs de coupure de tuile (1 par mur, 1.36.0), voisins
-## collés par mur (1.36.1, voir PLAN.murs_mitoyens)].
+## collés par mur (1.36.1, voir PLAN.murs_mitoyens), type (1.37.0, TYPES : d'après les points d'intérêt de la
+## couche « poi » posés dedans, la zone « landuse » sous son centre et sa taille)].
 static func lire_batiments(couches: Dictionary, t: Vector2i) -> Array:
 	var liste: Array = []
 	if not couches.has("building"):
@@ -278,6 +280,36 @@ static func lire_batiments(couches: Dictionary, t: Vector2i) -> Array:
 	for m: Array in morceaux:
 		contours.append(m[0])
 	var mitoyens := PLAN.murs_mitoyens(contours, 0.5 / metres, PLAN.ECART_MITOYEN / metres)
+	# (1.37.0) Indices du type : points d'intérêt [position, classe, sous-classe] et zones [anneaux, boîte, classe].
+	var interets: Array = []
+	if couches.has("poi"):
+		var cp: Dictionary = couches["poi"]
+		var echelle_p := float(et) / float(int(cp["etendue"]))
+		for o: Dictionary in cp["objets"]:
+			if int(o["genre"]) != MVT.POINT:
+				continue
+			var tags: Dictionary = o["tags"]
+			for trace: PackedVector2Array in o["geometrie"]:
+				for q: Vector2 in trace:
+					interets.append([q * echelle_p, str(tags.get("class", "")), str(tags.get("subclass", ""))])
+	var zones: Array = []
+	if couches.has("landuse"):
+		var cl: Dictionary = couches["landuse"]
+		var echelle_l := float(et) / float(int(cl["etendue"]))
+		for o: Dictionary in cl["objets"]:
+			if int(o["genre"]) != MVT.SURFACE:
+				continue
+			var anneaux_l: Array = []
+			var boite_l := Rect2()
+			var premier := true                           # le premier point ouvre la boîte
+			for anneau: PackedVector2Array in o["geometrie"]:
+				var a2 := PackedVector2Array()
+				for q: Vector2 in anneau:
+					a2.append(q * echelle_l)              # même échelle que les bâtiments
+					boite_l = Rect2(q * echelle_l, Vector2.ZERO) if premier else boite_l.expand(q * echelle_l)
+					premier = false
+				anneaux_l.append(a2)
+			zones.append([anneaux_l, boite_l, str((o["tags"] as Dictionary).get("class", ""))])
 	for k in morceaux.size():
 		var morceau: PackedVector2Array = morceaux[k][0]
 		var haut: float = morceaux[k][1]
@@ -292,10 +324,51 @@ static func lire_batiments(couches: Dictionary, t: Vector2i) -> Array:
 			var p := TUILES_OSM.en_lon_lat(q, t, et)
 			ll.append(p)
 			centre += p
+		var surface := absf(aire(morceau)) * metres * metres   # surface au sol (m²)
+		var type := TYPES.deviner(surface, haut, interet_dans(morceau, interets), zone_sous(morceau, zones))
 		liste.append([ll, haut, maxf(0.0, bas), centre / morceau.size(), id & 0xffff, porte, id,
 			PLAN.murs_coupes(morceau, float(et)),          # (1.36.0) murs de coupure de tuile : pas de fenêtres
-			mitoyens[k]])                                  # (1.36.1) places des voisins collés, par mur
+			mitoyens[k],                                   # (1.36.1) places des voisins collés, par mur
+			type])                                         # (1.37.0) type deviné
 	return liste
+
+
+## Logique pure (1.37.0) : [classe, sous-classe] du premier point d'intérêt posé dans le contour, sinon [].
+## Un point d'intérêt reconnu par TYPES passe avant les autres (un café dans un hôtel : l'hôtel compte).
+static func interet_dans(contour: PackedVector2Array, interets: Array) -> Array:
+	var boite := Rect2(contour[0], Vector2.ZERO)
+	for q: Vector2 in contour:
+		boite = boite.expand(q)
+	var r: Array = []
+	for i: Array in interets:
+		var p: Vector2 = i[0]
+		if not boite.has_point(p) or not Geometry2D.is_point_in_polygon(p, contour):
+			continue                                      # pas dans ce bâtiment
+		if TYPES.POI.has(str(i[2])) or TYPES.POI.has(str(i[1])):
+			return [i[1], i[2]]                           # indice utile : on s'arrête
+		if r.is_empty():
+			r = [i[1], i[2]]
+	return r
+
+
+## Logique pure (1.37.0) : classe de la zone « landuse » sous le centre du contour ("" sans). Anneaux pris en
+## pair-impair (une cour exclue d'une zone n'en fait pas partie).
+static func zone_sous(contour: PackedVector2Array, zones: Array) -> String:
+	var c := Vector2.ZERO
+	for q: Vector2 in contour:
+		c += q
+	c /= contour.size()
+	for z: Array in zones:
+		var boite: Rect2 = z[1]
+		if not boite.grow(0.01).has_point(c):
+			continue
+		var dedans := false
+		for anneau: PackedVector2Array in z[0]:
+			if anneau.size() >= 3 and Geometry2D.is_point_in_polygon(c, anneau):
+				dedans = not dedans
+		if dedans:
+			return z[2]
+	return ""
 
 
 ## Logique pure : aire signée d'un anneau (formule du lacet) ; le signe donne le sens de parcours.
@@ -380,6 +453,7 @@ func _boite(b: Array, centre: Vector3, sommets: PackedVector3Array, normales: Pa
 	var haut: float = b[1]
 	var bas_osm: float = b[2]
 	var graine: int = b[4]
+	var type: int = b[9] if b.size() > 9 else TYPES.MAISON   # (1.37.0) type deviné
 	var points := PackedVector2Array()                    # contour en mètres (x, z) depuis le centre du carreau
 	for q: Vector2 in ll:
 		var p := GEO.xz(q.y, q.x)
@@ -425,7 +499,7 @@ func _boite(b: Array, centre: Vector3, sommets: PackedVector3Array, normales: Pa
 	if not bords.is_empty():
 		var coupes: PackedByteArray = b[7] if b.size() > 7 else PackedByteArray()
 		var mitoyens: Array = b[8] if b.size() > 8 else []
-		fenetres = PLAN.fenetres(points, coupes, porte, bords, plancher, toit - PLAN.SOUS_TOIT, graine, mitoyens)
+		fenetres = PLAN.fenetres(points, coupes, porte, bords, plancher, toit - PLAN.SOUS_TOIT, graine, mitoyens, type)
 		for f: Array in fenetres:
 			var i_mur: int = f[0]
 			if not par_mur.has(i_mur):
@@ -478,7 +552,7 @@ func _boite(b: Array, centre: Vector3, sommets: PackedVector3Array, normales: Pa
 			monde_pts.append(q + Vector2(centre.x, centre.z))
 		interieurs.append({"points": monde_pts, "plancher": plancher, "toit": toit, "porte": porte,
 			"bords": PackedVector2Array([bords[0] + Vector2(centre.x, centre.z), bords[1] + Vector2(centre.x, centre.z)]),
-			"id": b[6], "graine": graine, "fenetres": fenetres})
+			"id": b[6], "graine": graine, "fenetres": fenetres, "type": type})
 	# Toit plat.
 	var tris := Geometry2D.triangulate_polygon(points)
 	for i in range(0, tris.size(), 3):
@@ -681,9 +755,17 @@ func detail() -> String:
 	for cle: Vector2i in _carreaux:
 		fins += 1 if bool(_carreaux[cle].get("fin", false)) else 0
 		vitres += int(_carreaux[cle].get("vitres", 0))
+	var par_type := {}                                    # (1.37.0) bâtiments à porte par type deviné
+	for cle: Vector2i in _carreaux:
+		for d: Dictionary in _carreaux[cle].get("interieurs", []):
+			var nom := TYPES.nom(int(d.get("type", TYPES.MAISON)))
+			par_type[nom] = int(par_type.get(nom, 0)) + 1
+	var types := PackedStringArray()
+	for nom: String in par_type:
+		types.append("%s %d" % [nom, par_type[nom]])
 	var lues := 0
 	for t: Vector2i in _tuiles:
 		lues += 1 if _tuiles[t] is Array else 0
-	return "Bâtiments %s : %d carreaux de %d m, %d bâtiments (%d avec porte), jusqu'à %.0f m, dernier carreau en %.0f ms de calcul%s.\nTuiles OSM lues : %d. Collisions : %d carreaux (jusqu'à %.0f m).\nFenêtres percées : %d carreaux (jusqu'à %.0f m), %d vitres ; au-delà, aplats sombres." % [
+	return "Bâtiments %s : %d carreaux de %d m, %d bâtiments (%d avec porte), jusqu'à %.0f m, dernier carreau en %.0f ms de calcul%s.\nTuiles OSM lues : %d. Collisions : %d carreaux (jusqu'à %.0f m).\nFenêtres percées : %d carreaux (jusqu'à %.0f m), %d vitres ; au-delà, aplats sombres.\nTypes (bâtiments à porte) : %s." % [
 		"affichés" if active else "cachés", _carreaux.size(), int(CARREAU), nombre, portes, distance(), duree_carreau,
-		" (construction en cours)" if not _chantier.is_empty() else "", lues, corps, PROFIL.valeur("collisions"), fins, distance_fenetres(), vitres]
+		" (construction en cours)" if not _chantier.is_empty() else "", lues, corps, PROFIL.valeur("collisions"), fins, distance_fenetres(), vitres, ", ".join(types) if not types.is_empty() else "aucun"]

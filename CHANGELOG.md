@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.37.0] - 2026-12-09
+
+- Plans par type de bâtiment : type deviné (point d'intérêt, zone, taille), couloirs pour immeubles/hôtels/bureaux/hôpitaux, halle avec bande de bureaux pour hangars et grandes surfaces
+
 ## [1.36.1] - 2026-12-09
 
 - Fenêtres et portes jamais sur un mur collé à un autre bâtiment (elles donnaient chez le voisin)

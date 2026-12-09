@@ -1,0 +1,84 @@
+# Types de bâtiments (1.37.0) : logique pure, sans nœud. Les tuiles OSM (OpenMapTiles) ne disent pas ce qu'est un
+# bâtiment : la couche « building » n'a que sa forme et sa hauteur. On devine le type d'après trois indices :
+# un point d'intérêt posé dans son contour (hôpital, hôtel, école, lieu de culte, château, commerce…), la zone
+# dessous (habitat, industrie, commerce) et sa taille. Chaque type suit un gabarit d'intérieur (plan_interieur.gd) :
+# maison (pièces découpées selon la forme), couloir (chambres, bureaux ou logements en enfilade de part et
+# d'autre), halle (un grand volume, avec une bande de bureaux ou de réserves).
+extends RefCounted
+
+enum { MAISON, IMMEUBLE, BUREAUX, HOTEL, HOPITAL, ECOLE, CHATEAU, HANGAR, COMMERCE, EGLISE }   # types
+enum { G_MAISON, G_COULOIR, G_HALLE }                    # gabarits
+
+## Nom de chaque type (commande « batiments »), dans l'ordre de l'énumération.
+const NOMS := ["maison", "immeuble", "bureaux", "hôtel", "hôpital", "école", "château", "hangar", "commerce", "lieu de culte"]
+
+## Gabarit de chaque type, dans l'ordre de l'énumération.
+const GABARITS := [G_MAISON, G_COULOIR, G_COULOIR, G_COULOIR, G_COULOIR, G_COULOIR, G_COULOIR, G_HALLE, G_HALLE, G_HALLE]
+
+## Largeur des pièces le long du couloir (m), dans l'ordre de l'énumération (0 = sans objet).
+const MODULES := [0.0, 6.0, 4.5, 3.6, 4.0, 7.0, 6.0, 4.0, 6.0, 0.0]
+
+## Classes et sous-classes de points d'intérêt OpenMapTiles (couche « poi ») → type. La sous-classe est la valeur
+## OSM d'origine (amenity, tourism, historic…), la classe un regroupement d'OpenMapTiles.
+const POI := {
+	"hospital": HOPITAL, "clinic": HOPITAL, "nursing_home": HOPITAL, "doctors": HOPITAL,
+	"lodging": HOTEL, "hotel": HOTEL, "hostel": HOTEL, "motel": HOTEL, "guest_house": HOTEL,
+	"school": ECOLE, "college": ECOLE, "university": ECOLE, "kindergarten": ECOLE,
+	"place_of_worship": EGLISE,
+	"castle": CHATEAU, "fort": CHATEAU, "palace": CHATEAU, "manor": CHATEAU,
+	"town_hall": BUREAUX, "office": BUREAUX, "post": BUREAUX, "police": BUREAUX, "courthouse": BUREAUX, "library": BUREAUX,
+	"shop": COMMERCE, "grocery": COMMERCE, "supermarket": COMMERCE, "mall": COMMERCE, "department_store": COMMERCE,
+	"clothing_store": COMMERCE, "furniture": COMMERCE, "hardware": COMMERCE, "doityourself": COMMERCE, "car": COMMERCE,
+}
+
+## Zones « landuse » d'OpenMapTiles qui sont l'enceinte d'un établissement → type de ses grands bâtiments.
+const ENCEINTES := {"hospital": HOPITAL, "school": ECOLE, "university": ECOLE, "college": ECOLE, "kindergarten": ECOLE, "library": BUREAUX}
+const ENCEINTE_AIRE := 200.0                              # plus petit : remise, loge, préau (m²)
+const COMMERCE_AIRE_MIN := 300.0                          # un commerce plus petit est une boutique en bas d'immeuble : ignoré (m²)
+const HANGAR_AIRE := 1500.0                               # au-delà, un bâtiment bas est un hangar même sans indice (m²)
+const HANGAR_HAUT_MAX := 14.0                             # ... s'il fait moins de ça (m)
+const IMMEUBLE_AIRE := 250.0                              # au-delà, un bâtiment à étages est un immeuble (m²)
+const NIVEAU := 2.7                                       # hauteur d'un étage pour compter les niveaux (m, comme plan_interieur.gd)
+
+
+## Type d'un bâtiment. aire (m²), haut (m) ; poi = [classe, sous-classe] du point d'intérêt posé dedans ([] sans) ;
+## usage = classe « landuse » sous le bâtiment ("" sans).
+static func deviner(aire: float, haut: float, poi: Array, usage: String) -> int:
+	var niveaux := clampi(floori(haut / NIVEAU), 1, 6)   # niveaux approximatifs (sans le plancher)
+	# 1) Point d'intérêt : la sous-classe d'abord (plus précise), puis la classe.
+	for cle: String in [str(poi[1]) if poi.size() > 1 else "", str(poi[0]) if poi.size() > 0 else ""]:
+		if cle != "" and POI.has(cle):
+			var t: int = POI[cle]
+			if t == COMMERCE and (aire < COMMERCE_AIRE_MIN or niveaux > 2):
+				continue                                  # boutique au pied d'un immeuble : le bâtiment reste un immeuble
+			return t
+	# 2) Zone dessous : un grand bâtiment dans l'enceinte d'un hôpital, d'une école… en est un.
+	if aire >= ENCEINTE_AIRE and ENCEINTES.has(usage):
+		return ENCEINTES[usage]
+	if usage in ["industrial", "garages", "railway", "quarry"]:
+		if aire >= 200.0 and niveaux <= 2:
+			return HANGAR
+		if niveaux >= 2:
+			return BUREAUX
+	if usage == "retail" and aire >= COMMERCE_AIRE_MIN and niveaux <= 2:
+		return COMMERCE
+	if usage == "commercial" and (niveaux >= 2 or aire >= IMMEUBLE_AIRE):
+		return BUREAUX
+	# 3) Taille.
+	if aire >= HANGAR_AIRE and haut <= HANGAR_HAUT_MAX:
+		return HANGAR
+	if niveaux >= 3 or (aire >= IMMEUBLE_AIRE and niveaux >= 2):
+		return IMMEUBLE
+	if aire >= 400.0 and niveaux == 1:
+		return HANGAR                                     # grand et bas : remise, atelier, grange
+	return MAISON
+
+
+## Gabarit d'un type (G_MAISON, G_COULOIR, G_HALLE).
+static func gabarit(type: int) -> int:
+	return GABARITS[clampi(type, 0, GABARITS.size() - 1)]
+
+
+## Nom d'un type.
+static func nom(type: int) -> String:
+	return NOMS[clampi(type, 0, NOMS.size() - 1)]
