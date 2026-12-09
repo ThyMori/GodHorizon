@@ -10,6 +10,9 @@ render_mode cull_disabled, specular_disabled;   // brins vus des deux côtés ; 
 uniform float fin = 60.0;                   // distance (m) où l'herbe s'arrête
 uniform float vent = 0.5;                   // force du vent (0 calme à 1 tempête)
 uniform vec3 saison_vers : source_color = vec3(0.6, 0.55, 0.34);   // couleur de la saison (herbe sèche, d'hiver, fougère rousse…)
+uniform float neige_ligne = 99999.0;        // (1.50.0) altitude (m) au-dessus de laquelle l'herbe est sous la neige
+uniform float neige_recente = 0.0;          // neige tombée ces dernières heures (0-1)
+uniform vec3 neige_couleur : source_color = vec3(0.90, 0.92, 0.95);   // neige (charte)
 uniform float saison_part = 0.0;            // part de cette couleur (0 : couleur de la plante)
 
 varying vec3 teinte;                        // couleur de ce point
@@ -18,6 +21,8 @@ void vertex() {
 	vec3 pied = MODEL_MATRIX[3].xyz;        // pied de la touffe dans le monde
 	float d = distance(pied.xz, CAMERA_POSITION_WORLD.xz);   // distance au regard
 	VERTEX *= 1.0 - smoothstep(fin - 15.0, fin, d);           // rapetisse puis disparaît au loin
+	float sous_neige = max(smoothstep(neige_ligne - 150.0, neige_ligne + 150.0, pied.y), neige_recente);   // (1.50.0) neige ici
+	VERTEX *= 1.0 - 0.8 * sous_neige;        // plantes enfouies : on n'en voit que le bout
 	float phase = INSTANCE_CUSTOM.a * 6.2832 + pied.x * 0.15 + pied.z * 0.11;   // chaque touffe à son rythme
 	float h = VERTEX.y;                     // hauteur du point dans la touffe (0 au pied)
 	VERTEX.x += sin(TIME * 1.6 + phase) * 0.12 * vent * h * h;   // la pointe ploie, le pied reste
@@ -25,6 +30,7 @@ void vertex() {
 	teinte = INSTANCE_CUSTOM.rgb * COLOR.rgb; // couleur de la plante × couleur du point (clarté en gris ; cep : bois et feuilles)
 	float plaque = 0.55 + 0.9 * fract(INSTANCE_CUSTOM.a * 5.71 + pied.x * 0.013 + pied.z * 0.017);   // chaque plante plus ou moins avancée
 	teinte = mix(teinte, saison_vers * COLOR.rgb, clamp(saison_part * plaque, 0.0, 1.0));   // couleur de la saison
+	teinte = mix(teinte, neige_couleur, sous_neige * 0.5);   // (1.50.0) poudrées de neige
 }
 
 void fragment() {

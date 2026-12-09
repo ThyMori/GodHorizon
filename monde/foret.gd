@@ -121,6 +121,13 @@ func _ready() -> void:
 
 ## (1.46.0) Saison des feuillus : jour de l'année du lieu (hémisphère nord ; monde/saisons.gd l'envoie
 ## une fois par seconde). Tout se fait dans le shader : rien à replanter.
+## (1.50.0) Neige sur les arbres : altitude de la neige du climat (m) et neige récente (0-1).
+func regler_neige(ligne: float, recente: float) -> void:
+	_materiau.set_shader_parameter("neige_ligne", ligne)
+	_materiau.set_shader_parameter("neige_recente", recente)
+	_materiau.set_shader_parameter("neige_couleur", CHARTE.NEIGE)
+
+
 func regler_saison(jour: float, biome: Dictionary = {}) -> void:
 	_materiau.set_shader_parameter("jour", jour)
 	var c := SAISONS.calendrier(biome)                    # (1.49.0) calendrier du climat du lieu

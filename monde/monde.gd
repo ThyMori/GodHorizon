@@ -107,6 +107,7 @@ func _ready() -> void:
 	_saisons.name = "Saisons"
 	_saisons.temps = _temps                              # (1.46.0) jour de l'année au lieu du personnage
 	_saisons.foret = _foret                              # feuillus
+	_saisons.meteo = _meteo                              # (1.50.0) neige tombée (météo réelle)
 	_saisons.herbe = _herbe                              # herbe, fougères
 	_saisons.materiaux = [_sol.materiau(), _horizon.material_override as ShaderMaterial]   # sol de loin
 	add_child(_saisons)
@@ -333,6 +334,8 @@ func _declarer_commandes() -> void:
 		var f := FRUITS.feuillage("vigne", j)            # feuilles de la vigne (1.27.1)
 		lignes.append("vigne : %s" % ("nue" if f.x < 0.05 else ("feuilles d'automne" if f.y > 0.5 else ("feuilles qui poussent" if f.x < 0.95 else "en feuilles"))))
 		return "Jour %d de l'année%s : %s." % [int(j), " (hémisphère sud : six mois de décalage)" if _temps.lieu.x < 0.0 else "", ", ".join(lignes)])
+	_console.ajouter("neige", "neige : neige au sol ici (climat et météo des dernières heures) ; neige <cm> : essai ; neige reel : la vraie (1.50.0)", func(m: PackedStringArray) -> String:
+		return _saisons.commande_neige(m))
 	_console.ajouter("climat", "climat : climat réel ici (carte de Köppen) et ce qu'il change : conifères, palmiers, densité des arbres, calendrier, sous-bois (1.49.0)", func(m: PackedStringArray) -> String:
 		return _saisons.commande_climat(m))
 	_console.ajouter("saison", "saison : où en est la végétation ici (feuillus, herbe) ; saison <mois> ou <jour 0-364> : aperçu d'un autre moment de l'année (végétation seulement) ; saison reel : retour", func(m: PackedStringArray) -> String:

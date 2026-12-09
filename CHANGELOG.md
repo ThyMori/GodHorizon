@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.50.0] - 2026-12-09
+
+- Neige qui tient au sol : selon le climat et l'hiver (montagnes, pays froids) et selon la neige réellement tombée ces dernières heures ; sol, horizon, arbres, herbe ; commande neige
+
 ## [1.49.2] - 2026-12-09
 
 - Moins de saccades : collisions des bâtiments par morceaux, premier feu sans gel (shaders préparés à l'écran d'attente), rivières, intérieurs et maillages préparés dans des fils

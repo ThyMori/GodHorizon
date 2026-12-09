@@ -151,6 +151,14 @@ static func couleur_herbe(j: float, biome: Dictionary = {}) -> Color:
 
 ## (1.46.0) Saison de l'herbe et des fougères au jour j de l'année du lieu (monde/saisons.gd, une fois par
 ## seconde) : couleur vers laquelle elles tirent (charte) et de combien. Rien à replanter.
+## (1.50.0) Herbe sous la neige : altitude de la neige du climat (m) et neige récente (0-1).
+func regler_neige(ligne: float, recente: float) -> void:
+	for m: ShaderMaterial in [_materiau, _materiau_herbe, _materiau_fougere]:
+		m.set_shader_parameter("neige_ligne", ligne)
+		m.set_shader_parameter("neige_recente", recente)
+		m.set_shader_parameter("neige_couleur", CHARTE.NEIGE)
+
+
 func regler_saison(j: float, biome: Dictionary = {}) -> void:
 	var c := couleur_herbe(j, biome)                             # couleur de la saison (rgb) et sa part (alpha)
 	_materiau_herbe.set_shader_parameter("saison_vers", Color(c.r, c.g, c.b))

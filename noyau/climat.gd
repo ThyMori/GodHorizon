@@ -83,6 +83,11 @@ static func limite_arbres(lat: float) -> float:
 	return _table([[0.0, 3800.0], [25.0, 4000.0], [35.0, 3300.0], [45.0, 2100.0], [55.0, 1200.0], [65.0, 500.0], [72.0, 0.0]], lat)
 
 
+## (1.50.0) Logique pure : altitude (m) des neiges éternelles selon la latitude.
+static func limite_neige(lat: float) -> float:
+	return _table([[0.0, 4900.0], [25.0, 5500.0], [35.0, 4600.0], [45.0, 3000.0], [55.0, 1900.0], [65.0, 1000.0], [75.0, 200.0]], lat)
+
+
 ## Biome du lieu (gardé par case de 0,02°).
 static func biome(lat: float, lon: float) -> Dictionary:
 	var c := Vector2i(roundi(lat * CASE), roundi(lon * CASE))
@@ -109,7 +114,8 @@ static func biome_de_zone(numero: int, lat: float) -> Dictionary:
 	var b := {"code": code, "nom": "tempéré océanique", "resineux": 0.5, "palmiers": 0.0, "densite": 1.0,
 		"teinte": Vector3.ONE, "caduc": true, "printemps": 0.0, "automne": 0.0,
 		"secheresse": [175.0, 215.0, 255.0, 290.0], "force_seche": 1.0, "aride": 0.0, "herbe": 1.0,
-		"hiver": 1.0, "flore": "temperee", "limite_arbres": limite_arbres(lat)}
+		"hiver": 1.0, "flore": "temperee", "limite_arbres": limite_arbres(lat),
+		"limite_neige": limite_neige(lat), "descente_neige": 2000.0, "seuil_hiver": 0.6}   # (1.50.0) neige au sol (noyau/neige_sol.gd)
 	var groupe := code.substr(0, 1)                       # A tropical, B sec, C tempéré, D continental, E polaire
 	match groupe:
 		"A":
@@ -121,6 +127,7 @@ static func biome_de_zone(numero: int, lat: float) -> Dictionary:
 			b["caduc"] = false                            # toujours vert
 			b["hiver"] = 0.0                              # pas d'hiver
 			b["flore"] = "tropicale"
+			b["descente_neige"] = 0.0                     # neige seulement sur les très hauts sommets
 			if code == "Af":
 				b["force_seche"] = 0.0                    # pluie toute l'année
 			else:
@@ -140,6 +147,7 @@ static func biome_de_zone(numero: int, lat: float) -> Dictionary:
 			b["secheresse"] = [130.0, 170.0, 260.0, 300.0]
 			b["hiver"] = 0.3 if chaud else 1.0
 			b["flore"] = "aride"
+			b["descente_neige"] = 0.0 if chaud else 2500.0   # steppe froide : neige l'hiver
 			if not chaud:
 				b["printemps"] = 15.0                     # printemps plus tardif
 				b["automne"] = -15.0
@@ -155,6 +163,7 @@ static func biome_de_zone(numero: int, lat: float) -> Dictionary:
 				b["force_seche"] = 1.6
 				b["hiver"] = 0.3                          # hiver doux : l'herbe reverdit
 				b["flore"] = "mediterraneenne"
+				b["descente_neige"] = 1500.0              # hiver doux : neige seulement en montagne
 			elif deuxieme == "w":
 				b["nom"] = "subtropical de mousson"
 				b["resineux"] = 0.25
@@ -185,6 +194,8 @@ static func biome_de_zone(numero: int, lat: float) -> Dictionary:
 			b["force_seche"] = 0.4 if code.substr(1, 1) != "s" else 1.0
 			b["hiver"] = 1.3                              # herbe morte sous la neige
 			b["flore"] = "boreale" if troisieme == "c" or troisieme == "d" else "temperee"
+			b["descente_neige"] = 20000.0                 # neige jusqu'en plaine l'hiver
+			b["seuil_hiver"] = 0.7 if troisieme == "a" else (0.6 if troisieme == "b" else 0.35)   # plus tôt et plus longtemps au nord
 		"E":
 			b["nom"] = "glaciaire" if code == "EF" else "toundra"
 			b["resineux"] = 0.7
@@ -196,9 +207,15 @@ static func biome_de_zone(numero: int, lat: float) -> Dictionary:
 			b["herbe"] = 0.6
 			b["hiver"] = 1.4
 			b["flore"] = "boreale"
+			b["descente_neige"] = 20000.0
+			b["seuil_hiver"] = 0.25                       # neige huit mois par an
+			if absf(lat) < 60.0:
+				b["descente_neige"] = 1800.0              # toundra d'altitude (Alpes, Pyrénées) : la neige descend sans couvrir la plaine
+				b["seuil_hiver"] = 0.45
 			if code == "EF":
 				b["densite"] = 0.0
 				b["herbe"] = 0.0
+				b["limite_neige"] = -100.0                # glace partout, toute l'année
 	return b
 
 
@@ -206,7 +223,7 @@ static func biome_de_zone(numero: int, lat: float) -> Dictionary:
 static func texte(b: Dictionary) -> String:
 	var t := "Climat %s (Köppen %s) : %s" % [b["nom"], b["code"], "feuillus toujours verts" if not bool(b["caduc"]) else "feuillus caducs"]
 	t += ", %d %% de conifères, %d %% de palmiers, densité des arbres ×%.2f" % [int(float(b["resineux"]) * 100.0), int(float(b["palmiers"]) * 100.0), float(b["densite"])]
-	t += ", arbres jusqu'à %d m" % int(float(b["limite_arbres"]))
+	t += ", arbres jusqu'à %d m, neiges éternelles dès %d m" % [int(float(b["limite_arbres"])), int(float(b["limite_neige"]))]
 	var pr := float(b["printemps"])
 	if absf(pr) > 1.0:
 		t += ", printemps %s de %d jours" % ["en retard" if pr > 0.0 else "en avance", int(absf(pr))]

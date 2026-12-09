@@ -17,12 +17,16 @@ uniform vec3 couleur_tendre : source_color = vec3(0.45, 0.58, 0.25);    // jeune
 uniform vec3 couleur_jaune : source_color = vec3(0.64, 0.56, 0.26);     // automne : jaune (charte)
 uniform vec3 couleur_roux : source_color = vec3(0.54, 0.34, 0.19);      // automne : roux (charte)
 uniform vec3 couleur_ramure : source_color = vec3(0.36, 0.32, 0.30);    // branches nues (charte)
+uniform float neige_ligne = 99999.0;        // (1.50.0) altitude (m) au-dessus de laquelle il y a de la neige (climat)
+uniform float neige_recente = 0.0;          // neige tombée ces dernières heures (0-1)
+uniform vec3 neige_couleur : source_color = vec3(0.90, 0.92, 0.95);   // neige (charte)
 
 varying vec3 teinte;                        // couleur de ce point de cet arbre (feuilles)
 varying vec3 branches;                      // couleur des branches nues de cet arbre
 varying float caduc;                        // 1 : couronne d'un feuillu (suit les saisons), 0 : le reste
 varying float feuilles;                     // part des feuilles encore là (0 nu, 1 plein)
 varying vec3 local;                         // position du point dans la forme (avant agrandissement)
+varying float neige;                        // (1.50.0) neige posée sur ce point (dessus des branches, des cônes)
 
 // Monte de 0 à 1 entre a et b.
 float rampe(float a, float b, float x) {
@@ -50,6 +54,9 @@ void vertex() {
 	teinte = mix(base, mix(vert, couleur_automne * nuance, automne), caduc);   // le reste (tronc, conifères) ne change pas
 	branches = couleur_ramure * nuance;
 	if (caduc < 0.5) { feuilles = 1.0; }    // conifères, troncs : toujours pleins
+	float y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;                       // altitude du point (m)
+	float dessus = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz).y;  // 1 : face tournée vers le ciel
+	neige = max(smoothstep(neige_ligne - 150.0, neige_ligne + 150.0, y), neige_recente) * smoothstep(0.1, 0.6, dessus);
 }
 
 void fragment() {
@@ -63,6 +70,7 @@ void fragment() {
 			c = branches;                   // branches nues
 		}
 	}
+	c = mix(c, neige_couleur, neige * 0.85);   // (1.50.0) neige sur le dessus
 	ALBEDO = c;                             // couleur
 	ROUGHNESS = 0.95;                       // presque sans brillance
 }

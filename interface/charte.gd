@@ -111,6 +111,7 @@ const SOL_AUTOMNE := Color(0.50, 0.36, 0.20)        # forêts vues de loin en oc
 const SOL_HIVER := Color(0.36, 0.33, 0.29)          # forêts vues de loin l'hiver : brun gris des bois nus
 const PALMIER_TRONC := Color(0.45, 0.40, 0.33)      # (1.49.0) palmier : stipe gris-brun clair
 const PALMIER_PALMES := Color(0.30, 0.40, 0.20)     # palmes : vert franc un peu jaune
+const NEIGE := Color(0.90, 0.92, 0.95)              # (1.50.0) neige au sol, sur les arbres et l'herbe : blanc bleuté
 const ARBRE_SAULE := Vector3(1.12, 1.08, 1.12)      # saule (1.28.0) : feuillu plus clair et argenté (× couleur du feuillu)
 const ARBRE_AULNE := Vector3(0.78, 0.86, 0.80)      # aulne : feuillu plus sombre
 const LANDE_BRUYERE := Color(0.30, 0.30, 0.20)      # bruyère : vert brun sombre, ras

@@ -11,6 +11,7 @@ extends Node
 const FRUITS := preload("res://noyau/fruits.gd")          # jour de l'année du lieu
 const SAISONS := preload("res://noyau/saisons.gd")        # calendrier de la végétation (logique pure)
 const CLIMAT := preload("res://noyau/climat.gd")          # (1.49.0) biome du lieu (climat réel de Köppen)
+const NEIGE_SOL := preload("res://noyau/neige_sol.gd")    # (1.50.0) neige qui tient au sol
 const CHARTE := preload("res://interface/charte.gd")      # couleurs du sol de loin
 const HERBE := preload("res://monde/herbe.gd")            # couleur de l'herbe de saison (aussi pour les prés de loin)
 ## Mois (pour « saison octobre ») : jour du 15 de chaque mois.
@@ -23,6 +24,10 @@ var herbe: Node                                           # herbe, sous-bois
 var materiaux: Array = []                                # sol proche et horizon
 var jour_force := -1.0                                    # jour imposé par la commande (-1 : le vrai)
 var jour := 0.0                                           # dernier jour envoyé
+var meteo: Node                                           # (1.50.0) météo réelle (neige tombée ces dernières heures)
+var neige_forcee := -1.0                                  # (1.50.0) neige imposée par la commande (cm ; -1 : la vraie)
+var neige_cm := 0.0                                       # neige récente au sol (cm)
+var neige_ligne := 99999.0                                # altitude de la neige du climat (m)
 var biome := {}                                           # (1.49.0) biome du lieu du personnage (noyau/climat.gd)
 var _revue := -10.0                                       # instant (s, horloge du PC) du dernier envoi
 
@@ -35,6 +40,8 @@ func _process(_delta: float) -> void:
 	var lieu: Vector2 = temps.get("lieu")                 # lieu du personnage (lat, lon)
 	jour = jour_force if jour_force >= 0.0 else FRUITS.jour_du_lieu(float(temps.call("maintenant")), lieu.x)
 	biome = CLIMAT.biome(lieu.x, lieu.y)                  # (1.49.0) climat réel ici : calendrier, herbe sèche…
+	neige_cm = neige_forcee if neige_forcee >= 0.0 else (float(meteo.call("neige_au_sol")) if meteo != null else 0.0)
+	neige_ligne = NEIGE_SOL.ligne_climat(jour, biome)     # (1.50.0) neige du climat (montagne, hiver du nord)
 	_envoyer(jour)
 
 
@@ -48,7 +55,13 @@ func _envoyer(j: float) -> void:
 	if poids > 0.001:
 		bois = (CHARTE.SOL_AUTOMNE * s.x + CHARTE.SOL_HIVER * s.y) / poids   # mélange des deux selon la saison
 	var pre := HERBE.couleur_herbe(j, biome)                     # prés : comme l'herbe de près
+	var recente := NEIGE_SOL.part_recente(neige_cm)       # (1.50.0) neige tombée ces dernières heures
+	foret.call("regler_neige", neige_ligne, recente)
+	herbe.call("regler_neige", neige_ligne, recente)
 	for m: ShaderMaterial in materiaux:
+		m.set_shader_parameter("neige_ligne", neige_ligne)
+		m.set_shader_parameter("neige_recente", recente)
+		m.set_shader_parameter("neige_couleur", CHARTE.NEIGE)
 		m.set_shader_parameter("sol_saison_bois", Color(bois.r, bois.g, bois.b))
 		m.set_shader_parameter("sol_saison_bois_part", minf(poids * 0.6, 0.6))   # conifères mêlés : jamais tout brun
 		m.set_shader_parameter("sol_saison_pre", Color(pre.r, pre.g, pre.b))
@@ -80,3 +93,20 @@ func commande(mots: PackedStringArray) -> String:
 func commande_climat(_mots: PackedStringArray) -> String:
 	var lieu: Vector2 = temps.get("lieu")                 # lieu du personnage
 	return CLIMAT.texte(CLIMAT.biome(lieu.x, lieu.y))
+
+
+## (1.50.0) Commande « neige » : neige au sol ici ; « neige <cm> » : essai ; « neige reel » : la vraie.
+func commande_neige(mots: PackedStringArray) -> String:
+	if mots.size() >= 1:
+		var mot := mots[0].to_lower().replace(",", ".")
+		if mot == "reel":
+			neige_forcee = -1.0
+		elif mot.is_valid_float():
+			neige_forcee = maxf(0.0, mot.to_float())
+		else:
+			return "neige <cm> (essai) ou neige reel."
+		_revue = -10.0                                    # appliqué tout de suite
+		_process(0.0)
+	var ligne := "aucune neige du climat" if neige_ligne > 9000.0 else ("neige du climat au-dessus de %d m" % int(neige_ligne))
+	return "Neige : %s ; neige récente %.1f cm%s (sol tout blanc dès %d cm)." % [ligne, neige_cm,
+		" (ESSAI : « neige reel » pour revenir)" if neige_forcee >= 0.0 else " (météo réelle des dernières heures)", int(NEIGE_SOL.PLEIN)]

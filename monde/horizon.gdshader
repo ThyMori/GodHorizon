@@ -39,6 +39,6 @@ void fragment() {
 		}
 	}
 	float raide = smoothstep(0.75, 0.55, abs(normale_monde.y));     // vu de dessous : même gris           // 0 = plat, 1 = pente forte
-	ALBEDO = mix(base, base * (couleur_pente / couleur), raide);
+	ALBEDO = avec_neige(mix(base, base * (couleur_pente / couleur), raide), pos_monde.y, abs(normale_monde.y));   // (1.50.0) neige au sol
 	ROUGHNESS = 0.95;
 }

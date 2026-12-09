@@ -21,6 +21,9 @@ uniform vec3 sol_saison_bois : source_color = vec3(0.36, 0.33, 0.29);   // (1.46
 uniform float sol_saison_bois_part = 0.0;          // part de cette couleur (0 : vert de la charte)
 uniform vec3 sol_saison_pre : source_color = vec3(0.62, 0.55, 0.34);    // prairies vues de loin : couleur de l'herbe de saison
 uniform float sol_saison_pre_part = 0.0;           // part de cette couleur
+uniform float neige_ligne = 99999.0;               // (1.50.0) altitude (m) au-dessus de laquelle le sol est enneigé (climat)
+uniform float neige_recente = 0.0;                 // neige tombée ces dernières heures (météo réelle) : 0-1 partout
+uniform vec3 neige_couleur : source_color = vec3(0.90, 0.92, 0.95);   // neige (charte)
 
 const float SOL_PORTEE = 2.0;                       // distance au bord gardée dans la carte (points), comme noyau/peinture_sol.gd
 
@@ -109,4 +112,12 @@ vec3 couleur_sol_reel(vec2 xz, vec3 defaut) {
 	float bois = 1.0 - smoothstep(0.08, 0.16, c.g);                   // 1 : vert sombre (forêt) ; 0 : vert clair (pré)
 	c = mix(c, sol_saison_bois, sol_saison_bois_part * vegetal * bois);
 	return mix(c, sol_saison_pre, sol_saison_pre_part * vegetal * (1.0 - bois));
+}
+
+
+// (1.50.0) Neige au sol : blanchit la couleur c au point d'altitude y (m) selon la ligne du climat et la
+// neige récente ; plat = composante verticale de la normale (les pentes raides restent nues).
+vec3 avec_neige(vec3 c, float y, float plat) {
+	float n = max(smoothstep(neige_ligne - 150.0, neige_ligne + 150.0, y), neige_recente);   // neige ici
+	return mix(c, neige_couleur, n * smoothstep(0.55, 0.8, plat) * 0.95);
 }

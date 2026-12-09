@@ -36,6 +36,7 @@ void fragment() {
 	vec3 base = couleur_sol_reel(pos_monde.xz, couleur);         // couleur du sol réel (gris si inconnu)
 	vec3 c = mix(base, base * (couleur_pente / couleur), raide);  // pentes raides plus sombres, dans la même teinte
 	float t = max(trait(pos_monde.xz, 10.0) * 0.6, trait(pos_monde.xz, 100.0)); // grilles de 10 m et 100 m
+	c = avec_neige(c, pos_monde.y, normale_monde.y);             // (1.50.0) neige au sol
 	ALBEDO = c * (1.0 - force_traits * t);                       // traits plus sombres
 	ROUGHNESS = 0.95;                                            // sol mat
 }

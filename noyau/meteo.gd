@@ -7,6 +7,7 @@
 # Commandes de test (console) : « meteo pluie », « neige », « orage », « brouillard », « clair », « reel ».
 extends Node
 
+const NEIGE_SOL := preload("res://noyau/neige_sol.gd")  # (1.50.0) neige tombée qui tient au sol
 const CACHE := "user://meteo.json"                     # dernière série reçue (texte d'Open-Meteo + lieu)
 const INTERVALLE := 900.0                              # nouvelle demande toutes les 15 minutes
 const RELANCE := 60.0                                  # après un échec : nouvel essai chaque minute
@@ -41,6 +42,16 @@ var _attente := INF            # secondes depuis la dernière demande (INF : dem
 var _requete := HTTPRequest.new()
 var _en_cours := false         # une demande est partie et n'a pas encore répondu
 var _lieu_demande := Vector2.ZERO
+
+
+## (1.50.0) Épaisseur de neige au sol (cm) d'après la série des dernières heures (chutes et fonte,
+## noyau/neige_sol.gd) ; 10 cm en météo de test « neige » ; 0 sans série pour ce lieu.
+func neige_au_sol() -> float:
+	if test == "neige":
+		return 10.0                                    # essai : sol blanc
+	if _serie.is_empty() or lieu.distance_to(_serie["lieu"]) >= RAYON or not _serie.has("snowfall") or not _serie.has("temperature_2m"):
+		return 0.0                                     # pas de série pour ce lieu (simulée : seulement le climat)
+	return NEIGE_SOL.epaisseur(_serie["temps"], _serie["snowfall"], _serie["temperature_2m"], _maintenant())
 
 
 func _ready() -> void:
