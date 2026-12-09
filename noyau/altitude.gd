@@ -1,6 +1,6 @@
 # Altitude du sol en tout point du monde. Logique pure, sans nœud (reprise de l'ancien terrain_reel.gd).
 # Source principale : les tuiles d'altitude réelles (tuiles.gd, environ 12 m par point en France),
-# avec seulement de petites bosses inventées sous cette finesse.
+# sans bosses inventées (le relief de secours seul en ajoute, quand la tuile manque).
 # Secours (hors ligne, tuile introuvable) : la vraie Terre en grandes lignes (relief.gd, 18 km par case)
 # et un détail inventé par-dessus. Le niveau de la mer est y = 0.
 extends RefCounted
@@ -135,7 +135,7 @@ func hauteur_sans_eau(x: float, z: float) -> float:
 					if not is_nan(fond):
 						sol = minf(sol, fond)           # le vrai fond, jamais moins creux qu'au bord
 			else:
-				sol = h + 1.5 * _fines.get_noise_2d(x, z) * smoothstep(1.0, 4.0, h)  # bosses de 1,5 m à terre
+				sol = h                                 # à terre : le relief réel tel quel (plus de bosses inventées : 1.33.2)
 			if s > SEUIL_MER and sol > FOND_MER_MIN:
 				# Mer d'après le trait de côte mais terre d'après le relief (bras de mer étroit, chenal, bassin
 				# de port, que le relief à 12 m ne voit pas) : le sol descend sous l'eau, en douceur vers le bord.

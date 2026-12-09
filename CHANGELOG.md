@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.33.2] - 2026-12-09
+
+- relief sans bosses inventées (sol réel tel quel à terre)
+
 ## [1.33.1] - 2026-12-09
 
 - Rampe devant les portes : on entre même quand le seuil dépasse le sol

@@ -142,6 +142,12 @@ Le code est rangé en couches qui ne se mélangent pas.
 
 ## Fonctions
 
+### Relief sans bosses inventées (1.33.2)
+Le sol paraissait bosselé là où le vrai terrain est presque plat (allée de Rouillac à Canéjan).
+- Cause : depuis la 1.0.0, des bosses inventées de 1,5 m tous les 25 m environ s'ajoutaient au relief réel à terre, pour « donner du détail » sous la finesse des tuiles (12 m). Autour de Canéjan, le vrai relief ne varie que de 20 cm environ d'un point à l'autre : les bosses inventées étaient 4 à 5 fois plus fortes.
+- Maintenant : à terre, le sol suit les tuiles réelles telles quelles (lissées entre leurs points). Les bosses inventées ne servent plus qu'au relief de secours, quand une tuile manque.
+- Reste : les tuiles (12 m) mêlent parfois le haut des arbres ou des maisons au sol (petites bosses en ville ou en lisière), et les routes ne sont pas encore aplanies.
+
 ### Entrer dans les bâtiments (1.33.0, étape 1 sur 3)
 Les bâtiments ont maintenant une porte et un intérieur inventé d'après leur forme.
 - Porte : un trou de 1,1 × 2,1 m sur le mur tourné vers la route ou le chemin le plus proche (jusqu'à 40 m, devant le mur), sinon sur le plus long mur. Pas de porte sur les petits abris (moins de 9 m²), les bâtiments sur pilotis ou ceux trop bas sous le toit.
