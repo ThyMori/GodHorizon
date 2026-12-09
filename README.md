@@ -148,6 +148,7 @@ Les bâtiments ont maintenant une porte et un intérieur inventé d'après leur 
 - Intérieur : plancher au niveau du sol devant la porte, plafond sous le toit, murs intérieurs épais de 20 cm, embrasure de la porte. Un seul grand volume pour l'instant.
 - Construit seulement à moins de 40 m de toi (profil `interieurs`), un bâtiment par image, retiré quand tu t'éloignes. Le même bâtiment a toujours le même intérieur : rien n'est sauvegardé.
 - Le plancher et les murs intérieurs bloquent.
+- Rampe devant la porte (1.33.1) : le seuil est calculé sur le relief exact, mais le sol où l'on marche est simplifié (un point tous les 4 m), avec jusqu'à 30 cm d'écart. Une marche de plus de 9 cm suffisait à bloquer le joueur. Une petite rampe en béton (1,8 m, 18°) rattrape l'écart ; si le sol est plus haut, elle disparaît dessous.
 - Étapes suivantes : pièces, couloirs et passages (étape 2), puis étages et escalier (étape 3).
 - Commande `interieurs` (combien, triangles, temps de construction) ; `interieurs non` / `interieurs oui`.
 

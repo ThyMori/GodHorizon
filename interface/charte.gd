@@ -73,6 +73,7 @@ const BATI_TOIT := Color(0.40, 0.38, 0.37)          # toits plats : gris plus so
 const BATI_INTERIEUR := Color(0.78, 0.75, 0.69)     # (1.33.0) murs intérieurs : plâtre crème
 const BATI_PLANCHER := Color(0.42, 0.33, 0.25)      # planchers et seuils : bois brun
 const BATI_PLAFOND := Color(0.82, 0.80, 0.76)       # plafonds : blanc cassé
+const BATI_RAMPE := Color(0.50, 0.49, 0.47)         # (1.33.1) rampe devant la porte : béton gris
 const HAIE := Color(0.22, 0.31, 0.16)               # (1.31.0) haies du bocage : buissons vert sombre
 const BUISSON := Color(0.30, 0.38, 0.20)            # buissons des jardins abandonnés, friches
 const HERBE_FISSURE := Color(0.45, 0.50, 0.30)      # herbes dans les fissures du goudron et du béton

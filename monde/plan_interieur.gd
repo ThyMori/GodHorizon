@@ -8,6 +8,9 @@ const LARGEUR_PORTE := 1.1                                # largeur de la porte 
 const HAUTEUR_PORTE := 2.1                                # hauteur de la porte au-dessus du plancher (m)
 const MARGE_PORTE := 0.3                                  # mur gardé de chaque côté de la porte (m)
 const EPAISSEUR := 0.2                                    # épaisseur des murs extérieurs vue de l'intérieur (m)
+const RAMPE_LONGUEUR := 1.8                              # rampe devant la porte (m) : longueur vers l'extérieur
+const RAMPE_DESCENTE := 0.6                               # elle descend jusqu'à ça sous le plancher (m) : pente de 18°
+const RAMPE_DEBORD := 0.2                                 # elle déborde de chaque côté de la porte (m)
 const PORTEE_ROUTE := 40.0                                # route cherchée jusqu'à cette distance du mur (m)
 const CELLULE := 64.0                                     # côté des cases où l'on range les routes (unités de tuile)
 

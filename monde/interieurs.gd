@@ -130,6 +130,28 @@ func _construire(cle: String, b: Dictionary) -> void:
 		y = plancher
 		_triangle(sommets, normales, couleurs, Vector3(o0.x, y, o0.y), Vector3(o1.x, y, o1.y), Vector3(i1.x, y, i1.y), Vector3.UP, CHARTE.BATI_PLANCHER)   # seuil
 		_triangle(sommets, normales, couleurs, Vector3(o0.x, y, o0.y), Vector3(i1.x, y, i1.y), Vector3(i0.x, y, i0.y), Vector3.UP, CHARTE.BATI_PLANCHER)
+	# Rampe devant la porte (1.33.1) : le plancher est réglé sur le relief exact, mais le sol où l'on marche est
+	# simplifié (points tous les 4 m : jusqu'à 30 cm d'écart). Une marche de plus de 9 cm arrête la capsule du
+	# joueur ; la rampe (18°) rattrape l'écart. Plus basse que le sol, elle est cachée dessous.
+	if porte >= 0 and bords.size() == 2:
+		var dehors := normales_dehors[porte]              # vers l'extérieur
+		var dir := (bords[1] - bords[0]).normalized()     # le long du mur
+		var h0 := bords[0] - dir * PLAN.RAMPE_DEBORD - origine   # haut de la rampe, contre le mur
+		var h1 := bords[1] + dir * PLAN.RAMPE_DEBORD - origine
+		var b0 := h0 + dehors * PLAN.RAMPE_LONGUEUR       # bas de la rampe
+		var b1 := h1 + dehors * PLAN.RAMPE_LONGUEUR
+		var yb := plancher - PLAN.RAMPE_DESCENTE
+		var haut0 := Vector3(h0.x, plancher, h0.y)
+		var haut1 := Vector3(h1.x, plancher, h1.y)
+		var bas0 := Vector3(b0.x, yb, b0.y)
+		var bas1 := Vector3(b1.x, yb, b1.y)
+		var pente := (bas0 - haut0).cross(haut1 - haut0).normalized()   # normale de la rampe
+		if pente.y < 0.0:
+			pente = -pente                                # tournée vers le haut
+		_triangle(sommets, normales, couleurs, haut0, haut1, bas1, pente, CHARTE.BATI_RAMPE)
+		_triangle(sommets, normales, couleurs, haut0, bas1, bas0, pente, CHARTE.BATI_RAMPE)
+		_triangle(sommets, normales, couleurs, haut0, Vector3(h0.x, yb, h0.y), bas0, Vector3(-dir.x, 0.0, -dir.y), CHARTE.BATI_RAMPE)   # flancs
+		_triangle(sommets, normales, couleurs, haut1, bas1, Vector3(h1.x, yb, h1.y), Vector3(dir.x, 0.0, dir.y), CHARTE.BATI_RAMPE)
 	# Plancher et plafond : le contour intérieur triangulé (contour extérieur si le décalage l'a emmêlé).
 	var forme := dedans
 	var tris := Geometry2D.triangulate_polygon(forme)

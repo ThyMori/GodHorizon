@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.33.1] - 2026-12-09
+
+- Rampe devant les portes : on entre même quand le seuil dépasse le sol
+
 ## [1.33.0] - 2026-12-09
 
 - Entrer dans les bâtiments : porte côté route et intérieur d'un seul volume (étape 1)
