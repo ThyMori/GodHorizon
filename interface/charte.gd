@@ -112,6 +112,20 @@ const SOL_HIVER := Color(0.36, 0.33, 0.29)          # forêts vues de loin l'hiv
 const PALMIER_TRONC := Color(0.45, 0.40, 0.33)      # (1.49.0) palmier : stipe gris-brun clair
 const PALMIER_PALMES := Color(0.30, 0.40, 0.20)     # palmes : vert franc un peu jaune
 const NEIGE := Color(0.90, 0.92, 0.95)              # (1.50.0) neige au sol, sur les arbres et l'herbe : blanc bleuté
+# Cultures (1.51.0, noyau/cultures.gd) : [vert, mûr, fleurs] de chaque culture ; sèche : CULTURE_SECHE.
+const CULTURES_COULEURS := {
+	"ble": [Color(0.36, 0.50, 0.22), Color(0.74, 0.64, 0.36), Color(0.74, 0.64, 0.36)],        # blé : vert, doré
+	"mais": [Color(0.30, 0.46, 0.20), Color(0.66, 0.58, 0.40), Color(0.72, 0.62, 0.38)],       # maïs : vert franc, beige ; panicules
+	"colza": [Color(0.32, 0.44, 0.26), Color(0.50, 0.44, 0.28), Color(0.86, 0.78, 0.22)],      # colza : vert bleuté, fleurs jaunes
+	"tournesol": [Color(0.32, 0.46, 0.20), Color(0.40, 0.32, 0.22), Color(0.88, 0.72, 0.18)],  # tournesol : capitules jaunes puis bruns
+	"riz": [Color(0.38, 0.56, 0.22), Color(0.72, 0.62, 0.34), Color(0.72, 0.62, 0.34)],        # riz : vert vif, doré
+	"riz_tropical": [Color(0.38, 0.56, 0.22), Color(0.72, 0.62, 0.34), Color(0.72, 0.62, 0.34)],
+	"canne": [Color(0.34, 0.48, 0.24), Color(0.34, 0.48, 0.24), Color(0.34, 0.48, 0.24)],      # canne à sucre : toujours verte
+	"sorgho": [Color(0.32, 0.46, 0.22), Color(0.58, 0.40, 0.26), Color(0.56, 0.34, 0.24)],     # sorgho : panicules rousses
+	"coton": [Color(0.30, 0.42, 0.22), Color(0.40, 0.36, 0.26), Color(0.90, 0.89, 0.85)],      # coton : capsules blanches
+	"soja": [Color(0.32, 0.46, 0.22), Color(0.62, 0.54, 0.32), Color(0.62, 0.54, 0.32)],       # soja : jaunit à l'automne
+}
+const CULTURE_SECHE := Color(0.50, 0.44, 0.34)      # cultures sèches sur pied, puis couchées : paille grise
 const ARBRE_SAULE := Vector3(1.12, 1.08, 1.12)      # saule (1.28.0) : feuillu plus clair et argenté (× couleur du feuillu)
 const ARBRE_AULNE := Vector3(0.78, 0.86, 0.80)      # aulne : feuillu plus sombre
 const LANDE_BRUYERE := Color(0.30, 0.30, 0.20)      # bruyère : vert brun sombre, ras

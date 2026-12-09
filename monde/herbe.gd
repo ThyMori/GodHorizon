@@ -24,6 +24,8 @@ const FRUITS := preload("res://noyau/fruits.gd")          # calendrier des fleur
 const CUEILLIES := preload("res://noyau/cueillies.gd")    # (1.41.0) places déjà cueillies (fruits pas encore repoussés)
 const SAISONS := preload("res://noyau/saisons.gd")        # (1.46.0) herbe et fougères au fil de l'année
 const CLIMAT := preload("res://noyau/climat.gd")          # (1.49.0) biome : flore du sous-bois, densité de l'herbe
+const CULTURES := preload("res://noyau/cultures.gd")      # (1.51.0) cultures des champs par région et par saison
+const PARCELLE := 110.0                                   # (1.51.0) côté (m) d'une parcelle : une culture chacune
 ## (1.41.0) Espèces de la strate basse dont on cueille les fruits mûrs.
 const CUEILLABLES := ["ronce", "vigne"]
 
@@ -118,6 +120,9 @@ func _couleurs_saison() -> Dictionary:
 	d["vigne_feuilles"] = feuilles
 	var r := FRUITS.feuillage("roseau", j)                # roseaux : pousses vertes au printemps, paille à l'automne et l'hiver
 	d["roseau"] = CHARTE.ROSEAU_SEC.lerp(CHARTE.ROSEAU_VERT, r.x).lerp(CHARTE.ROSEAU_SEC, r.y)
+	for nom: String in CULTURES.CULTURES:                 # (1.51.0) état des cultures : replanté quand il change
+		var e := CULTURES.etat(nom, j)
+		d["culture:" + nom] = Color(e.y, e.z, e.w, maxf(e.x, 0.01))   # (sert seulement à voir si ça a changé)
 	return d
 
 
@@ -393,6 +398,8 @@ func _planter(i: int, j: int, dlat: float, dlon: float, d_touffe: PackedFloat32A
 		if b == 2 and (classe == SOL_REEL.CHAMP or classe == SOL_REEL.PRAIRIE):
 			_haie(i, j, p, tirage, d_touffe, d_ronce)
 			return
+	if classe == SOL_REEL.CHAMP and _culture(i, j, lat, lon, u, v, p, tirage, d_ronce):
+		return                                            # (1.51.0) parcelle cultivée (ou terre nue entre deux cycles)
 	if classe == SOL_REEL.VILLE and FORET.alea(i, j, 33) < 0.07 * smoothstep(0.4, 0.8, FORET.bruit(u / 12.0, v / 12.0, 49)):
 		_buisson(i, j, p, d_ronce)                        # (1.31.0) jardins abandonnés : ronces et buissons
 		return
@@ -470,6 +477,65 @@ func _sous_bois(i: int, j: int, lat: float, lon: float, u: float, v: float, p: V
 		_:
 			d_ronce.append_array(d)
 			_saisonnier(BAIES, "ronce", base, o, FORET.alea(i, j, 30), i, j)   # fleurs ou mûres, même rythme au vent que sa ronce
+
+
+# (1.51.0) Une place d'un champ : si sa parcelle (PARCELLE m de côté, toujours la même) porte une culture,
+# une plante de cette culture à sa hauteur et à sa couleur du moment (rangs pour le maïs, le tournesol, le
+# coton…), et ses fleurs ; vrai. Parcelle en friche : faux (herbes folles comme avant).
+func _culture(i: int, j: int, lat: float, lon: float, u: float, v: float, p: Vector2, tirage: float, d_ronce: PackedFloat32Array) -> bool:
+	var c := _chantier
+	if not c.has("parcelles"):
+		c["parcelles"] = {}                               # parcelles déjà tirées dans ce bloc
+	var parcelles: Dictionary = c["parcelles"]
+	var cellule := Vector2i(floori(u / PARCELLE), floori(v / PARCELLE))
+	if not parcelles.has(cellule):
+		var nom := CULTURES.choix(lat, lon, CLIMAT.biome(lat, lon), FORET.alea(cellule.x, cellule.y, 61))
+		if nom == "":
+			parcelles[cellule] = []                       # en friche
+		else:
+			var jour := FRUITS.jour_du_lieu(maintenant(), lat)
+			var e := CULTURES.etat(nom, jour, FORET.alea(cellule.x, cellule.y, 62) * 122.0)   # (cycles des tropiques décalés par parcelle)
+			parcelles[cellule] = [nom, e, FORET.alea(cellule.x, cellule.y, 63) * PI]   # culture, état, direction des rangs
+	var pc: Array = parcelles[cellule]
+	if pc.is_empty():
+		return false                                      # friche : herbes folles
+	var nom: String = pc[0]
+	var e: Vector4 = pc[1]
+	var angle: float = pc[2]
+	var fiche: Dictionary = CULTURES.CULTURES[nom]
+	var hauteur := float(fiche["hauteur"]) * e.x * lerpf(0.85, 1.1, FORET.alea(i, j, 64))
+	if hauteur < 0.05 or tirage >= 0.85:
+		return true                                       # terre nue (semis à venir) ou trou dans la parcelle
+	var rangs := float(fiche["rangs"])
+	var pos := p
+	if rangs > 0.0:                                       # rangs : la plante est ramenée sur la ligne la plus proche
+		var travers := Vector2(-sin(angle), cos(angle))   # perpendiculaire aux rangs (est, sud)
+		var d := Vector2(v, -u).dot(travers)              # position à travers les rangs (repère fixe, en mètres)
+		pos += travers * (roundf(d / rangs) * rangs - d)
+	var x0: float = c["x0"]
+	var z0: float = c["z0"]
+	if pos.x < x0 or pos.x >= x0 + BLOC or pos.y < z0 or pos.y >= z0 + BLOC:
+		return true                                       # ramenée dans un bloc voisin : rien
+	var h := _hauteur(pos.x - x0, pos.y - z0)
+	if h < 0.3:
+		return true                                       # pas dans l'eau
+	var couleurs: Array = CHARTE.CULTURES_COULEURS[nom]
+	var vert: Color = couleurs[0]
+	var mur: Color = couleurs[1]
+	var col := vert.lerp(mur, e.y).lerp(CHARTE.CULTURE_SECHE, e.z).srgb_to_linear() * lerpf(0.88, 1.08, FORET.alea(i, j, 65))
+	var forme := String(fiche["forme"])
+	var large := 0.55 if forme == "tiges" else (0.45 if forme == "mais" else 0.7)
+	var base := Basis(Vector3.UP, FORET.alea(i, j, 27) * TAU) * Basis.from_scale(Vector3(large * maxf(hauteur, 0.4), hauteur, large * maxf(hauteur, 0.4)))
+	var o := Vector3(pos.x - x0 - BLOC * 0.5, h - 0.03, pos.y - z0 - BLOC * 0.5)
+	var phase := FORET.alea(i, j, 30)                     # rythme au vent
+	match forme:
+		"tiges": _ajouter(JONC, base, o, col, phase)      # blé, riz : touffes de tiges serrées
+		"mais": _ajouter(ROSEAU, base, o, col, phase)     # maïs, tournesol, sorgho, canne : hautes tiges à feuilles
+		_: d_ronce.append_array(_instance(base, o, col, phase))   # colza, soja, coton : buissons
+	if e.w > 0.2:                                         # fleurs (ou capsules du coton) au sommet
+		var fl: Color = couleurs[2]
+		_ajouter(BAIES, base, o + Vector3(0.0, hauteur * 0.1, 0.0), fl.srgb_to_linear(), phase)
+	return true
 
 
 # Couleurs de saison du chantier, en linéaire (alpha 0 : rien à montrer).

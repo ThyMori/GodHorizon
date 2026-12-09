@@ -334,6 +334,8 @@ func _declarer_commandes() -> void:
 		var f := FRUITS.feuillage("vigne", j)            # feuilles de la vigne (1.27.1)
 		lignes.append("vigne : %s" % ("nue" if f.x < 0.05 else ("feuilles d'automne" if f.y > 0.5 else ("feuilles qui poussent" if f.x < 0.95 else "en feuilles"))))
 		return "Jour %d de l'année%s : %s." % [int(j), " (hémisphère sud : six mois de décalage)" if _temps.lieu.x < 0.0 else "", ", ".join(lignes)])
+	_console.ajouter("cultures", "cultures : ce qui pousse dans les champs de la région (parts) et où en est chaque culture aujourd'hui (1.51.0)", func(m: PackedStringArray) -> String:
+		return _saisons.commande_cultures(m))
 	_console.ajouter("neige", "neige : neige au sol ici (climat et météo des dernières heures) ; neige <cm> : essai ; neige reel : la vraie (1.50.0)", func(m: PackedStringArray) -> String:
 		return _saisons.commande_neige(m))
 	_console.ajouter("climat", "climat : climat réel ici (carte de Köppen) et ce qu'il change : conifères, palmiers, densité des arbres, calendrier, sous-bois (1.49.0)", func(m: PackedStringArray) -> String:

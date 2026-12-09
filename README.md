@@ -66,6 +66,7 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `objectifs` | où tu en es ; `objectifs zero` : tout recommencer ; `objectifs tout` : tout cocher (essai, 1.47.0) |
 | `dormir` | se coucher où que tu sois (essai) ; `dormir absence 7` : simule 7 h d'absence endormi (1.45.0) |
 | `feu` | feux autour et temps restant ; `feu allumer` : un feu devant toi sans branches (essai) ; `feu eteindre` (1.43.0) |
+| `cultures` | ce qui pousse dans les champs de la région (parts) et où en est chaque culture aujourd'hui (1.51.0) |
 | `neige` | neige au sol ici (climat et météo des dernières heures) ; `neige 10` : 10 cm pour essayer ; `neige reel` : la vraie (1.50.0) |
 | `climat` | climat réel ici (Köppen) et ce qu'il change : conifères, palmiers, densité des arbres, limite des arbres, calendrier, sous-bois (1.49.0) |
 | `saison` | où en est la végétation ici (feuillus, herbe) ; `saison octobre` ou `saison 290` : aperçu d'un autre moment de l'année (végétation seulement) ; `saison reel` : retour (1.46.0) |
@@ -134,6 +135,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `noyau/trait_de_cote.gd` | du trait de côte à une carte terre / mer d'une case (recollage, découpe, îles, peinture) |
 | `noyau/profil.gd` | profil de déplacement : tailles des zones calculées autour du joueur (sol fin, préchargement, mer à vagues), en un seul endroit |
 | `noyau/climat.gd` | climat réel du lieu (carte de Köppen, `donnees/climat.bin`) et biome : conifères, palmiers, densité, limite des arbres, calendrier, herbe sèche, flore |
+| `noyau/cultures.gd` | cultures des champs : calendrier de chacune (blé, maïs, colza, tournesol, riz, canne, sorgho, coton, soja), parts par région du monde |
 | `noyau/neige_sol.gd` | neige qui tient au sol : altitude de la neige selon le climat et l'hiver, neige tombée et fondue d'après la météo réelle |
 | `noyau/saisons.gd` | calendrier de la végétation : feuillus, herbe, fougères, sol vu de loin (logique pure) |
 | `noyau/relief.gd` | lecture du relief mondial de secours (`donnees/relief.bin`) |
@@ -184,6 +186,13 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `docs/notes-versions.md`, `docs/ancien-jeu.md`, `docs/batiments.md` | notes techniques détaillées par version, description de l'ancien jeu, résumé des bâtiments |
 
 ## Fonctions
+
+### Cultures des champs par région du monde (1.51.0, saisons et biomes, étape 4 sur 5)
+Choix de Thierry pour « culture mondiale réelle » : les deux (cultures agricoles, puis styles des bâtiments).
+- **Quoi** : les champs OSM portent maintenant des cultures, par parcelles d'environ 110 m : blé, maïs, colza, tournesol, riz, canne à sucre, sorgho, coton, soja. Une parcelle sur cinq est retournée aux herbes folles (monde vidé).
+- **Où** (parts vraisemblables, pas de carte réelle) : Sud-Ouest de la France surtout maïs et blé ; Beauce et Europe de l'Ouest blé, colza, maïs ; Méditerranée blé et tournesol ; Ukraine et Russie blé et tournesol ; Corn Belt maïs et soja ; Asie riz ; tropiques riz, canne, maïs ; Sahel maïs, sorgho, coton ; Australie blé ; rien en toundra.
+- **Quand** : personne ne récolte, les cultures se ressèment seules. Le blé lève à l'automne (vert ras l'hiver), monte au printemps, dore en juillet, sèche sur pied puis se couche ; le maïs monte de mai à juillet en rangs et sèche à l'automne ; le colza fleurit jaune en avril ; le tournesol en juillet ; le coton porte ses capsules blanches en septembre-octobre ; le riz des tropiques fait trois cycles par an, décalés d'une parcelle à l'autre. Hémisphère sud : six mois de décalage.
+- **Pour voir** : `cultures` dans un champ. Formes greybox : touffes de tiges (céréales), hautes tiges à feuilles (maïs, tournesol, sorgho, canne), buissons (colza, soja, coton), points de couleur pour les fleurs.
 
 ### Neige qui tient au sol (1.50.0, saisons et biomes, étape 3 sur 5)
 - **D'après le climat** : neiges éternelles au-dessus d'une altitude qui dépend de la latitude (≈ 3 000 m dans les Alpes), et l'hiver la neige descend : en décembre, au-dessus de ≈ 1 000 m vers Canéjan et dans les Alpes, jusqu'en plaine en Russie ou en Laponie (de fin octobre à avril selon le climat). Rien sous les tropiques ni au désert, sauf les très hauts sommets.
@@ -701,7 +710,7 @@ Le climat (`donnees/climat.bin`) ne sert pas encore dans la nouvelle base : il r
 **Jalons**
 - [x] J0 Base propre (1.0.0 à 1.2.0) : squelette en couches, menu Échap, console ², sauvegarde, heure réelle du lieu (UTC + vrais fuseaux).
 - [ ] J1 Monde greybox : relief réel (tuiles Terrarium zoom 13, secours ETOPO), mer réelle à vagues, marée et nage (1.5.0), terre et mer d'après le vrai trait de côte (1.6.0), lacs (1.13.0), rivières (1.14.0) ; sol en aplats de couleur (1.17.0) ; forêt en formes simples (1.22.0), herbe des prairies et champs (1.23.0), sous-bois (1.24.0), vieillissement des arbres (1.25.0), fleurs, fruits et baies de saison (1.26.0) ; reste puis les autres classes du sol une à une, maisons en boîtes, hors ligne vérifié.
-- [ ] J2 Temps et ciel : soleil, Lune et étoiles réels et carte (1.3.0), météo réelle ou simulée (1.4.0), feuillus et herbe au fil des saisons (1.46.0), biomes du climat réel (1.49.0), neige au sol (1.50.0) ; reste cultures, styles des bâtiments par région.
+- [ ] J2 Temps et ciel : soleil, Lune et étoiles réels et carte (1.3.0), météo réelle ou simulée (1.4.0), feuillus et herbe au fil des saisons (1.46.0), biomes du climat réel (1.49.0), neige au sol (1.50.0), cultures par région (1.51.0) ; reste styles des bâtiments par région.
 - [x] J3 Survivre une nuit (fini en 1.47.0, en attente des essais de Thierry), une version par étape : (1) personnage visible et vue à la 3e personne (1.39.0) ; (2) jauges faim / soif / fatigue (1.40.0) ; (3) ramasser et sac (baies, fruits) (1.41.0) ; (4) boire, remplir la gourde (1.42.0) ; (5) bois mort, feu et cuisson (1.43.0) ; (6) dormir dans un abri, en quittant le jeu (1.48.0) ; (7) objectifs à l'écran (1.47.0). Ensuite : vêtements, chaleur, froid, humidité (demande de Thierry, sur la base des emplacements d'habits).
 - [ ] J4 Récolte et artisanat.
 - [ ] J5 Construction.

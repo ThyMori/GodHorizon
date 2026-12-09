@@ -12,6 +12,7 @@ const FRUITS := preload("res://noyau/fruits.gd")          # jour de l'année du 
 const SAISONS := preload("res://noyau/saisons.gd")        # calendrier de la végétation (logique pure)
 const CLIMAT := preload("res://noyau/climat.gd")          # (1.49.0) biome du lieu (climat réel de Köppen)
 const NEIGE_SOL := preload("res://noyau/neige_sol.gd")    # (1.50.0) neige qui tient au sol
+const CULTURES := preload("res://noyau/cultures.gd")      # (1.51.0) cultures des champs par région
 const CHARTE := preload("res://interface/charte.gd")      # couleurs du sol de loin
 const HERBE := preload("res://monde/herbe.gd")            # couleur de l'herbe de saison (aussi pour les prés de loin)
 ## Mois (pour « saison octobre ») : jour du 15 de chaque mois.
@@ -110,3 +111,15 @@ func commande_neige(mots: PackedStringArray) -> String:
 	var ligne := "aucune neige du climat" if neige_ligne > 9000.0 else ("neige du climat au-dessus de %d m" % int(neige_ligne))
 	return "Neige : %s ; neige récente %.1f cm%s (sol tout blanc dès %d cm)." % [ligne, neige_cm,
 		" (ESSAI : « neige reel » pour revenir)" if neige_forcee >= 0.0 else " (météo réelle des dernières heures)", int(NEIGE_SOL.PLEIN)]
+
+
+## (1.51.0) Commande « cultures » : cultures des champs de la région et où elles en sont aujourd'hui.
+func commande_cultures(_mots: PackedStringArray) -> String:
+	var lieu: Vector2 = temps.get("lieu")
+	var b := CLIMAT.biome(lieu.x, lieu.y)
+	var j := FRUITS.jour_du_lieu(float(temps.call("maintenant")), lieu.x)
+	var etats := PackedStringArray()
+	for nom: String in CULTURES.CULTURES:
+		if CULTURES.texte_region(lieu.x, lieu.y, b).contains(CULTURES.NOMS[nom]) and nom != "riz_tropical":
+			etats.append(CULTURES.texte_etat(nom, j))
+	return "Cultures ici (%s) : %s. Aujourd'hui : %s." % [b["nom"], CULTURES.texte_region(lieu.x, lieu.y, b), ", ".join(etats)]

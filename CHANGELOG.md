@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.51.0] - 2026-12-09
+
+- Cultures des champs par région du monde (blé, maïs, colza, tournesol, riz, canne, sorgho, coton, soja) qui suivent leur vrai calendrier sans récolte ; commande cultures
+
 ## [1.50.0] - 2026-12-09
 
 - Neige qui tient au sol : selon le climat et l'hiver (montagnes, pays froids) et selon la neige réellement tombée ces dernières heures ; sol, horizon, arbres, herbe ; commande neige
