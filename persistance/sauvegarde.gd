@@ -58,6 +58,10 @@ func _appliquer() -> void:
 		for cle: String in _lu.get_section_keys("corps"):
 			besoins[cle] = float(_lu.get_value("corps", cle))
 		survie.call("reprendre", besoins)
+		var sommeil := _monde.get_node_or_null("Sommeil")   # (1.45.0) parti endormi : le sommeil a duré toute l'absence
+		if sommeil != null and bool(_lu.get_value("corps", "couche", false)):
+			var absence := Time.get_unix_time_from_system() - float(_lu.get_value("partie", "enregistree_utc", Time.get_unix_time_from_system()))
+			sommeil.call("reprendre_absence", true, absence)
 	var feux := _monde.get_node_or_null("Feux")
 	var lus: Variant = _lu.get_value("monde", "feux", [])   # (1.43.0) feux de camp
 	if feux != null and lus is Array:
@@ -106,6 +110,8 @@ func enregistrer() -> void:
 		var besoins: Dictionary = survie.call("pour_sauvegarde")
 		for cle: String in besoins.keys():
 			f.set_value("corps", cle, float(besoins[cle]))
+		var sommeil := _monde.get_node_or_null("Sommeil")
+		f.set_value("corps", "couche", sommeil != null and bool(sommeil.get("couche")))   # (1.45.0) quitté endormi ?
 	f.set_value("monde", "format", FORMAT)            # place réservée aux changements du monde
 	f.set_value("monde", "cueillies", CUEILLIES.places)   # (1.41.0) fruits cueillis, pas encore repoussés
 	var feux := _monde.get_node_or_null("Feux")

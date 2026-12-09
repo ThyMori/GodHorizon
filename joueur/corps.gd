@@ -172,7 +172,9 @@ func _choisir_animation(delta: float) -> void:
 		angle = wrapf(angle - PI, -PI, PI)                 # le corps garde la face vers l'avant
 	var nom := "Idle_Loop"
 	var cadence := 1.0
-	if _joueur.vol:
+	if _joueur.endormi:
+		nom = "Sitting_Idle_Loop"                          # (1.45.0) endormi : assis (greybox, pas d'animation couchée)
+	elif _joueur.vol:
 		nom = "Idle_Loop"                                  # mode vol : debout, immobile
 	elif _joueur.nage:
 		nom = "Swim_Fwd_Loop" if v > 0.3 else "Swim_Idle_Loop"

@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.45.0] - 2026-12-09
+
+- Dormir à l'abri (E sous un toit) : la fatigue s'en va en temps réel, aussi jeu fermé si l'on quitte endormi ; au retour, « tu as dormi X h »
+
 ## [1.44.0] - 2026-12-09
 
 - repères personnels : B pose un repère nommé (hôtel, théâtre…), visible dans le monde et sur la carte, téléportation par la carte ou « reperes aller »

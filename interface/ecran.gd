@@ -13,6 +13,7 @@ var _sous_l_eau: ColorRect                               # voile bleu-vert quand
 var _voyant: Control                                     # rond vert / orange / rouge de la connexion
 var _jauges: Control                                     # faim, soif, fatigue en bas à droite
 var _indice: Label                                       # (1.41.0) « E : cueillir… » sous le centre de l'écran
+var _nuit: ColorRect                                     # (1.45.0) voile sombre pendant le sommeil
 
 
 func _ready() -> void:
@@ -24,6 +25,12 @@ func _ready() -> void:
 	_sous_l_eau.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_sous_l_eau.visible = false
 	add_child(_sous_l_eau)
+	_nuit = ColorRect.new()                              # (1.45.0) yeux fermés : l'écran s'assombrit
+	_nuit.color = Color(CHARTE.FOND.r, CHARTE.FOND.g, CHARTE.FOND.b, 0.8)
+	_nuit.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_nuit.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_nuit.visible = false
+	add_child(_nuit)
 	_bas = _texte(15)
 	_bas.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 12)  # coin bas gauche, marge 12
 	_bas.grow_vertical = Control.GROW_DIRECTION_BEGIN    # le texte grandit vers le haut
@@ -104,6 +111,10 @@ func _process(_delta: float) -> void:
 		indice = str(feux.get("indice"))                 # (1.43.0) feu à entretenir
 	if indice == "" and boire != null:
 		indice = str(boire.get("indice"))                # (1.42.0) sinon : eau à boire (ou eau de mer)
+	var sommeil := monde.get_node_or_null("Sommeil")
+	if sommeil != null and (indice == "" or bool(sommeil.get("couche"))):
+		indice = str(sommeil.get("indice"))              # (1.45.0) se coucher à l'abri, ou « tu dors »
+	_nuit.visible = sommeil != null and bool(sommeil.get("couche"))   # écran assombri pendant le sommeil
 	_indice.text = "" if joueur.get("gele") else indice
 
 
@@ -112,7 +123,7 @@ func _process(_delta: float) -> void:
 func _allure(joueur: Node3D) -> String:
 	var a := str(joueur.get("allure"))
 	var noms := {"marche": "tu marches", "course": "tu cours", "sprint": "tu sprintes", "discrétion": "discrétion",
-		"nage": "tu nages", "vol": "vol libre"}
+		"nage": "tu nages", "vol": "vol libre", "sommeil": "tu dors"}
 	var texte: String = noms.get(a, "arrêté")
 	if a == "" and joueur.get("discretion"):
 		texte = "accroupi"                               # discrétion à l'arrêt

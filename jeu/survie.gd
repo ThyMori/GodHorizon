@@ -17,7 +17,9 @@ const NOMS := {"faim": "Faim", "soif": "Soif", "fatigue": "Fatigue"}
 ## Choisi pour qu'une soirée de jeu se fasse sentir : soif en 6 h, faim en 12 h, fatigue en 16 h éveillé.
 const HEURES := {"faim": 12.0, "soif": 6.0, "fatigue": 16.0}
 ## Effort selon l'allure du joueur (joueur.allure) : multiplie la montée des trois besoins.
-const EFFORTS := {"": 0.6, "marche": 1.0, "discrétion": 1.1, "course": 1.3, "sprint": 2.5, "nage": 2.0, "vol": 0.0}
+const EFFORTS := {"sommeil": 0.15, "": 0.6, "marche": 1.0, "discrétion": 1.1, "course": 1.3, "sprint": 2.5, "nage": 2.0, "vol": 0.0}
+## (1.45.0) Heures de sommeil pour passer de la fatigue 1 (à bout) à 0.
+const HEURES_SOMMEIL := 8.0
 ## Seuils des niveaux : 0 = rien, 1 = se fait sentir, 2 = fort (plus de sprint), 3 = à bout (marche seule).
 const SEUILS: Array[float] = [0.5, 0.75, 0.9]
 ## Messages quand un besoin passe un seuil (niveaux 1, 2 et 3).
@@ -64,7 +66,9 @@ static func monter(v: Dictionary, heures: float, allure: String) -> Dictionary:
 	var neuf := {}
 	for b: String in BESOINS:
 		var rythme := effort / float(HEURES[b])          # part de la jauge par heure
-		if b == "fatigue" and (niveau(float(v["faim"])) >= 2 or niveau(float(v["soif"])) >= 2):
+		if b == "fatigue" and allure == "sommeil":
+			rythme = -1.0 / HEURES_SOMMEIL               # (1.45.0) on dort : la fatigue s'en va
+		elif b == "fatigue" and (niveau(float(v["faim"])) >= 2 or niveau(float(v["soif"])) >= 2):
 			rythme *= 1.5                                # le ventre vide et la gorge sèche épuisent
 		neuf[b] = clampf(float(v[b]) + rythme * heures, 0.0, 1.0)
 	return neuf
