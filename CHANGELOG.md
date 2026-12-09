@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.34.0] - 2026-12-09
+
+- Pièces et couloirs inventés dans les bâtiments (étape 2)
+
 ## [1.33.2] - 2026-12-09
 
 - relief sans bosses inventées (sol réel tel quel à terre)

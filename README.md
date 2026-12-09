@@ -142,6 +142,14 @@ Le code est rangé en couches qui ne se mélangent pas.
 
 ## Fonctions
 
+### Pièces et couloirs dans les bâtiments (1.34.0, étape 2 sur 3)
+L'intérieur est maintenant découpé en pièces d'après la forme du bâtiment.
+- Bâtiment profond (9 m ou plus) et large (8 m ou plus) : un couloir de 1,2 m va de la porte d'entrée jusqu'au fond, les deux côtés sont découpés en pièces, et chaque pièce qui touche le couloir y a une porte.
+- Sinon : le bâtiment est coupé en deux le long de son plus grand côté, puis chaque moitié encore en deux, jusqu'à des pièces de moins de 18 m² environ. Chaque cloison a un passage de 1 m : toutes les pièces sont reliées.
+- Une seule pièce sous 25 m² ; pas de cloisons au-dessus de 600 m² (hall, entrepôt, magasin).
+- Les coupes suivent les murs de la porte d'entrée et ne tombent jamais devant elle. Même bâtiment = même plan.
+- Cloisons de 10 cm, un peu plus sombres que les murs, passages de 2,05 m de haut. Elles bloquent.
+- La commande `interieurs` compte aussi les cloisons.
 ### Relief sans bosses inventées (1.33.2)
 Le sol paraissait bosselé là où le vrai terrain est presque plat (allée de Rouillac à Canéjan).
 - Cause : depuis la 1.0.0, des bosses inventées de 1,5 m tous les 25 m environ s'ajoutaient au relief réel à terre, pour « donner du détail » sous la finesse des tuiles (12 m). Autour de Canéjan, le vrai relief ne varie que de 20 cm environ d'un point à l'autre : les bosses inventées étaient 4 à 5 fois plus fortes.
@@ -155,7 +163,7 @@ Les bâtiments ont maintenant une porte et un intérieur inventé d'après leur 
 - Construit seulement à moins de 40 m de toi (profil `interieurs`), un bâtiment par image, retiré quand tu t'éloignes. Le même bâtiment a toujours le même intérieur : rien n'est sauvegardé.
 - Le plancher et les murs intérieurs bloquent.
 - Rampe devant la porte (1.33.1) : le seuil est calculé sur le relief exact, mais le sol où l'on marche est simplifié (un point tous les 4 m), avec jusqu'à 30 cm d'écart. Une marche de plus de 9 cm suffisait à bloquer le joueur. Une petite rampe en béton (1,8 m, 18°) rattrape l'écart ; si le sol est plus haut, elle disparaît dessous.
-- Étapes suivantes : pièces, couloirs et passages (étape 2), puis étages et escalier (étape 3).
+- Étapes suivantes : pièces, couloirs et passages (étape 2, faite en 1.34.0), puis étages et escalier (étape 3).
 - Commande `interieurs` (combien, triangles, temps de construction) ; `interieurs non` / `interieurs oui`.
 
 ### Bâtiments en boîtes greybox (1.32.0)

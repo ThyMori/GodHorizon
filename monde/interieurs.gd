@@ -1,4 +1,4 @@
-# Intérieurs des bâtiments (1.33.0, étape 1 : un seul volume par bâtiment, sans pièces ni étages).
+# Intérieurs des bâtiments (1.33.0 ; pièces et couloirs en 1.34.0 ; pas encore d'étages).
 # Les bâtiments à porte (monde/batiments.gd) proches du joueur (PROFIL « interieurs ») reçoivent un intérieur :
 # plancher au niveau du seuil, plafond sous le toit, murs intérieurs épais (contour décalé de PLAN.EPAISSEUR)
 # avec l'embrasure de la porte (tableaux, linteau, seuil). Tout vient de la forme OSM : le même bâtiment a
@@ -98,6 +98,8 @@ func _construire(cle: String, b: Dictionary) -> void:
 	var nuance := lerpf(0.9, 1.06, FORET.alea(int(b["graine"]), 0, 73))   # pas deux maisons du même blanc
 	var c_mur := CHARTE.BATI_INTERIEUR * nuance
 	c_mur.a = 1.0
+	var c_cloison := CHARTE.BATI_CLOISON * nuance           # cloisons un peu plus sombres : on lit les pièces
+	c_cloison.a = 1.0
 	# Murs intérieurs : tournés vers le dedans ; celui de la porte a son ouverture.
 	for i in m:
 		if normales_dehors[i] == Vector2.ZERO:
@@ -158,6 +160,14 @@ func _construire(cle: String, b: Dictionary) -> void:
 	if tris.is_empty():
 		forme = points
 		tris = Geometry2D.triangulate_polygon(forme)
+	# Cloisons (1.34.0) : pièces et couloir inventés d'après la forme, un passage dans chaque cloison.
+	var liste_cloisons: Array = []
+	if forme == dedans and porte >= 0 and bords.size() == 2:
+		liste_cloisons = PLAN.cloisons(dedans, bords, int(b["graine"]))
+	for c: Array in liste_cloisons:
+		var ca: Vector2 = c[0]
+		var cb: Vector2 = c[1]
+		_cloison(sommets, normales, couleurs, ca - origine, cb - origine, c[2] as PackedVector2Array, plancher, plafond, c_cloison)
 	for k in range(0, tris.size(), 3):
 		var p0 := forme[tris[k]] - origine
 		var p1 := forme[tris[k + 1]] - origine
@@ -189,8 +199,51 @@ func _construire(cle: String, b: Dictionary) -> void:
 	PhysicsServer3D.body_set_collision_layer(corps, 1)
 	PhysicsServer3D.body_set_collision_mask(corps, 0)
 	PhysicsServer3D.body_add_shape(corps, forme_physique)
-	_poses[cle] = {"description": b, "noeud": noeud, "corps": corps, "forme": forme_physique, "triangles": sommets.size() / 3}
+	_poses[cle] = {"description": b, "cloisons": liste_cloisons.size(), "noeud": noeud, "corps": corps, "forme": forme_physique, "triangles": sommets.size() / 3}
 	duree = (Time.get_ticks_usec() - t0) / 1000.0
+
+
+# Une cloison de a à b (x, z) : deux faces à ± épaisseur / 2, du plancher au plafond, avec ses passages
+# (Vector2(début, fin) en mètres depuis a) : ouverture jusqu'à HAUTEUR_PASSAGE, linteau au-dessus, tableaux.
+static func _cloison(sommets: PackedVector3Array, normales: PackedVector3Array, couleurs: PackedColorArray, a: Vector2, b: Vector2, passages: PackedVector2Array, plancher: float, plafond: float, couleur: Color) -> void:
+	var longueur := a.distance_to(b)
+	if longueur < 0.05:
+		return
+	var dir := (b - a) / longueur                         # le long de la cloison
+	var n := Vector2(-dir.y, dir.x)                       # perpendiculaire
+	var e := PLAN.EPAISSEUR_CLOISON * 0.5
+	var haut_passage := minf(plancher + PLAN.HAUTEUR_PASSAGE, plafond)
+	var tries := Array(passages)                          # passages dans l'ordre le long de la cloison
+	tries.sort_custom(func(p: Vector2, q: Vector2) -> bool: return p.x < q.x)
+	var debut := 0.0                                      # début du morceau plein en cours
+	for p: Vector2 in tries:
+		var p0 := clampf(p.x, 0.0, longueur)
+		var p1 := clampf(p.y, 0.0, longueur)
+		_plein(sommets, normales, couleurs, a, dir, n, e, debut, p0, plancher, plafond, couleur)        # plein avant le passage
+		_plein(sommets, normales, couleurs, a, dir, n, e, p0, p1, haut_passage, plafond, couleur)       # linteau
+		var q0 := a + dir * p0
+		var q1 := a + dir * p1
+		# Tableaux du passage (bouts du plein, dans l'épaisseur de la cloison).
+		if p1 - p0 > 0.01 and p0 > 0.01:
+			_mur(sommets, normales, couleurs, q0 - n * e, q0 + n * e, plancher, haut_passage, Vector3(dir.x, 0.0, dir.y), couleur)
+		if p1 - p0 > 0.01 and p1 < longueur - 0.01:
+			_mur(sommets, normales, couleurs, q1 - n * e, q1 + n * e, plancher, haut_passage, Vector3(-dir.x, 0.0, -dir.y), couleur)
+		if plafond - haut_passage > 0.01 and p1 - p0 > 0.01:   # dessous du linteau
+			var y := haut_passage
+			_triangle(sommets, normales, couleurs, Vector3(q0.x - n.x * e, y, q0.y - n.y * e), Vector3(q1.x - n.x * e, y, q1.y - n.y * e), Vector3(q1.x + n.x * e, y, q1.y + n.y * e), Vector3.DOWN, couleur)
+			_triangle(sommets, normales, couleurs, Vector3(q0.x - n.x * e, y, q0.y - n.y * e), Vector3(q1.x + n.x * e, y, q1.y + n.y * e), Vector3(q0.x + n.x * e, y, q0.y + n.y * e), Vector3.DOWN, couleur)
+		debut = maxf(debut, p1)
+	_plein(sommets, normales, couleurs, a, dir, n, e, debut, longueur, plancher, plafond, couleur)    # dernier plein
+
+
+# Les deux faces d'un morceau de cloison, de d0 à d1 le long de dir depuis a, de y0 à y1.
+static func _plein(sommets: PackedVector3Array, normales: PackedVector3Array, couleurs: PackedColorArray, a: Vector2, dir: Vector2, n: Vector2, e: float, d0: float, d1: float, y0: float, y1: float, couleur: Color) -> void:
+	if d1 - d0 < 0.01:
+		return
+	var p0 := a + dir * d0
+	var p1 := a + dir * d1
+	_mur(sommets, normales, couleurs, p0 + n * e, p1 + n * e, y0, y1, Vector3(n.x, 0.0, n.y), couleur)       # face d'un côté
+	_mur(sommets, normales, couleurs, p0 - n * e, p1 - n * e, y0, y1, Vector3(-n.x, 0.0, -n.y), couleur)     # et de l'autre
 
 
 # Un pan de mur de a à e (x, z), de y0 à y1, tourné vers n.
@@ -234,7 +287,9 @@ func _exit_tree() -> void:
 ## Texte de la commande « interieurs ».
 func detail() -> String:
 	var triangles := 0
+	var cloisons := 0
 	for cle: String in _poses:
 		triangles += int(_poses[cle]["triangles"])
-	return "Intérieurs %s : %d bâtiments à moins de %.0f m, %d triangles, dernier construit en %.1f ms." % [
-		"actifs" if active else "coupés", _poses.size(), distance(), triangles, duree]
+		cloisons += int(_poses[cle]["cloisons"])
+	return "Intérieurs %s : %d bâtiments à moins de %.0f m, %d cloisons, %d triangles, dernier construit en %.1f ms." % [
+		"actifs" if active else "coupés", _poses.size(), distance(), cloisons, triangles, duree]
