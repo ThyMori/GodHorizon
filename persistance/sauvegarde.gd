@@ -1,6 +1,6 @@
 # Sauvegarde de la partie dans user://sauvegarde.cfg : où est le personnage (latitude,
 # longitude, altitude), où il regarde, s'il vole, la distance de vue et l'état du corps
-# (faim, soif, fatigue, section [corps]), le sac ([sac]) et les places cueillies ([monde] cueillies).
+# (faim, soif, fatigue, section [corps]), le sac ([sac]), les places cueillies ([monde] cueillies) et les feux ([monde] feux).
 # L'heure n'est PAS gardée : le jeu suit toujours le temps réel (UTC), donc au retour le temps
 # s'est écoulé comme dans la réalité ; un temps de test (console) s'efface en quittant.
 # Le fichier a déjà une section [monde] avec un numéro de format, pour y ranger plus tard
@@ -58,6 +58,10 @@ func _appliquer() -> void:
 		for cle: String in _lu.get_section_keys("corps"):
 			besoins[cle] = float(_lu.get_value("corps", cle))
 		survie.call("reprendre", besoins)
+	var feux := _monde.get_node_or_null("Feux")
+	var lus: Variant = _lu.get_value("monde", "feux", [])   # (1.43.0) feux de camp
+	if feux != null and lus is Array:
+		feux.call("reprendre", lus)
 	var sac := _monde.get_node_or_null("Sac")
 	if sac != null and _lu.has_section("sac"):        # (1.41.0) contenu du sac (jeu/sac.gd)
 		var contenu := {}
@@ -104,6 +108,9 @@ func enregistrer() -> void:
 			f.set_value("corps", cle, float(besoins[cle]))
 	f.set_value("monde", "format", FORMAT)            # place réservée aux changements du monde
 	f.set_value("monde", "cueillies", CUEILLIES.places)   # (1.41.0) fruits cueillis, pas encore repoussés
+	var feux := _monde.get_node_or_null("Feux")
+	if feux != null:
+		f.set_value("monde", "feux", feux.call("pour_sauvegarde"))   # (1.43.0) feux de camp (lieu, fin)
 	var sac := _monde.get_node_or_null("Sac")
 	if sac != null:                                   # (1.41.0) contenu du sac
 		var contenu: Dictionary = sac.call("pour_sauvegarde")

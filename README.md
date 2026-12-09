@@ -36,8 +36,8 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | C | **avance automatique** (Z ou S l'arrête) |
 | Espace | sauter ; dans l'eau : remonter plus vite ; en vol : monter |
 | F | **vue** à la 1re ou à la 3e personne (la caméra derrière l'épaule s'avance devant les murs) |
-| E | **cueillir** (près d'une ronce, d'un cep ou d'un arbre fruitier aux fruits mûrs) ; **boire** au bord d'un lac ou d'une rivière (et remplir la gourde) : l'écran l'indique |
-| I | **sac** : ce que tu portes, « Boire » pour la gourde, « Manger » sur chaque nourriture (I ou Échap le ferme) |
+| E | **cueillir** (près d'une ronce, d'un cep ou d'un arbre fruitier aux fruits mûrs) ; **ramasser du bois mort** au pied d'un arbre mort ; **ajouter une branche** au feu ; **boire** au bord d'un lac ou d'une rivière (et remplir la gourde) : l'écran l'indique |
+| I | **sac** : ce que tu portes, « Boire » pour la gourde, « Manger » sur chaque nourriture, « Faire un feu » (3 branches), « Cuire » près d'un feu (I ou Échap le ferme) |
 | R, A, T, J | réservées (dégainer, favoris, attendre, journal : plus tard) |
 | Souris ou flèches | regarder |
 | Clic | reprendre la souris |
@@ -57,6 +57,7 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `lune` | hauteur, direction et phase de la Lune |
 | `position` | latitude, longitude et altitude du joueur |
 | `sac` | contenu du sac ; `sac boire` : une gorgée de la gourde ; `sac gourde 4` : la remplir (essai, 1.42.0) ; `sac manger pomme` ; `sac donner pomme 5` (essai) ; `sac vider` (1.41.0) |
+| `feu` | feux autour et temps restant ; `feu allumer` : un feu devant toi sans branches (essai) ; `feu eteindre` (1.43.0) |
 | `cueillir` | fruits mûrs à cueillir à moins de 30 m, places cueillies en attente ; `cueillir oublier` : tout repousse (1.41.0) |
 | `survie` | faim, soif, fatigue et ce que le corps permet ; `survie manger` / `boire` / `dormir` : remettre une jauge à zéro (en attendant les vraies actions) ; `survie soif 80` : régler une jauge en % ; `survie vitesse 60` : rythme ×60 ; `survie non` / `oui` : figer / reprendre (1.40.0) |
 | `camera` | passe de la 1re à la 3e personne et inversement (comme F) (1.39.0) |
@@ -142,6 +143,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `jeu/` | **les systèmes de jeu** |
 | `jeu/survie.gd` | besoins du corps : faim, soif, fatigue (rythmes, seuils, effets sur l'allure, commande `survie`) |
 | `jeu/sac.gd` | le sac : objets (nourriture), 40 places, manger, commande `sac` |
+| `jeu/feux.gd` | feux de camp : allumer, entretenir, s'éteindre en temps réel, dessin greybox, commande `feu` |
 | `jeu/boire.gd` | boire avec E au bord d'un lac ou d'une rivière, remplir la gourde, eau de mer refusée |
 | `jeu/cueillette.gd` | cueillir avec E les fruits mûrs proches, indice à l'écran, repousse, commande `cueillir` |
 | `noyau/cueillies.gd` | places déjà cueillies et délais de repousse (logique pure, gardé dans la sauvegarde) |
@@ -160,6 +162,11 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `docs/notes-versions.md`, `docs/ancien-jeu.md`, `docs/batiments.md` | notes techniques détaillées par version, description de l'ancien jeu, résumé des bâtiments |
 
 ## Fonctions
+
+### Bois mort, feu, cuisson (1.43.0, jalon J3, étape 5)
+Au pied d'un arbre mort ou mourant, l'écran affiche « E : ramasser du bois mort » : 3 branches. D'autres branches retombent un jour plus tard.
+Dans le sac (I), avec 3 branches : « Faire un feu ». Le feu se pose devant toi (un cercle de pierres, des bûches, une flamme qui danse et une lumière orangée). Il brûle 20 min par branche en temps réel, même jeu fermé, 4 h au plus, et baisse dans ses 40 dernières minutes. Près du feu, E y ajoute une branche ; l'écran dit combien de temps il reste. Éteint, il laisse des cendres un jour.
+Près d'un feu allumé, le sac propose « Cuire » sur les châtaignes (grillées : faim −12 % au lieu de −6 %) et les pommes (cuites : −10 % au lieu de −8 %).
 
 ### Boire, gourde (1.42.0, jalon J3, étape 4)
 Au bord d'un lac ou d'une rivière (à moins de 2,4 m de l'eau, pas sur une berge haute), ou les pieds dedans, l'écran affiche « E : boire et remplir la gourde ». Chaque appui sur E calme 25 % de soif et remplit la gourde. Près de la mer, l'écran dit « Eau de mer : elle ne se boit pas ».
@@ -617,7 +624,7 @@ Le climat (`donnees/climat.bin`) ne sert pas encore dans la nouvelle base : il r
 - [x] J0 Base propre (1.0.0 à 1.2.0) : squelette en couches, menu Échap, console ², sauvegarde, heure réelle du lieu (UTC + vrais fuseaux).
 - [ ] J1 Monde greybox : relief réel (tuiles Terrarium zoom 13, secours ETOPO), mer réelle à vagues, marée et nage (1.5.0), terre et mer d'après le vrai trait de côte (1.6.0), lacs (1.13.0), rivières (1.14.0) ; sol en aplats de couleur (1.17.0) ; forêt en formes simples (1.22.0), herbe des prairies et champs (1.23.0), sous-bois (1.24.0), vieillissement des arbres (1.25.0), fleurs, fruits et baies de saison (1.26.0) ; reste puis les autres classes du sol une à une, maisons en boîtes, hors ligne vérifié.
 - [ ] J2 Temps et ciel : soleil, Lune et étoiles réels et carte (1.3.0), météo réelle ou simulée (1.4.0) ; reste saisons et biomes.
-- [ ] J3 Survivre une nuit, une version par étape : (1) personnage visible et vue à la 3e personne (1.39.0) ; (2) jauges faim / soif / fatigue (1.40.0) ; (3) ramasser et sac (baies, fruits) (1.41.0) ; (4) boire, remplir la gourde (1.42.0) ; (5) bois mort, feu et cuisson ; (6) dormir dans un abri (bâtiments visitables ; « saut jusqu'au matin » à accorder avec le temps réel) ; (7) objectifs à l'écran. Ensuite : vêtements, chaleur, froid, humidité (demande de Thierry, sur la base des emplacements d'habits).
+- [ ] J3 Survivre une nuit, une version par étape : (1) personnage visible et vue à la 3e personne (1.39.0) ; (2) jauges faim / soif / fatigue (1.40.0) ; (3) ramasser et sac (baies, fruits) (1.41.0) ; (4) boire, remplir la gourde (1.42.0) ; (5) bois mort, feu et cuisson (1.43.0) ; (6) dormir dans un abri (bâtiments visitables ; « saut jusqu'au matin » à accorder avec le temps réel) ; (7) objectifs à l'écran. Ensuite : vêtements, chaleur, froid, humidité (demande de Thierry, sur la base des emplacements d'habits).
 - [ ] J4 Récolte et artisanat.
 - [ ] J5 Construction.
 - [ ] J6 Agriculture.

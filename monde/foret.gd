@@ -427,6 +427,8 @@ func _planter(i: int, j: int, dlat: float, dlon: float, x0: float, z0: float) ->
 		base.x.y, base.y.y, base.z.y, o.y,
 		base.x.z, base.y.z, base.z.z, o.z,
 		nuance * (1.0 + chaud) * teinte.x, nuance * teinte.y, nuance * (1.0 - chaud) * teinte.z, 1.0])
+	if forme == MORT or forme == CONIF_SURANNE or forme == FEUILLU_SURANNE:   # (1.43.0) bois mort au pied des arbres morts ou mourants
+		(_chantier["cueillables"] as Array).append([CUEILLIES.cle("b", i, j, g), "bois_mort", Vector3(p.x, h, p.y), 0.8])   # (déjà ramassé : écarté à la recherche)
 	if fruitier and (stade == AGE.MATURE or stade == AGE.VIEUX or stade == AGE.TRES_VIEUX):
 		var jour := FRUITS.jour_du_lieu(float(_chantier["instant"]), lat)
 		var c := couleur_saison(espece, jour)             # fleurs ou fruits de la saison

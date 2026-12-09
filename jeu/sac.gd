@@ -6,18 +6,23 @@
 # Les règles (place, repas) sont des fonctions pures, sans accès au jeu.
 extends Node
 
-## Objets connus : nom affiché, faim et soif calmées par objet (part de la jauge).
+## Objets connus : nom affiché, faim et soif calmées par objet (part de la jauge) ; « cuit » : ce qu'il
+## devient au feu (1.43.0) ; faim 0 : ne se mange pas (branches).
 const OBJETS := {
 	"mures": {"nom": "Poignée de mûres", "faim": 0.03, "soif": 0.01},
 	"raisin": {"nom": "Grappe de raisin", "faim": 0.05, "soif": 0.03},
-	"pomme": {"nom": "Pomme", "faim": 0.08, "soif": 0.02},
+	"pomme": {"nom": "Pomme", "faim": 0.08, "soif": 0.02, "cuit": "pomme_cuite"},
 	"poire": {"nom": "Poire", "faim": 0.07, "soif": 0.03},
 	"cerises": {"nom": "Poignée de cerises", "faim": 0.04, "soif": 0.02},
-	"chataignes": {"nom": "Poignée de châtaignes crues", "faim": 0.06, "soif": 0.0},   # meilleures cuites (étape du feu)
+	"chataignes": {"nom": "Poignée de châtaignes crues", "faim": 0.06, "soif": 0.0, "cuit": "chataignes_grillees"},   # meilleures grillées
+	"pomme_cuite": {"nom": "Pomme cuite", "faim": 0.10, "soif": 0.01},          # (1.43.0) cuisson au feu
+	"chataignes_grillees": {"nom": "Poignée de châtaignes grillées", "faim": 0.12, "soif": 0.0},
+	"branche": {"nom": "Branche de bois mort", "faim": 0.0, "soif": 0.0},      # (1.43.0) pour le feu
 }
 ## Ce que donne une cueillette, par espèce : [objet, nombre].
 const RECOLTES := {"ronce": ["mures", 2], "vigne": ["raisin", 2], "pommier": ["pomme", 4],
-	"poirier": ["poire", 3], "merisier": ["cerises", 3], "chataignier": ["chataignes", 3]}
+	"poirier": ["poire", 3], "merisier": ["cerises", 3], "chataignier": ["chataignes", 3],
+	"bois_mort": ["branche", 3]}                          # (1.43.0)
 ## Nombre d'objets que le sac peut contenir (le poids viendra plus tard).
 const PLACES := 40
 ## (1.42.0) Gorgées d'une gourde pleine, et soif calmée par gorgée.
@@ -59,10 +64,36 @@ func ajouter(objet: String, n: int) -> int:
 	return k
 
 
+## Logique pure : vrai si l'objet se mange.
+static func mangeable(objet: String) -> bool:
+	return OBJETS.has(objet) and float(OBJETS[objet]["faim"]) > 0.0
+
+
+## (1.43.0) Retire n objets (s'il y en a assez) ; vrai si c'est fait.
+func retirer(objet: String, n: int) -> bool:
+	if int(contenu.get(objet, 0)) < n:
+		return false
+	contenu[objet] = int(contenu[objet]) - n
+	if int(contenu[objet]) <= 0:
+		contenu.erase(objet)
+	return true
+
+
+## (1.43.0) Cuit un objet cru (il prend sa forme cuite, même place) ; rend le message à afficher.
+func cuire(objet: String) -> String:
+	if not OBJETS.has(objet) or not OBJETS[objet].has("cuit") or not retirer(objet, 1):
+		return "Rien à cuire."
+	var cuit: String = OBJETS[objet]["cuit"]
+	contenu[cuit] = int(contenu.get(cuit, 0)) + 1
+	return "Tu fais cuire : %s." % str(OBJETS[cuit]["nom"]).to_lower()
+
+
 ## Mange un objet du sac ; rend le message à afficher.
 func manger(objet: String) -> String:
 	if int(contenu.get(objet, 0)) <= 0 or not OBJETS.has(objet):
 		return "Tu n'as pas ça dans ton sac."
+	if not mangeable(objet):
+		return "Ça ne se mange pas."
 	var survie := _monde.get_node_or_null("Survie")
 	var o: Dictionary = OBJETS[objet]
 	if survie != null and float(survie.valeurs["faim"]) < float(o["faim"]) * 0.5:

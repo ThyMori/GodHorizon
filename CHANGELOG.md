@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.43.0] - 2026-12-09
+
+- Bois mort (E au pied des arbres morts), feu de camp depuis le sac (3 branches, brûle en temps réel, E pour l'entretenir), cuisson des châtaignes et des pommes
+
 ## [1.42.0] - 2026-12-09
 
 - Boire au bord d'un lac ou d'une rivière (E), gourde de 4 gorgées remplie à la source et bue depuis le sac ; l'eau de mer ne se boit pas

@@ -101,6 +101,12 @@ const LANDE_AJONC := Color(0.20, 0.30, 0.17)        # ajonc : vert très sombre,
 # Fleurs et fruits (1.26.0, noyau/fruits.gd) : [fleur, fruit à moitié mûr, fruit mûr] par espèce ;
 # les fruits partent de FRUIT_VERT.
 const FRUIT_VERT := Color(0.42, 0.56, 0.20)         # fruit vert (pas mûr)
+## Feu de camp (1.43.0).
+const FEU_FLAMME := Color(1.00, 0.55, 0.15)         # flamme orangée (émissive)
+const FEU_BRAISE := Color(0.55, 0.12, 0.04)         # braises rougeoyantes (feu presque éteint)
+const FEU_BUCHE := Color(0.30, 0.20, 0.12)          # bois du foyer
+const FEU_CENDRE := Color(0.18, 0.17, 0.16)         # bois brûlé, feu éteint
+const FEU_LUMIERE := Color(1.00, 0.62, 0.30)        # lumière du feu
 const FRUITS_COULEURS := {
 	"pommier": [Color(0.96, 0.86, 0.88), Color(0.66, 0.55, 0.18), Color(0.72, 0.20, 0.12)],     # fleurs rosées, pommes rouges
 	"poirier": [Color(0.95, 0.94, 0.90), Color(0.60, 0.62, 0.22), Color(0.76, 0.66, 0.28)],     # fleurs blanches, poires jaunes

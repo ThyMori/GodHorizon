@@ -1,5 +1,7 @@
 # Fenêtre du sac (1.41.0, touche I) : ce que le personnage porte, une ligne par objet avec un bouton
-# « Manger » (un appui = un objet mangé) ; en tête la gourde et son bouton « Boire » (1.42.0). Le monde continue de vivre pendant qu'elle est ouverte ;
+# « Manger » (un appui = un objet mangé) ; en tête la gourde et son bouton « Boire » (1.42.0) ;
+# (1.43.0) « Faire un feu » avec 3 branches, et « Cuire » sur les châtaignes et les pommes près d'un feu.
+# Le monde continue de vivre pendant qu'elle est ouverte ;
 # le joueur ne bouge plus et la souris sert à cliquer. I ou Échap la ferme.
 extends Control
 
@@ -83,12 +85,22 @@ func _remplir() -> void:
 	var contenu: Dictionary = sac.contenu
 	_titre.text = "SAC   %d / %d" % [SAC.total(contenu), SAC.PLACES]
 	_liste.add_child(_ligne("Gourde : %d / %d gorgées   (soif −%d %% chacune)" % [int(sac.gourde), SAC.GOURDE_MAX, roundi(SAC.SOIF_GORGEE * 100.0)], "Boire", _boire))   # (1.42.0)
+	var feux := _monde.get_node("Feux")
+	var pres_du_feu := bool(feux.pres_d_un_feu())
+	if int(contenu.get("branche", 0)) >= int(feux.BRANCHES_ALLUMAGE) and not pres_du_feu:
+		_liste.add_child(_ligne("Feu de camp : %d branches de bois mort" % int(feux.BRANCHES_ALLUMAGE), "Faire un feu", _faire_feu))   # (1.43.0)
 	if contenu.is_empty():
 		_liste.add_child(_texte("Pas de nourriture. Approche-toi d'une ronce ou d'un arbre aux fruits mûrs et appuie sur E.", 15, CHARTE.TEXTE))
 		return
 	for objet: String in contenu:
 		var o: Dictionary = SAC.OBJETS[objet]
-		_liste.add_child(_ligne("%s × %d   (faim −%d %%)" % [str(o["nom"]), int(contenu[objet]), roundi(float(o["faim"]) * 100.0)], "Manger", _manger.bind(objet)))   # un appui = un objet mangé
+		if not SAC.mangeable(objet):
+			_liste.add_child(_ligne("%s × %d" % [str(o["nom"]), int(contenu[objet])], "", Callable()))   # (branches : pas de bouton)
+			continue
+		var ligne := _ligne("%s × %d   (faim −%d %%)" % [str(o["nom"]), int(contenu[objet]), roundi(float(o["faim"]) * 100.0)], "Manger", _manger.bind(objet))   # un appui = un objet mangé
+		if pres_du_feu and o.has("cuit"):
+			ligne.add_child(_bouton("Cuire", _cuire.bind(objet)))   # (1.43.0) cru → cuit, au feu
+		_liste.add_child(ligne)
 
 
 # Une ligne : texte à gauche, bouton à droite.
@@ -97,14 +109,33 @@ func _ligne(texte: String, action: String, quoi: Callable) -> HBoxContainer:
 	var l := _texte(texte, 16, CHARTE.TEXTE)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ligne.add_child(l)
+	if action != "":
+		ligne.add_child(_bouton(action, quoi))
+	return ligne
+
+
+# Bouton de la charte, grande zone à cliquer.
+func _bouton(action: String, quoi: Callable) -> Button:
 	var b := Button.new()
 	b.text = action
 	b.custom_minimum_size = Vector2(110.0, 40.0)         # grande zone à cliquer
 	b.add_theme_font_override("font", CHARTE.texte_moyen())
 	b.add_theme_font_size_override("font_size", 16)
 	b.pressed.connect(quoi)
-	ligne.add_child(b)
-	return ligne
+	return b
+
+
+# (1.43.0) Allume un feu devant le personnage et ferme le sac (pour le voir).
+func _faire_feu() -> void:
+	var message := str(_monde.get_node("Feux").allumer())
+	fermer()
+	_monde.avertir(message, 3.0)
+
+
+# (1.43.0) Cuit un objet au feu et remet la liste à jour.
+func _cuire(objet: String) -> void:
+	_message.text = str(_monde.get_node("Sac").cuire(objet))
+	_remplir()
 
 
 # (1.42.0) Boit une gorgée de la gourde et remet la liste à jour.

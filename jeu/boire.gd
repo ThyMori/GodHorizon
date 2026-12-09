@@ -1,7 +1,7 @@
 # Boire (1.42.0, jalon « survivre une nuit ») : au bord d'un lac ou d'une rivière (eau douce), ou dedans,
 # l'écran propose « E : boire » ; chaque appui calme la soif et remplit la gourde du sac (jeu/sac.gd).
 # L'eau de mer ne se boit pas : l'écran le dit. La gourde se boit ensuite depuis la fenêtre du sac (I).
-# Les fruits passent avant : si un fruit mûr est à portée, E cueille (jeu/cueillette.gd).
+# Les fruits passent avant : si un fruit mûr est à portée, E cueille (jeu/cueillette.gd) ; puis le feu (jeu/feux.gd).
 extends Node
 
 ## Distances (m) autour du joueur où l'on cherche de l'eau (au bord, on se penche).
@@ -82,6 +82,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if str(_cueillette.get("indice")) != "":
 		return                                            # un fruit à portée : E cueille
+	if str(_monde.get_node("Feux").get("indice")).begins_with("E :"):
+		return                                            # (1.43.0) près d'un feu : E l'entretient
 	if eau == "douce":
 		boire_ici()
 		get_viewport().set_input_as_handled()

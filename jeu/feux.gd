@@ -1,0 +1,300 @@
+# Feux de camp (1.43.0, jalon « survivre une nuit ») : depuis le sac (I), « Faire un feu » brûle
+# 3 branches de bois mort et pose un feu devant le personnage. Il brûle en temps réel (20 min par branche,
+# 4 h au plus), même jeu fermé, puis s'éteint ; ses cendres restent un jour. Près d'un feu allumé,
+# E y ajoute une branche, et le sac propose « Cuire » pour les châtaignes et les pommes.
+# Chaque feu est gardé par sa latitude, sa longitude et l'instant où il s'éteint (sauvegarde [monde] feux).
+# Greybox : pierres, bûches, une flamme qui vacille et une lumière orangée.
+extends Node
+
+const GEO := preload("res://noyau/geo.gd")                # mètres ↔ latitude / longitude
+const CHARTE := preload("res://interface/charte.gd")      # couleurs du feu
+## Branches pour allumer un feu.
+const BRANCHES_ALLUMAGE := 3
+## Durée (s) de feu apportée par une branche, et durée maximale d'un feu.
+const DUREE_BRANCHE := 20.0 * 60.0
+const DUREE_MAX := 4.0 * 3600.0
+## Durée (s) pendant laquelle les cendres d'un feu éteint restent visibles.
+const CENDRES := 86400.0
+## Distance (m) du feu où l'on peut l'entretenir et cuire.
+const PORTEE := 2.5
+## Distance (m) devant le personnage où l'on pose le feu.
+const DEVANT := 1.3
+
+## Texte de l'indice à l'écran (vide : pas de feu ici).
+var indice := ""
+## Feux : [latitude, longitude, altitude, instant où il s'éteint (s)].
+var feux: Array = []
+
+var _monde: Node                                          # le nœud Monde
+var _joueur: CharacterBody3D                              # le personnage
+var _noeuds: Array[Node3D] = []                           # dessin de chaque feu (même ordre que feux)
+var _recherche := 0.0                                     # secondes avant la prochaine recherche
+var _proche := -1                                         # numéro du feu allumé le plus proche (-1 : aucun)
+
+
+func _ready() -> void:
+	_monde = get_parent()
+	_joueur = _monde.get_node("Joueur")
+	_monde.get_node("Interface/Console").ajouter("feu",
+		"feu : feux autour ; feu allumer : un feu devant toi sans branches (essai) ; feu eteindre : éteint le plus proche", _cmd_feu)
+
+
+## Logique pure : secondes de feu restantes à cet instant (0 : éteint).
+static func reste(fin: float, instant: float) -> float:
+	return maxf(0.0, fin - instant)
+
+
+## Logique pure : nouvel instant de fin après une branche ajoutée (plafonné à DUREE_MAX devant soi).
+static func avec_branche(fin: float, instant: float) -> float:
+	return minf(maxf(fin, instant) + DUREE_BRANCHE, instant + DUREE_MAX)
+
+
+## Logique pure : texte d'une durée (« 1 h 20 », « 35 min »).
+static func duree_texte(s: float) -> String:
+	var m := int(ceilf(s / 60.0))
+	return "%d h %02d" % [m / 60, m % 60] if m >= 60 else "%d min" % m
+
+
+func _process(delta: float) -> void:
+	var instant := _maintenant()
+	_oublier_cendres(instant)
+	for k: int in feux.size():
+		_dessiner(k, instant, delta)
+	_recherche -= delta
+	if _recherche > 0.0:
+		return
+	_recherche = 0.25
+	_proche = feu_proche(_joueur.global_position)
+	indice = ""
+	if _proche < 0 or not _joueur.commandes_actives or _joueur.gele:
+		return
+	var f: Array = feux[_proche]
+	var r := reste(float(f[3]), instant)
+	if int(_monde.get_node("Sac").contenu.get("branche", 0)) > 0:
+		indice = "E : ajouter une branche au feu (encore %s)" % duree_texte(r)
+	else:
+		indice = "Feu : encore %s (ramasse du bois mort pour l'entretenir)" % duree_texte(r)
+
+
+## Numéro du feu ALLUMÉ le plus proche à moins de PORTEE m de p, ou -1.
+func feu_proche(p: Vector3) -> int:
+	var instant := _maintenant()
+	var meilleur := -1
+	var meilleure_d := PORTEE
+	for k: int in feux.size():
+		var f: Array = feux[k]
+		if reste(float(f[3]), instant) <= 0.0:
+			continue                                      # éteint
+		var q := _position(f)
+		var d := Vector2(q.x - p.x, q.z - p.z).length()
+		if d <= meilleure_d and absf(q.y - p.y) < 2.0:
+			meilleur = k
+			meilleure_d = d
+	return meilleur
+
+
+## Vrai si un feu allumé est à portée du personnage (cuisson dans le sac).
+func pres_d_un_feu() -> bool:
+	return feu_proche(_joueur.global_position) >= 0
+
+
+## Allume un feu devant le personnage avec des branches du sac ; rend le message à afficher.
+func allumer(sans_bois := false) -> String:
+	if _joueur.nage or _joueur.vol:
+		return "Pas de feu dans l'eau ni en l'air."
+	var sac := _monde.get_node("Sac")
+	if not sans_bois and not bool(sac.retirer("branche", BRANCHES_ALLUMAGE)):
+		return "Il faut %d branches de bois mort : ramasse-les au pied des arbres morts (E)." % BRANCHES_ALLUMAGE
+	var avant := -_joueur.global_transform.basis.z    # devant le personnage
+	avant.y = 0.0
+	var p := _joueur.global_position + avant.normalized() * DEVANT
+	var h := float(_monde.get_node("Sol").altitude.hauteur(p.x, p.z))
+	var ll := GEO.lat_lon(p.x, p.z)
+	feux.append([ll.x, ll.y, h, _maintenant() + DUREE_BRANCHE * BRANCHES_ALLUMAGE])
+	_recherche = 0.0
+	return "Tu allumes un feu (%s)." % duree_texte(DUREE_BRANCHE * BRANCHES_ALLUMAGE)
+
+
+## Ajoute une branche au feu le plus proche.
+func entretenir() -> void:
+	if _proche < 0 or not bool(_monde.get_node("Sac").retirer("branche", 1)):
+		return
+	var f: Array = feux[_proche]
+	f[3] = avec_branche(float(f[3]), _maintenant())
+	_monde.avertir("Tu ajoutes une branche : encore %s de feu." % duree_texte(reste(float(f[3]), _maintenant())), 2.5)
+	_recherche = 0.0
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not event.is_action_pressed("activer") or event.is_echo() or not _joueur.commandes_actives:
+		return
+	if str(_monde.get_node("Cueillette").get("indice")) != "":
+		return                                            # un fruit ou du bois à portée : E le prend d'abord
+	if indice.begins_with("E :"):
+		entretenir()
+		get_viewport().set_input_as_handled()
+
+
+# Position d'un feu dans le monde (recalculée : l'origine change à la téléportation).
+func _position(f: Array) -> Vector3:
+	var p := GEO.xz(float(f[0]), float(f[1]))
+	return Vector3(p.x, float(f[2]), p.y)
+
+
+# Retire les feux éteints depuis plus de CENDRES (et leur dessin).
+func _oublier_cendres(instant: float) -> void:
+	for k: int in range(feux.size() - 1, -1, -1):
+		var f: Array = feux[k]
+		if instant - float(f[3]) > CENDRES or instant < float(f[3]) - DUREE_MAX - 60.0:
+			feux.remove_at(k)                             # (temps de test reculé avant l'allumage : oublié aussi)
+			if k < _noeuds.size():
+				_noeuds[k].queue_free()
+				_noeuds.remove_at(k)
+
+
+# Met à jour le dessin d'un feu : place, flamme qui vacille, lumière ; cendres une fois éteint.
+func _dessiner(k: int, instant: float, delta: float) -> void:
+	while _noeuds.size() <= k:
+		_noeuds.append(_construire())
+	var n := _noeuds[k]
+	var f: Array = feux[k]
+	n.position = _position(f)
+	var r := reste(float(f[3]), instant)
+	var flamme := n.get_node("Flamme") as MeshInstance3D
+	var lumiere := n.get_node("Lumiere") as OmniLight3D
+	var buches := n.get_node("Buches") as MeshInstance3D
+	var force := clampf(r / (DUREE_BRANCHE * 2.0), 0.0, 1.0)   # le feu baisse pendant ses 40 dernières minutes
+	flamme.visible = r > 0.0
+	lumiere.visible = r > 0.0
+	(buches.material_override as StandardMaterial3D).albedo_color = CHARTE.FEU_BUCHE if r > 0.0 else CHARTE.FEU_CENDRE
+	if r <= 0.0:
+		return
+	var t := Time.get_ticks_msec() / 1000.0
+	var vacille := 1.0 + 0.12 * sin(t * 11.0 + k) + 0.08 * sin(t * 17.3 + 2.0 * k)   # flamme qui danse
+	var taille := lerpf(0.35, 1.0, force) * vacille
+	flamme.scale = Vector3(taille, taille * lerpf(0.8, 1.15, 0.5 + 0.5 * sin(t * 7.0)), taille)
+	(flamme.material_override as StandardMaterial3D).emission = CHARTE.FEU_BRAISE.lerp(CHARTE.FEU_FLAMME, force)
+	lumiere.light_energy = lerpf(0.6, 2.2, force) * vacille
+
+
+# Construit le dessin d'un feu : un cercle de pierres, deux bûches croisées, une flamme, une lumière.
+func _construire() -> Node3D:
+	var n := Node3D.new()
+	add_child(n)
+	var pierres := MeshInstance3D.new()
+	pierres.mesh = _cercle_de_pierres()
+	pierres.material_override = _matiere(CHARTE.ROCHER, false)
+	n.add_child(pierres)
+	var buches := MeshInstance3D.new()
+	buches.name = "Buches"
+	buches.mesh = _buches()
+	buches.material_override = _matiere(CHARTE.FEU_BUCHE, false)
+	n.add_child(buches)
+	var flamme := MeshInstance3D.new()
+	flamme.name = "Flamme"
+	var cone := CylinderMesh.new()                        # flamme : cône pointu
+	cone.top_radius = 0.0
+	cone.bottom_radius = 0.28
+	cone.height = 0.7
+	cone.radial_segments = 6
+	flamme.mesh = cone
+	flamme.position = Vector3(0.0, 0.45, 0.0)
+	flamme.material_override = _matiere(CHARTE.FEU_FLAMME, true)
+	flamme.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(flamme)
+	var lumiere := OmniLight3D.new()
+	lumiere.name = "Lumiere"
+	lumiere.light_color = CHARTE.FEU_LUMIERE
+	lumiere.omni_range = 9.0                              # éclaire autour du campement
+	lumiere.position = Vector3(0.0, 0.8, 0.0)
+	lumiere.shadow_enabled = false                        # (ombres coûteuses sur l'Iris Xe)
+	n.add_child(lumiere)
+	return n
+
+
+# Matière simple (émissive pour la flamme).
+func _matiere(c: Color, emissive: bool) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	if emissive:
+		m.emission_enabled = true
+		m.emission = c
+		m.emission_energy_multiplier = 2.5
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return m
+
+
+# Huit pierres en cercle (petites boîtes), rayon 0,45 m.
+func _cercle_de_pierres() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var boite := BoxMesh.new()
+	boite.size = Vector3(0.18, 0.12, 0.14)
+	var a := boite.get_mesh_arrays()
+	for k: int in 8:
+		var angle := TAU * k / 8.0
+		var t := Transform3D(Basis(Vector3.UP, angle), Vector3(0.45 * cos(angle), 0.05, 0.45 * sin(angle)))
+		st.append_from(_maillage(a), 0, t)
+	st.generate_normals()
+	return st.commit()
+
+
+# Deux bûches croisées (cylindres couchés).
+func _buches() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var c := CylinderMesh.new()
+	c.top_radius = 0.06
+	c.bottom_radius = 0.06
+	c.height = 0.7
+	c.radial_segments = 6
+	var a := c.get_mesh_arrays()
+	for k: int in 2:
+		var b := Basis(Vector3.UP, PI * 0.5 * k) * Basis(Vector3.FORWARD, PI * 0.5)   # couchée, tournée de 90° pour la seconde
+		st.append_from(_maillage(a), 0, Transform3D(b, Vector3(0.0, 0.08 + 0.1 * k, 0.0)))
+	st.generate_normals()
+	return st.commit()
+
+
+# Maillage depuis des tableaux de sommets.
+func _maillage(a: Array) -> ArrayMesh:
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return m
+
+
+# Instant du jeu (s, UTC).
+func _maintenant() -> float:
+	return float(_monde.get_node("Temps").maintenant())
+
+
+## Feux à sauvegarder.
+func pour_sauvegarde() -> Array:
+	return feux.duplicate(true)
+
+
+## Feux relus à la sauvegarde.
+func reprendre(a: Array) -> void:
+	feux = []
+	for f: Variant in a:
+		if f is Array and (f as Array).size() == 4:
+			feux.append((f as Array).duplicate())
+
+
+# Commande « feu ».
+func _cmd_feu(m: PackedStringArray) -> String:
+	if m.size() == 1 and m[0] == "allumer":
+		return allumer(true)
+	if m.size() == 1 and m[0] == "eteindre":
+		var k := feu_proche(_joueur.global_position)
+		if k >= 0:
+			(feux[k] as Array)[3] = _maintenant()
+		return "Feu éteint." if k >= 0 else "Pas de feu allumé à portée."
+	var instant := _maintenant()
+	var lignes: Array[String] = []
+	for f: Array in feux:
+		var q := _position(f)
+		var d := Vector2(q.x - _joueur.global_position.x, q.z - _joueur.global_position.z).length()
+		var r := reste(float(f[3]), instant)
+		lignes.append("à %.0f m : %s" % [d, ("encore " + duree_texte(r)) if r > 0.0 else "éteint"])
+	return "Aucun feu." if lignes.is_empty() else "Feux : " + " ; ".join(lignes)

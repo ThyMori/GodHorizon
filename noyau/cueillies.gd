@@ -9,7 +9,8 @@ const FRUITS := preload("res://noyau/fruits.gd")          # calendrier des fruit
 
 ## Durée (s) avant que les fruits d'une place cueillie repoussent, par espèce (nature rapide, façon Wurm).
 const REPOUSSE := {"ronce": 2.0 * 86400.0, "vigne": 4.0 * 86400.0, "pommier": 6.0 * 86400.0,
-	"poirier": 6.0 * 86400.0, "merisier": 4.0 * 86400.0, "chataignier": 6.0 * 86400.0}
+	"poirier": 6.0 * 86400.0, "merisier": 4.0 * 86400.0, "chataignier": 6.0 * 86400.0,
+	"bois_mort": 1.0 * 86400.0}                           # (1.43.0) des branches retombent au pied de l'arbre mort
 
 ## Places cueillies : clé (texte) → [instant de la cueillette (s), espèce, latitude, longitude].
 static var places := {}

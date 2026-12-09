@@ -99,6 +99,9 @@ func _process(_delta: float) -> void:
 	var cueillette := monde.get_node_or_null("Cueillette")
 	var boire := monde.get_node_or_null("Boire")
 	var indice := "" if cueillette == null else str(cueillette.get("indice"))   # (1.41.0) fruit à cueillir ici
+	var feux := monde.get_node_or_null("Feux")
+	if indice == "" and feux != null:
+		indice = str(feux.get("indice"))                 # (1.43.0) feu à entretenir
 	if indice == "" and boire != null:
 		indice = str(boire.get("indice"))                # (1.42.0) sinon : eau à boire (ou eau de mer)
 	_indice.text = "" if joueur.get("gele") else indice

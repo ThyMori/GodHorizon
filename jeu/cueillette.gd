@@ -12,7 +12,9 @@ const SAC := preload("res://jeu/sac.gd")                  # objets et récoltes
 const PORTEE := 1.2
 ## Noms des fruits dans l'indice à l'écran, par espèce.
 const NOMS := {"ronce": "des mûres", "vigne": "du raisin", "pommier": "des pommes", "poirier": "des poires",
-	"merisier": "des cerises", "chataignier": "des châtaignes"}
+	"merisier": "des cerises", "chataignier": "des châtaignes", "bois_mort": "du bois mort"}
+## (1.43.0) Ce qu'on ramasse plutôt qu'on ne cueille.
+const RAMASSES := ["bois_mort"]
 
 ## Texte de l'indice à l'écran (vide : rien à cueillir ici).
 var indice := ""
@@ -61,7 +63,8 @@ func _process(delta: float) -> void:
 			meilleur = d
 			_proche = f
 	if not _proche.is_empty():
-		indice = "E : cueillir %s" % str(NOMS.get(str(_proche[1]), "des fruits"))
+		var verbe := "ramasser" if RAMASSES.has(str(_proche[1])) else "cueillir"
+		indice = "E : %s %s" % [verbe, str(NOMS.get(str(_proche[1]), "des fruits"))]
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -86,7 +89,7 @@ func cueillir() -> void:
 	CUEILLIES.noter(str(_proche[0]), espece, _maintenant(), ll.x, ll.y)
 	_replanter(q)
 	var nom := str(SAC.OBJETS[objet]["nom"]).to_lower()
-	_monde.avertir("Tu cueilles : %s × %d." % [nom, n], 2.5)
+	_monde.avertir("Tu %s : %s × %d." % ["ramasses" if RAMASSES.has(espece) else "cueilles", nom, n], 2.5)
 	_proche = []
 	indice = ""
 	_recherche = 0.0                                      # cherche tout de suite le suivant
