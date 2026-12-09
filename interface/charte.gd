@@ -17,6 +17,9 @@ const AMBRE := Color(0.820, 0.647, 0.290)           # sélection et titres (#d1a
 const PERMIS := Color(0.45, 0.62, 0.38, 0.45)       # place libre sous l'objet qu'on glisse
 const INTERDIT := Color(0.72, 0.26, 0.20, 0.45)     # place prise sous l'objet qu'on glisse
 const ROUILLE := Color(0.722, 0.384, 0.184)         # objet abîmé (état bas)
+# Repères personnels (1.44.0, jeu/reperes.gd) : fanion et nom dans le monde, point sur la carte.
+const REPERE := Color(0.96, 0.70, 0.25)             # ambre vif : se distingue des noms de villes
+const REPERE_MAT := Color(0.30, 0.25, 0.20)         # mât du piquet : bois sombre
 # Couleurs d'état, les mêmes partout dans le jeu.
 const ETAT_EN_LIGNE := Color(0.42, 0.72, 0.38)      # vert : en ligne, tout est chargé
 const ETAT_CHARGEMENT := Color(0.90, 0.62, 0.20)    # orange : chargement en cours

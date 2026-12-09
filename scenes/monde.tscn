@@ -1,4 +1,4 @@
-[gd_scene load_steps=41 format=3]
+[gd_scene load_steps=43 format=3]
 
 [ext_resource type="Script" path="res://monde/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://noyau/temps.gd" id="2_temps"]
@@ -34,6 +34,8 @@
 [ext_resource type="Script" path="res://interface/ecran_sac.gd" id="32_ecran_sac"]
 [ext_resource type="Script" path="res://jeu/boire.gd" id="33_boire"]
 [ext_resource type="Script" path="res://jeu/feux.gd" id="34_feux"]
+[ext_resource type="Script" path="res://jeu/reperes.gd" id="40_reperes"]
+[ext_resource type="Script" path="res://interface/fenetre_repere.gd" id="41_fenetre_repere"]
 
 [sub_resource type="ShaderMaterial" id="Ciel_materiau"]
 shader = ExtResource("14_ciel")
@@ -182,6 +184,8 @@ script = ExtResource("33_boire")
 
 [node name="Feux" type="Node" parent="."]
 script = ExtResource("34_feux")
+[node name="Reperes" type="Node3D" parent="."]
+script = ExtResource("40_reperes")
 
 [node name="Interface" type="CanvasLayer" parent="."]
 process_mode = 3
@@ -200,3 +204,6 @@ script = ExtResource("13_carte")
 
 [node name="FenetreSac" type="Control" parent="Interface"]
 script = ExtResource("32_ecran_sac")
+
+[node name="FenetreRepere" type="Control" parent="Interface"]
+script = ExtResource("41_fenetre_repere")

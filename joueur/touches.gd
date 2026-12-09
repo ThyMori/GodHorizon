@@ -27,6 +27,7 @@ const ACTIONS := [
 	["degainer", "Dégainer, ranger (plus tard)", KEY_R, false],
 	["vue", "Vue 1re / 3e personne", KEY_F, true],
 	["inventaire", "Sac (inventaire)", KEY_I, true],
+	["repere", "Poser ou modifier un repère personnel", KEY_B, true],   # (1.44.0) B, libre dans Skyrim
 	["favoris", "Favoris (plus tard)", KEY_Q, false],     # A sur AZERTY
 	["attendre", "Attendre (plus tard)", KEY_T, false],
 	["journal", "Journal (plus tard)", KEY_J, false],

@@ -333,6 +333,11 @@ func _dessiner_calque() -> void:
 		_etiquettes.append(["Chez toi" + (" (≈ " + _geo.ville + ")" if _geo.source != "windows" and _geo.ville != "" else ""), _geo.position.x, _geo.position.y, g])
 	elif _geo.etat_windows == "en cours":
 		_ecrire("Ta position : Windows cherche…", Vector2(16, size.y - 104), 13, Color(0.6, 0.8, 1.0))
+	# Repères personnels (ambre, 1.43.0) : avant les villes, pour qu'aucun nom ne les cache ; clic = y aller.
+	var reperes := _monde.get_node_or_null("Reperes")
+	if reperes != null:
+		for r: Dictionary in reperes.liste:
+			_placer_nom(str(r["nom"]), float(r["lat"]), float(r["lon"]), 16, CHARTE.REPERE, occupes, police, 5.0)
 	# Lieux remarquables (bleu clair), visibles dès que l'on voit une région.
 	if _zoom >= 6.0:
 		for v in VILLES.LISTE:

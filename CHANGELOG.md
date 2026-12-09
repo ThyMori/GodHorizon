@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.44.0] - 2026-12-09
+
+- repères personnels : B pose un repère nommé (hôtel, théâtre…), visible dans le monde et sur la carte, téléportation par la carte ou « reperes aller »
+
 ## [1.43.1] - 2026-12-09
 
 - Plus de pluie ni de neige sous un toit (intérieurs des bâtiments)

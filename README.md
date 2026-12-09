@@ -38,6 +38,7 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | F | **vue** à la 1re ou à la 3e personne (la caméra derrière l'épaule s'avance devant les murs) |
 | E | **cueillir** (près d'une ronce, d'un cep ou d'un arbre fruitier aux fruits mûrs) ; **ramasser du bois mort** au pied d'un arbre mort ; **ajouter une branche** au feu ; **boire** au bord d'un lac ou d'une rivière (et remplir la gourde) : l'écran l'indique |
 | I | **sac** : ce que tu portes, « Boire » pour la gourde, « Manger » sur chaque nourriture, « Faire un feu » (3 branches), « Cuire » près d'un feu (I ou Échap le ferme) |
+| B | **repère personnel** : pose un repère juste devant toi (« mon hôtel », « le théâtre »…) ; près d'un repère (15 m), le renomme ou l'efface |
 | R, A, T, J | réservées (dégainer, favoris, attendre, journal : plus tard) |
 | Souris ou flèches | regarder |
 | Clic | reprendre la souris |
@@ -53,6 +54,8 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `tp lannion` | se téléporter à un lieu connu (base, canejan, lannion, ploumanach, arcachon, bordeaux, chamonix) |
 | `base` | retour à Canéjan |
 | `carte` | ouvre la carte du monde : molette = zoom, glisser = déplacer, clic sur un lieu puis 2e clic ou Entrée = s'y téléporter, P = ta position réelle (localisation de Windows, sinon d'après ta connexion), Échap = fermer |
+| `repere` | le repère personnel le plus proche ; `repere Mon hôtel` : en poser un ici (comme B) (1.44.0) |
+| `reperes` | liste des repères (numéro, nom, date de pose, distance) ; `reperes aller 2` ou `reperes aller theatre` : s'y téléporter ; `reperes effacer 2` ; `reperes renommer 2 Le théâtre` ; `reperes non` / `oui` : les cacher / montrer dans le monde (toujours sur la carte) (1.44.0) |
 | `soleil` | hauteur et direction du soleil |
 | `lune` | hauteur, direction et phase de la Lune |
 | `position` | latitude, longitude et altitude du joueur |
@@ -144,10 +147,12 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `jeu/survie.gd` | besoins du corps : faim, soif, fatigue (rythmes, seuils, effets sur l'allure, commande `survie`) |
 | `jeu/sac.gd` | le sac : objets (nourriture), 40 places, manger, commande `sac` |
 | `jeu/feux.gd` | feux de camp : allumer, entretenir, s'éteindre en temps réel, dessin greybox, commande `feu` |
+| `jeu/reperes.gd` | repères personnels : liste, fichier `user://reperes.cfg`, piquets et noms dans le monde, commandes `repere` et `reperes` |
 | `jeu/boire.gd` | boire avec E au bord d'un lac ou d'une rivière, remplir la gourde, eau de mer refusée |
 | `jeu/cueillette.gd` | cueillir avec E les fruits mûrs proches, indice à l'écran, repousse, commande `cueillir` |
 | `noyau/cueillies.gd` | places déjà cueillies et délais de repousse (logique pure, gardé dans la sauvegarde) |
 | `interface/ecran_sac.gd` | fenêtre du sac (touche I) |
+| `interface/fenetre_repere.gd` | fenêtre des repères personnels (touche B) |
 | `persistance/sauvegarde.gd` | sauvegarde de la partie (`sauvegarde.cfg`) : lieu, regard, vol, distance de vue, faim / soif / fatigue |
 | `interface/` | **ce qui s'affiche par-dessus** |
 | `interface/ecran.gd` | ligne du bas (date, heure, lieu, altitude, version, i/s) et message de chargement |
@@ -162,6 +167,11 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `docs/notes-versions.md`, `docs/ancien-jeu.md`, `docs/batiments.md` | notes techniques détaillées par version, description de l'ancien jeu, résumé des bâtiments |
 
 ## Fonctions
+
+### Repères personnels (1.44.0)
+Pour laisser une trace là où tu es passé en vrai. B ouvre une petite fenêtre : tu tapes un nom (« Mon hôtel », « Le théâtre »), Entrée, et un piquet à fanion ambre se plante juste devant toi. Au-dessus, son nom et sa distance restent lisibles à travers les murs et le relief jusqu'à 5 km : de quoi retrouver l'hôtel depuis le théâtre.
+Près d'un repère (15 m), B le modifie : nouveau nom, ou « Effacer ce repère ». Sur la carte (`carte`), chaque repère est un point ambre avec son nom ; un clic dessus puis Entrée t'y emmène. La console liste tout (`reperes` : numéro, nom, date de pose, distance) et `reperes aller hotel` t'y téléporte (nom sans accents ni majuscules, ou numéro).
+Les repères sont gardés à part dans `user://reperes.cfg`, écrits dès que tu en poses un : `sauvegarde oublier` ne les efface pas.
 
 ### Plus de pluie sous un toit (1.43.1)
 Dans un bâtiment (ou sous n'importe quel toit, plafond ou plancher d'étage), la pluie et la neige ne tombent plus : un rayon lancé vers le ciel depuis la caméra cherche un toit à moins de 60 m.
