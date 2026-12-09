@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.49.0] - 2026-12-09
+
+- Biomes d'après le climat réel (Köppen) : conifères, palmiers, densité et limite des arbres, calendrier des saisons, herbe sèche et sous-bois selon le lieu ; commande climat
+
 ## [1.48.2] - 2026-12-09
 
 - Les feux éteints laissent un foyer (sol noirci, bûches carbonisées, cendres) trois jours ; E le rallume avec 2 branches

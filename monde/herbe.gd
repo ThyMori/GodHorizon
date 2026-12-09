@@ -1,7 +1,7 @@
 # Herbe en formes simples (1.23.0, greybox) : des touffes là où la carte du sol réel (OpenStreetMap) dit
 # « prairie » ou « champ ». 1.24.0 : sous-bois des forêts (herbes hautes, fougères, ronces), plus dense
 # à l'ombre des arbres, plus rare sous les conifères ; flore choisie par `flore(lat, lon)` (« tempérée »
-# pour l'instant : les biomes la changeront selon le climat). Même méthode que la forêt (monde/foret.gd) :
+# selon le climat réel depuis 1.49.0, noyau/climat.gd). Même méthode que la forêt (monde/foret.gd) :
 # - Toujours la même touffe au même endroit : grille FIXE en latitude / longitude (une place tous les
 #   PAS mètres, décalée au hasard) ; le hasard ne dépend que du numéro de la place (FORET.alea).
 # - Prairies et champs laissés à eux-mêmes (monde vidé de ses humains) : herbe haute, inégale, plaques
@@ -23,6 +23,7 @@ const SHADER := preload("res://monde/herbe.gdshader")     # couleur, vent, fondu
 const FRUITS := preload("res://noyau/fruits.gd")          # calendrier des fleurs et des baies (1.26.0)
 const CUEILLIES := preload("res://noyau/cueillies.gd")    # (1.41.0) places déjà cueillies (fruits pas encore repoussés)
 const SAISONS := preload("res://noyau/saisons.gd")        # (1.46.0) herbe et fougères au fil de l'année
+const CLIMAT := preload("res://noyau/climat.gd")          # (1.49.0) biome : flore du sous-bois, densité de l'herbe
 ## (1.41.0) Espèces de la strate basse dont on cueille les fruits mûrs.
 const CUEILLABLES := ["ronce", "vigne"]
 
@@ -51,9 +52,13 @@ const LANDES := [["bruyere", 0.5, 0.25, 0.5, 0.7, 1.2], ["genet", 0.12, 0.8, 1.6
 const RANG_VIGNE := 3                                     # un rang de vigne toutes les 3 rangées de la grille (≈ 2,25 m)
 const ECART_CEPS := 2                                     # un cep tous les 2 points du rang (≈ 1,5 m)
 ## Sous-bois par flore : parts [touffe, fougère, ronce] à l'ombre et en clairière, couleurs (charte).
-## Une seule flore pour l'instant ; les biomes (climat réel) en ajouteront (boréale, méditerranéenne…).
+## (1.49.0) Une flore par grand climat (noyau/climat.gd, `flore`).
 const FLORES := {
 	"temperee": {"ombre": [0.15, 0.62, 0.23], "clairiere": [0.65, 0.1, 0.25]},
+	"boreale": {"ombre": [0.55, 0.35, 0.1], "clairiere": [0.85, 0.1, 0.05]},          # (1.49.0) taïga : herbes, myrtilles (touffes), peu de ronces
+	"mediterraneenne": {"ombre": [0.35, 0.05, 0.6], "clairiere": [0.55, 0.0, 0.45]},  # maquis : buissons (ronces, cistes), pas de fougères
+	"tropicale": {"ombre": [0.1, 0.75, 0.15], "clairiere": [0.45, 0.35, 0.2]},         # fougères et larges feuilles partout
+	"aride": {"ombre": [0.8, 0.0, 0.2], "clairiere": [0.85, 0.0, 0.15]},               # touffes sèches et quelques buissons
 }
 
 ## Le nœud du relief (sol.gd) : altitude.
@@ -129,8 +134,8 @@ func regler_vent(vitesse: float) -> void:
 
 ## (1.46.0) Couleur de l'herbe au jour j (charte) : rgb = couleur vers laquelle elle tire (vert vif au
 ## printemps, paille l'été, vert éteint l'hiver), alpha = de combien (0 à 0,7). Sert aussi au sol de loin.
-static func couleur_herbe(j: float) -> Color:
-	var h := SAISONS.herbe(j)                             # [tendre, sèche, terne]
+static func couleur_herbe(j: float, biome: Dictionary = {}) -> Color:
+	var h := SAISONS.herbe(j, biome)                             # [tendre, sèche, terne]
 	var poids: Array[float] = [h.x * 0.45, h.y * 0.6, h.z * 0.7]   # part de chaque couleur de saison
 	var couleurs: Array[Color] = [CHARTE.HERBE_TENDRE, CHARTE.HERBE_SECHE, CHARTE.HERBE_HIVER]
 	var total := 0.0
@@ -140,18 +145,18 @@ static func couleur_herbe(j: float) -> Color:
 		total += poids[k]
 	if total > 0.001:
 		vers = vers / total
-	vers.a = minf(total, 0.7)                             # part de la couleur de saison
+	vers.a = minf(total, 0.85 if float(biome.get("aride", 0.0)) > 0.3 else 0.7)                             # part de la couleur de saison
 	return vers
 
 
 ## (1.46.0) Saison de l'herbe et des fougères au jour j de l'année du lieu (monde/saisons.gd, une fois par
 ## seconde) : couleur vers laquelle elles tirent (charte) et de combien. Rien à replanter.
-func regler_saison(j: float) -> void:
-	var c := couleur_herbe(j)                             # couleur de la saison (rgb) et sa part (alpha)
+func regler_saison(j: float, biome: Dictionary = {}) -> void:
+	var c := couleur_herbe(j, biome)                             # couleur de la saison (rgb) et sa part (alpha)
 	_materiau_herbe.set_shader_parameter("saison_vers", Color(c.r, c.g, c.b))
 	_materiau_herbe.set_shader_parameter("saison_part", c.a)
 	_materiau_fougere.set_shader_parameter("saison_vers", CHARTE.FOUGERE_ROUSSE)
-	_materiau_fougere.set_shader_parameter("saison_part", (1.0 - SAISONS.fougeres(j)) * 0.85)   # rousses quand elles ne sont pas vertes
+	_materiau_fougere.set_shader_parameter("saison_part", (1.0 - SAISONS.fougeres(j, biome)) * 0.85)   # rousses quand elles ne sont pas vertes
 
 
 ## Efface tout (téléportation).
@@ -323,8 +328,8 @@ func _avancer(fin_us: int) -> void:
 
 
 ## Flore d'un lieu (sous-bois) : « temperee » partout pour l'instant (Canéjan) ; le climat réel la choisira.
-static func flore(_lat: float, _lon: float) -> String:
-	return "temperee"
+static func flore(lat: float, lon: float) -> String:
+	return String(CLIMAT.biome(lat, lon)["flore"])       # (1.49.0) d'après le climat réel (noyau/climat.gd)
 
 
 # Une place de la grille fixe : une plante ou rien (ajoutée aux données de sa forme : 12 de position + 4 de couleur).
@@ -349,6 +354,11 @@ func _planter(i: int, j: int, dlat: float, dlon: float, d_touffe: PackedFloat32A
 		return
 	if not DENSITES.has(classe):
 		return                                            # ni prairie, ni champ, ni forêt
+	if not c.has("herbe_climat"):
+		c["herbe_climat"] = float(CLIMAT.biome(lat, lon)["herbe"])   # (1.49.0) densité de l'herbe du climat (bloc)
+	var herbe_climat: float = c["herbe_climat"]
+	if herbe_climat < 1.0 and FORET.alea(i, j, 34) >= herbe_climat:
+		return                                            # désert, steppe, toundra : touffes clairsemées
 	var u := lat * GEO.METRES_PAR_DEGRE                   # mètres sur une grille fixe (bruits)
 	var v := lon * GEO.METRES_PAR_DEGRE * cos(deg_to_rad(lat))
 	var plaque := FORET.bruit(u / 9.0, v / 9.0, 24)       # plaques plus denses et plus hautes, ou rases

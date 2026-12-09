@@ -32,6 +32,7 @@ const CHARTE := preload("res://interface/charte.gd")      # couleurs des arbres
 const SHADER := preload("res://monde/arbre.gdshader")     # couleur des sommets × nuance de l'arbre
 const AGE := preload("res://noyau/age_arbres.gd")         # stades de la vie des arbres (logique pure)
 const SAISONS := preload("res://noyau/saisons.gd")        # (1.46.0) calendrier des feuillus
+const CLIMAT := preload("res://noyau/climat.gd")          # (1.49.0) biome du lieu (conifères, palmiers, densité, limite des arbres)
 const FRUITS := preload("res://noyau/fruits.gd")          # calendrier des fleurs et des fruits (logique pure)
 const CUEILLIES := preload("res://noyau/cueillies.gd")    # (1.41.0) places déjà cueillies (fruits pas encore repoussés)
 
@@ -41,10 +42,10 @@ const DENSITE := 0.6                                      # part des places occu
 const BUDGET_MS := 2                                      # temps de plantation par image (ms)
 const BUDGET_CHARGEMENT_MS := 20                          # pendant l'écran d'attente (joueur gelé)
 const ATTENTE_MAX := 15.0                                 # secondes d'attente du relief réel avant de planter quand même
-enum { CONIFERE, FEUILLU, MORT, CONIF_SURANNE, FEUILLU_SURANNE, REJETS, POINTS, FLEURS, ROCHER }   # les formes (POINTS : fruits sur la couronne ; FLEURS : fleurs, plus nombreuses ; ROCHER : blocs de pierre, 1.29.0)
-const NOMS_FORMES := ["conifères", "feuillus", "arbres morts", "conifères surannés", "feuillus surannés", "souches à rejets", "fruits", "fleurs", "rochers"]
-const NB_FORMES := 9                                      # nombre de formes
-const RAYONS_TRONCS := [0.016, 0.022, 0.03, 0.018, 0.024, 0.35, 0.0, 0.0, 0.0]   # (1.30.0) rayon du pied du tronc dans chaque forme (× largeur ; souche : en mètres)
+enum { CONIFERE, FEUILLU, MORT, CONIF_SURANNE, FEUILLU_SURANNE, REJETS, POINTS, FLEURS, ROCHER, PALMIER }   # les formes (POINTS : fruits sur la couronne ; FLEURS : fleurs, plus nombreuses ; ROCHER : blocs de pierre, 1.29.0 ; PALMIER : climats chauds, 1.49.0)
+const NOMS_FORMES := ["conifères", "feuillus", "arbres morts", "conifères surannés", "feuillus surannés", "souches à rejets", "fruits", "fleurs", "rochers", "palmiers"]
+const NB_FORMES := 10                                     # nombre de formes
+const RAYONS_TRONCS := [0.016, 0.022, 0.03, 0.018, 0.024, 0.35, 0.0, 0.0, 0.0, 0.02]   # (1.30.0) rayon du pied du tronc dans chaque forme (× largeur ; souche : en mètres)
 const DENSITE_ROCHERS := 0.3                              # (1.29.0) part des places occupées par un rocher sur la roche (le reste : éboulis, herbe.gd)
 const DENSITE_ROCHERS_GLACE := 0.03                       # quelques blocs sur les glaciers (moraines)
 const PART_FRUITIERS := 0.08                              # part des places de feuillus qui sont des fruitiers sauvages
@@ -114,13 +115,18 @@ func _ready() -> void:
 		[points_sur(Vector3(0.0, 0.68, 0.0), Vector3(0.29, 0.32, 0.29), 28, 0.018, false), null],   # fruits (de près seulement)
 		[points_sur(Vector3(0.0, 0.68, 0.0), Vector3(0.29, 0.32, 0.29), 90, 0.013, false), null],   # fleurs (de près seulement)
 		[rocher(8, 5, 0, CHARTE.ROCHER.srgb_to_linear()), rocher(5, 3, 0, CHARTE.ROCHER.srgb_to_linear())],   # rochers (taille 1 m)
+		[_palmier(6, 7), _palmier(3, 4)],                 # (1.49.0) palmiers
 	]
 
 
 ## (1.46.0) Saison des feuillus : jour de l'année du lieu (hémisphère nord ; monde/saisons.gd l'envoie
 ## une fois par seconde). Tout se fait dans le shader : rien à replanter.
-func regler_saison(jour: float) -> void:
+func regler_saison(jour: float, biome: Dictionary = {}) -> void:
 	_materiau.set_shader_parameter("jour", jour)
+	var c := SAISONS.calendrier(biome)                    # (1.49.0) calendrier du climat du lieu
+	_materiau.set_shader_parameter("debourre", c[0])
+	_materiau.set_shader_parameter("jaunit", c[1])
+	_materiau.set_shader_parameter("chute", c[2])
 
 
 ## Instant du jeu (s depuis 1970, UTC).
@@ -324,6 +330,11 @@ func _planter(i: int, j: int, dlat: float, dlon: float, x0: float, z0: float) ->
 	var v := lon * GEO.METRES_PAR_DEGRE * cos(deg_to_rad(lat))
 	var chance := DENSITE * smoothstep(0.28, 0.5, bruit(u / 45.0, v / 45.0, 3))   # clairières
 	var tirage := alea(i, j, 4)
+	if not _chantier.has("biome"):
+		_chantier["biome"] = CLIMAT.biome(lat, lon)       # (1.49.0) biome du bloc (lu au premier arbre)
+	var bio: Dictionary = _chantier["biome"]
+	var densite_climat := float(bio["densite"])           # moins d'arbres dans les steppes, plus sous les tropiques
+	chance = minf(0.85, chance * maxf(densite_climat, 1.0))
 	if tirage >= maxf(chance, DENSITE_VERGER):
 		return []                                         # place vide (tirage d'abord : évite de lire la carte)
 	var classe: int = sol_reel.classe(lat, lon)
@@ -359,15 +370,23 @@ func _planter(i: int, j: int, dlat: float, dlon: float, x0: float, z0: float) ->
 	elif classe != SOL_REEL.FORET or tirage >= chance:
 		return []
 	var mouille := classe == SOL_REEL.MARECAGE or classe == SOL_REEL.HUMIDE or classe == SOL_REEL.ROSELIERE   # (1.28.0) saules et aulnes
+	if not verger and densite_climat < 1.0 and alea(i, j, 18) >= densite_climat:
+		return []                                         # (1.49.0) climat sec ou froid : arbres rares
 	var h: float = sol.altitude.hauteur(p.x, p.y)
 	if h < 0.3:
 		return []                                         # pas dans la mer
+	var limite := float(bio["limite_arbres"])             # (1.49.0) au-dessus : plus d'arbres (montagne)
+	if h > limite or alea(i, j, 19) < smoothstep(limite - 300.0, limite, h):
+		return []                                         # de plus en plus rares en montant
+	var climat_chaud := String(bio["code"]).begins_with("A") or String(bio["code"]).begins_with("B")   # tropiques, déserts : pas de pommiers
 	# Âge : la place vit des générations successives ; tout dépend de l'instant du bloc et du numéro de la place.
-	var part_conif := 0.0 if mouille or haie else smoothstep(0.3, 0.7, bruit(u / 160.0, v / 160.0, 7))
+	var resineux := float(bio["resineux"])                # (1.49.0) part moyenne de conifères du climat (0,5 à Canéjan)
+	resineux = maxf(resineux, smoothstep(limite - 600.0, limite - 100.0, h) * 0.9)   # près de la limite des arbres : sapins
+	var part_conif := 0.0 if mouille or haie else smoothstep(0.3, 0.7, bruit(u / 160.0, v / 160.0, 7) + (resineux - 0.5) * 1.2)
 	if DENSITES_URBAINES.has(classe):
 		part_conif *= 0.4                                 # (1.31.0) jardins et parcs : surtout des feuillus   # bosquets de conifères ou de feuillus (aucun conifère les pieds dans l'eau)
 	var part_fruit := PART_FRUITIERS_VILLE if classe == SOL_REEL.VILLE else PART_FRUITIERS   # (1.31.0) jardins : beaucoup de fruitiers
-	var fruitier := verger or (not mouille and alea(i, j, 16) < part_fruit * (1.0 - part_conif))    # place d'un fruitier (toujours la même)
+	var fruitier := verger or (not mouille and not climat_chaud and alea(i, j, 16) < part_fruit * (1.0 - part_conif))    # place d'un fruitier (toujours la même)
 	var espece: String = FRUITS.FRUITIERS[int(alea(i, j, 17) * FRUITS.FRUITIERS.size()) % FRUITS.FRUITIERS.size()] if fruitier else ""
 	if verger:
 		espece = FRUITS.VERGERS[int(alea(i, j, 17) * FRUITS.VERGERS.size()) % FRUITS.VERGERS.size()]   # pommiers surtout
@@ -409,8 +428,15 @@ func _planter(i: int, j: int, dlat: float, dlon: float, x0: float, z0: float) ->
 			adulte = lerpf(10.0, 18.0, alea(i, j, g + 1)) # aulne : plus haut, plus sombre
 			largeur = lerpf(0.75, 1.0, alea(i, j, g + 2))
 			mouillee = CHARTE.ARBRE_AULNE
+	var palmier := not conif and not fruitier and not mouille and alea(i, j, g + 9) < float(bio["palmiers"])   # (1.49.0) palmier
+	if palmier:
+		adulte = lerpf(8.0, 18.0, alea(i, j, g + 1))      # palmier : haut et étroit
+		largeur = lerpf(0.6, 0.8, alea(i, j, g + 2))
+	elif not conif:
+		var teinte_climat: Vector3 = bio["teinte"]        # (1.49.0) feuillage du climat (vert profond, vert-gris…)
+		mouillee *= teinte_climat
 	var hauteur := adulte * AGE.taille(stade, part)
-	var forme := CONIFERE if conif else FEUILLU
+	var forme := CONIFERE if conif else (PALMIER if palmier else FEUILLU)
 	var nuance := 0.82 + 0.3 * alea(i, j, g + 5)          # arbre plus clair ou plus sombre
 	var teinte := mouillee                                # teinte selon l'espèce et l'âge (multipliée à la nuance)
 	var penche := 0.06 * (alea(i, j, g + 4) - 0.5)        # légère inclinaison
@@ -795,6 +821,21 @@ static func caduque(c: Color) -> Color:
 	var l := c.srgb_to_linear()                           # couleurs des sommets en linéaire
 	l.a = 0.5                                             # marque lue par le shader
 	return l
+
+
+# (1.49.0) Palmier : tronc fin et haut, un peu courbé, et une couronne de palmes (cônes aplatis qui
+# retombent). Palmes toujours vertes (pas marquées caduques).
+func _palmier(cotes: int, palmes: int) -> ArrayMesh:
+	var st := _outil()
+	var tronc := CHARTE.PALMIER_TRONC.srgb_to_linear()
+	var vert := CHARTE.PALMIER_PALMES.srgb_to_linear()
+	_tronc_de_cone(st, Transform3D.IDENTITY, 0.02, 0.014, 0.0, 0.86, maxi(3, cotes), tronc)
+	for k: int in palmes:
+		var a := TAU * k / palmes + 0.3 * (k % 2)         # direction de la palme
+		var penche := 1.25 + 0.35 * float(k % 3) / 2.0    # angle depuis la verticale (elles retombent)
+		var b := Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, penche) * Basis.from_scale(Vector3(1.0, 1.0, 0.25))   # cône aplati, tourné, penché
+		_tronc_de_cone(st, Transform3D(b, Vector3(0.0, 0.86, 0.0)), 0.07, 0.0, 0.0, 0.34, 4, vert)
+	return _finir(st)
 
 
 # Feuillu : tronc et boule un peu aplatie.

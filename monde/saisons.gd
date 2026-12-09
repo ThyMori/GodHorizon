@@ -4,11 +4,13 @@
 # proche et horizon : sol_reel.gdshaderinc). Tout se règle dans les shaders : rien n'est replanté.
 # Commande « saison » : état du jour ; « saison <jour> » ou « saison <mois> » : aperçu d'un autre moment de
 # l'année (végétation seulement, pas l'heure ni les fruits) ; « saison reel » : retour au vrai jour.
+# 1.49.0 : le calendrier suit le biome du lieu du personnage (noyau/climat.gd) ; commande « climat ».
 # Créé par monde._ready (comme le chronomètre), pas de nœud dans la scène.
 extends Node
 
 const FRUITS := preload("res://noyau/fruits.gd")          # jour de l'année du lieu
 const SAISONS := preload("res://noyau/saisons.gd")        # calendrier de la végétation (logique pure)
+const CLIMAT := preload("res://noyau/climat.gd")          # (1.49.0) biome du lieu (climat réel de Köppen)
 const CHARTE := preload("res://interface/charte.gd")      # couleurs du sol de loin
 const HERBE := preload("res://monde/herbe.gd")            # couleur de l'herbe de saison (aussi pour les prés de loin)
 ## Mois (pour « saison octobre ») : jour du 15 de chaque mois.
@@ -21,6 +23,7 @@ var herbe: Node                                           # herbe, sous-bois
 var materiaux: Array = []                                # sol proche et horizon
 var jour_force := -1.0                                    # jour imposé par la commande (-1 : le vrai)
 var jour := 0.0                                           # dernier jour envoyé
+var biome := {}                                           # (1.49.0) biome du lieu du personnage (noyau/climat.gd)
 var _revue := -10.0                                       # instant (s, horloge du PC) du dernier envoi
 
 
@@ -31,19 +34,20 @@ func _process(_delta: float) -> void:
 	_revue = horloge
 	var lieu: Vector2 = temps.get("lieu")                 # lieu du personnage (lat, lon)
 	jour = jour_force if jour_force >= 0.0 else FRUITS.jour_du_lieu(float(temps.call("maintenant")), lieu.x)
+	biome = CLIMAT.biome(lieu.x, lieu.y)                  # (1.49.0) climat réel ici : calendrier, herbe sèche…
 	_envoyer(jour)
 
 
 # Règle les feuillus, l'herbe et le sol de loin pour le jour j.
 func _envoyer(j: float) -> void:
-	foret.call("regler_saison", j)                        # feuillus (dans leur shader)
-	herbe.call("regler_saison", j)                        # herbe et fougères
-	var s := SAISONS.sol(j)                               # [automne, hiver, sèche]
+	foret.call("regler_saison", j, biome)                 # feuillus (dans leur shader), calendrier du climat
+	herbe.call("regler_saison", j, biome)                 # herbe et fougères
+	var s := SAISONS.sol(j, biome)                               # [automne, hiver, sèche]
 	var poids := s.x + s.y                                # forêts : roux d'automne ou bois nus
 	var bois := CHARTE.SOL_HIVER
 	if poids > 0.001:
 		bois = (CHARTE.SOL_AUTOMNE * s.x + CHARTE.SOL_HIVER * s.y) / poids   # mélange des deux selon la saison
-	var pre := HERBE.couleur_herbe(j)                     # prés : comme l'herbe de près
+	var pre := HERBE.couleur_herbe(j, biome)                     # prés : comme l'herbe de près
 	for m: ShaderMaterial in materiaux:
 		m.set_shader_parameter("sol_saison_bois", Color(bois.r, bois.g, bois.b))
 		m.set_shader_parameter("sol_saison_bois_part", minf(poids * 0.6, 0.6))   # conifères mêlés : jamais tout brun
@@ -66,7 +70,13 @@ func commande(mots: PackedStringArray) -> String:
 		_revue = -10.0                                    # envoyé à la prochaine image
 		_process(0.0)
 	var vrai := jour_force < 0.0
-	var f := SAISONS.feuillus(jour)
-	return "Jour %d de l'année du lieu%s : %s. Feuillus : %d %% des feuilles%s." % [
-		int(jour), "" if vrai else " (APERÇU : « saison reel » pour revenir)", SAISONS.nom(jour),
+	var f := SAISONS.feuillus(jour, biome)
+	return "Jour %d de l'année du lieu%s, climat %s : %s. Feuillus : %d %% des feuilles%s." % [
+		int(jour), "" if vrai else " (APERÇU : « saison reel » pour revenir)", biome.get("nom", "?"), SAISONS.nom(jour, biome),
 		int(f.x * 100.0), " (couleurs d'automne)" if f.y > 0.3 and f.x > 0.05 else ""]
+
+
+## (1.49.0) Commande « climat » : climat réel et biome ici.
+func commande_climat(_mots: PackedStringArray) -> String:
+	var lieu: Vector2 = temps.get("lieu")                 # lieu du personnage
+	return CLIMAT.texte(CLIMAT.biome(lieu.x, lieu.y))
