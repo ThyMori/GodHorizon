@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.66.2] - 2026-12-10
+
+- Fouille discrète : un meuble vidé n'est ravitaillé qu'après plusieurs jours d'absence, et le jeu n'annonce plus rien
+
 ## [1.66.1] - 2026-12-10
 
 - Nuit plus claire : lumière ambiante et clair de lune relevés (la nuit reste sombre sans lune)

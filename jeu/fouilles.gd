@@ -4,8 +4,9 @@
 # du bâtiment, tirée au hasard fixe : 50 % réel, 25 % post-apo (conserves, caisses rouillées), 25 % médiéval
 # (pain, miel, coffres, capes), avec une dominante selon le type (château, lieu de culte : médiéval ; grande
 # surface, hangar : post-apo). Tout est déterministe : le même meuble a toujours le même contenu.
-# E prend tout ce qu'il contient (s'il y a la place dans le sac). Un meuble vidé se remplit de nouveau
-# REMPLISSAGE plus tard, en temps réel (même jeu fermé), comme la repousse des fruits ; son nouveau contenu change.
+# E prend tout ce qu'il contient (s'il y a la place dans le sac). (1.67.0) Un meuble vidé n'est ravitaillé que
+# si le joueur a quitté le coin (ZONE_PRESENCE) pendant REMPLISSAGE, en temps réel (même jeu fermé), comme si un
+# autre survivant était repassé ; son nouveau contenu change. Le jeu ne dit jamais quand : « X est vide. »
 # Certains meubles sont vides d'emblée (le monde a été fouillé avant toi).
 # Un petit paquet posé sur le meuble montre qu'il reste quelque chose dedans.
 # Les meubles n'ont pas de collision (greybox : on passe au travers, ils ne bouchent jamais un passage).
@@ -19,8 +20,12 @@ const SAC := preload("res://jeu/sac.gd")                  # noms des objets
 const VETEMENTS := preload("res://jeu/vetements.gd")      # habits (paquet de couleur « habit »)
 const CHRONO := preload("res://monde/chrono.gd")          # étapes lentes notées pour « saccades »
 
-## Durée (s) avant qu'un meuble vidé se remplisse de nouveau (temps réel, nature rapide façon Wurm).
-const REMPLISSAGE := 3.0 * 86400.0
+## (1.67.0) Durée (s) d'absence du joueur (temps réel, même jeu fermé) avant qu'un meuble vidé soit ravitaillé :
+## comme si un autre survivant était repassé. Tant que le joueur reste dans la zone, le meuble reste vide et
+## le jeu ne dit jamais quand il se remplira (immersion). Ne sert plus qu'à la période de contenu (`periode`).
+const REMPLISSAGE := 4.0 * 86400.0
+## (1.67.0) Rayon (m) de la zone du meuble : y être compte comme « être resté dans le coin ».
+const ZONE_PRESENCE := 80.0
 ## Distance (m) entre le joueur et le bord du meuble pour le fouiller.
 const PORTEE := 1.3
 ## Part des meubles vides d'emblée (déjà fouillés par d'autres).
@@ -102,7 +107,8 @@ const EPOQUES := {
 ## Usages sans meuble (couloirs).
 const SANS_MEUBLE: Array[String] = ["circulation"]
 
-## Meubles vidés : clé → instant (s, UTC) où on les a vidés. Sauvegardé ([monde] fouilles).
+## Meubles vidés : clé → dernier instant (s, UTC) où le joueur était dans la zone depuis qu'il les a vidés
+## (1.67.0 ; avant : l'instant où on les a vidés). Sauvegardé ([monde] fouilles).
 var vides := {}
 ## (1.64.0) Durée de remplissage (s) des meubles vidés dans un terrain épuisé (jeu/camps.gd) : clé → secondes. Absent : REMPLISSAGE.
 var delais := {}
@@ -448,6 +454,15 @@ func _suivre(instant: float) -> void:
 		if instant - float(vides[c]) >= remplissage_de(c) or instant < float(vides[c]):
 			vides.erase(c)
 			delais.erase(c)
+	if not vides.is_empty():                              # (1.67.0) le joueur est dans la zone d'un meuble vidé : il n'a pas quitté le coin
+		var p := _joueur.global_position
+		for cle_b: String in _poses:
+			for mb: Dictionary in _poses[cle_b]["meubles"]:
+				var k := str(mb["cle"])
+				if vides.has(k):
+					var q: Vector3 = mb["p"]
+					if Vector2(q.x - p.x, q.z - p.z).length() < ZONE_PRESENCE:
+						vides[k] = instant
 	var voulus := {}
 	for e: Array in _interieurs.poses():
 		voulus[e[0]] = e
@@ -542,10 +557,7 @@ func _chercher(instant: float) -> void:
 	var m: Dictionary = (_poses[_proche[0]]["meubles"] as Array)[int(_proche[1])]
 	var nom: String = NOMS[str(m["meuble"])]
 	if contenu_actuel(m, instant).is_empty():
-		var reste := REMPLISSAGE
-		if vides.has(str(m["cle"])):
-			reste = remplissage_de(str(m["cle"])) - (instant - float(vides[str(m["cle"])]))
-		indice = "%s : vide (rien de neuf avant %s)" % [_majuscule(nom), _duree(reste)]
+		indice = "%s est vide." % _majuscule(nom)          # (1.67.0) pas de délai affiché
 	else:
 		indice = "E : fouiller %s" % nom
 

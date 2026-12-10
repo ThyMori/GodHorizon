@@ -176,7 +176,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `jeu/sacs_perdus.gd` | sac laissé là où l'on est mort, repère « Mon sac », E pour le reprendre |
 | `jeu/sac.gd` | le sac : objets (nourriture, bois, habits), 40 places, manger, commande `sac` |
 | `jeu/humidite.gd` | jauge Mouillé : pluie, neige, nage ; séchage à l'air, à l'abri, au feu ; effet sur l'isolation ; commande `mouille` |
-| `jeu/fouilles.gd` | meubles à fouiller dans les intérieurs (un ou deux par pièce, selon la pièce et l'époque du bâtiment), contenu déterministe, E pour tout prendre, remplissage 3 jours plus tard ; commande `fouilles` |
+| `jeu/fouilles.gd` | meubles à fouiller dans les intérieurs (un ou deux par pièce, selon la pièce et l'époque du bâtiment), contenu déterministe, E pour tout prendre, ravitaillement seulement après plusieurs jours d'absence ; commande `fouilles` |
 | `jeu/fabrication.gd` | recettes du sac (bâton, corde, torche, abri), ce qui manque ; commande `fabriquer` |
 | `jeu/torche.gd` | torche allumée tenue à droite : flamme, lumière sans ombre, 45 min, éteinte par l'eau ou une averse ; commande `torche` |
 | `jeu/camps.gd` | camps (nuits dormies) et terroir qui s'épuise (bois, vivres, meubles) autour de ce qu'on prélève ; commande `camp` (1.64.0) |
@@ -260,7 +260,7 @@ Ta remarque : les ruines faisaient « bâtiment pas fini ».
 - **Dans chaque bâtiment visitable**, chaque pièce a un ou deux meubles dans un coin (formes simples) : buffet, commode, armoire, étagère, casier, panier, coffre, caisse. Un petit paquet posé dessus (ou au pied d'un meuble haut) montre qu'il reste quelque chose dedans ; sa couleur dit quoi : écru = à manger ou à boire, prune = un habit, brun = du bois, gris = chiffons.
 - **E : fouiller** prend tout le contenu (s'il y a la place dans le sac). Cuisine : conserves, biscuits, pain dur, miel, fruits secs, bouteilles d'eau. Chambre et placard : pull, bonnet, gants, manteau ou cape de laine, ciré, chaussures. Séjour et grandes salles : bois de chauffage (branches pour le feu). Salle de bains, WC, chambres d'hôtel ou d'hôpital : chiffons (pour la fabrication, prochaine étape). Bureaux, classes, réserves des grandes surfaces, hangars : un peu de tout.
 - **Époque du bâtiment** (au hasard fixe) : 50 % réel, 25 % post-apo (caisses rouillées, conserves), 25 % médiéval (coffres, pain, miel, capes) ; châteaux et lieux de culte surtout médiévaux, grandes surfaces et hangars surtout post-apo. Un meuble sur trois environ est déjà vide : le monde a été fouillé avant toi.
-- **Un meuble vidé se remplit 3 jours plus tard**, en temps réel, même jeu fermé ; ce qu'on y trouve change. S'approcher d'un meuble vide dit quand.
+- **Un meuble vidé n'est ravitaillé que si tu quittes le coin pendant 4 jours** (à plus de 80 m, en temps réel, même jeu fermé), comme si un autre survivant était repassé ; ce qu'on y trouve change. Le jeu ne dit jamais quand : un meuble vidé affiche seulement « X est vide » (1.67.0).
 - **Nouveaux objets** dans le sac : la bouteille d'eau se boit (bouton « Boire », soif −30 %), le manteau et la cape de laine se portent (« Par-dessus »).
 - Console : `fouilles` (meubles proches et leur contenu), `fouilles oublier`.
 
