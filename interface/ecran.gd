@@ -132,6 +132,9 @@ func _process(_delta: float) -> void:
 		indice = str(feux.get("indice"))                 # (1.43.0) feu à entretenir
 	if indice == "" and boire != null:
 		indice = str(boire.get("indice"))                # (1.42.0) sinon : eau à boire (ou eau de mer)
+	var barricades := monde.get_node_or_null("Barricades")
+	if indice == "" and barricades != null:
+		indice = str(barricades.get("indice"))           # (1.72.0) renforcer ou défaire une barricade
 	var camps := monde.get_node_or_null("Camps")
 	if indice == "" and camps != null:
 		indice = str(camps.get("indice"))                # (1.65.0) entretenir le camp

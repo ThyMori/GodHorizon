@@ -75,7 +75,7 @@ const MEUBLES_USAGES := {
 }
 ## Ce qu'on trouve, par usage de pièce : [objet, poids, nombre au plus]. Usage absent : « piece ».
 const TROUVAILLES := {
-	"cuisine": [["conserve", 3.0, 2], ["biscuits", 2.0, 1], ["pain_dur", 2.0, 1], ["miel", 1.0, 1], ["fruits_secs", 2.0, 2], ["bouteille_eau", 3.0, 2], ["chiffon", 1.0, 2]],
+	"cuisine": [["ferraille", 1.0, 2], ["conserve", 3.0, 2], ["biscuits", 2.0, 1], ["pain_dur", 2.0, 1], ["miel", 1.0, 1], ["fruits_secs", 2.0, 2], ["bouteille_eau", 3.0, 2], ["chiffon", 1.0, 2]],
 	"sejour": [["branche", 4.0, 4], ["chiffon", 2.0, 2], ["biscuits", 1.0, 1], ["bouteille_eau", 1.0, 1], ["pull_laine", 0.5, 1]],
 	"chambre": [["pull_laine", 2.0, 1], ["bonnet", 1.5, 1], ["gants", 1.5, 1], ["manteau_laine", 1.0, 1], ["cape_laine", 1.0, 1], ["veste_toile", 1.0, 1], ["pantalon_toile", 1.0, 1], ["chiffon", 2.0, 2]],
 	"sdb": [["chiffon", 4.0, 3], ["bouteille_eau", 1.0, 1]],
@@ -85,24 +85,24 @@ const TROUVAILLES := {
 	"chambre_hotel": [["chiffon", 3.0, 2], ["bouteille_eau", 2.0, 1], ["biscuits", 1.0, 1], ["bonnet", 0.7, 1], ["cape_laine", 0.5, 1]],
 	"chambre_hopital": [["chiffon", 4.0, 3], ["bouteille_eau", 2.0, 2], ["biscuits", 1.0, 1]],
 	"bureau": [["biscuits", 2.0, 1], ["bouteille_eau", 2.0, 1], ["chiffon", 1.0, 1], ["gants", 0.5, 1]],
-	"bureau_atelier": [["marteau_fer", 0.5, 1], ["scie_fer", 0.4, 1], ["hache_fer", 0.4, 1], ["chiffon", 3.0, 3], ["branche", 3.0, 4], ["gants", 1.0, 1], ["cire", 1.0, 1], ["bouteille_eau", 1.0, 1]],
+	"bureau_atelier": [["ferraille", 3.0, 3], ["marteau_fer", 0.5, 1], ["scie_fer", 0.4, 1], ["hache_fer", 0.4, 1], ["chiffon", 3.0, 3], ["branche", 3.0, 4], ["gants", 1.0, 1], ["cire", 1.0, 1], ["bouteille_eau", 1.0, 1]],
 	"classe": [["biscuits", 2.0, 1], ["chiffon", 2.0, 2], ["bouteille_eau", 1.0, 1], ["bonnet", 0.5, 1]],
 	"salle": [["branche", 3.0, 4], ["pain_dur", 2.0, 1], ["miel", 1.5, 1], ["cape_laine", 1.0, 1], ["chiffon", 1.0, 2]],
-	"reserve": [["conserve", 4.0, 3], ["biscuits", 3.0, 2], ["bouteille_eau", 3.0, 2], ["fruits_secs", 2.0, 2], ["cire", 1.0, 1], ["gants", 1.0, 1]],
+	"reserve": [["ferraille", 2.0, 3], ["conserve", 4.0, 3], ["biscuits", 3.0, 2], ["bouteille_eau", 3.0, 2], ["fruits_secs", 2.0, 2], ["cire", 1.0, 1], ["gants", 1.0, 1]],
 	"nef": [["chiffon", 2.0, 2], ["pain_dur", 2.0, 1], ["miel", 1.0, 1], ["cape_laine", 1.0, 1], ["branche", 1.0, 2]],
 	"choeur": [["cire", 2.0, 1], ["chiffon", 2.0, 2], ["cape_laine", 1.5, 1], ["pain_dur", 1.0, 1]],   # (1.58.0) linge et cierges de la sacristie
 	"grande_salle": [["branche", 3.0, 4], ["pain_dur", 2.0, 1], ["miel", 1.0, 1], ["chiffon", 1.0, 2], ["bouteille_eau", 1.0, 1]],
 	"cantine": [["conserve", 3.0, 3], ["biscuits", 3.0, 2], ["bouteille_eau", 2.0, 2], ["fruits_secs", 1.0, 1]],
 	"sanitaires": [["chiffon", 4.0, 3], ["bouteille_eau", 1.0, 1]],
 	"salle_conseil": [["bouteille_eau", 2.0, 1], ["biscuits", 1.0, 1], ["chiffon", 1.0, 1], ["cire", 0.5, 1]],
-	"halle": [["conserve", 2.0, 2], ["branche", 3.0, 4], ["chiffon", 2.0, 2], ["bouteille_eau", 1.0, 1]],
-	"piece": [["chiffon", 2.0, 2], ["branche", 2.0, 3], ["conserve", 1.0, 1], ["biscuits", 1.0, 1], ["bouteille_eau", 1.0, 1], ["pull_laine", 0.5, 1]],
+	"halle": [["ferraille", 2.0, 3], ["conserve", 2.0, 2], ["branche", 3.0, 4], ["chiffon", 2.0, 2], ["bouteille_eau", 1.0, 1]],
+	"piece": [["ferraille", 1.0, 2], ["chiffon", 2.0, 2], ["branche", 2.0, 3], ["conserve", 1.0, 1], ["biscuits", 1.0, 1], ["bouteille_eau", 1.0, 1], ["pull_laine", 0.5, 1]],
 }
 ## Poids multipliés selon l'époque du bâtiment (objet → facteur ; absent : 1).
 const EPOQUES := {
 	"reel": {"pain_dur": 0.4, "miel": 0.6, "cape_laine": 0.2},
-	"postapo": {"conserve": 2.0, "bouteille_eau": 1.3, "biscuits": 1.5, "pain_dur": 0.2, "miel": 0.3, "cape_laine": 0.2, "manteau_laine": 0.6},
-	"medieval": {"conserve": 0.1, "biscuits": 0.2, "bouteille_eau": 0.1, "fruits_secs": 1.5, "pain_dur": 3.0, "miel": 3.0, "cape_laine": 4.0, "manteau_laine": 0.3, "cire": 0.1, "veste_toile": 0.5, "branche": 1.5},
+	"postapo": {"ferraille": 2.0, "conserve": 2.0, "bouteille_eau": 1.3, "biscuits": 1.5, "pain_dur": 0.2, "miel": 0.3, "cape_laine": 0.2, "manteau_laine": 0.6},
+	"medieval": {"ferraille": 0.3, "conserve": 0.1, "biscuits": 0.2, "bouteille_eau": 0.1, "fruits_secs": 1.5, "pain_dur": 3.0, "miel": 3.0, "cape_laine": 4.0, "manteau_laine": 0.3, "cire": 0.1, "veste_toile": 0.5, "branche": 1.5},
 }
 ## Usages sans meuble (couloirs).
 const SANS_MEUBLE: Array[String] = ["circulation"]
@@ -110,6 +110,8 @@ const SANS_MEUBLE: Array[String] = ["circulation"]
 ## Meubles vidés : clé → dernier instant (s, UTC) où le joueur était dans la zone depuis qu'il les a vidés
 ## (1.67.0 ; avant : l'instant où on les a vidés). Sauvegardé ([monde] fouilles).
 var vides := {}
+## (1.74.0) Meubles entamés (on n'a pas tout pris) : clé → {per: période du contenu, pris: {objet → nombre déjà pris}}.
+var partiel := {}
 ## (1.64.0) Durée de remplissage (s) des meubles vidés dans un terrain épuisé (jeu/camps.gd) : clé → secondes. Absent : REMPLISSAGE.
 var delais := {}
 ## Texte de l'indice à l'écran (vide : aucun meuble à portée).
@@ -121,6 +123,7 @@ var _interieurs: Node                                     # intérieurs posés (
 var _sac: Node                                            # le sac
 var _materiau: StandardMaterial3D                         # matière commune (couleur des sommets, comme les intérieurs)
 var _poses := {}                                          # clé de l'intérieur → {description, meubles: Array, noeud, paquets}
+var _ouvert: Array = []                                   # (1.74.0) meuble ouvert dans la fenêtre : [clé du bâtiment, numéro]
 var _proche: Array = []                                   # meuble à portée : [clé du bâtiment, numéro du meuble], vide : aucun
 var _revue := 0.0                                         # secondes avant la prochaine revue des intérieurs
 var _recherche := 0.0                                     # secondes avant la prochaine recherche du meuble proche
@@ -418,7 +421,16 @@ func contenu_actuel(m: Dictionary, instant: float) -> Dictionary:
 	var cle: String = m["cle"]
 	if vides.has(cle) and instant - float(vides[cle]) < remplissage_de(cle) and instant >= float(vides[cle]):
 		return {}
-	return contenu(str(m["usage"]), str(m["epoque"]), graine_contenu(cle, periode(instant)))
+	var c := contenu(str(m["usage"]), str(m["epoque"]), graine_contenu(cle, periode(instant)))
+	if partiel.has(cle):                                  # (1.74.0) ce qu'on a déjà pris n'y est plus
+		var p: Dictionary = partiel[cle]
+		if int(p["per"]) == periode(instant):
+			var pris: Dictionary = p["pris"]
+			for o: String in pris:
+				c[o] = int(c.get(o, 0)) - int(pris[o])
+				if int(c[o]) <= 0:
+					c.erase(o)
+	return c
 
 
 ## (1.66.0) Paillasses des chambres des bâtiments posés : liste de [clé, centre (Vector3), direction le long du mur (Vector2)].
@@ -559,7 +571,7 @@ func _chercher(instant: float) -> void:
 	if contenu_actuel(m, instant).is_empty():
 		indice = "%s est vide." % _majuscule(nom)          # (1.67.0) pas de délai affiché
 	else:
-		indice = "E : fouiller %s" % nom
+		indice = "E : ouvrir %s" % nom
 
 
 func _input(event: InputEvent) -> void:
@@ -573,36 +585,92 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-## Fouille le meuble à portée : tout son contenu va dans le sac s'il y a la place.
+## (1.74.0) Ouvre le meuble à portée : la fenêtre de contenu (interface/fenetre_contenant.gd) liste ce qu'il
+## contient ; on prend un objet à la fois ou tout. (Avant : E prenait tout d'un coup.)
 func fouiller() -> void:
 	if _proche.is_empty():
 		return
-	var cle_bati: String = _proche[0]
-	var m: Dictionary = (_poses[cle_bati]["meubles"] as Array)[int(_proche[1])]
-	var instant := _maintenant()
-	var dedans := contenu_actuel(m, instant)
-	if dedans.is_empty():
+	_ouvert = [_proche[0], _proche[1]]
+	if contenu_ouvert().is_empty():
+		_ouvert = []
 		return
-	var total := SAC.total(dedans)
-	if SAC.ajout_possible(_sac.contenu, total) < total:
-		_monde.avertir("Pas assez de place dans ton sac (il faut %d places)." % total, 3.0)
-		return
+	_monde.get_node("Interface/FenetreContenant").call("ouvrir", self)
+
+
+# Meuble ouvert ({} : aucun).
+func _meuble_ouvert() -> Dictionary:
+	if _ouvert.is_empty() or not _poses.has(_ouvert[0]):
+		return {}
+	return (_poses[_ouvert[0]]["meubles"] as Array)[int(_ouvert[1])]
+
+
+## Nom du meuble ouvert (« Le buffet »).
+func nom_ouvert() -> String:
+	var m := _meuble_ouvert()
+	return "" if m.is_empty() else _majuscule(str(NOMS[str(m["meuble"])]))
+
+
+## Ce que contient le meuble ouvert (objet → nombre).
+func contenu_ouvert() -> Dictionary:
+	var m := _meuble_ouvert()
+	return {} if m.is_empty() else contenu_actuel(m, _maintenant())
+
+
+## Prend tout un objet du meuble ouvert (autant que le sac le permet) ; rend le message.
+func prendre(objet: String) -> String:
+	var m := _meuble_ouvert()
+	if m.is_empty():
+		return ""
+	var dedans := contenu_actuel(m, _maintenant())
+	if not dedans.has(objet):
+		return ""
+	var k := int(_sac.ajouter(objet, int(dedans[objet])))
+	if k <= 0:
+		return "Ton sac est plein."
+	var cle := str(m["cle"])
+	var p: Dictionary = partiel.get(cle, {"per": periode(_maintenant()), "pris": {}})
+	var pris: Dictionary = p["pris"]
+	pris[objet] = int(pris.get(objet, 0)) + k
+	partiel[cle] = p
+	var nom := str(SAC.OBJETS[objet]["nom"]).to_lower()
+	var suite := "" if k >= int(dedans[objet]) else " (le sac est plein)"
+	if contenu_actuel(m, _maintenant()).is_empty():
+		_vider(m)
+	return "Tu prends : %s × %d%s." % [nom, k, suite]
+
+
+## Prend tout ce que le sac peut contenir du meuble ouvert ; rend le message.
+func tout_prendre() -> String:
 	var lignes: Array[String] = []
-	for o: String in dedans:
-		_sac.ajouter(o, int(dedans[o]))
-		lignes.append("%s × %d" % [str(SAC.OBJETS[o]["nom"]).to_lower(), int(dedans[o])])
-	vides[str(m["cle"])] = instant
+	for o: String in contenu_ouvert().keys():
+		var m := prendre(o)
+		if m.begins_with("Tu prends"):
+			lignes.append(m.trim_prefix("Tu prends : ").trim_suffix("."))
+		elif m != "":
+			lignes.append(m.trim_suffix("."))
+			break
+	return "Tu prends : %s." % ", ".join(lignes) if not lignes.is_empty() else ""
+
+
+# Le meuble est vidé : il ne sera ravitaillé qu'après une longue absence (règle de 1.66.2) ; terroir et paquets mis à jour.
+func _vider(m: Dictionary) -> void:
+	var instant := _maintenant()
+	var cle := str(m["cle"])
+	partiel.erase(cle)
+	vides[cle] = instant
 	var camps := _monde.get_node_or_null("Camps")         # (1.64.0) fouiller pèse sur le terrain : le meuble met plus longtemps à se remplir
 	if camps != null:
 		var multiple := float(camps.call("multiple_fouille_ici", _joueur.global_position))
 		camps.call("prelever", "fouilles", _joueur.global_position, 1.0)
 		if multiple > 1.01:
-			delais[str(m["cle"])] = REMPLISSAGE * multiple
+			delais[cle] = REMPLISSAGE * multiple
 		else:
-			delais.erase(str(m["cle"]))
-	_dessiner_paquets(cle_bati, instant)
-	var rare := "" if camps == null else str(camps.call("rarete_texte", "fouilles", _joueur.global_position))
-	_monde.avertir(("Tu trouves : %s. %s" % [", ".join(lignes), rare]).strip_edges(), 3.5)
+			delais.erase(cle)
+		var rare := str(camps.call("rarete_texte", "fouilles", _joueur.global_position))
+		if rare != "":
+			_monde.avertir(rare, 3.5)
+	for b: String in _poses:
+		_dessiner_paquets(b, instant)
 	_recherche = 0.0
 
 
@@ -667,6 +735,8 @@ func pour_sauvegarde() -> Dictionary:
 	var d := vides.duplicate()
 	for c: String in delais:
 		d["d:" + c] = float(delais[c])                    # (1.64.0) durées de remplissage allongées, repérées par « d: »
+	for c: String in partiel:
+		d["p:" + c] = (partiel[c] as Dictionary).duplicate(true)   # (1.74.0) meubles entamés, repérés par « p: »
 	return d
 
 
@@ -674,8 +744,12 @@ func pour_sauvegarde() -> Dictionary:
 func reprendre(d: Dictionary) -> void:
 	vides = {}
 	delais = {}
+	partiel = {}
 	for c: Variant in d:
-		if str(c).begins_with("d:"):
+		if str(c).begins_with("p:"):
+			if d[c] is Dictionary and (d[c] as Dictionary).has("per") and (d[c] as Dictionary).has("pris"):
+				partiel[str(c).substr(2)] = d[c]
+		elif str(c).begins_with("d:"):
 			delais[str(c).substr(2)] = float(d[c])
 		else:
 			vides[str(c)] = float(d[c])
@@ -694,6 +768,7 @@ func _cmd_fouilles(m: PackedStringArray) -> String:
 	if m.size() == 1 and m[0] == "oublier":
 		vides.clear()
 		delais.clear()
+		partiel.clear()
 		for cle: String in _poses:
 			_dessiner_paquets(cle, instant)
 		return "Tous les meubles se remplissent."

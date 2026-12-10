@@ -28,8 +28,33 @@ static var RECETTES := {
 		"aide": "se pose au sol pour dormir, se reprend"},
 	"paillasse": {"duree": 30.0, "nom": "Paillasse", "faut": {"branche": 4, "chiffon": 2}, "donne": "paillasse", "verbe": "Construire",
 		"aide": "posée devant toi : on peut y dormir (elle ne se reprend pas)"},
+	"barricade": {"duree": 40.0, "nom": "Barricade de planches", "faut": {"branche": 6, "cordage": 2}, "donne": "barricade", "verbe": "Construire",
+		"aide": "se cale sur la porte la plus proche, sinon devant toi : ni toi ni les créatures ne passent ; E la renforce ou la défait"},
+	# (1.75.0) Recettes au métal brut (tiré du recyclage des pièces de métal).
+	"clous": {"duree": 10.0, "nom": "Poignée de clous", "faut": {"metal_brut": 1}, "donne": "clous", "verbe": "Fabriquer",
+		"aide": "pour plus tard (menuiserie)"},
+	"couteau": {"duree": 20.0, "nom": "Couteau", "faut": {"metal_brut": 1, "baton": 1, "cordage": 1}, "donne": "couteau", "verbe": "Fabriquer",
+		"aide": "pour plus tard (dépecer, tailler)"},
+	"barricade_tole": {"duree": 50.0, "nom": "Barricade de tôle", "faut": {"metal_brut": 4, "cordage": 2}, "donne": "barricade_tole", "verbe": "Construire",
+		"aide": "comme la barricade de planches, mais bien plus solide"},
 	"abri": {"duree": 60.0, "nom": "Abri de fortune", "faut": {"branche": 8, "cordage": 2}, "donne": "abri", "verbe": "Construire",
 		"aide": "devant toi : à l'abri de la pluie, on peut y dormir"},
+}
+
+## (1.75.0) Recyclage : objet → {rend: ce qu'on récupère (une part seulement de ce qu'il a coûté), duree: secondes}.
+## Les habits rendent des chiffons, les objets fabriqués leur matière première, les pièces de métal du métal brut.
+const RECYCLAGE := {
+	"ferraille": {"rend": {"metal_brut": 1}, "duree": 15.0},
+	"clous": {"rend": {"metal_brut": 1}, "duree": 8.0},
+	"couteau": {"rend": {"metal_brut": 1}, "duree": 10.0},
+	"pull_laine": {"rend": {"chiffon": 3}, "duree": 10.0}, "bonnet": {"rend": {"chiffon": 1}, "duree": 5.0},
+	"gants": {"rend": {"chiffon": 1}, "duree": 5.0}, "veste_toile": {"rend": {"chiffon": 3}, "duree": 10.0},
+	"pantalon_toile": {"rend": {"chiffon": 3}, "duree": 10.0}, "manteau_laine": {"rend": {"chiffon": 4}, "duree": 12.0},
+	"cape_laine": {"rend": {"chiffon": 3}, "duree": 10.0}, "cire": {"rend": {"chiffon": 2}, "duree": 8.0},
+	"chaussures_marche": {"rend": {"chiffon": 1}, "duree": 8.0},
+	"cordage": {"rend": {"chiffon": 2}, "duree": 6.0}, "baton": {"rend": {"branche": 1}, "duree": 4.0},
+	"torche": {"rend": {"baton": 1}, "duree": 6.0}, "torche_entamee": {"rend": {"baton": 1}, "duree": 6.0},
+	"sac_couchage": {"rend": {"chiffon": 3, "cordage": 1}, "duree": 15.0},
 }
 
 var _monde: Node                                          # le nœud Monde
@@ -45,6 +70,8 @@ func _ready() -> void:
 			RECETTES[id] = _normaliser(ARTISANAT.recettes[id])
 	_monde.get_node("Interface/Console").ajouter("fabriquer",
 		"fabriquer : recettes et ce qui manque ; fabriquer <recette> : la fabrique. Recettes : " + ", ".join(RECETTES.keys()), _cmd_fabriquer)
+	_monde.get_node("Interface/Console").ajouter("recycler",
+		"recycler : ce qui se recycle ; recycler <objet> [vite] : le recycle (1.75.0)", _cmd_recycler)   # (1.75.0)
 
 
 ## Logique pure : ce qui manque dans le contenu du sac pour une recette (objet → nombre), vide si tout y est.
@@ -86,6 +113,10 @@ func fabriquer(recette: String) -> String:
 			return refus
 	if donne == "paillasse":
 		var refus := str(_monde.get_node("Couchages").peut_poser())
+		if refus != "":
+			return refus
+	if donne == "barricade" or donne == "barricade_tole":
+		var refus := str(_monde.get_node("Barricades").peut_poser())
 		if refus != "":
 			return refus
 	var refus_place := _refus_place(r)
@@ -145,7 +176,7 @@ static func _sorties(r: Dictionary) -> Dictionary:
 # (1.72.0) Message de refus si le sac n'aurait pas la place de ce que la recette donne (vide : ça tient).
 func _refus_place(r: Dictionary) -> String:
 	var donne: String = r["donne"]
-	if donne == "abri" or donne == "paillasse":
+	if donne in ["abri", "paillasse", "barricade", "barricade_tole"]:
 		return ""
 	var apres: Dictionary = _sac.contenu.duplicate()
 	var faut: Dictionary = r["faut"]
@@ -175,6 +206,10 @@ func _terminer(recette: String) -> String:
 		var refus := str(_monde.get_node("Couchages").peut_poser())
 		if refus != "":
 			return refus
+	if donne == "barricade" or donne == "barricade_tole":
+		var refus := str(_monde.get_node("Barricades").peut_poser())
+		if refus != "":
+			return refus
 	var refus_place := _refus_place(r)
 	if refus_place != "":
 		return refus_place
@@ -195,10 +230,56 @@ func _terminer(recette: String) -> String:
 		return str(_monde.get_node("Abris").construire())
 	if donne == "paillasse":
 		return str(_monde.get_node("Couchages").poser("paillasse"))
+	if donne == "barricade" or donne == "barricade_tole":
+		return str(_monde.get_node("Barricades").poser("tole" if donne == "barricade_tole" else "planches")) + suite
 	var sorties := _sorties(r)
 	for o: String in sorties:
 		_sac.ajouter(o, int(sorties[o]))                  # (la place a été vérifiée)
 	return ("Tu fabriques : %s." % str(r["nom"]).to_lower()) + suite
+
+
+## (1.75.0) Logique pure : vrai si l'objet se recycle.
+static func recyclable(objet: String) -> bool:
+	return RECYCLAGE.has(objet)
+
+
+## (1.75.0) Logique pure : texte de ce que rend le recyclage (« 3 chiffons »).
+static func texte_rend(objet: String) -> String:
+	return texte_faut(RECYCLAGE[objet]["rend"]) if RECYCLAGE.has(objet) else ""
+
+
+## (1.75.0) Commence à recycler un objet du sac (même travail chronométré que la fabrication, interruptible).
+func recycler(objet: String) -> String:
+	if not RECYCLAGE.has(objet):
+		return "Ça ne se recycle pas."
+	if int(_sac.contenu.get(objet, 0)) <= 0:
+		return "Tu n'as pas ça dans ton sac."
+	var nom: String = str(SAC.OBJETS[objet]["nom"]).to_lower()
+	return str(_monde.get_node("Travail").commencer("Recyclage : %s" % nom, float(RECYCLAGE[objet]["duree"]), _recycler_fin.bind(objet)))
+
+
+## Recycle tout de suite : la fin du travail, ou la commande d'essai `recycler <objet> vite`.
+func _recycler_fin(objet: String) -> String:
+	if not RECYCLAGE.has(objet) or not _sac.retirer(objet, 1):
+		return "Tu n'as plus ça dans ton sac."
+	var rend: Dictionary = RECYCLAGE[objet]["rend"]
+	var perdu := false
+	for o: String in rend:
+		if _sac.ajouter(o, int(rend[o])) < int(rend[o]):
+			perdu = true                                   # sac plein : le reste est laissé
+	return "Tu recycles : %s.%s" % [texte_rend(objet), " Le sac est plein, une partie est perdue." if perdu else ""]
+
+
+# Commande « recycler ».
+func _cmd_recycler(m: PackedStringArray) -> String:
+	if m.size() == 1:
+		return recycler(m[0])
+	if m.size() == 2 and m[1] == "vite":
+		return _recycler_fin(m[0])
+	var lignes: Array[String] = []
+	for o: String in RECYCLAGE:
+		lignes.append("%s → %s" % [o, texte_rend(o)])
+	return "recycler <objet> (ou « vite ») :\n" + "\n".join(lignes)
 
 
 # Commande « fabriquer ».

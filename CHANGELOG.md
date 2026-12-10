@@ -1,5 +1,25 @@
 # Journal des versions
 
+## [1.76.0] - 2026-12-10
+
+- recyclage et métal
+
+## [1.75.0] - 2026-12-10
+
+- Ponts : les vrais ponts d'OpenStreetMap (tablier, garde-corps, piles), certains ruinés
+
+## [1.74.0] - 2026-12-10
+
+- Ouvrir un meuble (E) : fenêtre de contenu, on prend un objet ou tout, à la Fallout 3
+
+## [1.73.0] - 2026-12-10
+
+- Bonnet, gants et manteau visibles sur le personnage ; la torche s'éteint (L) et se rallume avec sa durée restante
+
+## [1.72.0] - 2026-12-10
+
+- Barricades : panneaux de planches ou de tôle sur une porte ou une ouverture, abîmés par les rôdeurs
+
 ## [1.71.0] - 2026-12-10
 
 - Rôdeurs de la nuit : apparition, poursuite, coups sur la santé, feu et torche qui repoussent

@@ -1,16 +1,249 @@
 {
-	"_aide": "Recettes d'artisanat ajoutées à celles de jeu/fabrication.gd (1.72.0). nom, faut {objet: nombre} (consommé), donne {objet: nombre} (ce qu'on obtient), outils [types d'outil à avoir dans le sac, usés d'un usage chacun], atelier (type de poses.json à moins de sa portée), competence (nom de competences.json), difficulte (0 à 100 : niveau de compétence à partir duquel c'est facile), duree (s, temps réel, avant le bonus de compétence), verbe (bouton), aide. Ajouter une recette = ajouter une entrée.",
-	"recettes": {
-		"ramasser_pierres": {"nom": "Ramasser des pierres", "faut": {}, "donne": {"pierre": 2}, "competence": "taille_pierre", "difficulte": 0, "duree": 12, "verbe": "Chercher", "aide": "2 pierres trouvées au sol, partout"},
-		"hache_pierre": {"nom": "Hache de pierre", "faut": {"baton": 1, "pierre": 1, "cordage": 1}, "donne": {"hache_pierre": 1}, "competence": "taille_pierre", "difficulte": 5, "duree": 20, "verbe": "Fabriquer", "aide": "abat les arbres, lentement"},
-		"marteau_pierre": {"nom": "Marteau de pierre", "faut": {"baton": 1, "pierre": 1, "cordage": 1}, "donne": {"marteau_pierre": 1}, "competence": "taille_pierre", "difficulte": 5, "duree": 15, "verbe": "Fabriquer", "aide": "pour assembler"},
-		"scie_pierre": {"nom": "Scie de pierre", "faut": {"pierre": 2, "branche": 2, "cordage": 1}, "donne": {"scie_pierre": 1}, "outils": ["marteau"], "competence": "taille_pierre", "difficulte": 15, "duree": 30, "verbe": "Fabriquer", "aide": "scie les rondins en planches"},
-		"bois_chauffe": {"nom": "Bois de chauffe", "faut": {"rondin": 1}, "donne": {"branche": 8}, "outils": ["hache"], "competence": "bucheronnage", "difficulte": 5, "duree": 20, "verbe": "Fendre", "aide": "un rondin donne 8 branches pour le feu"},
-		"planches_hache": {"nom": "Planches à la hache", "faut": {"rondin": 1}, "donne": {"planche": 2}, "outils": ["hache"], "competence": "menuiserie", "difficulte": 10, "duree": 40, "verbe": "Équarrir", "aide": "2 planches, lentement"},
-		"planches_scie": {"nom": "Planches à la scie", "faut": {"rondin": 1}, "donne": {"planche": 4}, "outils": ["scie"], "competence": "menuiserie", "difficulte": 20, "duree": 30, "verbe": "Scier", "aide": "4 planches"},
-		"etabli": {"nom": "Établi", "faut": {"planche": 6, "rondin": 1, "cordage": 2}, "donne": {"etabli": 1}, "outils": ["marteau"], "competence": "menuiserie", "difficulte": 15, "duree": 45, "verbe": "Fabriquer", "aide": "se pose au sol ; les recettes de menuiserie s'y font"},
-		"porte": {"nom": "Porte en planches", "faut": {"planche": 4, "cordage": 2}, "donne": {"porte": 1}, "outils": ["marteau"], "atelier": "etabli", "competence": "menuiserie", "difficulte": 25, "duree": 40, "verbe": "Fabriquer", "aide": "près d'un établi ; se pose dans une ouverture"},
-		"volet": {"nom": "Volet", "faut": {"planche": 2, "cordage": 1}, "donne": {"volet": 1}, "outils": ["marteau"], "atelier": "etabli", "competence": "menuiserie", "difficulte": 20, "duree": 25, "verbe": "Fabriquer", "aide": "près d'un établi"},
-		"barricade": {"nom": "Panneau de barricade", "faut": {"planche": 3, "cordage": 1}, "donne": {"barricade": 1}, "outils": ["marteau"], "competence": "menuiserie", "difficulte": 10, "duree": 25, "verbe": "Fabriquer", "aide": "se fait n'importe où, sans établi"}
+ "_aide": "Recettes d'artisanat ajoutées à celles de jeu/fabrication.gd (1.72.0). nom, faut {objet: nombre} (consommé), donne {objet: nombre} (ce qu'on obtient), outils [types d'outil à avoir dans le sac, usés d'un usage chacun], atelier (type de poses.json à moins de sa portée), competence (nom de competences.json), difficulte (0 à 100 : niveau de compétence à partir duquel c'est facile), duree (s, temps réel, avant le bonus de compétence), verbe (bouton), aide. Ajouter une recette = ajouter une entrée.",
+ "recettes": {
+	"ramasser_pierres": {
+	 "nom": "Ramasser des pierres",
+	 "faut": {},
+	 "donne": {
+	  "pierre": 2
+	 },
+	 "competence": "taille_pierre",
+	 "difficulte": 0,
+	 "duree": 12,
+	 "verbe": "Chercher",
+	 "aide": "2 pierres trouvées au sol, partout"
+	},
+	"hache_pierre": {
+	 "nom": "Hache de pierre",
+	 "faut": {
+	  "baton": 1,
+	  "pierre": 1,
+	  "cordage": 1
+	 },
+	 "donne": {
+	  "hache_pierre": 1
+	 },
+	 "competence": "taille_pierre",
+	 "difficulte": 5,
+	 "duree": 20,
+	 "verbe": "Fabriquer",
+	 "aide": "abat les arbres, lentement"
+	},
+	"marteau_pierre": {
+	 "nom": "Marteau de pierre",
+	 "faut": {
+	  "baton": 1,
+	  "pierre": 1,
+	  "cordage": 1
+	 },
+	 "donne": {
+	  "marteau_pierre": 1
+	 },
+	 "competence": "taille_pierre",
+	 "difficulte": 5,
+	 "duree": 15,
+	 "verbe": "Fabriquer",
+	 "aide": "pour assembler"
+	},
+	"scie_pierre": {
+	 "nom": "Scie de pierre",
+	 "faut": {
+	  "pierre": 2,
+	  "branche": 2,
+	  "cordage": 1
+	 },
+	 "donne": {
+	  "scie_pierre": 1
+	 },
+	 "outils": [
+	  "marteau"
+	 ],
+	 "competence": "taille_pierre",
+	 "difficulte": 15,
+	 "duree": 30,
+	 "verbe": "Fabriquer",
+	 "aide": "scie les rondins en planches"
+	},
+	"bois_chauffe": {
+	 "nom": "Bois de chauffe",
+	 "faut": {
+	  "rondin": 1
+	 },
+	 "donne": {
+	  "branche": 8
+	 },
+	 "outils": [
+	  "hache"
+	 ],
+	 "competence": "bucheronnage",
+	 "difficulte": 5,
+	 "duree": 20,
+	 "verbe": "Fendre",
+	 "aide": "un rondin donne 8 branches pour le feu"
+	},
+	"planches_hache": {
+	 "nom": "Planches à la hache",
+	 "faut": {
+	  "rondin": 1
+	 },
+	 "donne": {
+	  "planche": 2
+	 },
+	 "outils": [
+	  "hache"
+	 ],
+	 "competence": "menuiserie",
+	 "difficulte": 10,
+	 "duree": 40,
+	 "verbe": "Équarrir",
+	 "aide": "2 planches, lentement"
+	},
+	"planches_scie": {
+	 "nom": "Planches à la scie",
+	 "faut": {
+	  "rondin": 1
+	 },
+	 "donne": {
+	  "planche": 4
+	 },
+	 "outils": [
+	  "scie"
+	 ],
+	 "competence": "menuiserie",
+	 "difficulte": 20,
+	 "duree": 30,
+	 "verbe": "Scier",
+	 "aide": "4 planches"
+	},
+	"etabli": {
+	 "nom": "Établi",
+	 "faut": {
+	  "planche": 6,
+	  "rondin": 1,
+	  "cordage": 2
+	 },
+	 "donne": {
+	  "etabli": 1
+	 },
+	 "outils": [
+	  "marteau"
+	 ],
+	 "competence": "menuiserie",
+	 "difficulte": 15,
+	 "duree": 45,
+	 "verbe": "Fabriquer",
+	 "aide": "se pose au sol ; les recettes de menuiserie s'y font"
+	},
+	"porte": {
+	 "nom": "Porte en planches",
+	 "faut": {
+	  "planche": 4,
+	  "clous": 2
+	 },
+	 "donne": {
+	  "porte": 1
+	 },
+	 "outils": [
+	  "marteau"
+	 ],
+	 "atelier": "etabli",
+	 "competence": "menuiserie",
+	 "difficulte": 25,
+	 "duree": 40,
+	 "verbe": "Fabriquer",
+	 "aide": "près d'un établi ; 4 planches et 2 clous (recycle de la ferraille) ; se pose dans une ouverture"
+	},
+	"volet": {
+	 "nom": "Volet",
+	 "faut": {
+	  "planche": 2,
+	  "clous": 1
+	 },
+	 "donne": {
+	  "volet": 1
+	 },
+	 "outils": [
+	  "marteau"
+	 ],
+	 "atelier": "etabli",
+	 "competence": "menuiserie",
+	 "difficulte": 20,
+	 "duree": 25,
+	 "verbe": "Fabriquer",
+	 "aide": "près d'un établi ; 2 planches et 1 clou"
+	},
+	"barricade_planches": {
+	 "nom": "Barricade de planches clouées",
+	 "faut": {
+	  "planche": 4,
+	  "cordage": 1
+	 },
+	 "donne": {
+	  "barricade": 1
+	 },
+	 "outils": [
+	  "marteau"
+	 ],
+	 "competence": "menuiserie",
+	 "difficulte": 10,
+	 "duree": 25,
+	 "verbe": "Construire",
+	 "aide": "plus solide que celle de branches ; se cale sur la porte la plus proche"
+	},
+	"marteau_fer": {
+	 "nom": "Marteau",
+	 "faut": {
+	  "metal_brut": 2,
+	  "baton": 1
+	 },
+	 "donne": {
+	  "marteau_fer": 1
+	 },
+	 "outils": [
+	  "marteau"
+	 ],
+	 "competence": "menuiserie",
+	 "difficulte": 30,
+	 "duree": 30,
+	 "verbe": "Forger",
+	 "aide": "un marteau de fer : s'use bien moins qu'en pierre (le métal vient du recyclage)"
+	},
+	"hache_fer": {
+	 "nom": "Hache en fer",
+	 "faut": {
+	  "metal_brut": 3,
+	  "baton": 1,
+	  "cordage": 1
+	 },
+	 "donne": {
+	  "hache_fer": 1
+	 },
+	 "outils": [
+	  "marteau"
+	 ],
+	 "competence": "bucheronnage",
+	 "difficulte": 30,
+	 "duree": 40,
+	 "verbe": "Forger",
+	 "aide": "abat deux fois plus vite que la pierre"
+	},
+	"scie_fer": {
+	 "nom": "Scie à bois",
+	 "faut": {
+	  "metal_brut": 3,
+	  "baton": 2
+	 },
+	 "donne": {
+	  "scie_fer": 1
+	 },
+	 "outils": [
+	  "marteau"
+	 ],
+	 "competence": "menuiserie",
+	 "difficulte": 35,
+	 "duree": 45,
+	 "verbe": "Forger",
+	 "aide": "scie droit et vite"
 	}
+ }
 }

@@ -112,9 +112,14 @@ func _appliquer() -> void:
 	var usure_lue: Variant = _lu.get_value("metiers", "outils", {})          # (1.72.0) usure des outils entamés
 	if outils != null and usure_lue is Dictionary:
 		outils.call("reprendre", usure_lue)
+	var barricades := _monde.get_node_or_null("Barricades")
+	var barricades_lues: Variant = _lu.get_value("monde", "barricades", [])   # (1.72.0) barricades posées
+	if barricades != null and barricades_lues is Array:
+		barricades.call("reprendre", barricades_lues)
 	var torche := _monde.get_node_or_null("Torche")
 	if torche != null:                                # (1.57.0) torche allumée : heure de fin (elle brûle aussi jeu fermé)
 		torche.set("fin", float(_lu.get_value("corps", "torche", 0.0)))
+		torche.set("reserve", float(_lu.get_value("corps", "torche_reserve", 0.0)))   # (1.71.0) torche entamée du sac
 	var feux := _monde.get_node_or_null("Feux")
 	var lus: Variant = _lu.get_value("monde", "feux", [])   # (1.43.0) feux de camp
 	if feux != null and lus is Array:
@@ -213,9 +218,13 @@ func enregistrer() -> void:
 	var couchages := _monde.get_node_or_null("Couchages")
 	if couchages != null:                             # (1.66.0) couchages posés
 		f.set_value("monde", "couchages", couchages.call("pour_sauvegarde"))
+	var barricades := _monde.get_node_or_null("Barricades")
+	if barricades != null:                            # (1.72.0) barricades posées
+		f.set_value("monde", "barricades", barricades.call("pour_sauvegarde"))
 	var torche := _monde.get_node_or_null("Torche")
 	if torche != null:                                # (1.57.0) fin de la torche allumée (0 : aucune)
 		f.set_value("corps", "torche", float(torche.get("fin")))
+		f.set_value("corps", "torche_reserve", float(torche.get("reserve")))
 	var feux := _monde.get_node_or_null("Feux")
 	if feux != null:
 		f.set_value("monde", "feux", feux.call("pour_sauvegarde"))   # (1.43.0) feux de camp (lieu, fin)

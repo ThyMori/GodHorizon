@@ -17,6 +17,8 @@ const PLACE := Vector3(0.38, 1.3, -0.65)
 
 ## Instant (s, UTC) où la torche allumée s'éteint ; 0 : pas de torche allumée.
 var fin := 0.0
+## (1.71.0) Durée restante (s) de la torche entamée rangée dans le sac (objet « torche_entamee ») ; rien ne se consume éteinte.
+var reserve := 0.0
 
 var _monde: Node                                          # le nœud Monde
 var _joueur: CharacterBody3D                              # le personnage
@@ -66,24 +68,53 @@ func allumee() -> bool:
 	return reste(fin, _maintenant()) > 0.0
 
 
-## Allume une torche du sac ; rend le message à afficher.
+## Allume une torche du sac (d'abord l'entamée, sinon une neuve) ; rend le message à afficher.
 func allumer() -> String:
 	if allumee():
 		return "Ta torche est déjà allumée."
 	if _joueur.nage:
 		return "Pas dans l'eau."
-	if not bool(_monde.get_node("Sac").retirer("torche", 1)):
+	var sac := _monde.get_node("Sac")
+	if reserve > 0.0 and bool(sac.retirer("torche_entamee", 1)):
+		fin = _maintenant() + reserve                         # (1.71.0) on reprend où on s'était arrêté
+		var m := int(ceil(reserve / 60.0))
+		reserve = 0.0
+		return "Tu rallumes ta torche (encore %d min)." % m
+	reserve = 0.0
+	if not bool(sac.retirer("torche", 1)):
 		return "Tu n'as pas de torche : fabrique-la (un bâton et un chiffon)."
 	fin = _maintenant() + DUREE
 	return "Tu allumes ta torche (%d min)." % int(DUREE / 60.0)
 
 
-## Éteint la torche (elle est perdue).
+## (1.71.0) L (ou le sac) : éteint la torche allumée, ou en allume une.
+func basculer() -> String:
+	if allumee():
+		eteindre()
+		return ""
+	return allumer()
+
+
+## Éteint la torche : ce qui reste se range dans le sac (« torche entamée »), rien ne se consume éteinte ;
+## plus que quelques secondes ou sac plein : elle est perdue.
 func eteindre(message: String = "Tu éteins ta torche.") -> void:
 	if fin <= 0.0:
 		return
+	var restant := reste(fin, _maintenant())
 	fin = 0.0
-	_monde.avertir(message, 3.0)
+	if restant > 30.0 and int(_monde.get_node("Sac").ajouter("torche_entamee", 1)) > 0:
+		reserve = minf(reserve + restant, DUREE)              # (une seule torche entamée : les restes s'additionnent)
+		_monde.avertir("%s Elle est rangée dans ton sac (encore %d min)." % [message, int(ceil(reserve / 60.0))], 3.5)
+	else:
+		_monde.avertir(message, 3.0)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("torche") and not event.is_echo() and bool(_joueur.commandes_actives) and not _joueur.occupe:
+		var m := basculer()                                   # (1.71.0) L
+		if m != "":
+			_monde.avertir(m, 3.0)
+		get_viewport().set_input_as_handled()
 
 
 func _process(_delta: float) -> void:
@@ -129,6 +160,8 @@ func _cmd_torche(m: PackedStringArray) -> String:
 	if m.size() == 1 and m[0] == "eteindre":
 		eteindre()
 		return "Torche éteinte."
+	if m.size() == 1 and m[0] == "basculer":
+		return basculer()
 	if allumee():
 		return "Torche allumée : encore %d min." % int(reste(fin, _maintenant()) / 60.0)
-	return "Pas de torche allumée (%d dans le sac)." % int(_monde.get_node("Sac").contenu.get("torche", 0))
+	return "Pas de torche allumée (%d neuves dans le sac, entamée : %d min)." % [int(_monde.get_node("Sac").contenu.get("torche", 0)), int(reserve / 60.0)]

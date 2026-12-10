@@ -1,4 +1,4 @@
-[gd_scene load_steps=64 format=3]
+[gd_scene load_steps=66 format=3]
 
 [ext_resource type="Script" path="res://monde/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://noyau/temps.gd" id="2_temps"]
@@ -40,6 +40,7 @@
 [ext_resource type="Script" path="res://jeu/objectifs.gd" id="43_objectifs"]
 [ext_resource type="Script" path="res://noyau/adresses.gd" id="50_adresses"]
 [ext_resource type="Script" path="res://monde/plaques.gd" id="51_plaques"]
+[ext_resource type="Script" path="res://monde/ponts.gd" id="99_ponts"]
 [ext_resource type="Script" path="res://jeu/chaleur.gd" id="52_chaleur"]
 [ext_resource type="Script" path="res://jeu/sante.gd" id="53_sante"]
 [ext_resource type="Script" path="res://jeu/sacs_perdus.gd" id="54_sacs_perdus"]
@@ -58,6 +59,8 @@
 [ext_resource type="Script" path="res://jeu/troncs.gd" id="67_troncs"]
 [ext_resource type="Script" path="res://jeu/abattage.gd" id="68_abattage"]
 [ext_resource type="Script" path="res://jeu/poses.gd" id="69_poses"]
+[ext_resource type="Script" path="res://jeu/barricades.gd" id="65_barricades"]
+[ext_resource type="Script" path="res://interface/fenetre_contenant.gd" id="66_fenetre_contenant"]
 
 [sub_resource type="ShaderMaterial" id="Ciel_materiau"]
 shader = ExtResource("14_ciel")
@@ -152,6 +155,9 @@ script = ExtResource("27_interieurs")
 
 [node name="Plaques" type="Node3D" parent="."]
 script = ExtResource("51_plaques")
+
+[node name="Ponts" type="Node3D" parent="."]
+script = ExtResource("99_ponts")
 
 [node name="Soleil" type="DirectionalLight3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 0.5, 0.866025, 0, -0.866025, 0.5, 0, 0, 0)
@@ -275,6 +281,8 @@ script = ExtResource("68_abattage")
 
 [node name="Poses" type="Node3D" parent="."]
 script = ExtResource("69_poses")
+[node name="Barricades" type="Node3D" parent="."]
+script = ExtResource("65_barricades")
 
 [node name="Interface" type="CanvasLayer" parent="."]
 process_mode = 3
@@ -293,6 +301,9 @@ script = ExtResource("13_carte")
 
 [node name="FenetreSac" type="Control" parent="Interface"]
 script = ExtResource("32_ecran_sac")
+
+[node name="FenetreContenant" type="Control" parent="Interface"]
+script = ExtResource("66_fenetre_contenant")
 
 [node name="FenetreRepere" type="Control" parent="Interface"]
 script = ExtResource("41_fenetre_repere")

@@ -355,17 +355,8 @@ func _agir(delta: float) -> void:
 			var depart := pos + Vector3(0.0, 1.0, 0.0)
 			var rq := PhysicsRayQueryParameters3D.create(depart, depart + devant * 1.4, 1)
 			rq.exclude = [_joueur.get_rid()]               # le corps du personnage n'est pas un mur
-			var touche := get_world_3d().direct_space_state.intersect_ray(rq)
-			libre = touche.is_empty()
-			var cogne := false
-			if not libre and etat == "chasse" and dist < 6.0:
-				var poses := _monde.get_node_or_null("Poses")   # (1.76.0) un panneau (porte, volet, barricade) : il le cogne
-				if poses != null:
-					cogne = bool(poses.call("endommager", touche["collider"], float(t["casse"]) * delta))
-			if cogne:
-				e["bloque"] = 0.5                         # il s'acharne sur le panneau (rayon à chaque image), sans le contourner
-				vitesse = 0.0                             # (et sans le traverser)
-			elif not libre:
+			libre = get_world_3d().direct_space_state.intersect_ray(rq).is_empty()
+			if not libre:
 				e["bloque"] = 0.5
 				e["essai"] = mini(2, int(e["essai"]) + 1)
 				cap = cap_contourne(cap, float(e["tourne"]), int(e["essai"]) - 1)
@@ -379,8 +370,13 @@ func _agir(delta: float) -> void:
 			if float(e["coup"]) <= 0.0 and absf(pos.y - joueur.y) < 2.2 and _atteignable(pos, joueur):
 				e["coup"] = ENTRE_COUPS
 				_frapper(float(t["degats"]), str(t["nom"]))
-		elif libre or float(e["bloque"]) > 0.0:
-			pass
+		elif etat == "chasse" and float(e["bloque"]) > 0.0:
+			var bar := _monde.get_node_or_null("Barricades")   # (1.72.0) coincé contre un panneau : il s'acharne dessus
+			if bar != null:
+				bar.call("frapper_pres", pos + devant * 1.1, float(t["casse"]) * delta)
+			var poses := _monde.get_node_or_null("Poses")   # (1.76.0) une porte ou un volet posés (jeu/poses.gd) : il les cogne aussi
+			if poses != null:
+				poses.call("frapper_pres", pos + devant * 1.1, float(t["casse"]) * delta)
 		if vitesse > 0.0 and (libre or float(e["bloque"]) > 0.0):
 			devant = Vector3(sin(cap), 0.0, cos(cap))
 			pos.x += devant.x * vitesse * delta

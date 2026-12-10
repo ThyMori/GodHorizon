@@ -181,8 +181,12 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `jeu/torche.gd` | torche allumée tenue à droite : flamme, lumière sans ombre, 45 min, éteinte par l'eau ou une averse ; commande `torche` |
 | `jeu/camps.gd` | camps (nuits dormies) et terroir qui s'épuise (bois, vivres, meubles) autour de ce qu'on prélève ; commande `camp` (1.64.0) |
 | `interface/icones.gd`, `interface/apercu_personnage.gd` | dessin des objets (cases du sac) ; personnage 3D de la fenêtre du sac (1.68.0) |
+| `monde/ponts.gd`, `monde/ponts_plan.gd` | ponts réels d'OpenStreetMap (1.75.0) : tablier qui suit le relief, garde-corps, piles, collision, ruines ; logique pure dans `ponts_plan.gd` ; commande `ponts` |
+| `jeu/barricades.gd` | barricades (1.72.0) : panneaux de planches ou de tôle sur une porte ou une ouverture, abîmés par les rôdeurs ; commande `barricade` |
 | `jeu/rodeurs.gd` | danger de la nuit (1.71.0) : silhouettes qui apparaissent la nuit, poursuivent, frappent ; feu et torche les repoussent ; commande `rodeurs` |
 | `jeu/travail.gd` | travail chronométré (barre, animation d'ouvrage, interruption) : la fabrication passe par lui ; commande `travail` |
+| `interface/fenetre_contenant.gd` | fenêtre de contenu d'un meuble (1.74.0) |
+| `joueur/accessoires.gd` | bonnet, gants, jupe du manteau posés sur le squelette (jeu et aperçu du sac, 1.73.0) |
 | `jeu/couchages.gd` | paillasses (chambres des bâtiments, ou construites) et sacs de couchage posés : on ne dort que dessus ; commande `couchage` |
 | `jeu/abris.gd` | abris de fortune construits devant soi (appentis de branches, toit avec collision), tiennent 14 jours ; commande `abris` |
 | `jeu/vetements.gd` | habits portés par emplacement, isolation (clo) et protection contre la pluie, porter / retirer, habits du départ, commande `habits` |
@@ -219,6 +223,19 @@ On ne dort plus n'importe où sous un toit : il faut un **couchage** à moins de
 
 ## Fonctions
 
+### Ponts (1.75.0, ponts et souterrains, étape 1 sur 3)
+Les **vrais ponts d'OpenStreetMap** (routes, voies ferrées, chemins et passerelles marqués « pont » dans les tuiles) sont posés au-dessus du relief : **tablier** qui rejoint le sol aux deux bouts (rampe cachée sous terre : pas de marche), **garde-corps** (muret) des deux côtés, **piles** tous les 14 m quand le tablier est à plus de 2,5 m du sol, rails sur les ponts de voie ferrée. On **marche dessus** (collision comme les bâtiments, à moins de 150 m). **Là où c'est logique** : un pont n'est construit que si le relief passe au moins 1,2 m sous lui (rivière, vallon) ; sinon la route reste sur le sol. **Certains sont ruinés**, selon le quartier comme les bâtiments (≈ 7 % des ponts, 30 % ou 60 % dans les quartiers abîmés, plus pour les voies ferrées) : tablier cassé au milieu ou à moitié emporté (tranches visibles, on tombe dans le vide), blocs de garde-corps tombés, piles réduites à des moignons. Commandes : `ponts` (état), `ponts aller [n]` (au premier bout du n-ième pont le plus proche), `ponts non|oui`, `ponts ruine oui|non|auto` (essai : tous / aucun / selon le quartier).
+
+### Recyclage et métal (1.76.0)
+Dans le sac, « Recycler » rend une part de la matière (travail chronométré et interruptible, comme la fabrication) : habits → chiffons, corde → chiffons, bâton → branche, pièces de métal (« ferraille », trouvée en fouillant ateliers, réserves, halles, cuisines) → métal brut. Nouvelles recettes : clous, couteau, barricade de tôle (4 métal brut + 2 cordes). Table `RECYCLAGE` dans `jeu/fabrication.gd`. Console : `recycler`, `recycler <objet> vite`.
+
+### Contenants à la Fallout 3 (1.74.0)
+E devant un meuble ouvre une fenêtre (`interface/fenetre_contenant.gd`) : on prend objet par objet ou « Tout prendre ». Ce qu'on laisse reste (`fouilles.partiel`). Ravitaillement seulement après plusieurs jours d'absence, sans délai affiché.
+
+### Habits visibles et torche qu'on éteint (1.73.0)
+- **Le personnage de base est en sous-vêtements** (slip gris, peau nue). Chaque habit porté se voit dans l'aperçu du sac **et** à la 3e personne : haut peint (pull, veste, manteau : le plus extérieur), pantalon et chaussures peints, et maintenant **bonnet** (avec pompon), **gants** et **jupe du manteau** (ciré, manteau, cape) posés sur le squelette (`joueur/accessoires.gd`, formes simples).
+- **Torche** : **L** (ou le sac, ou la case « En main ») l'éteint et la rallume. Éteinte, elle se range dans le sac en « torche entamée » avec sa durée restante ; rien ne se consume éteinte. Une averse ou l'eau l'éteignent de même (elle n'est plus perdue).
+
 ### Glisser-déposer dans le sac (1.70.0)
 Dans la fenêtre I, **glisse un habit de la grille vers sa case sur le personnage** pour le porter, et **un habit porté vers la grille** pour le retirer. Une **torche** glissée sur la case « En main » (en haut à droite du personnage) s'allume ; la torche allumée glissée vers la grille s'éteint. Le clic sur la case et les boutons marchent toujours.
 
@@ -227,6 +244,9 @@ Fabriquer n'est plus instantané : le personnage **s'accroupit et travaille** (a
 
 ### Danger la nuit : les rôdeurs (1.71.0)
 Quand le soleil est couché, des **silhouettes sombres aux yeux pâles** (les « rôdeurs ») apparaissent à 30-70 m, rôdent en dérivant vers toi, te repèrent (portée 26 m ; moitié en **discrétion**, une fois et demie au **sprint**, très peu quand tu es sous un toit) puis te poursuivent à 3,6 m/s : un sprint les distance. Au contact : un coup toutes les 1,8 s (5 % de santé), qui te réveille ; la santé ne remonte pas 30 s après un coup ; mort possible (« sous les coups d'une créature de la nuit »). Jusqu'à 4 à la fois, **moins les nuits de pleine lune**, **rares près d'un camp entretenu** (150 m, usure < 50 %), **plus nombreux loin de tout camp** (600 m). **Un feu allumé les repousse** (15 m) ; **une torche** en effraie trois sur quatre (6,5 m) ; ils ne passent pas les murs. À l'aube ils s'éloignent et disparaissent. Rien n'est sauvegardé. Menace changeable dans la table `TYPES`. Commandes : `rodeurs`, `rodeurs non|oui`, `rodeurs <n>` (en fait venir n), `rodeurs nuit <0-1|auto>`, `rodeurs oublier`.
+
+### Se barricader (1.72.0)
+Onglet **Fabriquer** : « Barricade de planches » (6 branches + 2 cordes, 40 s). Elle se **cale sur la porte du bâtiment la plus proche** (à moins de 3 m, depuis dedans ou dehors, en te mettant à plus de 1 m) ; sinon elle se pose **devant toi, en travers de ton regard** (1,8 × 2,1 m) : à toi de l'aligner sur une fenêtre ou une brèche de ruine. Ni toi ni les créatures ne passent. Les rôdeurs coincés contre elle l'**abîment** (150 points pour les planches, 400 pour la tôle ; elle s'assombrit et finit par céder). Les planches pourrissent en 10 jours, la tôle rouille en 40. **E** près d'un panneau abîmé : le renforcer (1 branche, +45 points) ; **E** sur un panneau intact : le défaire (+3 branches, pour ne jamais rester enfermé) ; **Maj + E** : le défaire même abîmé. La porte reste un trou (pas encore de porte à battants). La tôle n'a pas de recette (pas encore d'objet « tôle ») : essai par la console. Commandes : `barricade`, `barricade poser <planches|tole>`, `barricade casser <pv>`, `barricade oublier`.
 
 ### Sac à la Skyrim / Wurm (1.68.0)
 La fenêtre **I** change de forme. À gauche, **ton personnage en 3D** (même modèle que dans le monde, on le tourne en glissant la souris) avec ses 7 emplacements d'habits autour : un clic sur une case retire l'habit, l'isolation est dessous. À droite, une **grille de cases** avec **un dessin par objet** (formes simples dessinées en code, `interface/icones.gd`, couleurs dans la charte) et le nombre en bas à droite ; la gourde est la première case. Un clic sur une case montre son nom, ce qu'elle fait et ses boutons (Manger, Boire, Porter, Cuire, Allumer, Poser). Sous la grille : « Faire un feu » et la torche allumée. L'onglet **Fabriquer** garde les recettes, avec leur icône. I ou Échap ferment comme avant.

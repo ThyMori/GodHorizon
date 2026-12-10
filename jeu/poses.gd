@@ -1,12 +1,12 @@
-# Objets posés dans le monde (1.75.0, 1.76.0) : l'établi, la porte, le volet et la barricade, fabriqués avec des
+# Objets posés dans le monde (1.72.0) : l'établi, la porte et le volet, fabriqués avec des
 # planches (jeu/fabrication.gd, donnees/artisanat/recettes.json) puis posés depuis le sac (« Poser ») devant le
 # personnage, tournés comme lui, sur le sol ou le plancher qui est là (un rayon vers le bas, couche 1).
 # La liste des objets posables (taille, couleur, solidité, durée de vie, ce qu'on récupère) est dans
 # donnees/artisanat/poses.json : ajouter un meuble = ajouter une entrée.
 # - Établi : les recettes qui demandent un atelier (porte, volet…) se font à moins de sa portée (`pres`).
 # - Porte, volet : E les ouvre et les ferme (elles pivotent sur leur gond) ; fermées, on ne passe pas.
-# - Barricade : un panneau plein qui barre un passage. Les rôdeurs de la nuit (jeu/rodeurs.gd) qui sont bloqués par
-#   un de ces panneaux l'entament (`endommager`) ; à zéro, il tombe en planches. Solidité visible dans l'indice.
+# - Porte et volet : les rôdeurs de la nuit (jeu/rodeurs.gd) qui sont coincés contre eux les entament (`frapper_pres`) ;
+#   à zéro, ils tombent en planches. Solidité visible dans l'indice. (Les barricades ont leur système : jeu/barricades.gd.)
 # - Maj + E démonte et rend une partie des planches (« rend »). Ça pourrit après `duree` jours réels (même jeu fermé).
 # Gardé dans la sauvegarde ([monde] poses).
 extends Node3D
@@ -236,20 +236,28 @@ func demonter(k: int) -> String:
 	return "Tu démontes : %s.%s" % [str(def["nom"]).to_lower(), " Une partie est restée par terre (sac plein)." if perdu else ""]
 
 
-## Un rôdeur (ou autre) cogne le corps `corps` : s'il appartient à un objet posé, il perd `degats` de solidité ;
-## à zéro il tombe (retiré). Rend vrai si `corps` est un de nos objets.
-func endommager(corps: Object, degats: float) -> bool:
-	for k: int in range(_noeuds.size()):
-		if _noeuds[k] != null and corps != null and corps.has_meta("pose_noeud") and corps.get_meta("pose_noeud") == _noeuds[k].get_instance_id():
-			var e: Array = poses[k]
-			if float((ARTISANAT.poses[str(e[TYPE])] as Dictionary).get("solidite", 0.0)) <= 0.0:
-				return true                               # un établi ne se casse pas à coups de griffes
-			e[SOLIDITE] = apres_degats(float(e[SOLIDITE]), degats)
-			if float(e[SOLIDITE]) <= 0.0:
-				_retirer(k)
-				_monde.avertir("Un panneau cède sous les coups.", 3.0)
-			return true
-	return false
+## Un rôdeur coincé cogne le point `pt` (monde) : la porte ou le volet posé le plus proche (à moins de 1,3 m) perd
+## `degats` de solidité ; à zéro il tombe. Rend vrai si quelque chose a été touché.
+func frapper_pres(pt: Vector3, degats: float) -> bool:
+	var meilleur := 1.3
+	var trouve := -1
+	for k: int in poses.size():
+		var e: Array = poses[k]
+		if float((ARTISANAT.poses[str(e[TYPE])] as Dictionary).get("solidite", 0.0)) <= 0.0:
+			continue                                      # un établi ne se casse pas à coups de griffes
+		var q := GEO.xz(float(e[LAT]), float(e[LON]))
+		var d := Vector2(q.x - pt.x, q.y - pt.z).length()
+		if d < meilleur and absf(float(e[HAUTEUR]) + 1.0 - pt.y) < 2.5:
+			meilleur = d
+			trouve = k
+	if trouve < 0:
+		return false
+	var t: Array = poses[trouve]
+	t[SOLIDITE] = apres_degats(float(t[SOLIDITE]), degats)
+	if float(t[SOLIDITE]) <= 0.0:
+		_retirer(trouve)
+		_monde.avertir("Un panneau cède sous les coups.", 3.0)
+	return true
 
 
 # Retire l'objet k.
@@ -290,8 +298,7 @@ func _construire(k: int) -> void:
 	var corps := StaticBody3D.new()
 	corps.collision_layer = 1
 	corps.collision_mask = 0
-	corps.set_meta("pose_noeud", racine.get_instance_id())
-	gond.add_child(corps)
+		gond.add_child(corps)
 	var decalage := Vector3(l * 0.5, 0.0, 0.0) if bool(def.get("ouvrable", false)) else Vector3.ZERO
 	if avec_modele:
 		pass                                              # le modèle est déjà là (origine : milieu du bas ; porte : gond à gauche)
