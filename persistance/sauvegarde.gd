@@ -102,6 +102,7 @@ func _appliquer() -> void:
 	var torche := _monde.get_node_or_null("Torche")
 	if torche != null:                                # (1.57.0) torche allumée : heure de fin (elle brûle aussi jeu fermé)
 		torche.set("fin", float(_lu.get_value("corps", "torche", 0.0)))
+		torche.set("reserve", float(_lu.get_value("corps", "torche_reserve", 0.0)))   # (1.71.0) torche entamée du sac
 	var feux := _monde.get_node_or_null("Feux")
 	var lus: Variant = _lu.get_value("monde", "feux", [])   # (1.43.0) feux de camp
 	if feux != null and lus is Array:
@@ -195,6 +196,7 @@ func enregistrer() -> void:
 	var torche := _monde.get_node_or_null("Torche")
 	if torche != null:                                # (1.57.0) fin de la torche allumée (0 : aucune)
 		f.set_value("corps", "torche", float(torche.get("fin")))
+		f.set_value("corps", "torche_reserve", float(torche.get("reserve")))
 	var feux := _monde.get_node_or_null("Feux")
 	if feux != null:
 		f.set_value("monde", "feux", feux.call("pour_sauvegarde"))   # (1.43.0) feux de camp (lieu, fin)

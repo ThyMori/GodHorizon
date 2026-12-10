@@ -5,11 +5,13 @@ extends SubViewportContainer
 
 const MODELE := "res://modeles/personnage/personnage.gltf"   # le même modèle que le personnage du monde
 const PEAU := preload("res://joueur/personnage.gdshader")    # peau du modèle + habits peints par-dessus
+const ACCESSOIRES := preload("res://joueur/accessoires.gd")   # bonnet, gants, manteau (comme dans le jeu)
 const CORPS := preload("res://joueur/corps.gd")              # emplacements d'habits peints, couleur des cheveux
 
 var _vue: SubViewport                                     # le petit monde
 var _pivot: Node3D                                        # tourne avec la souris
 var _peau: Array[ShaderMaterial] = []                     # matières de la peau et des habits
+var _squelette: Skeleton3D                                # squelette du modèle (accessoires)
 
 
 func _ready() -> void:
@@ -46,6 +48,9 @@ func _ready() -> void:
 	_pivot.add_child(modele)
 	for n: Node in modele.find_children("*", "MeshInstance3D", true, false):
 		_habiller(n as MeshInstance3D)
+	var squelettes := modele.find_children("*", "Skeleton3D", true, false)
+	if not squelettes.is_empty():
+		_squelette = squelettes[0] as Skeleton3D
 	var anim := modele.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if anim != null:
 		for nom: StringName in anim.get_animation_list():
@@ -56,12 +61,13 @@ func _ready() -> void:
 
 
 ## Montre l'aperçu avec ces habits (emplacement peint → couleur, comme `corps.habits`).
-func afficher(habits: Dictionary) -> void:
+func afficher(habits: Dictionary, portes: Dictionary = {}) -> void:
 	for m: ShaderMaterial in _peau:
 		for e: String in CORPS.EMPLACEMENTS:
 			m.set_shader_parameter("porte_" + e, habits.has(e))
 			if habits.has(e):
 				m.set_shader_parameter("couleur_" + e, habits[e])
+	ACCESSOIRES.mettre(_squelette, portes)                # (1.71.0) bonnet, gants, manteau
 	_vue.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 
 

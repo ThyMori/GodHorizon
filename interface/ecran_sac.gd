@@ -31,7 +31,7 @@ const DESCRIPTIONS := {
 	"chiffon": "Un bout de tissu. Sert à la corde, à la torche, à la paillasse et au sac de couchage.",
 	"cordage": "Une corde tressée. Sert à l'abri et au sac de couchage.",
 	"baton": "Un bâton de marche : la marche fatigue 15 % moins tant qu'il est dans le sac. Sert aussi de manche de torche.",
-	"torche": "Une torche : 45 minutes de lumière une fois allumée.",
+	"torche": "Une torche : 45 minutes de lumière une fois allumée. On peut l'éteindre (L) et la rallumer : la durée restante se garde.",
 	"sac_couchage": "Un sac de couchage. Posé au sol, on peut y dormir (E) ; Maj + E le replie.",
 }
 
@@ -233,7 +233,7 @@ func _remplir_habits() -> void:
 	_isolation.text = "Isolation %s clo, protection contre la pluie %d %%" % [("%.2f" % VETEMENTS.isolation(portes)).replace(".", ","), roundi(VETEMENTS.protection(portes) * 100.0)]
 	var corps := _monde.get_node_or_null("Joueur/Personnage")
 	if corps != null:
-		_apercu.call("afficher", corps.get("habits"))
+		_apercu.call("afficher", corps.get("habits"), portes)
 
 
 # La grille : gourde, puis une case par objet du sac, puis des cases vides jusqu'à 24 au moins.
@@ -328,7 +328,7 @@ func _peut_deposer(_pos: Vector2, data: Variant, cible: String, place: String) -
 	if str(d.get("source", "")) == "sac":
 		if cible == "habit":
 			return VETEMENTS.HABITS.has(objet) and str(VETEMENTS.HABITS[objet]["place"]) == place
-		return cible == "main" and objet == "torche"
+		return cible == "main" and (objet == "torche" or objet == "torche_entamee")
 	return cible == "sac"                                 # habit porté ou torche en main : on le lâche dans le sac
 
 
@@ -390,8 +390,10 @@ func _remplir_detail(contenu: Dictionary) -> void:
 			boutons.add_child(_bouton("Cuire", _cuire.bind(_choix)))   # (1.43.0) cru → cuit, au feu
 	else:
 		texte = str(DESCRIPTIONS.get(_choix, ""))
-	if _choix == "torche":                               # (1.57.0) torche : s'allume
-		boutons.add_child(_bouton("Allumer", _allumer))
+	if _choix == "torche" or _choix == "torche_entamee":   # (1.57.0) torche : s'allume (1.71.0 : l'entamée se rallume)
+		if _choix == "torche_entamee":
+			texte = "Une torche éteinte en route : encore %d min de lumière. Rien ne se consume éteinte." % int(ceil(float(_monde.get_node("Torche").reserve) / 60.0))
+		boutons.add_child(_bouton("Allumer" if _choix == "torche" else "Rallumer", _allumer))
 	if _choix == "sac_couchage":                         # (1.66.0) sac de couchage : se pose au sol
 		boutons.add_child(_bouton("Poser", _poser_couchage))
 	if texte != "":

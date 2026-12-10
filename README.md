@@ -184,6 +184,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `jeu/barricades.gd` | barricades (1.72.0) : panneaux de planches ou de tôle sur une porte ou une ouverture, abîmés par les rôdeurs ; commande `barricade` |
 | `jeu/rodeurs.gd` | danger de la nuit (1.71.0) : silhouettes qui apparaissent la nuit, poursuivent, frappent ; feu et torche les repoussent ; commande `rodeurs` |
 | `jeu/travail.gd` | travail chronométré (barre, animation d'ouvrage, interruption) : la fabrication passe par lui ; commande `travail` |
+| `joueur/accessoires.gd` | bonnet, gants, jupe du manteau posés sur le squelette (jeu et aperçu du sac, 1.73.0) |
 | `jeu/couchages.gd` | paillasses (chambres des bâtiments, ou construites) et sacs de couchage posés : on ne dort que dessus ; commande `couchage` |
 | `jeu/abris.gd` | abris de fortune construits devant soi (appentis de branches, toit avec collision), tiennent 14 jours ; commande `abris` |
 | `jeu/vetements.gd` | habits portés par emplacement, isolation (clo) et protection contre la pluie, porter / retirer, habits du départ, commande `habits` |
@@ -219,6 +220,10 @@ Le code est rangé en couches qui ne se mélangent pas.
 On ne dort plus n'importe où sous un toit : il faut un **couchage** à moins de 1,5 m, E dessus te couche (même dehors). Trois sources : la **paillasse de chambre** (certaines chambres de bâtiments en ont une le long du mur, posée par `fouilles.gd`) ; la **paillasse** que tu construis devant toi (4 branches + 2 chiffons, 14 jours, ne se reprend pas) ; le **sac de couchage** (5 chiffons + 1 corde, objet du sac : « Poser » dans I, 30 jours, **Maj + E** le replie). L'**abri de fortune** contient maintenant sa paillasse au fond (le camp naît toujours quand on dort : `camps.nuit`). Dehors, la pluie et le froid s'occupent du reste (humidité, chaleur). Sauvegardé dans `[monde] couchages`. Commande `couchage`.
 
 ## Fonctions
+
+### Habits visibles et torche qu'on éteint (1.73.0)
+- **Le personnage de base est en sous-vêtements** (slip gris, peau nue). Chaque habit porté se voit dans l'aperçu du sac **et** à la 3e personne : haut peint (pull, veste, manteau : le plus extérieur), pantalon et chaussures peints, et maintenant **bonnet** (avec pompon), **gants** et **jupe du manteau** (ciré, manteau, cape) posés sur le squelette (`joueur/accessoires.gd`, formes simples).
+- **Torche** : **L** (ou le sac, ou la case « En main ») l'éteint et la rallume. Éteinte, elle se range dans le sac en « torche entamée » avec sa durée restante ; rien ne se consume éteinte. Une averse ou l'eau l'éteignent de même (elle n'est plus perdue).
 
 ### Glisser-déposer dans le sac (1.70.0)
 Dans la fenêtre I, **glisse un habit de la grille vers sa case sur le personnage** pour le porter, et **un habit porté vers la grille** pour le retirer. Une **torche** glissée sur la case « En main » (en haut à droite du personnage) s'allume ; la torche allumée glissée vers la grille s'éteint. Le clic sur la case et les boutons marchent toujours.
