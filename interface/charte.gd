@@ -55,6 +55,28 @@ const MEUBLE_PEINT := Color(0.52, 0.50, 0.44)        # meuble peint, écaillé :
 const MEUBLE_COFFRE := Color(0.29, 0.21, 0.14)       # coffre médiéval : chêne sombre
 const MEUBLE_FER := Color(0.30, 0.28, 0.27)          # ferrures du coffre, casier de métal
 const MEUBLE_ROUILLE := Color(0.40, 0.25, 0.16)      # caisse post-apo : métal rouillé
+const MIROIR := Color(0.62, 0.72, 0.78)               # (1.73.0) glace d'un miroir mural : bleu-gris pâle
+const MIROIR_CADRE := Color(0.20, 0.17, 0.14)         # cadre du miroir : bois sombre
+
+# (1.73.0) Visage du personnage (noyau/visage.gd) : palettes proposées à l'écran du miroir. [nom, couleur sRGB].
+const CHEVEUX_TEINTES := [
+	["Noir", Color(0.05, 0.045, 0.045)], ["Brun foncé", Color(0.13, 0.08, 0.06)], ["Châtain", Color(0.25, 0.15, 0.09)],
+	["Châtain clair", Color(0.38, 0.26, 0.15)], ["Blond foncé", Color(0.52, 0.39, 0.20)], ["Blond", Color(0.76, 0.62, 0.36)],
+	["Roux", Color(0.50, 0.19, 0.08)], ["Gris", Color(0.50, 0.50, 0.50)], ["Blanc", Color(0.86, 0.86, 0.84)],
+	["Bleu nuit", Color(0.10, 0.16, 0.42)], ["Vert mousse", Color(0.20, 0.42, 0.22)], ["Rose", Color(0.80, 0.36, 0.55)],
+]
+# Couleur de l'iris (le blanc et les cils de l'œil ne changent pas).
+const YEUX_TEINTES := [
+	["Marron", Color(0.33, 0.18, 0.07)], ["Noisette", Color(0.46, 0.32, 0.12)], ["Vert", Color(0.20, 0.42, 0.22)],
+	["Bleu", Color(0.17, 0.35, 0.62)], ["Bleu clair", Color(0.42, 0.62, 0.80)], ["Gris", Color(0.42, 0.46, 0.48)],
+	["Ambre", Color(0.65, 0.40, 0.08)], ["Noir", Color(0.04, 0.03, 0.03)],
+]
+# Teint : facteur appliqué à la couleur de la peau du modèle (rouge, vert, bleu ; 1 = couleur d'origine).
+const PEAU_TEINTES := [
+	["Très clair", Color(1.30, 1.22, 1.18)], ["Clair", Color(1.14, 1.08, 1.04)], ["Neutre", Color(1.0, 1.0, 1.0)],
+	["Hâlé", Color(0.88, 0.80, 0.72)], ["Brun", Color(0.70, 0.58, 0.50)], ["Foncé", Color(0.50, 0.40, 0.35)],
+	["Très foncé", Color(0.36, 0.29, 0.26)],
+]
 const PAQUET_NOURRITURE := Color(0.70, 0.55, 0.30)   # paquet de nourriture : carton, toile écrue
 const PAQUET_HABIT := Color(0.38, 0.33, 0.40)        # habit plié : laine prune passée
 const PAQUET_BOIS := Color(0.45, 0.33, 0.21)         # fagot de bois

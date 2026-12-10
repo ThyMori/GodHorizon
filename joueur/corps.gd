@@ -10,6 +10,8 @@ extends Node3D
 const MODELE := "res://modeles/personnage/personnage.gltf"   # corps + 42 animations (outils/preparer_personnage.py)
 const BRAS_VUE := preload("res://joueur/bras_vue.gd")        # mains devant soi en 1re personne
 const PEAU := preload("res://joueur/personnage.gdshader")    # peau du modèle + habits peints par-dessus
+const APPARENCE := preload("res://joueur/apparence.gd")      # (1.73.0) cheveux, barbe, yeux, teint, carrure
+const VISAGE := preload("res://noyau/visage.gd")             # (1.73.0) choix du visage
 
 ## Emplacements d'habits dessinés sur le corps (une zone de la couleur des points chacun).
 const EMPLACEMENTS: Array[String] = ["veste", "pantalon", "chaussures"]
@@ -19,7 +21,6 @@ const HABITS_DEPART := {
 	"pantalon": Color(0.17, 0.18, 0.21),
 	"chaussures": Color(0.13, 0.11, 0.10),
 }
-const CHEVEUX := Color(0.23, 0.13, 0.11)        # barbe et sourcils châtain foncé (sRGB)
 # Vitesse (m/s) à laquelle chaque animation colle au sol sans glisser (mesurée à l'œil dans l'ancien jeu).
 const VITESSE_MARCHE := 1.5
 const VITESSE_JOGGING := 3.3
@@ -39,6 +40,8 @@ const RECUL_CAMERA := 4.0
 var troisieme := false
 ## Habits portés : emplacement → couleur sRGB. Un emplacement absent = on voit la peau.
 var habits := {}
+## (1.73.0) Visage du personnage (rangs, voir noyau/visage.gd) : sauvegardé, changé devant un miroir.
+var visage := VISAGE.defaut()
 
 var _modele: Node3D                            # le modèle importé (tourné face à -z)
 var _anim: AnimationPlayer                     # lecteur des animations du modèle
@@ -47,6 +50,7 @@ var _pas := 0.0                                # avancement du balancement des m
 var _squelette: Skeleton3D                     # squelette du modèle
 var _os_tete := -1                             # numéro de l'os de la tête
 var _peau: Array[ShaderMaterial] = []          # matières de la peau et des habits
+var _apparence                                 # (1.73.0) pose cheveux, barbe, yeux, teint (joueur/apparence.gd)
 var _visage: Array[GeometryInstance3D] = []    # yeux, cheveux, barbe : cachés en 1re personne (ombre gardée)
 var _actuelle := ""                            # animation en cours
 var _distance_camera := 0.0                    # recul actuel de la caméra en 3e personne (part de CAMERA_DERRIERE)
@@ -80,7 +84,19 @@ func _ready() -> void:
 		_squelette.add_child(_bras)                        # mains devant soi, après l'animation
 	for n: Node in _modele.find_children("*", "MeshInstance3D", true, false):
 		_habiller(n as MeshInstance3D)                     # peau texturée, habits peints
+	_apparence = APPARENCE.new(_modele, _peau)             # (1.73.0) visage choisi : cheveux, barbe, yeux, teint
+	regler_visage(visage)
 	_regler_habits()
+	_appliquer_vue()
+
+
+## (1.73.0) Change le visage du personnage (rangs de noyau/visage.gd) : cheveux, barbe, yeux, teint, carrure.
+func regler_visage(v: Dictionary) -> void:
+	visage = VISAGE.nettoyer(v)
+	if _apparence == null:
+		return                                             # pas de modèle : rien à dessiner
+	_apparence.appliquer(visage)
+	_visage.assign(_apparence.pieces)                      # les pièces de la tête : cachées à la 1re personne
 	_appliquer_vue()
 
 
@@ -251,12 +267,11 @@ func _regler_habits() -> void:
 
 
 # Habille le corps : la peau garde les textures du modèle, les habits sont peints par-dessus
-# par joueur/personnage.gdshader (veste, pantalon, chaussures). Yeux et cheveux gardent
-# leur matière, sans la couleur des points (le glTF les mettrait en blanc).
+# par joueur/personnage.gdshader (veste, pantalon, chaussures). Les yeux et les sourcils sont réglés par
+# joueur/apparence.gd (couleur de l'iris, des cheveux).
 func _habiller(mi: MeshInstance3D) -> void:
 	if mi.mesh == null:
 		return
-	var visage := false                                    # vrai si ce maillage porte les yeux ou les cheveux
 	for s: int in mi.mesh.get_surface_count():
 		var importee := mi.mesh.surface_get_material(s) as StandardMaterial3D
 		if importee == null:
@@ -269,12 +284,3 @@ func _habiller(mi: MeshInstance3D) -> void:
 			matiere.set_shader_parameter("rugosite", importee.roughness_texture)   # rugosité
 			mi.set_surface_override_material(s, matiere)
 			_peau.append(matiere)
-		else:
-			visage = true
-			var copie := importee.duplicate() as StandardMaterial3D
-			copie.vertex_color_use_as_albedo = false              # la couleur des points ne compte pas
-			if importee.resource_name.contains("Hair"):
-				copie.albedo_color = CHEVEUX                      # barbe et sourcils châtain foncé
-			mi.set_surface_override_material(s, copie)
-	if visage:
-		_visage.append(mi)

@@ -293,6 +293,9 @@ static func meubles(b: Dictionary, plan: Dictionary) -> Array:
 				pris.append(c)
 				var fiche := {"cle": "%d:%d:%d:%d" % [ident, k, i, pris.size() - 1], "usage": usage, "meuble": m,
 					"p": Vector3(c.x, plancher + k * etage, c.y), "dir": dir, "dedans": vers, "epoque": ep}
+				var miroir := _miroir(m, usage, c, vers, d, graine + k * 131 + i)   # (1.73.0) miroir mural ou armoire à glace
+				if not miroir.is_empty():
+					fiche["miroir"] = miroir
 				if usage == "chambre":                    # (1.66.0) une paillasse le long du mur, à côté du meuble, si elle tient
 					var lit := a + dir * (0.1 + w + 0.15 + LIT_LONG * 0.5) + vers * (0.06 + LIT_LARGE * 0.5)
 					var lit_libre := _boite_dedans(lit, dir, vers, LIT_LONG, LIT_LARGE, forme)
@@ -310,6 +313,21 @@ static func meubles(b: Dictionary, plan: Dictionary) -> Array:
 						fiche["lit"] = Vector3(lit.x, plancher + k * etage, lit.y)
 				r.append(fiche)
 	return r
+
+
+# Logique pure (1.73.0) : miroir d'un meuble, {} s'il n'y en a pas. Salles de bains et sanitaires : toujours ;
+# chambres : 6 fois sur 10. Un meuble haut (armoire, casier) porte sa glace sur la porte ; un meuble bas a son
+# miroir accroché au mur, au-dessus. Rend {c (centre en 2D, le plan donnera la hauteur), y0, y1 (m au-dessus du
+# plancher), l (largeur), vers (vers la pièce), p (profondeur du cadre au mur)}.
+static func _miroir(m: String, usage: String, c: Vector2, vers: Vector2, d: float, graine: int) -> Dictionary:
+	if usage != "sdb" and usage != "sanitaires" and usage != "chambre":
+		return {}
+	if usage == "chambre" and PLAN.hasard(graine, 7) >= 0.6:
+		return {}
+	var dims: Array = MEUBLES[m]
+	if HAUTS.has(m):
+		return {"c": c + vers * (d * 0.5 + 0.015), "y0": 0.85, "y1": 1.75, "l": minf(float(dims[0]) - 0.2, 0.5), "vers": vers}
+	return {"c": c - vers * (d * 0.5 + 0.045), "y0": 1.1, "y1": 1.9, "l": minf(float(dims[0]) + 0.1, 0.7), "vers": vers}
 
 
 # Logique pure (1.58.0) : vrai si le point c de l'étage k est à moins de « marge » d'un meuble fixe du plan.
@@ -494,6 +512,19 @@ func _suivre(instant: float) -> void:
 
 
 # Maillage de tous les meubles d'un bâtiment (une boîte chacun, un coffre a un couvercle de fer).
+## (1.73.0) Miroirs des bâtiments posés : [clé, centre (Vector3, au milieu de la glace), vers la pièce (Vector2)].
+func miroirs() -> Array:
+	var r: Array = []
+	for cle: String in _poses:
+		for m: Dictionary in _poses[cle]["meubles"]:
+			if m.has("miroir"):
+				var mi: Dictionary = m["miroir"]
+				var c: Vector2 = mi["c"]
+				var p: Vector3 = m["p"]
+				r.append(["%s/miroir" % str(m["cle"]), Vector3(c.x, p.y + (float(mi["y0"]) + float(mi["y1"])) * 0.5, c.y), mi["vers"]])
+	return r
+
+
 func _maillage_meubles(liste: Array) -> ArrayMesh:
 	var s := PackedVector3Array()
 	var n := PackedVector3Array()
@@ -506,6 +537,15 @@ func _maillage_meubles(liste: Array) -> ArrayMesh:
 		_boite(s, n, c, p, m["dir"], m["dedans"], float(dims[0]), float(dims[1]), 0.0, h, couleur)
 		if str(m["meuble"]) == "coffre":                  # bande de fer sur le couvercle
 			_boite(s, n, c, p, m["dir"], m["dedans"], float(dims[0]) + 0.02, 0.08, h - 0.04, h + 0.01, CHARTE.MEUBLE_FER)
+		if m.has("miroir"):                               # (1.73.0) cadre sombre, glace claire un peu en avant
+			var mi: Dictionary = m["miroir"]
+			var cm: Vector2 = mi["c"]
+			var pied := Vector3(cm.x, p.y, cm.y)
+			var l := float(mi["l"])
+			var y0 := float(mi["y0"])
+			var y1 := float(mi["y1"])
+			_boite(s, n, c, pied, m["dir"], mi["vers"], l + 0.06, 0.03, y0 - 0.03, y1 + 0.03, CHARTE.MIROIR_CADRE)
+			_boite(s, n, c, pied, m["dir"], mi["vers"], l, 0.036, y0, y1, CHARTE.MIROIR)
 	return _maillage(s, n, c)
 
 
@@ -563,6 +603,9 @@ func _chercher(instant: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	var miroirs := _monde.get_node_or_null("Miroirs")      # (1.73.0) le regard sur un miroir passe avant le meuble dessous
+	if miroirs != null and bool(miroirs.get("vise")):
+		return
 	if _proche.is_empty() or not event.is_action_pressed("activer") or event.is_echo() or not _joueur.commandes_actives:
 		return
 	if str(_monde.get_node("SacsPerdus").get("indice")) != "":
