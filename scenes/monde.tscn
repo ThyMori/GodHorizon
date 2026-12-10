@@ -1,4 +1,4 @@
-[gd_scene load_steps=59 format=3]
+[gd_scene load_steps=64 format=3]
 
 [ext_resource type="Script" path="res://monde/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://noyau/temps.gd" id="2_temps"]
@@ -53,6 +53,11 @@
 [ext_resource type="Script" path="res://jeu/couchages.gd" id="62_couchages"]
 [ext_resource type="Script" path="res://jeu/travail.gd" id="63_travail"]
 [ext_resource type="Script" path="res://jeu/rodeurs.gd" id="64_rodeurs"]
+[ext_resource type="Script" path="res://jeu/competences.gd" id="65_competences"]
+[ext_resource type="Script" path="res://jeu/outils.gd" id="66_outils"]
+[ext_resource type="Script" path="res://jeu/troncs.gd" id="67_troncs"]
+[ext_resource type="Script" path="res://jeu/abattage.gd" id="68_abattage"]
+[ext_resource type="Script" path="res://jeu/poses.gd" id="69_poses"]
 
 [sub_resource type="ShaderMaterial" id="Ciel_materiau"]
 shader = ExtResource("14_ciel")
@@ -255,6 +260,21 @@ script = ExtResource("63_travail")
 
 [node name="Rodeurs" type="Node3D" parent="."]
 script = ExtResource("64_rodeurs")
+
+[node name="Competences" type="Node" parent="."]
+script = ExtResource("65_competences")
+
+[node name="Outils" type="Node" parent="."]
+script = ExtResource("66_outils")
+
+[node name="Troncs" type="Node3D" parent="."]
+script = ExtResource("67_troncs")
+
+[node name="Abattage" type="Node" parent="."]
+script = ExtResource("68_abattage")
+
+[node name="Poses" type="Node3D" parent="."]
+script = ExtResource("69_poses")
 
 [node name="Interface" type="CanvasLayer" parent="."]
 process_mode = 3

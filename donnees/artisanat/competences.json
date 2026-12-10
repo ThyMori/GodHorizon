@@ -1,0 +1,8 @@
+{
+	"_aide": "Compétences (1.72.0) : niveau de 0 à 100 qui monte à l'usage (gain plus lent en haut), à la manière de Wurm. Effet : un travail dure moins longtemps (jusqu'à moitié moins au niveau 100). nom, desc.",
+	"competences": {
+		"bucheronnage": {"nom": "Bûcheronnage", "desc": "Abattre, élaguer, débiter les arbres."},
+		"menuiserie": {"nom": "Menuiserie", "desc": "Planches, établi, portes, volets, barricades."},
+		"taille_pierre": {"nom": "Taille de pierre", "desc": "Outils de pierre."}
+	}
+}

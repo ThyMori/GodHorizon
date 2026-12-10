@@ -85,7 +85,7 @@ const TROUVAILLES := {
 	"chambre_hotel": [["chiffon", 3.0, 2], ["bouteille_eau", 2.0, 1], ["biscuits", 1.0, 1], ["bonnet", 0.7, 1], ["cape_laine", 0.5, 1]],
 	"chambre_hopital": [["chiffon", 4.0, 3], ["bouteille_eau", 2.0, 2], ["biscuits", 1.0, 1]],
 	"bureau": [["biscuits", 2.0, 1], ["bouteille_eau", 2.0, 1], ["chiffon", 1.0, 1], ["gants", 0.5, 1]],
-	"bureau_atelier": [["chiffon", 3.0, 3], ["branche", 3.0, 4], ["gants", 1.0, 1], ["cire", 1.0, 1], ["bouteille_eau", 1.0, 1]],
+	"bureau_atelier": [["marteau_fer", 0.5, 1], ["scie_fer", 0.4, 1], ["hache_fer", 0.4, 1], ["chiffon", 3.0, 3], ["branche", 3.0, 4], ["gants", 1.0, 1], ["cire", 1.0, 1], ["bouteille_eau", 1.0, 1]],
 	"classe": [["biscuits", 2.0, 1], ["chiffon", 2.0, 2], ["bouteille_eau", 1.0, 1], ["bonnet", 0.5, 1]],
 	"salle": [["branche", 3.0, 4], ["pain_dur", 2.0, 1], ["miel", 1.5, 1], ["cape_laine", 1.0, 1], ["chiffon", 1.0, 2]],
 	"reserve": [["conserve", 4.0, 3], ["biscuits", 3.0, 2], ["bouteille_eau", 3.0, 2], ["fruits_secs", 2.0, 2], ["cire", 1.0, 1], ["gants", 1.0, 1]],

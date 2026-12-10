@@ -4,6 +4,7 @@
 extends Control
 
 const CHARTE := preload("res://interface/charte.gd")    # formes et couleurs des icônes
+const ARTISANAT := preload("res://noyau/artisanat.gd")  # (1.72.0) icônes des objets d'artisanat (données)
 
 ## Objet à dessiner (clé de CHARTE.ICONES) ; vide : rien. Si on le change, l'icône se redessine.
 var objet := "":
@@ -21,11 +22,24 @@ func _draw() -> void:
 	dessiner(self, objet, Rect2((size - Vector2(cote, cote)) * 0.5, Vector2(cote, cote)))
 
 
+## (1.72.0) [forme, couleur] d'un objet : CHARTE.ICONES, sinon le champ « icone » des données d'artisanat ; [] : rien.
+static func icone_de(objet_nom: String) -> Array:
+	if CHARTE.ICONES.has(objet_nom):
+		return CHARTE.ICONES[objet_nom]
+	ARTISANAT.charger()
+	if ARTISANAT.objets.has(objet_nom) and (ARTISANAT.objets[objet_nom] as Dictionary).get("icone") is Array:
+		var ic: Array = (ARTISANAT.objets[objet_nom] as Dictionary)["icone"]
+		return [str(ic[0]), CHARTE.COULEURS_METIERS.get(str(ic[1]), Color(0.6, 0.6, 0.6))]
+	return []
+
+
 ## Dessine l'objet dans le carré r de l'élément c.
 static func dessiner(c: CanvasItem, objet_nom: String, r: Rect2) -> void:
-	if objet_nom == "" or not CHARTE.ICONES.has(objet_nom):
+	if objet_nom == "":
 		return
-	var def: Array = CHARTE.ICONES[objet_nom]
+	var def: Array = icone_de(objet_nom)
+	if def.is_empty():
+		return
 	var forme: String = def[0]
 	var col: Color = def[1]
 	var sombre := col.darkened(0.4)
@@ -125,6 +139,36 @@ static func dessiner(c: CanvasItem, objet_nom: String, r: Rect2) -> void:
 			_disque(c, r, Vector2(0.5, 0.18), 0.09, clair, contour)
 		"gant":                                           # moufle
 			c.draw_colored_polygon(_pts(r, [0.30, 0.90, 0.30, 0.40, 0.34, 0.16, 0.58, 0.16, 0.66, 0.40, 0.84, 0.46, 0.70, 0.60, 0.70, 0.90]), col)
+		"pierre":                                         # (1.72.0) caillou
+			c.draw_colored_polygon(_pts(r, [0.20, 0.72, 0.28, 0.42, 0.50, 0.28, 0.76, 0.40, 0.84, 0.70, 0.60, 0.80]), col)
+			c.draw_colored_polygon(_pts(r, [0.28, 0.42, 0.50, 0.28, 0.46, 0.50]), clair)
+		"rondin":                                         # tronçon vu de côté, bout rond à gauche
+			c.draw_rect(Rect2(_p(r, 0.22, 0.30), r.size * Vector2(0.62, 0.40)), col)
+			c.draw_rect(Rect2(_p(r, 0.22, 0.58), r.size * Vector2(0.62, 0.12)), sombre)
+			c.draw_colored_polygon(_ellipse(r, Vector2(0.22, 0.50), Vector2(0.10, 0.20)), clair)
+		"planche":                                        # planche posée en biais, avec ses veines
+			c.draw_colored_polygon(_pts(r, [0.14, 0.62, 0.70, 0.18, 0.86, 0.32, 0.30, 0.78]), col)
+			c.draw_line(_p(r, 0.26, 0.60), _p(r, 0.66, 0.30), sombre, 1.5)
+		"hache":                                          # manche et tête
+			c.draw_colored_polygon(_pts(r, [0.44, 0.88, 0.50, 0.88, 0.58, 0.20, 0.52, 0.20]), Color(0.46, 0.34, 0.20))
+			c.draw_colored_polygon(_pts(r, [0.50, 0.16, 0.84, 0.10, 0.80, 0.42, 0.52, 0.34]), col)
+		"marteau":                                        # manche et masse
+			c.draw_colored_polygon(_pts(r, [0.46, 0.90, 0.54, 0.90, 0.54, 0.26, 0.46, 0.26]), Color(0.46, 0.34, 0.20))
+			c.draw_rect(Rect2(_p(r, 0.24, 0.12), r.size * Vector2(0.52, 0.20)), col)
+		"scie":                                           # lame dentée et poignée
+			c.draw_colored_polygon(_pts(r, [0.14, 0.40, 0.80, 0.30, 0.80, 0.52, 0.14, 0.62]), col)
+			for k in 7:
+				c.draw_line(_p(r, 0.18 + 0.09 * k, 0.62 - 0.015 * k), _p(r, 0.22 + 0.09 * k, 0.72 - 0.015 * k), sombre, 1.5)
+			c.draw_rect(Rect2(_p(r, 0.78, 0.26), r.size * Vector2(0.12, 0.30)), Color(0.46, 0.34, 0.20))
+		"table":                                          # plateau et pieds
+			c.draw_rect(Rect2(_p(r, 0.14, 0.38), r.size * Vector2(0.72, 0.12)), col)
+			c.draw_rect(Rect2(_p(r, 0.20, 0.50), r.size * Vector2(0.08, 0.36)), sombre)
+			c.draw_rect(Rect2(_p(r, 0.72, 0.50), r.size * Vector2(0.08, 0.36)), sombre)
+		"panneau":                                        # panneau de planches et traverses
+			c.draw_rect(Rect2(_p(r, 0.24, 0.14), r.size * Vector2(0.52, 0.72)), col)
+			c.draw_line(_p(r, 0.24, 0.30), _p(r, 0.76, 0.30), sombre, 2.0)
+			c.draw_line(_p(r, 0.24, 0.70), _p(r, 0.76, 0.70), sombre, 2.0)
+			c.draw_line(_p(r, 0.24, 0.30), _p(r, 0.76, 0.70), sombre, 2.0)
 		_:
 			_disque(c, r, Vector2(0.5, 0.5), 0.25, col, contour)
 

@@ -355,8 +355,17 @@ func _agir(delta: float) -> void:
 			var depart := pos + Vector3(0.0, 1.0, 0.0)
 			var rq := PhysicsRayQueryParameters3D.create(depart, depart + devant * 1.4, 1)
 			rq.exclude = [_joueur.get_rid()]               # le corps du personnage n'est pas un mur
-			libre = get_world_3d().direct_space_state.intersect_ray(rq).is_empty()
-			if not libre:
+			var touche := get_world_3d().direct_space_state.intersect_ray(rq)
+			libre = touche.is_empty()
+			var cogne := false
+			if not libre and etat == "chasse" and dist < 6.0:
+				var poses := _monde.get_node_or_null("Poses")   # (1.76.0) un panneau (porte, volet, barricade) : il le cogne
+				if poses != null:
+					cogne = bool(poses.call("endommager", touche["collider"], float(t["casse"]) * delta))
+			if cogne:
+				e["bloque"] = 0.5                         # il s'acharne sur le panneau (rayon à chaque image), sans le contourner
+				vitesse = 0.0                             # (et sans le traverser)
+			elif not libre:
 				e["bloque"] = 0.5
 				e["essai"] = mini(2, int(e["essai"]) + 1)
 				cap = cap_contourne(cap, float(e["tourne"]), int(e["essai"]) - 1)

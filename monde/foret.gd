@@ -36,6 +36,7 @@ const SAISONS := preload("res://noyau/saisons.gd")        # (1.46.0) calendrier 
 const CLIMAT := preload("res://noyau/climat.gd")          # (1.49.0) biome du lieu (conifères, palmiers, densité, limite des arbres)
 const FRUITS := preload("res://noyau/fruits.gd")          # calendrier des fleurs et des fruits (logique pure)
 const CUEILLIES := preload("res://noyau/cueillies.gd")    # (1.41.0) places déjà cueillies (fruits pas encore repoussés)
+const ABATTUS := preload("res://noyau/abattus.gd")        # (1.73.0) arbres abattus : souche puis repousse
 
 const BLOC := 128.0                                       # côté d'un bloc d'arbres (m)
 const PAS := 6.0                                          # écart moyen entre deux places possibles (m)
@@ -43,10 +44,10 @@ const DENSITE := 0.6                                      # part des places occu
 const BUDGET_MS := 2                                      # temps de plantation par image (ms)
 const BUDGET_CHARGEMENT_MS := 20                          # pendant l'écran d'attente (joueur gelé)
 const ATTENTE_MAX := 15.0                                 # secondes d'attente du relief réel avant de planter quand même
-enum { CONIFERE, FEUILLU, MORT, CONIF_SURANNE, FEUILLU_SURANNE, REJETS, POINTS, FLEURS, ROCHER, PALMIER }   # les formes (POINTS : fruits sur la couronne ; FLEURS : fleurs, plus nombreuses ; ROCHER : blocs de pierre, 1.29.0 ; PALMIER : climats chauds, 1.49.0)
-const NOMS_FORMES := ["conifères", "feuillus", "arbres morts", "conifères surannés", "feuillus surannés", "souches à rejets", "fruits", "fleurs", "rochers", "palmiers"]
-const NB_FORMES := 10                                     # nombre de formes
-const RAYONS_TRONCS := [0.016, 0.022, 0.03, 0.018, 0.024, 0.35, 0.0, 0.0, 0.0, 0.02]   # (1.30.0) rayon du pied du tronc dans chaque forme (× largeur ; souche : en mètres)
+enum { CONIFERE, FEUILLU, MORT, CONIF_SURANNE, FEUILLU_SURANNE, REJETS, POINTS, FLEURS, ROCHER, PALMIER, SOUCHE }   # les formes (POINTS : fruits sur la couronne ; FLEURS : fleurs, plus nombreuses ; ROCHER : blocs de pierre, 1.29.0 ; PALMIER : climats chauds, 1.49.0)
+const NOMS_FORMES := ["conifères", "feuillus", "arbres morts", "conifères surannés", "feuillus surannés", "souches à rejets", "fruits", "fleurs", "rochers", "palmiers", "souches"]
+const NB_FORMES := 11                                     # nombre de formes
+const RAYONS_TRONCS := [0.016, 0.022, 0.03, 0.018, 0.024, 0.35, 0.0, 0.0, 0.0, 0.02, 0.0]   # (1.30.0) rayon du pied du tronc dans chaque forme (× largeur ; souche : en mètres)
 const DENSITE_ROCHERS := 0.3                              # (1.29.0) part des places occupées par un rocher sur la roche (le reste : éboulis, herbe.gd)
 const DENSITE_ROCHERS_GLACE := 0.03                       # quelques blocs sur les glaciers (moraines)
 const PART_FRUITIERS := 0.08                              # part des places de feuillus qui sont des fruitiers sauvages
@@ -118,6 +119,7 @@ func _ready() -> void:
 		[points_sur(Vector3(0.0, 0.68, 0.0), Vector3(0.29, 0.32, 0.29), 90, 0.013, false), null],   # fleurs (de près seulement)
 		[rocher(8, 5, 0, CHARTE.ROCHER.srgb_to_linear()), rocher(5, 3, 0, CHARTE.ROCHER.srgb_to_linear())],   # rochers (taille 1 m)
 		[_palmier(6, 7), _palmier(3, 4)],                 # (1.49.0) palmiers
+		[_souche(6), _souche(3)],                         # (1.73.0) souches des arbres abattus
 	]
 
 
@@ -260,6 +262,7 @@ func _commencer(cle: Vector2i) -> void:
 		"stades": PackedInt32Array([0, 0, 0, 0, 0, 0, 0]),  # nombre d'arbres par stade (commande foret)
 		"complet": true, "debut": Time.get_ticks_usec(), "duree": 0,
 		"cueillables": [],                                  # (1.41.0) fruitiers aux fruits mûrs : [clé, espèce, pied, rayon]
+		"abattables": PackedFloat32Array(),                 # (1.73.0) arbres qu'on peut abattre : 8 nombres chacun (i, j, x, pied y, z, rayon, hauteur, forme)
 		"sol_attendu": int(sol_reel.en_chargement()) > 0,   # vrai : des cartes du sol arrivent encore
 	}
 
@@ -468,6 +471,23 @@ func _planter(i: int, j: int, dlat: float, dlon: float, x0: float, z0: float) ->
 			forme = REJETS
 			hauteur = lerpf(0.6, 1.4, part)               # pousses qui montent (forme en mètres)
 			largeur = 1.0
+	var abattu := ABATTUS.ecoule(ABATTUS.cle(i, j), float(_chantier["instant"]))   # (1.73.0) arbre abattu : souche, puis repousse
+	if abattu >= 0.0 and forme != REJETS:
+		_chantier["jusqua"] = minf(float(_chantier["jusqua"]), float(_chantier["instant"]) + ABATTUS.avant_changement(abattu))
+		if abattu < ABATTUS.SOUCHE_S:
+			var rs := maxf(0.15, hauteur * largeur * float(RAYONS_TRONCS[forme]) * 1.25)   # la souche a le pied de l'arbre
+			var bs := Basis(Vector3.UP, alea(i, j, g + 3) * TAU) * Basis.from_scale(Vector3(rs, 0.45, rs))
+			var os := Vector3(p.x - x0 - BLOC * 0.5, h - 0.05, p.y - z0 - BLOC * 0.5)
+			return [SOUCHE, PackedFloat32Array([
+				bs.x.x, bs.y.x, bs.z.x, os.x,
+				bs.x.y, bs.y.y, bs.z.y, os.y,
+				bs.x.z, bs.y.z, bs.z.z, os.z,
+				nuance, nuance, nuance, alea(i, j, g + 8)]), PackedFloat32Array()]   # (0,45 m : on l'enjambe, pas de collision)
+		if forme == MORT or forme == CONIF_SURANNE or forme == FEUILLU_SURANNE:
+			forme = CONIFERE if conif else (PALMIER if palmier else FEUILLU)   # la repousse est un jeune arbre vivant
+		hauteur *= ABATTUS.facteur(abattu)                # repousse : de 6 % à toute la taille
+		teinte *= Vector3(1.08, 1.12, 0.9)                # vert tendre
+		penche = 0.0
 	var w := hauteur * largeur
 	if forme == REJETS:
 		w = 1.0                                           # souche à sa taille (m)
@@ -506,6 +526,10 @@ func _planter(i: int, j: int, dlat: float, dlon: float, x0: float, z0: float) ->
 	if haut >= ENJAMBABLE:
 		var rayon := maxf(RAYON_TRONC_MIN, w * float(RAYONS_TRONCS[forme]))
 		obstacle = PackedFloat32Array([o.x, o.y, o.z, rayon, haut + 0.3])   # (le pied est enfoncé de 0,3 m)
+	if forme != REJETS and hauteur >= 2.5 and abattu < 0.0:   # (1.73.0) un arbre qu'on peut abattre (pas une souche, pas une pousse)
+		var liste: PackedFloat32Array = _chantier["abattables"]
+		liste.append_array(PackedFloat32Array([i, j, p.x, h, p.y, maxf(RAYON_TRONC_MIN, w * float(RAYONS_TRONCS[forme])), hauteur, forme]))
+		_chantier["abattables"] = liste                   # (copie : remise en place)
 	return [forme, d, obstacle]
 
 
@@ -616,6 +640,30 @@ func cueillables_pres(p: Vector3, portee: float) -> Array:
 	return liste
 
 
+## (1.73.0) Arbres qu'on peut abattre à moins de « portee » m du point p (bord du tronc) : liste de
+## [clé, rayon du pied, hauteur, forme, pied (Vector3)], sans ceux déjà abattus. Le plus proche d'abord.
+func abattables_pres(p: Vector3, portee: float) -> Array:
+	var liste := []
+	var instant := maintenant()
+	var centre := Vector2i(floori(p.x / BLOC), floori(p.z / BLOC))
+	for dz in range(-1, 2):
+		for dx in range(-1, 2):
+			var cle := centre + Vector2i(dx, dz)
+			if not _blocs.has(cle):
+				continue
+			var a: PackedFloat32Array = _blocs[cle]["abattables"]
+			for k in range(0, a.size(), 8):
+				var d := Vector2(a[k + 2] - p.x, a[k + 4] - p.z).length() - a[k + 5]
+				if d > portee or absf(a[k + 3] - p.y) > 3.0:
+					continue
+				var c := ABATTUS.cle(int(a[k]), int(a[k + 1]))
+				if ABATTUS.ecoule(c, instant) >= 0.0:
+					continue                              # déjà abattu (le bloc sera replanté)
+				liste.append([c, a[k + 5], a[k + 6], int(a[k + 7]), Vector3(a[k + 2], a[k + 3], a[k + 4]), d])
+	liste.sort_custom(func(u: Array, v: Array) -> bool: return float(u[5]) < float(v[5]))
+	return liste
+
+
 ## (1.41.0) Replante le bloc qui contient ce point (fruits cueillis ou repoussés).
 func replanter_pres(p: Vector3) -> void:
 	var cle := Vector2i(floori(p.x / BLOC), floori(p.z / BLOC))
@@ -680,7 +728,8 @@ func _poser() -> void:
 		"depuis": float(c["instant"]) - 1.0, "jusqua": float(c["jusqua"]), "stades": c["stades"],
 		"fruitiers": int(c.get("fruitiers", 0)), "points": ((tampons[POINTS] as PackedFloat32Array).size() + (tampons[FLEURS] as PackedFloat32Array).size()) / 16,
 		"obstacles": tampons[NB_FORMES],                  # (1.30.0) collisions du bloc (5 nombres par obstacle)
-		"cueillables": c["cueillables"]}                  # (1.41.0) fruitiers aux fruits mûrs
+		"cueillables": c["cueillables"],                  # (1.41.0) fruitiers aux fruits mûrs
+		"abattables": c["abattables"]}                    # (1.73.0) arbres à abattre
 	_retirer_collision(cle)                               # anciens troncs : refaits à l'image suivante avec les nouveaux
 	duree_bloc = int(c["duree"]) / 1000.0
 	_chantier = {}
@@ -928,6 +977,15 @@ static func points_sur(centre: Vector3, rayons: Vector3, n: int, r: float, haut_
 				st.add_vertex(c + sommet)
 		faits += 1
 	return st.commit()
+
+
+# (1.73.0) Souche d'un arbre abattu (en mètres : rayon 1 et hauteur 1, agrandis par l'instance) : fût court,
+# dessus clair (bois coupé).
+func _souche(cotes: int) -> ArrayMesh:
+	var st := _outil()
+	_tronc_de_cone(st, Transform3D.IDENTITY, 1.0, 0.86, 0.0, 1.0, cotes, CHARTE.ARBRE_MORT.srgb_to_linear())
+	_tronc_de_cone(st, Transform3D(Basis(), Vector3(0.0, 1.0, 0.0)), 0.86, 0.0, 0.0, 0.0001, cotes, CHARTE.COULEURS_METIERS["bois_clair"].srgb_to_linear())   # dessus coupé
+	return _finir(st)
 
 
 func _outil() -> SurfaceTool:

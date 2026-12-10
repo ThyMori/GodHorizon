@@ -6,9 +6,11 @@
 # Les règles (place, repas) sont des fonctions pures, sans accès au jeu.
 extends Node
 
+const ARTISANAT := preload("res://noyau/artisanat.gd")      # (1.72.0) objets de l'artisanat (données JSON)
+
 ## Objets connus : nom affiché, faim et soif calmées par objet (part de la jauge) ; « cuit » : ce qu'il
 ## devient au feu (1.43.0) ; faim 0 : ne se mange pas (branches).
-const OBJETS := {
+static var OBJETS := {
 	"mures": {"nom": "Poignée de mûres", "faim": 0.03, "soif": 0.01},
 	"raisin": {"nom": "Grappe de raisin", "faim": 0.05, "soif": 0.03},
 	"pomme": {"nom": "Pomme", "faim": 0.08, "soif": 0.02, "cuit": "pomme_cuite"},
@@ -62,6 +64,8 @@ var _monde: Node                                          # le nœud Monde (aver
 
 func _ready() -> void:
 	_monde = get_parent()
+	ARTISANAT.charger()                                   # (1.72.0) les objets de donnees/artisanat/objets.json rejoignent la liste
+	OBJETS.merge(ARTISANAT.objets, false)
 	_monde.get_node("Interface/Console").ajouter("sac",
 		"sac : ce qu'il contient ; sac manger <objet> ; sac boire : une gorgée de la gourde ; sac gourde <0-4> (essai) ; sac donner <objet> <n> (essai) ; sac vider. Objets : " + ", ".join(OBJETS.keys()), _cmd_sac)
 
@@ -70,18 +74,23 @@ func _ready() -> void:
 static func total(c: Dictionary) -> int:
 	var n := 0
 	for o: String in c:
-		n += int(c[o])
+		n += int(c[o]) * taille(o)                        # (1.72.0) un rondin prend 3 places
 	return n
 
 
-## Logique pure : combien on peut encore ajouter sur n voulus.
-static func ajout_possible(c: Dictionary, n: int) -> int:
-	return clampi(PLACES - total(c), 0, n)
+## (1.72.0) Logique pure : places que prend un exemplaire de l'objet (1 par défaut ; « taille » dans sa définition).
+static func taille(objet: String) -> int:
+	return maxi(1, int((OBJETS[objet] as Dictionary).get("taille", 1))) if OBJETS.has(objet) else 1
+
+
+## Logique pure : combien on peut encore ajouter sur n voulus (de cet objet : 1 place chacun si on ne le dit pas).
+static func ajout_possible(c: Dictionary, n: int, objet: String = "") -> int:
+	return clampi((PLACES - total(c)) / taille(objet), 0, n)
 
 
 ## Ajoute n objets (autant que la place le permet) ; rend le nombre ajouté.
 func ajouter(objet: String, n: int) -> int:
-	var k := ajout_possible(contenu, n)
+	var k := ajout_possible(contenu, n, objet)
 	if k > 0:
 		contenu[objet] = int(contenu.get(objet, 0)) + k
 	return k

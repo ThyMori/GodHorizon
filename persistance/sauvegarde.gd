@@ -10,6 +10,7 @@ extends Node
 
 const GEO := preload("res://noyau/geo.gd")            # latitude / longitude ↔ mètres
 const CUEILLIES := preload("res://noyau/cueillies.gd")   # (1.41.0) places où l'on a cueilli
+const ABATTUS := preload("res://noyau/abattus.gd")       # (1.73.0) arbres abattus
 
 const CHEMIN := "user://sauvegarde.cfg"               # fichier de sauvegarde
 const FORMAT := 1                                     # numéro du format du fichier
@@ -30,6 +31,9 @@ func _enter_tree() -> void:
 		var places: Variant = _lu.get_value("monde", "cueillies", {})   # (1.41.0) places cueillies, avant la plantation
 		if places is Dictionary:
 			CUEILLIES.places = (places as Dictionary).duplicate(true)
+		var abattus: Variant = _lu.get_value("monde", "abattus", {})   # (1.73.0) arbres abattus, avant la plantation
+		if abattus is Dictionary:
+			ABATTUS.places = (abattus as Dictionary).duplicate(true)
 
 
 func _ready() -> void:
@@ -95,6 +99,19 @@ func _appliquer() -> void:
 	var couchages_lus: Variant = _lu.get_value("monde", "couchages", [])   # (1.66.0) paillasses et sacs de couchage posés
 	if couchages != null and couchages_lus is Array:
 		couchages.call("reprendre", couchages_lus)
+	for nom_noeud: String in ["Troncs", "Poses"]:         # (1.73.0) troncs au sol, objets posés
+		var relu: Variant = _lu.get_value("monde", nom_noeud.to_lower(), [])
+		var noeud := _monde.get_node_or_null(nom_noeud)
+		if noeud != null and relu is Array:
+			noeud.call("reprendre", relu)
+	var competences := _monde.get_node_or_null("Competences")
+	var niveaux_lus: Variant = _lu.get_value("metiers", "competences", {})   # (1.72.0) niveaux des métiers
+	if competences != null and niveaux_lus is Dictionary:
+		competences.call("reprendre", niveaux_lus)
+	var outils := _monde.get_node_or_null("Outils")
+	var usure_lue: Variant = _lu.get_value("metiers", "outils", {})          # (1.72.0) usure des outils entamés
+	if outils != null and usure_lue is Dictionary:
+		outils.call("reprendre", usure_lue)
 	var torche := _monde.get_node_or_null("Torche")
 	if torche != null:                                # (1.57.0) torche allumée : heure de fin (elle brûle aussi jeu fermé)
 		torche.set("fin", float(_lu.get_value("corps", "torche", 0.0)))
@@ -157,6 +174,17 @@ func enregistrer() -> void:
 		f.set_value("jeu", "objectifs", objectifs.call("pour_sauvegarde"))
 		f.set_value("jeu", "objectifs_visibles", bool(objectifs.get("visible")))
 	f.set_value("monde", "cueillies", CUEILLIES.places)   # (1.41.0) fruits cueillis, pas encore repoussés
+	f.set_value("monde", "abattus", ABATTUS.places)       # (1.73.0) arbres abattus, pas encore repoussés
+	for nom_noeud: String in ["Troncs", "Poses"]:         # (1.73.0) troncs au sol, objets posés (établi, portes…)
+		var noeud := _monde.get_node_or_null(nom_noeud)
+		if noeud != null:
+			f.set_value("monde", nom_noeud.to_lower(), noeud.call("pour_sauvegarde"))
+	var competences := _monde.get_node_or_null("Competences")
+	if competences != null:                           # (1.72.0) niveaux des métiers
+		f.set_value("metiers", "competences", competences.call("pour_sauvegarde"))
+	var outils := _monde.get_node_or_null("Outils")
+	if outils != null:                                # (1.72.0) usure des outils entamés
+		f.set_value("metiers", "outils", outils.call("pour_sauvegarde"))
 	var vetements := _monde.get_node_or_null("Vetements")
 	if vetements != null:                             # (1.54.0) habits portés, habits du départ déjà donnés
 		var v: Dictionary = vetements.call("pour_sauvegarde")

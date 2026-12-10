@@ -1,0 +1,9 @@
+{
+	"_aide": "Objets posés dans le monde par jeu/poses.gd (1.72.0). nom, boite [largeur, hauteur, épaisseur] en m, couleur (cle de CHARTE.COULEURS_METIERS), collision (vrai : on ne passe pas), ouvrable (E l'ouvre ou la ferme), portee (m, pour un atelier), solidite (points de vie : les rôdeurs les entament), duree (jours réels avant que ça pourrisse, 0 = jamais), rend {objet: nombre} (ce qu'on récupère en le reprenant avec Maj + E), dos_au_mur (vrai : se pose perpendiculaire à ton regard, comme une porte ; faux : de face).",
+	"poses": {
+		"etabli": {"nom": "Établi", "boite": [1.6, 0.9, 0.8], "couleur": "bois_clair", "collision": true, "portee": 4.0, "solidite": 0, "duree": 0, "rend": {"planche": 4, "rondin": 1}},
+		"porte": {"nom": "Porte", "boite": [1.0, 2.1, 0.08], "couleur": "bois_clair", "collision": true, "ouvrable": true, "solidite": 80, "duree": 60, "rend": {"planche": 3}, "dos_au_mur": true},
+		"volet": {"nom": "Volet", "boite": [0.9, 1.1, 0.05], "couleur": "bois_sombre", "collision": true, "ouvrable": true, "solidite": 40, "duree": 60, "rend": {"planche": 1}, "dos_au_mur": true},
+		"barricade": {"nom": "Barricade", "boite": [1.6, 2.0, 0.12], "couleur": "bois_gris", "collision": true, "solidite": 60, "duree": 30, "rend": {"planche": 2}, "dos_au_mur": true}
+	}
+}

@@ -389,11 +389,15 @@ func _remplir_detail(contenu: Dictionary) -> void:
 		if pres_du_feu and o.has("cuit"):
 			boutons.add_child(_bouton("Cuire", _cuire.bind(_choix)))   # (1.43.0) cru → cuit, au feu
 	else:
-		texte = str(DESCRIPTIONS.get(_choix, ""))
+		texte = str(DESCRIPTIONS.get(_choix, o.get("desc", "")))   # (1.72.0) objets d'artisanat : texte des données
 	if _choix == "torche":                               # (1.57.0) torche : s'allume
 		boutons.add_child(_bouton("Allumer", _allumer))
 	if _choix == "sac_couchage":                         # (1.66.0) sac de couchage : se pose au sol
 		boutons.add_child(_bouton("Poser", _poser_couchage))
+	if o.get("outil") is Dictionary:                    # (1.72.0) outil : usure du premier exemplaire
+		texte += "\nUsure : il reste %d %% à l'exemplaire entamé." % roundi(float(_monde.get_node("Outils").etat(_choix)) * 100.0)
+	if o.has("pose"):                                   # (1.72.0) établi, porte, volet, barricade : se posent
+		boutons.add_child(_bouton("Poser", _poser_objet.bind(_choix)))
 	if texte != "":
 		var l := _texte(texte, 15, CHARTE.TEXTE)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -419,9 +423,9 @@ func _remplir_fabrication(contenu: Dictionary) -> void:
 		n.queue_free()
 	for nom: String in FABRICATION.RECETTES:
 		var r: Dictionary = FABRICATION.RECETTES[nom]
-		var il_manque := FABRICATION.manque(contenu, nom)
+		var il_manque: Dictionary = _monde.get_node("Fabrication").manque_complet(contenu, nom)
 		var texte := "%s : %s" % [str(r["nom"]), FABRICATION.texte_faut(r["faut"])]
-		texte += ("\n%s" % str(r["aide"])) if il_manque.is_empty() else "\nil manque %s" % FABRICATION.texte_faut(il_manque)
+		texte += ("\n%s (%d s)" % [str(r["aide"]), roundi(float(_monde.get_node("Fabrication").duree_de(r)))]) if il_manque.is_empty() else "\nil manque %s" % FABRICATION.texte_faut(il_manque)
 		var ligne := HBoxContainer.new()
 		ligne.add_theme_constant_override("separation", 10)
 		var icone := Control.new()
@@ -456,6 +460,17 @@ func _poser_couchage() -> void:
 	if message.begins_with("Tu poses"):
 		fermer()
 		_monde.avertir(message + " E pour y dormir, Maj + E pour le replier.", 4.0)
+		return
+	_message.text = message
+	_remplir()
+
+
+# (1.72.0) Pose un objet du sac dans le monde (jeu/poses.gd) et ferme le sac pour le voir.
+func _poser_objet(objet: String) -> void:
+	var message := str(_monde.get_node("Poses").poser_depuis_sac(objet))
+	if message.begins_with("Tu poses"):
+		fermer()
+		_monde.avertir(message, 4.0)
 		return
 	_message.text = message
 	_remplir()

@@ -1,0 +1,24 @@
+{
+	"_aide": "Objets du sac ajoutés par l'artisanat (1.72.0). Une entrée = un objet : nom, taille (places du sac, 1 par défaut), matiere (bois, pierre, metal, tissu... : sert au recyclage et aux recettes), icone [forme, couleur] (couleurs : cles de CHARTE.COULEURS_METIERS), desc (texte du sac), outil {type, efficacite, usages} (un outil s'use à chaque travail), pose (type de poses.json : l'objet se pose dans le monde). Ajouter un objet = ajouter une entrée, sans toucher au code.",
+	"objets": {
+		"pierre": {"nom": "Pierre", "matiere": "pierre", "icone": ["pierre", "pierre"], "desc": "Une pierre qui tient dans la main : pour tailler des outils."},
+		"rondin": {"nom": "Rondin", "taille": 3, "matiere": "bois", "icone": ["rondin", "bois_clair"], "desc": "Un tronçon de tronc de 2 m. Lourd (3 places). Se scie en planches ou se fend en bois de chauffe."},
+		"planche": {"nom": "Planche", "matiere": "bois", "icone": ["planche", "bois_clair"], "desc": "Une planche brute : pour l'établi, les portes, les volets, les barricades."},
+		"hache_pierre": {"nom": "Hache de pierre", "matiere": "bois", "icone": ["hache", "pierre"], "desc": "Abat les arbres (lentement) et fend le bois. S'use. Garde-la dans le sac : elle sert toute seule.",
+			"outil": {"type": "hache", "efficacite": 0.5, "usages": 60}},
+		"marteau_pierre": {"nom": "Marteau de pierre", "matiere": "bois", "icone": ["marteau", "pierre"], "desc": "Pour assembler et clouer à la cheville. S'use.",
+			"outil": {"type": "marteau", "efficacite": 0.6, "usages": 80}},
+		"scie_pierre": {"nom": "Scie de pierre", "matiere": "bois", "icone": ["scie", "pierre"], "desc": "Des éclats de pierre tranchants sur un manche : scie les rondins en planches. S'use vite.",
+			"outil": {"type": "scie", "efficacite": 0.5, "usages": 40}},
+		"hache_fer": {"nom": "Hache en fer", "matiere": "metal", "icone": ["hache", "fer"], "desc": "Une vraie hache, trouvée dans une maison. Abat vite. S'use lentement.",
+			"outil": {"type": "hache", "efficacite": 1.0, "usages": 200}},
+		"marteau_fer": {"nom": "Marteau", "matiere": "metal", "icone": ["marteau", "fer"], "desc": "Un marteau de menuisier, trouvé dans une maison. S'use lentement.",
+			"outil": {"type": "marteau", "efficacite": 1.0, "usages": 300}},
+		"scie_fer": {"nom": "Scie à bois", "matiere": "metal", "icone": ["scie", "fer"], "desc": "Une scie à main, trouvée dans une maison. Scie vite et droit. S'use lentement.",
+			"outil": {"type": "scie", "efficacite": 1.0, "usages": 150}},
+		"etabli": {"nom": "Établi", "taille": 4, "matiere": "bois", "icone": ["table", "bois_clair"], "desc": "Un plan de travail. À poser au sol : les recettes de menuiserie se font à moins de 4 m.", "pose": "etabli"},
+		"porte": {"nom": "Porte en planches", "taille": 3, "matiere": "bois", "icone": ["panneau", "bois_clair"], "desc": "Une porte robuste. Se pose dans une ouverture : E l'ouvre et la ferme, une barre la verrouille la nuit.", "pose": "porte"},
+		"volet": {"nom": "Volet", "taille": 2, "matiere": "bois", "icone": ["panneau", "bois_sombre"], "desc": "Un volet plein pour une fenêtre. Se pose, se ferme à la nuit.", "pose": "volet"},
+		"barricade": {"nom": "Panneau de barricade", "taille": 3, "matiere": "bois", "icone": ["panneau", "bois_gris"], "desc": "Planches clouées en croix : barre un passage (porte, brèche, fenêtre). Les rôdeurs la cassent à la longue.", "pose": "barricade"}
+	}
+}

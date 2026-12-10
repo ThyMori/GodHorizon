@@ -301,3 +301,10 @@ static func nombre(v: float, decimales := 1) -> String:
 	if is_equal_approx(v, roundf(v)):
 		return str(roundi(v))                                    # nombre rond : pas de virgule
 	return (("%." + str(decimales) + "f") % v).replace(".", ",")   # virgule décimale
+
+# (1.72.0) Couleurs de l'artisanat, par nom (celles que les fichiers donnees/artisanat/*.json citent : « couleur »,
+# icône) : bois neuf, bois sombre, bois gris (vieilli), pierre, fer.
+const COULEURS_METIERS := {
+	"bois_clair": Color(0.62, 0.48, 0.30), "bois_sombre": Color(0.34, 0.24, 0.15), "bois_gris": Color(0.46, 0.42, 0.36),
+	"pierre": Color(0.55, 0.55, 0.52), "fer": Color(0.46, 0.50, 0.54),
+}
