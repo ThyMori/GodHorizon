@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.53.1] - 2026-12-10
+
+- pluie dans les bâtiments : la carte des toits est refaite quand des bâtiments apparaissent sans qu'on bouge (chargement, voyage, réveil), monte plus haut (tours) et est plus fine le long des murs
+
 ## [1.53.0] - 2026-12-10
 
 - Froid, santé et mort : température ressentie d'après la vraie météo, jauge du froid, le feu réchauffe, santé rongée par les jauges à bout, mort au dernier refuge, sac laissé sur place

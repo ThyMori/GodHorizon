@@ -5,6 +5,9 @@
 # refaite tous les 4 m de marche) fait disparaître chaque goutte qui touche un toit, un arbre ou le sol. Dedans,
 # on voit donc la pluie dehors par les fenêtres et les portes ; dehors, rien ne tombe dans la maison.
 # « abrite » (rayon vers le ciel : un toit au-dessus de la caméra) sert au sommeil (jeu/sommeil.gd).
+# (1.53.1, retour de Thierry : « par moments la pluie rentre ») La carte n'était refaite qu'en bougeant : un bâtiment
+# posé ensuite sans bouger (au chargement, après un voyage, au réveil) n'y était pas. Elle est maintenant refaite
+# aussi quand les bâtiments changent (batiments.version), et monte à 120 m au-dessus de la caméra (tours).
 extends Node3D
 
 const MAX_PLUIE := 6000                                # gouttes au plus (averse très forte)
@@ -19,17 +22,25 @@ const HAUT_ABRI := 60.0                                # (m) hauteur où l'on ch
 const COUCHE_PARTICULES := 20                          # (1.49.1) calque des gouttes : la carte des toits ne les voit pas (le 2 = silhouette cachée)
 var _toits := GPUParticlesCollisionHeightField3D.new()   # (1.49.1) carte des hauteurs vue du ciel : toits, arbres, sol
 const PAS_TOITS := 4.0                                 # (m) la carte suit la caméra par pas de 4 m : refaite au plus tous les 4 m de marche
+const SOUS_TOITS := 40.0                               # (m) (1.53.1) la carte descend jusqu'à 40 m sous la caméra
+const SUR_TOITS := 120.0                               # (m) (1.53.1) et monte jusqu'à 120 m au-dessus (toit d'une tour vue du rez-de-chaussée)
+var _batiments: Node                                   # (1.53.1) nœud Batiments : sa « version » change à chaque carreau posé ou retiré
+var _version_bati := -1                                # (1.53.1) version des bâtiments lors de la dernière carte
+var _derniere_carte := -100000                         # (ms) (1.53.1) moment où la carte a été refaite sur place pour la dernière fois
+const ECART_CARTE_MS := 500                            # (ms) (1.53.1) au plus 2 cartes refaites par seconde pendant le chargement des bâtiments
+var _bascule := false                                  # (1.53.1) petit décalage alterné (1 cm) qui force Godot à refaire la carte sur place
 
 
 func _ready() -> void:
 	_preparer(_pluie, MAX_PLUIE, 1.6, Vector2(0.012, 0.55), Color(0.75, 0.8, 0.88, 0.35), 9.0, 0.0)
 	_preparer(_neige, MAX_NEIGE, 10.0, Vector2(0.05, 0.05), Color(0.95, 0.96, 1.0, 0.9), 1.2, 0.6)
-	_toits.size = Vector3(72.0, 80.0, 72.0)            # (1.49.1) un peu plus que la zone où naissent les gouttes (60 m), du sol aux toits hauts
-	_toits.resolution = GPUParticlesCollisionHeightField3D.RESOLUTION_256   # un point tous les 28 cm : assez pour un bord de toit
+	_toits.size = Vector3(72.0, SOUS_TOITS + SUR_TOITS, 72.0)   # un peu plus que la zone où naissent les gouttes (60 m), du sol aux toits des tours
+	_toits.resolution = GPUParticlesCollisionHeightField3D.RESOLUTION_512   # (1.53.1) un point tous les 14 cm : moins de gouttes le long des murs dedans (au bord, la carte mêle toit et sol)
 	_toits.update_mode = GPUParticlesCollisionHeightField3D.UPDATE_MODE_WHEN_MOVED   # refaite seulement quand elle bouge (peu coûteux)
 	_toits.heightfield_mask = 0xFFFFF & ~(1 << (COUCHE_PARTICULES - 1)) & ~2   # ce qu'elle voit : tout sauf les gouttes et la silhouette (calque 2)
 	_toits.top_level = true                            # placée à la main, par pas de PAS_TOITS (pas à chaque image)
 	add_child(_toits)
+	_batiments = get_node_or_null("../Batiments")      # (1.53.1) absent dans un essai sans bâtiments
 
 
 # Fabrique un nuage de particules : nombre, durée de vie (s), taille (m), couleur, vitesse de chute, tourbillon.
@@ -89,14 +100,22 @@ func _process(_delta: float) -> void:
 	if camera == null:
 		return
 	global_position = camera.global_position + Vector3(0.0, 10.0, 0.0)   # au-dessus de la tête
-	var c := camera.global_position
-	var cale := Vector3(snappedf(c.x, PAS_TOITS), snappedf(c.y, PAS_TOITS), snappedf(c.z, PAS_TOITS))   # (1.49.1) position calée sur la grille de 4 m
-	if not cale.is_equal_approx(_toits.global_position):
-		_toits.global_position = cale                    # bouge (donc se refait) seulement en changeant de case
 	var mm_h: float = _meteo.pluie
 	var neige: bool = _meteo.neige
 	# Part des particules allumées : 0,1 mm/h = quelques gouttes, 8 mm/h et plus = averse pleine.
 	var part := clampf(sqrt(mm_h / 8.0), 0.0, 1.0) if mm_h > 0.02 else 0.0
+	var c := camera.global_position
+	var cale := Vector3(snappedf(c.x, PAS_TOITS), snappedf(c.y, PAS_TOITS), snappedf(c.z, PAS_TOITS))   # (1.49.1) position calée sur la grille de 4 m
+	cale.y += (SUR_TOITS - SOUS_TOITS) * 0.5           # (1.53.1) centre de la boîte : 40 m dessous, 120 m dessus
+	var version := int(_batiments.version) if _batiments != null else 0   # (1.53.1) bâtiments posés ou retirés depuis la dernière carte ?
+	var maintenant := Time.get_ticks_msec()            # (ms) pour ne pas refaire la carte plus de 2 fois par seconde
+	if part > 0.0 and version != _version_bati and maintenant - _derniere_carte >= ECART_CARTE_MS:
+		_version_bati = version                          # carte à refaire sur place (seulement s'il pleut ou neige : sinon, à la 1re goutte)
+		_derniere_carte = maintenant
+		_bascule = not _bascule                          # Godot ne la refait que si elle bouge : 1 cm de plus ou de moins
+	cale.y += 0.01 if _bascule else 0.0                # (1 cm : sans effet sur les gouttes)
+	if cale != _toits.global_position:                 # (1.53.1) comparaison exacte : un écart de 1 cm compte même loin de l'origine
+		_toits.global_position = cale                    # bouge (donc se refait) en changeant de case ou quand les bâtiments changent
 	_regler(_pluie, 0.0 if neige else part)
 	_regler(_neige, part if neige else 0.0)
 	# Vent : il pousse les gouttes (accélération horizontale) vers où il va.
