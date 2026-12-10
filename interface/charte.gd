@@ -127,6 +127,12 @@ const BATI_CLOCHER_TOIT := Color(0.26, 0.28, 0.31)   # flèches des clochers, to
 const BATI_ABAT_SON := Color(0.12, 0.12, 0.13)       # baies du clocher : ombre
 const RUINE_SALISSURE := Color(0.36, 0.38, 0.31)     # (1.59.0) murs des ruines : salis, verdis par la mousse
 const RUINE_GRAVATS := Color(0.44, 0.41, 0.37)       # tas de gravats sous les trous du toit
+const RUINE_PIERRE := Color(0.47, 0.44, 0.39)        # (1.60.0) moellons sous l'enduit tombé
+const RUINE_JOINT := Color(0.30, 0.28, 0.25)         # joints entre les pierres
+const RUINE_MOUSSE := Color(0.30, 0.36, 0.20)        # mousse verte
+const RUINE_LIERRE := Color(0.17, 0.27, 0.13)        # lierre sombre
+const RUINE_SUIE := Color(0.10, 0.09, 0.09)          # traces d'un vieil incendie
+const RUINE_BOIS := Color(0.27, 0.20, 0.14)          # poutres brisées, planches
 ## (1.52.0) Styles des bâtiments par région (noyau/styles_batiments.gd) : [couleurs des murs, couleurs des toits en
 ## pente, couleur des toits plats]. Une couleur de mur et une de toit tirées par bâtiment (doublons = plus fréquentes).
 const STYLES_BATI := {

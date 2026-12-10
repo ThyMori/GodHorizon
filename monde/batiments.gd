@@ -65,17 +65,13 @@ var _chantier := {}                                       # carreau en cours ; v
 var _orphelins: Array[int] = []                           # (1.38.0) calculs de plans d'un carreau abandonné, à attendre
 var _poses_orphelines: Array[int] = []                    # (1.48.3) maillages d'un carreau abandonné, à attendre
 var _attente := {}                                        # Vector2i → instant (s) où le carreau a été voulu pour la 1re fois
-var _materiau: StandardMaterial3D                         # matière commune (couleur des sommets)
+var _materiau: ShaderMaterial                             # matière commune (couleur des sommets ; 1.60.0 : aspect des ruines)
 var _materiau_vitres: StandardMaterial3D                  # (1.36.0) vitres : transparentes, brillantes
 var _a_refaire := false                                   # vrai : tous les carreaux sont refaits (relief changé)
 
 
 func _ready() -> void:
-	_materiau = StandardMaterial3D.new()
-	_materiau.vertex_color_use_as_albedo = true           # couleur de chaque mur et toit dans ses sommets
-	_materiau.vertex_color_is_srgb = true                 # (couleurs de la charte, en sRGB)
-	_materiau.roughness = 0.95                            # crépi, béton : mat
-	_materiau.cull_mode = BaseMaterial3D.CULL_DISABLED    # (1.33.0) murs et toit vus aussi de l'intérieur, par la porte
+	_materiau = matiere_ruines()                          # (1.60.0) couleur des sommets + pierres, mousse, lierre des ruines
 	_materiau_vitres = StandardMaterial3D.new()
 	_materiau_vitres.vertex_color_use_as_albedo = true    # teinte et transparence de la charte (alpha)
 	_materiau_vitres.vertex_color_is_srgb = true
@@ -83,6 +79,26 @@ func _ready() -> void:
 	_materiau_vitres.roughness = 0.08                     # verre : reflets nets
 	_materiau_vitres.metallic_specular = 0.9              # reflets marqués (le ciel s'y voit)
 	_materiau_vitres.cull_mode = BaseMaterial3D.CULL_DISABLED   # vue des deux côtés
+
+
+## (1.60.0) Matière des bâtiments (monde/batiment.gdshader) : la couleur de chaque face est dans ses sommets ;
+## l'alpha des sommets choisit l'aspect des ruines (voir le shader). Couleurs de la charte. Aussi pour les intérieurs
+## des ruines (même shader : rien de neuf à compiler).
+static func matiere_ruines() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://monde/batiment.gdshader")
+	m.set_shader_parameter("pierre", CHARTE.RUINE_PIERRE)
+	m.set_shader_parameter("joint", CHARTE.RUINE_JOINT)
+	m.set_shader_parameter("mousse", CHARTE.RUINE_MOUSSE)
+	m.set_shader_parameter("lierre", CHARTE.RUINE_LIERRE)
+	m.set_shader_parameter("suie", CHARTE.RUINE_SUIE)
+	m.set_shader_parameter("bois", CHARTE.RUINE_BOIS)
+	return m
+
+
+## (1.60.0) La matière des bâtiments, partagée avec les intérieurs des ruines.
+func matiere() -> ShaderMaterial:
+	return _materiau
 
 
 func distance() -> float:
@@ -616,10 +632,13 @@ static func _boite(b: Array, mz: Dictionary, centre: Vector3, sommets: PackedVec
 		var coupes_r: PackedByteArray = b[7] if b.size() > 7 else PackedByteArray()
 		var mitoyens_r: Array = b[8] if b.size() > 8 else []
 		ruine = RUINES.ruine(points, normales_murs, coupes_r, mitoyens_r, porte, bords, plancher, toit, graine, d_ruine, rectangle_serre(points))
-		mur = mur.lerp(CHARTE.RUINE_SALISSURE, 0.35 * d_ruine)
-		mur.a = 1.0
-	dessus.a = 1.0
-	couleur_pente.a = 1.0
+		mur = mur.lerp(CHARTE.RUINE_SALISSURE, 0.2 * d_ruine)
+		mur.a = RUINES.A_MUR                              # (1.60.0) aspect « mur de ruine » dans batiment.gdshader
+		dessus.a = RUINES.A_TOIT
+		couleur_pente.a = RUINES.A_TOIT
+	if ruine.is_empty():
+		dessus.a = 1.0
+		couleur_pente.a = 1.0
 	# Fenêtres et balcons (1.36.0) : seulement sur les bâtiments à porte (ceux qui ont un intérieur), calculés
 	# d'après le contour comme l'intérieur (mêmes étages). De près (carreau « fin »), les murs sont percés, avec
 	# embrasures et vitres ; de loin, une fenêtre n'est qu'un aplat sombre posé sur le mur.
@@ -682,7 +701,18 @@ static func _boite(b: Array, mz: Dictionary, centre: Vector3, sommets: PackedVec
 			if balcon:
 				_balcon(sommets, normales, couleurs, q0, q1, n2, y0)
 	if not ruine.is_empty():
-		_bords_ruine(ruine, points, normales_murs, toit, sommets, normales, couleurs, mur)   # (1.59.0) cassures et dessus des murs
+		var nue := mur                                    # (1.60.0) pierre nue des cassures et des gravats
+		nue.a = RUINES.A_PIERRE
+		_bords_ruine(ruine, points, normales_murs, toit, sommets, normales, couleurs, nue)   # (1.59.0) cassures et dessus des murs
+		var bois := CHARTE.RUINE_BOIS
+		bois.a = RUINES.A_BOIS
+		for pt: Array in RUINES.poutres(points, ruine, toit, graine):   # (1.60.0) poutres brisées au bord des trous du toit
+			RUINES.poutre(sommets, normales, couleurs, pt[0], pt[1], bois)
+		var k_tas := 0
+		for t: Array in RUINES.tas_dehors(points, normales_murs, ruine):   # (1.60.0) éboulis au pied des brèches
+			var ct: Vector2 = t[0]
+			k_tas += 1
+			RUINES.tas(sommets, normales, couleurs, ct, t[1], t[2], pied + ENFOUI, graine + k_tas * 71, nue)
 	if not bords.is_empty():
 		var monde_pts := PackedVector2Array()             # contour en mètres du monde (x, z)
 		for q: Vector2 in points:
@@ -753,25 +783,35 @@ static func _bords_ruine(ruine: Dictionary, points: PackedVector2Array, normales
 			continue
 		var dir := (points[(i + 1) % m] - a) / longueur
 		var cd := Vector3(dir.x, 0.0, dir.y)
-		var ouv := RUINES.ouvertures(ruine, i)
 		var hauts: Array[Vector2] = []                    # parties du haut du mur ouvertes (début, fin)
-		for k in range(0, ouv.size() - 1, 2):             # brèche = [étroite en bas, large en haut]
-			var bas: Rect2 = ouv[k]
-			var haut: Rect2 = ouv[k + 1]
-			for o: Rect2 in [bas, haut]:
+		for br: Dictionary in ruine.get("breches", []):
+			if int(br["mur"]) != i:
+				continue
+			var rects: Array = br["rects"]                # (1.60.0) marches de la cassure, du bas vers le haut
+			for o: Rect2 in rects:
 				var y1 := minf(o.end.y, toit)
 				var p0 := a + dir * clampf(o.position.x, 0.0, longueur)
 				var p1 := a + dir * clampf(o.end.x, 0.0, longueur)
 				_mur(sommets, normales, couleurs, p0, p0 - n2 * e, o.position.y, y1, cd, mur)    # tableau côté début
 				_mur(sommets, normales, couleurs, p1, p1 - n2 * e, o.position.y, y1, -cd, mur)   # tableau côté fin
-			var b0 := a + dir * bas.position.x
-			var b1 := a + dir * bas.end.x
-			_quad_plat(sommets, normales, couleurs, b0, b1, b1 - n2 * e, b0 - n2 * e, bas.position.y, Vector3.UP, mur)   # appui
-			var h0 := a + dir * clampf(haut.position.x, 0.0, longueur)
-			var h1 := a + dir * clampf(haut.end.x, 0.0, longueur)
-			_quad_plat(sommets, normales, couleurs, h0, b0, b0 - n2 * e, h0 - n2 * e, haut.position.y, Vector3.UP, mur)   # paliers
-			_quad_plat(sommets, normales, couleurs, b1, h1, h1 - n2 * e, b1 - n2 * e, haut.position.y, Vector3.UP, mur)
-			hauts.append(Vector2(haut.position.x, haut.end.x))
+			var premier: Rect2 = rects[0]
+			var b0 := a + dir * premier.position.x
+			var b1 := a + dir * premier.end.x
+			_quad_plat(sommets, normales, couleurs, b0, b1, b1 - n2 * e, b0 - n2 * e, premier.position.y, Vector3.UP, mur)   # appui
+			for k in range(1, rects.size()):              # paliers entre deux marches
+				var dessous: Rect2 = rects[k - 1]
+				var haut: Rect2 = rects[k]
+				var y := haut.position.y
+				if y >= toit:
+					continue
+				var h0 := a + dir * clampf(haut.position.x, 0.0, longueur)
+				var h1 := a + dir * clampf(haut.end.x, 0.0, longueur)
+				var d0 := a + dir * clampf(dessous.position.x, 0.0, longueur)
+				var d1 := a + dir * clampf(dessous.end.x, 0.0, longueur)
+				_quad_plat(sommets, normales, couleurs, h0, d0, d0 - n2 * e, h0 - n2 * e, y, Vector3.UP, mur)
+				_quad_plat(sommets, normales, couleurs, d1, h1, h1 - n2 * e, d1 - n2 * e, y, Vector3.UP, mur)
+			var dernier: Rect2 = rects[-1]
+			hauts.append(Vector2(dernier.position.x, dernier.end.x))
 		hauts.sort_custom(func(p: Vector2, q: Vector2) -> bool: return p.x < q.x)
 		var x := 0.0
 		hauts.append(Vector2(longueur, longueur))         # (borne de fin)

@@ -184,6 +184,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `jeu/sommeil.gd` | dormir à l'abri : se coucher (E), fatigue qui s'en va en temps réel, sommeil pendant l'absence, commande `dormir` |
 | `jeu/feux.gd` | feux de camp : allumer, entretenir, s'éteindre en temps réel, dessin greybox, commande `feu` |
 | `noyau/adresses.gd` | noms des rues et numéros des maisons lus dans les tuiles OSM, adresse la plus proche, commande `adresse` |
+| `monde/batiment.gdshader` | (1.60.0) matière des bâtiments : couleur des sommets ; sur les ruines, pierres, enduit écaillé, coulures, suie, mousse, lierre, bois (choisis par l'alpha des sommets) |
 | `monde/ruines.gd` | (1.59.0) ruines : qui est en ruine (époque, quartier), brèches des murs, bandes de toit manquantes (logique pure, parties numérotées pour une réparation future) |
 | `monde/monuments.gd` | (1.58.0) clocher des églises, clocheton des mairies, tours d'angle et créneaux des châteaux (logique pure, triangles ajoutés au maillage des bâtiments) |
 | `monde/plaques.gd` | plaques bleues de numéro à côté des portes, commande `plaques` |
@@ -207,6 +208,13 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `docs/notes-versions.md`, `docs/ancien-jeu.md`, `docs/batiments.md` | notes techniques détaillées par version, description de l'ancien jeu, résumé des bâtiments |
 
 ## Fonctions
+
+### Ruines qui font vraiment ruines (1.60.0)
+Ta remarque : les ruines faisaient « bâtiment pas fini ».
+- **Murs des ruines** : l'enduit s'écaille par plaques et laisse voir les moellons et leurs joints, coulures sombres d'humidité, traces de suie d'un vieil incendie, mousse, grappes de lierre. Toit sali et moussu. Dedans aussi (murs, plafond, plancher). Les bords des brèches et le dessus des murs sont en pierre nue.
+- **Brèches irrégulières** : 3 ou 4 marches de cassure de hauteurs et de largeurs inégales, décentrées (au lieu de 2 marches régulières).
+- **Poutres brisées** qui dépassent au bord des trous du toit, penchées ; **éboulis** au pied de chaque brèche, dehors ; dedans, des tas de gravats bosselés avec des pierres éboulées autour et des planches tombées.
+- Tout est dessiné par la carte graphique d'après la position (aucune image à charger) et seulement sur les ruines : les bâtiments intacts ne changent pas. Les brèches et bandes de toit restent numérotées pour la réparation future.
 
 ### Ruines (1.59.0, bâtiments remarquables et ruines, étape 2 sur 2)
 - **Certains bâtiments sont en ruine** : des brèches dans les murs (le haut du mur s'est effondré en escalier, étroit en bas, large en haut, jamais à moins de 0,8 m du plancher ni à côté de la porte d'entrée), des bandes de toit de 3 m manquantes (le ciel se voit d'en dessous, la pluie entre, on n'y est plus à l'abri pour dormir), des murs salis et verdis, plus de vitres (cassées), des tas de gravats par terre sous les trous du toit (bâtiments de plain-pied). Le pignon d'un mur éventré est tombé avec lui ; un château en ruine perd ses créneaux au-dessus des brèches. Au-delà de 90 %, il ne reste que les murs (plus de toit du tout).

@@ -290,6 +290,11 @@ static func _geometrie(b: Dictionary, calcul: Dictionary) -> void:
 	if not esc.is_empty():
 		for k in range(niveaux - 1):
 			_volee(sommets, normales, couleurs, physique, PLAN.volee(esc, k), origine, plancher + k * etage, etage)
+	if not ruine.is_empty():                              # (1.60.0) tout l'intérieur d'une ruine : enduit écaillé, taches
+		for k in couleurs.size():
+			var col := couleurs[k]                        # (un élément de PackedColorArray se recopie)
+			col.a = RUINES.A_MUR
+			couleurs[k] = col
 	if not ruine.is_empty():                              # (1.59.0) gravats sous les trous du toit, à l'œil seulement
 		_gravats(sommets, normales, couleurs, ruine, forme, origine, plancher, int(b["graine"]), bords, esc, niveaux)
 	calcul["sommets"] = sommets                           # rangés pour _construire (fil principal)
@@ -324,7 +329,7 @@ func _construire(cle: String, b: Dictionary, calcul: Dictionary) -> void:
 	var maillage := ArrayMesh.new()
 	maillage.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tableaux)
 	noeud.mesh = maillage
-	noeud.material_override = _materiau
+	noeud.material_override = _materiau if (b.get("ruine", {}) as Dictionary).is_empty() else batiments.matiere()   # (1.60.0) ruine : matière des bâtiments
 	noeud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # le toit et les murs font déjà l'ombre
 	add_child(noeud)
 	# Collision (voir « physique » plus haut).
@@ -503,18 +508,15 @@ static func _gravats(sommets: PackedVector3Array, normales: PackedVector3Array, 
 			if not esc.is_empty() and p.distance_to(esc["pied"] as Vector2) < 4.0:
 				continue
 			var c := p - origine
-			var sommet := Vector3(c.x, plancher + haut, c.y)
-			for j in 4:                                   # pyramide à base carrée tournée au hasard
-				var a0 := TAU * (j + RUINES.hasard(graine, 1040 + k)) / 4.0
-				var a1 := a0 + TAU / 4.0
-				var q0 := c + Vector2(cos(a0), sin(a0)) * rayon
-				var q1 := c + Vector2(cos(a1), sin(a1)) * rayon
-				var bas0 := Vector3(q0.x, plancher, q0.y)
-				var bas1 := Vector3(q1.x, plancher, q1.y)
-				var n := (bas1 - bas0).cross(sommet - bas0).normalized()
-				if n.y < 0.0:
-					n = -n
-				_triangle(sommets, normales, couleurs, bas0, bas1, sommet, n, CHARTE.RUINE_GRAVATS)
+			var nue := CHARTE.RUINE_GRAVATS               # (1.60.0) tas irrégulier de pierre nue, et des planches tombées
+			nue.a = RUINES.A_PIERRE
+			RUINES.tas(sommets, normales, couleurs, c, rayon, haut, plancher, graine + k * 53, nue)
+			var bois := CHARTE.RUINE_BOIS
+			bois.a = RUINES.A_BOIS
+			var a := TAU * RUINES.hasard(graine, 1060 + k)
+			var dp := Vector2(cos(a), sin(a))
+			RUINES.pave(sommets, normales, couleurs, Vector3(c.x + dp.y * rayon, plancher, c.y - dp.x * rayon), dp,
+				lerpf(1.2, 2.4, RUINES.hasard(graine, 1080 + k)), 0.2, 0.04, bois)   # planche
 
 
 # (1.58.0) Un meuble fixe du plan (voir PLAN._decor) posé sur le plancher y. Banc : assise et dossier.

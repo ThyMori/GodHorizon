@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.60.0] - 2026-12-10
+
+- ruines qui font vraiment ruines : enduit écaillé sur les pierres, coulures, suie, mousse, lierre, brèches irrégulières, poutres brisées, éboulis et planches
+
 ## [1.59.0] - 2026-12-10
 
 - ruines : brèches dans les murs, bandes de toit manquantes, gravats, selon l'époque du bâtiment et le quartier ; parties numérotées pour une réparation future
