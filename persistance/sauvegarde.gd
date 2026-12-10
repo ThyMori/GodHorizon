@@ -50,6 +50,12 @@ func _appliquer() -> void:
 	if v != float(foret.get("vitesse")):
 		foret.set("vitesse", v)
 		foret.call("refaire_tout")                       # (arbres déjà plantés à l'autre vitesse : replantés)
+	var gouttes := _monde.get_node_or_null("Interface/Ecran/GouttesEcran")   # (1.74.0) gouttes et flocons sur l'écran : réglage gardé
+	if gouttes != null:
+		gouttes.set("actif", bool(_lu.get_value("reglages", "effets_ecran", true)))
+		var precip := _monde.get_node_or_null("Precipitations")
+		if precip != null:
+			precip.set("impacts_actifs", bool(_lu.get_value("reglages", "impacts_pluie", true)))
 	_joueur.rotation.y = float(_lu.get_value("joueur", "lacet", 0.0))          # direction du regard
 	(_joueur.get_node("Tete") as Node3D).rotation.x = float(_lu.get_value("joueur", "tangage", 0.0))
 	var objectifs := _monde.get_node_or_null("Objectifs")
@@ -149,6 +155,10 @@ func enregistrer() -> void:
 	f.set_value("joueur", "vol", _joueur.vol)
 	f.set_value("reglages", "vue_km", _monde.get_node("Horizon").distance / 1000.0)
 	f.set_value("reglages", "foret_vitesse", float(_monde.get_node("Foret").get("vitesse")))   # vitesse du vieillissement des arbres
+	var gouttes := _monde.get_node_or_null("Interface/Ecran/GouttesEcran")   # (1.74.0) effets d'écran de la pluie et de la neige
+	if gouttes != null:
+		f.set_value("reglages", "effets_ecran", bool(gouttes.get("actif")))
+		f.set_value("reglages", "impacts_pluie", bool(_monde.get_node("Precipitations").get("impacts_actifs")))
 	var survie := _monde.get_node_or_null("Survie")
 	if survie != null:                                # faim, soif, fatigue (jeu/survie.gd)
 		var besoins: Dictionary = survie.call("pour_sauvegarde")

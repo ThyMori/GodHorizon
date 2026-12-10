@@ -20,6 +20,7 @@ var _nuit: ColorRect                                     # (1.45.0) voile sombre
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)   # couvre tout l'écran
 	mouse_filter = Control.MOUSE_FILTER_IGNORE           # les clics traversent
+	add_child(preload("res://interface/gouttes_ecran.gd").new())   # (1.74.0) gouttes de pluie et flocons sur l'objectif (sous tous les textes)
 	_sous_l_eau = ColorRect.new()                        # créé en premier : il reste sous les textes
 	_sous_l_eau.color = Color(0.08, 0.22, 0.26, 0.72)
 	_sous_l_eau.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
