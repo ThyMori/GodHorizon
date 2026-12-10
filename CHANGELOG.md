@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.71.0] - 2026-12-10
+
+- Rôdeurs de la nuit : apparition, poursuite, coups sur la santé, feu et torche qui repoussent
+
 ## [1.70.0] - 2026-12-10
 
 - Sac : glisser-déposer des habits (porter, retirer) et de la torche (en main)

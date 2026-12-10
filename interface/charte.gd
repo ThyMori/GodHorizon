@@ -241,6 +241,8 @@ const FEU_CHARBON := Color(0.07, 0.065, 0.06)       # (1.48.2) bûches carbonis�
 const FEU_CENDRES := Color(0.58, 0.57, 0.55)        # (1.48.2) tas de cendres grises
 const FEU_NOIRCI := Color(0.10, 0.095, 0.09)        # (1.48.2) sol noirci du foyer
 const FEU_LUMIERE := Color(1.00, 0.62, 0.30)        # lumière du feu
+const RODEUR_CORPS := Color(0.07, 0.075, 0.09)       # (1.70.0) rôdeur de la nuit : silhouette sombre
+const RODEUR_YEUX := Color(0.78, 0.86, 0.95)        # (1.70.0) yeux pâles (émissifs)
 const FRUITS_COULEURS := {
 	"pommier": [Color(0.96, 0.86, 0.88), Color(0.66, 0.55, 0.18), Color(0.72, 0.20, 0.12)],     # fleurs rosées, pommes rouges
 	"poirier": [Color(0.95, 0.94, 0.90), Color(0.60, 0.62, 0.22), Color(0.76, 0.66, 0.28)],     # fleurs blanches, poires jaunes

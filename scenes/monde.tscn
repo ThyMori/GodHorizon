@@ -1,4 +1,4 @@
-[gd_scene load_steps=58 format=3]
+[gd_scene load_steps=59 format=3]
 
 [ext_resource type="Script" path="res://monde/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://noyau/temps.gd" id="2_temps"]
@@ -52,6 +52,7 @@
 [ext_resource type="Script" path="res://jeu/camps.gd" id="61_camps"]
 [ext_resource type="Script" path="res://jeu/couchages.gd" id="62_couchages"]
 [ext_resource type="Script" path="res://jeu/travail.gd" id="63_travail"]
+[ext_resource type="Script" path="res://jeu/rodeurs.gd" id="64_rodeurs"]
 
 [sub_resource type="ShaderMaterial" id="Ciel_materiau"]
 shader = ExtResource("14_ciel")
@@ -251,6 +252,9 @@ script = ExtResource("62_couchages")
 
 [node name="Travail" type="Node" parent="."]
 script = ExtResource("63_travail")
+
+[node name="Rodeurs" type="Node3D" parent="."]
+script = ExtResource("64_rodeurs")
 
 [node name="Interface" type="CanvasLayer" parent="."]
 process_mode = 3
