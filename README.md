@@ -275,7 +275,7 @@ Dans le sac, « Recycler » rend une part de la matière (travail chronométré 
 ### Contenants à la Fallout 3 (1.74.0)
 E devant un meuble ouvre une fenêtre (`interface/fenetre_contenant.gd`) : on prend objet par objet ou « Tout prendre ». Ce qu'on laisse reste (`fouilles.partiel`). Ravitaillement seulement après plusieurs jours d'absence, sans délai affiché.
 
-### Remèdes : bandages, onguents, pommades, tisanes (VERSION)
+### Remèdes : bandages, onguents, pommades, tisanes (1.84.0)
 Demande de Thierry : fabriquer bandage, onguent, pommade, tisane et remèdes. 15 remèdes dans l'onglet Fabriquer (`SOINS.RECETTES`, données ; compétence « herboristerie » qui raccourcit le travail) : **bandage de fortune** (2 chiffons), **bandage aux herbes** (chiffon + 2 plantain : plaie −35 %, protégée 10 h), **cataplasme** (2 achillée + sphaigne : plaie ou brûlure), **onguent cicatrisant** (2 consoude + résine de pin : plaie −50 %, 12 h), **onguent de millepertuis** (2 millepertuis + résine : brûlure −35 %, plaie −25 %), **pommade pour brûlures** (2 joubarbe + miel : brûlure −60 %, 8 h), **sirop de thym** (3 thym + miel, près d'un feu : rhume −50 %), et neuf **tisanes** (camomille, tilleul, sureau, écorce de saule, églantier, menthe, ortie, aiguilles de pin, reine-des-prés) : il faut **un feu allumé à portée** et **une gorgée de la gourde** ; chaude, elle calme la soif (−10 %) et le froid (−12 %), plus un effet propre (rhume, fatigue, un peu de santé). Les herbes viennent de la fouille (1.83.0), le miel des maisons. Dans le sac : « Appliquer » ou « Boire » ; un remède dont on n'a pas besoin est refusé sans rien perdre. Nouvelles clés d'une recette : `feu` (vrai : un feu à portée) et `eau` (gorgées de gourde).
 
 ### Herboristerie : fouiller les herbes (1.83.0)
