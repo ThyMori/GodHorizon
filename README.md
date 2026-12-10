@@ -189,6 +189,12 @@ Le code est rangé en couches qui ne se mélangent pas.
 
 ## Fonctions
 
+### Plus jamais sous la carte après une téléportation (1.52.1)
+Retour de Thierry : téléporté en Laponie (`tp 66,5 25,7`), il s'est retrouvé sous le sol.
+- **Cause** : quand le relief réel met plus de 15 s à arriver, le sol est d'abord construit avec le relief de secours (moins précis) et tu es posé dessus. Quand le vrai relief arrive, le sol est refait : en Laponie il était 6 m plus haut, et tu te retrouvais dessous, à tomber sans fin. À Chamonix c'était l'inverse : le secours était 2 km trop haut, d'où une chute de 2 km.
+- **Correction** : quand le sol est refait sous toi, tu restes posé dessus (remonté s'il a monté, descendu s'il a baissé). Filet de sécurité en plus : tombé à plus de 20 m sous le sol pour une raison quelconque, tu es remis dessus avec le message « Tombé sous le sol : remis dessus ».
+- **Saccade « Bâtiments »** (ta mesure : 33 ms, dont 27 ms pour un seul bâtiment) : la construction des murs, fenêtres et toits d'un carreau se fait maintenant entièrement dans un fil, plus sur l'image du jeu.
+
 ### Styles des bâtiments par région du monde (1.52.0, saisons et biomes, étape 5 sur 5)
 - **Quoi** : les bâtiments ne sont plus tous gris à toit plat. Chaque région du monde a ses couleurs de murs et de toits, et la plupart des maisons ont un toit en pente : deux pans avec pignons, ou quatre pans. Le toit suit la forme réelle du bâtiment (coupé par son contour) ; les maisons collées à leurs voisines ont le faîte parallèle à la rue. Hangars, grandes surfaces, grands immeubles et formes trop découpées gardent un toit plat. Lieux de culte : toit plus raide.
 - **13 styles** : Bretagne (granit et chaux, ardoise), nord de la France (crépi, brique, tuiles plates brunes, un peu d'ardoise), Sud-Ouest et Midi (enduit ocre et pierre blonde, tuiles canal, pente douce : Canéjan), Europe du Nord et de l'Ouest (brique, tuiles rouges), méditerranéen (blanc et ocre, tuiles canal, moitié de terrasses), pays froids (bois rouge de Falun, jaune, blanc ; tôle sombre), nord-américain (bardage clair, bardeaux), latino-américain, tropical (pastels, tôle), désert (terre crue, toit-terrasse), steppe, Asie de l'Est (tuiles grises, quatre pans), Australie et Pacifique (brique, tôle).

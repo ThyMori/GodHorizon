@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.52.1] - 2026-12-10
+
+- plus jamais sous la carte après une téléportation (sol refait sous le joueur : il reste dessus ; filet de sécurité à 20 m) ; bâtiments construits dans un fil (saccade de 27 ms)
+
 ## [1.52.0] - 2026-12-09
 
 - Styles des bâtiments par région du monde (13 styles : couleurs des murs et des toits, toits en pente à deux ou quatre pans, toits-terrasses) ; commande style

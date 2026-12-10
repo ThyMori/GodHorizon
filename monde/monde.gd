@@ -41,6 +41,7 @@ var _saisons: Node = preload("res://monde/saisons.gd").new()   # (1.46.0) saison
 
 const VUE_DEPART := 30.0                                 # distance de vue au lancement (km)
 const ECHOUEE := 2                                       # état d'une tuile introuvable (tuiles.gd)
+const CHUTE_MAX := 20.0                                   # plus bas que ça sous le sol : tombé à travers, remis dessus (m)
 
 ## Message affiché quelques secondes au milieu de l'écran (mur invisible…) ; "" sinon.
 var avertissement := ""
@@ -176,6 +177,7 @@ func _mur_invisible() -> void:
 	if _joueur.gele:
 		_dernier_bon = Vector3.INF                       # il attend son sol : rien à surveiller
 		return
+	_rattraper_chute()
 	var e: int = _tuiles.etat_point(13, _temps.lieu.x, _temps.lieu.y)
 	if e == ECHOUEE:
 		if _dernier_bon != Vector3.INF:
@@ -184,6 +186,18 @@ func _mur_invisible() -> void:
 		avertir("Zone jamais visitée : connexion nécessaire pour aller plus loin.")
 	elif e == 1:
 		_dernier_bon = _joueur.position                  # relief réel là : position valable
+
+
+# (1.52.1) Filet de sécurité : tombé à plus de CHUTE_MAX sous le sol (passé à travers, quelle qu'en soit
+# la cause), le joueur est remis dessus. Jamais légitime : ni cave ni plancher si bas.
+func _rattraper_chute() -> void:
+	if _joueur.vol or not _sol.complet_en(_joueur.position.x, _joueur.position.z):
+		return                                           # en vol libre on va où l'on veut ; sol pas encore réel (sa collision diffère)
+	var h: float = _sol.hauteur(_joueur.position.x, _joueur.position.z)   # sol sous le joueur
+	if _joueur.position.y < h - CHUTE_MAX:
+		_joueur.position.y = maxf(h, 0.0) + 1.0          # au-dessus du sol (ou de la mer)
+		_joueur.velocity = Vector3.ZERO
+		avertir("Tombé sous le sol : remis dessus.")
 
 
 ## Affiche un message quelques secondes au milieu de l'écran.

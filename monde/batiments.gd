@@ -431,10 +431,8 @@ func _commencer(cle: Vector2i) -> void:
 			var c: Vector2 = b[3]
 			if r.has_point(c):
 				liste.append(b)
-	_chantier = {"cle": cle, "liste": liste, "k": 0, "sommets": PackedVector3Array(), "normales": PackedVector3Array(),
-		"couleurs": PackedColorArray(), "debut": Time.get_ticks_usec(), "duree": 0, "interieurs": [],
+	_chantier = {"cle": cle, "liste": liste, "debut": Time.get_ticks_usec(), "duree": 0, "interieurs": [],
 		"fin": _distance_carreau(cle, Vector2(cible.position.x, cible.position.z)) <= distance_fenetres(),
-		"vitres_s": PackedVector3Array(), "vitres_n": PackedVector3Array(), "vitres_c": PackedColorArray(),
 		"centre": Vector3((cle.x + 0.5) * CARREAU, 0.0, (cle.y + 0.5) * CARREAU), "mesures": [], "groupe": -1,
 		"style": style_en((cle.x + 0.5) * CARREAU, (cle.y + 0.5) * CARREAU)}   # (1.52.0) style de la région
 
@@ -473,32 +471,26 @@ func _avancer(fin_us: int) -> void:
 			return
 		WorkerThreadPool.wait_for_group_task_completion(int(c["groupe"]))
 		c["groupe"] = -1
-	var k: int = c["k"]                                   # 3. maillages
-	var sommets: PackedVector3Array = c["sommets"]        # (copies locales, remises en place à la fin)
-	var normales: PackedVector3Array = c["normales"]
-	var couleurs: PackedColorArray = c["couleurs"]
-	var vitres_s: PackedVector3Array = c["vitres_s"]
-	var vitres_n: PackedVector3Array = c["vitres_n"]
-	var vitres_c: PackedColorArray = c["vitres_c"]
-	while k < liste.size():
-		var tb := Time.get_ticks_usec()                   # (1.48.3) un bâtiment trop long est noté
-		_boite(liste[k], mesures[k], centre, sommets, normales, couleurs, c["interieurs"], bool(c["fin"]), vitres_s, vitres_n, vitres_c, str(c.get("style", "")))
-		k += 1
-		CHRONO.etape("Batiments boite", tb)
-		if Time.get_ticks_usec() > fin_us:
-			break
-	c["k"] = k
-	c["sommets"] = sommets
-	c["normales"] = normales
-	c["couleurs"] = couleurs
-	c["vitres_s"] = vitres_s
-	c["vitres_n"] = vitres_n
-	c["vitres_c"] = vitres_c
-	c["duree"] = int(c["duree"]) + Time.get_ticks_usec() - t0
-	if k >= liste.size():
-		var boite: Array = []                             # (1.48.3) le fil y dépose maillages et triangles
-		c["boite"] = boite
-		c["pose"] = WorkerThreadPool.add_task(_preparer_pose.bind(sommets, normales, couleurs, vitres_s, vitres_n, vitres_c, boite), false, "Maillage des bâtiments")
+	# 3. (1.52.1) maillages des bâtiments ET pose préparés dans un fil : un grand bâtiment (toit en pente
+	# découpé, fenêtres pièce par pièce) prenait jusqu'à 27 ms sur le fil principal (saccade « Batiments boite »).
+	var boite: Array = []                                 # le fil y dépose maillages, triangles et nombre de vitres
+	c["boite"] = boite
+	c["pose"] = WorkerThreadPool.add_task(_tache_boites.bind(liste, mesures, centre, c["interieurs"], bool(c["fin"]), str(c.get("style", "")), boite), false, "Maillage des bâtiments")
+
+
+# (Fil, 1.52.1) Toutes les boîtes d'un carreau puis leurs maillages ; rien d'autre que ses propres tableaux
+# n'est touché (les intérieurs vont dans le tableau du chantier, lu seulement une fois la tâche finie).
+static func _tache_boites(liste: Array, mesures: Array, centre: Vector3, interieurs: Array, fin: bool, style: String, boite: Array) -> void:
+	var sommets := PackedVector3Array()                   # murs et toits
+	var normales := PackedVector3Array()
+	var couleurs := PackedColorArray()
+	var vitres_s := PackedVector3Array()                  # vitres (maillage à part)
+	var vitres_n := PackedVector3Array()
+	var vitres_c := PackedColorArray()
+	for k in liste.size():
+		_boite(liste[k], mesures[k], centre, sommets, normales, couleurs, interieurs, fin, vitres_s, vitres_n, vitres_c, style)
+	_preparer_pose(sommets, normales, couleurs, vitres_s, vitres_n, vitres_c, boite)
+	boite.append(vitres_s.size() / 6)                     # nombre de vitres (commande batiments)
 
 
 # (Fil) Plan du bâtiment i d'un carreau (chaque tâche n'écrit que dans ses propres mesures).
@@ -585,7 +577,7 @@ static func calculer_plan(b: Array, mz: Dictionary, centre: Vector3) -> void:
 # Une boîte : murs sur le contour (du pied enterré au toit), toit plat triangulé. Coordonnées depuis le centre du carreau.
 # Un bâtiment avec porte ajoute à « interieurs » ce qu'il faut pour construire son intérieur (voir _poser).
 # fines (1.36.0) : fenêtres percées (vitres dans vitres_s/n/c, surface transparente à part) ; sinon aplats.
-func _boite(b: Array, mz: Dictionary, centre: Vector3, sommets: PackedVector3Array, normales: PackedVector3Array, couleurs: PackedColorArray, interieurs: Array,
+static func _boite(b: Array, mz: Dictionary, centre: Vector3, sommets: PackedVector3Array, normales: PackedVector3Array, couleurs: PackedColorArray, interieurs: Array,
 		fines: bool, vitres_s: PackedVector3Array, vitres_n: PackedVector3Array, vitres_c: PackedColorArray, style: String = "") -> void:
 	if mz.is_empty():
 		return                                            # (relief absent)
@@ -702,7 +694,7 @@ func _boite(b: Array, mz: Dictionary, centre: Vector3, sommets: PackedVector3Arr
 # le rectangle le plus serré autour du contour ; le faîte suit sa longueur, ou, pour une maison collée à ses voisines,
 # va d'un mur mitoyen à l'autre (faîte parallèle à la rue). Le toit est découpé selon le contour réel (pans coupés
 # par le contour) et les murs sont montés jusqu'au toit (pignons). Le toit plat reste dessous (plafond du grenier).
-func _toit_style(b: Array, points: PackedVector2Array, normales_murs: PackedVector2Array, toit: float, type: int, style: String,
+static func _toit_style(b: Array, points: PackedVector2Array, normales_murs: PackedVector2Array, toit: float, type: int, style: String,
 		sommets: PackedVector3Array, normales: PackedVector3Array, couleurs: PackedColorArray, couleur_toit: Color, couleur_mur: Color) -> void:
 	var m := points.size()
 	if m < 3:
@@ -958,9 +950,8 @@ func _poser() -> void:
 		vitres.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		noeud.add_child(vitres)
 	add_child(noeud)
-	var vitres_s: PackedVector3Array = c["vitres_s"]
 	_carreaux[cle] = {"noeud": noeud, "nombre": (c["liste"] as Array).size(), "complet": true, "faces": boite[2],
-		"interieurs": c["interieurs"], "fin": bool(c["fin"]), "vitres": vitres_s.size() / 6}
+		"interieurs": c["interieurs"], "fin": bool(c["fin"]), "vitres": int(boite[3])}
 	version += 1                                          # (les intérieurs déjà construits sont revus)
 	duree_carreau = int(c["duree"]) / 1000.0
 	_chantier = {}

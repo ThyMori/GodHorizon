@@ -143,6 +143,12 @@ func pret_en(x: float, z: float) -> bool:
 	return _morceaux.has(_cle_de(x, z))
 
 
+## Vrai quand le morceau sous ce point est construit avec le relief réel (sa collision suit hauteur()).
+func complet_en(x: float, z: float) -> bool:
+	var cle := _cle_de(x, z)
+	return _morceaux.has(cle) and bool(_morceaux[cle]["complet"]) and bool(_morceaux[cle]["fin"])
+
+
 ## Altitude du sol en un point (mètres).
 func hauteur(x: float, z: float) -> float:
 	return altitude.hauteur(x, z)
@@ -476,12 +482,53 @@ func _poser(c: Dictionary, n: int, m: int, pas: float) -> void:
 		corps.add_child(forme)
 		noeud.add_child(corps)
 	if _morceaux.has(cle):                                # remplace l'ancienne version
+		_garder_dessus(_morceaux[cle], c, cle)            # (1.52.1) le joueur posé sur l'ancien sol reste dessus
 		(_morceaux[cle]["noeud"] as Node).queue_free()
 	add_child(noeud)
-	_morceaux[cle] = {"noeud": noeud, "fin": c["fin"], "complet": c["complet"], "couture": c["couture"]}
+	_morceaux[cle] = {"noeud": noeud, "fin": c["fin"], "complet": c["complet"], "couture": c["couture"],
+		"h": c["h"] if bool(c["fin"]) else PackedFloat32Array(), "m": m, "pas": pas}   # altitudes gardées (morceaux fins)
 	_attente.erase(cle)
 	_poses[cle] = true
 	_masque_a_jour = false
+
+
+# (1.52.1) Un morceau refait sous le joueur (relief réel arrivé après le relief de secours, carte terre / mer
+# arrivée) peut être plus haut que l'ancien : la nouvelle collision passerait au-dessus de ses pieds et il
+# tomberait sans fin sous la carte. S'il était sur l'ancien sol (ou au-dessus) et se retrouve sous le nouveau,
+# on le remonte dessus ; debout sur un ancien sol plus haut (secours en montagne : jusqu'à 2 km trop haut),
+# on le pose sur le nouveau au lieu de le laisser tomber.
+func _garder_dessus(ancien: Dictionary, nouveau: Dictionary, cle: Vector2i) -> void:
+	var corps := cible as CharacterBody3D                 # le joueur
+	if corps == null or not ancien.has("h") or (ancien["h"] as PackedFloat32Array).is_empty() or not bool(nouveau["fin"]):
+		return                                            # pas de joueur, ou pas de collision avant ou après
+	if _cle_de(corps.position.x, corps.position.z) != cle or bool(corps.get("vol")):
+		return                                            # le joueur n'est pas sur ce morceau, ou il vole
+	var x := corps.position.x - cle.x * TAILLE            # position dans le morceau (m)
+	var z := corps.position.z - cle.y * TAILLE
+	var avant := _hauteur_grille(ancien["h"], int(ancien["m"]), float(ancien["pas"]), x, z)   # ancien sol sous lui
+	var apres := _hauteur_grille(nouveau["h"], int(nouveau["m"]), TAILLE / (int(nouveau["n"]) - 1), x, z)   # nouveau sol
+	var dessous := corps.position.y >= avant - 0.5 and corps.position.y < apres    # était dessus, serait dessous
+	var debout := absf(corps.position.y - avant) < 0.5 and apres < avant - 0.5    # debout sur un sol qui descend (pas de chute)
+	if dessous or debout:
+		corps.position.y = apres + 0.1                    # posé sur le nouveau sol
+		corps.velocity.y = 0.0                            # sans garder sa vitesse de chute
+
+
+## Logique pure : altitude interpolée dans une grille de morceau h (m × m points, une rangée de plus autour,
+## écart « pas »), au point (x, z) en mètres depuis le coin nord-ouest du morceau.
+static func _hauteur_grille(h: PackedFloat32Array, m: int, pas: float, x: float, z: float) -> float:
+	var n := m - 2                                        # points utiles par côté
+	var fx := clampf(x / pas, 0.0, n - 1.001)             # position en cases
+	var fz := clampf(z / pas, 0.0, n - 1.001)
+	var i := int(fx)
+	var j := int(fz)
+	var tx := fx - i                                      # fraction dans la case
+	var tz := fz - j
+	var a := h[(j + 1) * m + (i + 1)]                     # les 4 coins de la case
+	var b := h[(j + 1) * m + (i + 2)]
+	var c := h[(j + 2) * m + (i + 1)]
+	var d := h[(j + 2) * m + (i + 2)]
+	return lerpf(lerpf(a, b, tx), lerpf(c, d, tx), tz)
 
 
 # Surface des lacs ou des rivières d'un morceau (source = nœud lacs.gd ou rivieres.gd, qui donne
