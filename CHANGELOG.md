@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.57.0] - 2026-12-10
+
+- fabrication depuis le sac : bâton de marche (la marche fatigue moins), corde tressée, torche (45 min de lumière), abri de fortune en branches construit devant soi (à l'abri de la pluie, on peut y dormir, tient 14 jours)
+
 ## [1.56.0] - 2026-12-10
 
 - fouiller les bâtiments : un ou deux meubles par pièce (buffet, armoire, coffre, caisse…) à fouiller avec E ; nourriture, bouteilles d'eau, habits, bois, chiffons selon la pièce et l'époque du bâtiment ; un meuble vidé se remplit 3 jours plus tard

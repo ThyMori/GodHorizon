@@ -1,0 +1,86 @@
+# Fabrication (1.57.0) : depuis le sac (touche I, partie « Fabriquer »), on assemble des objets simples avec ce
+# qu'on a ramassé (branches de bois mort) ou trouvé dans les maisons (chiffons) :
+# - bâton de marche (1 branche) : tant qu'il est dans le sac, la marche fatigue un peu moins (jeu/survie.gd) ;
+# - corde tressée (3 chiffons) ;
+# - torche (1 bâton + 1 chiffon) : « Allumer » dans le sac, elle éclaire autour de toi (jeu/torche.gd) ;
+# - abri de fortune (8 branches + 2 cordes) : construit devant toi, il protège de la pluie (jeu/abris.gd).
+# Tout est instantané. Les règles (ce qu'il faut, ce qui manque) sont des fonctions pures.
+extends Node
+
+const SAC := preload("res://jeu/sac.gd")                  # noms des objets
+
+## Recettes, dans l'ordre d'affichage : nom affiché, ce qu'il faut (objet → nombre), ce qu'on obtient
+## (objet du sac ; « abri » : construit dans le monde), verbe du bouton.
+const RECETTES := {
+	"baton": {"nom": "Bâton de marche", "faut": {"branche": 1}, "donne": "baton", "verbe": "Fabriquer",
+		"aide": "la marche fatigue 15 % moins tant qu'il est dans le sac"},
+	"cordage": {"nom": "Corde tressée", "faut": {"chiffon": 3}, "donne": "cordage", "verbe": "Fabriquer",
+		"aide": "pour l'abri"},
+	"torche": {"nom": "Torche", "faut": {"baton": 1, "chiffon": 1}, "donne": "torche", "verbe": "Fabriquer",
+		"aide": "éclaire 45 min"},
+	"abri": {"nom": "Abri de fortune", "faut": {"branche": 8, "cordage": 2}, "donne": "abri", "verbe": "Construire",
+		"aide": "devant toi : à l'abri de la pluie, on peut y dormir"},
+}
+
+var _monde: Node                                          # le nœud Monde
+var _sac: Node                                            # le sac
+
+
+func _ready() -> void:
+	_monde = get_parent()
+	_sac = _monde.get_node("Sac")
+	_monde.get_node("Interface/Console").ajouter("fabriquer",
+		"fabriquer : recettes et ce qui manque ; fabriquer <recette> : la fabrique. Recettes : " + ", ".join(RECETTES.keys()), _cmd_fabriquer)
+
+
+## Logique pure : ce qui manque dans le contenu du sac pour une recette (objet → nombre), vide si tout y est.
+static func manque(contenu: Dictionary, recette: String) -> Dictionary:
+	var r := {}
+	var faut: Dictionary = RECETTES[recette]["faut"]
+	for o: String in faut:
+		var n := int(faut[o]) - int(contenu.get(o, 0))
+		if n > 0:
+			r[o] = n
+	return r
+
+
+## Logique pure : texte de ce qu'il faut (« 1 bâton de marche, 1 chiffon »).
+static func texte_faut(faut: Dictionary) -> String:
+	var morceaux: Array[String] = []
+	for o: String in faut:
+		morceaux.append("%d %s" % [int(faut[o]), str(SAC.OBJETS[o]["nom"]).to_lower() if SAC.OBJETS.has(o) else o])
+	return ", ".join(morceaux)
+
+
+## Fabrique une recette avec le contenu du sac ; rend le message à afficher.
+func fabriquer(recette: String) -> String:
+	if not RECETTES.has(recette):
+		return "Recette inconnue."
+	var r: Dictionary = RECETTES[recette]
+	var il_manque := manque(_sac.contenu, recette)
+	if not il_manque.is_empty():
+		return "Il te manque : %s." % texte_faut(il_manque)
+	var donne: String = r["donne"]
+	if donne == "abri":
+		var refus := str(_monde.get_node("Abris").peut_construire())
+		if refus != "":
+			return refus
+	var faut: Dictionary = r["faut"]
+	for o: String in faut:
+		_sac.retirer(o, int(faut[o]))
+	if donne == "abri":
+		return str(_monde.get_node("Abris").construire())
+	_sac.ajouter(donne, 1)                                # (les objets retirés ont libéré au moins une place)
+	return "Tu fabriques : %s." % str(r["nom"]).to_lower()
+
+
+# Commande « fabriquer ».
+func _cmd_fabriquer(m: PackedStringArray) -> String:
+	if m.size() == 1:
+		return fabriquer(m[0])
+	var lignes: Array[String] = []
+	for nom: String in RECETTES:
+		var il_manque := manque(_sac.contenu, nom)
+		lignes.append("%s (%s) : %s" % [nom, texte_faut(RECETTES[nom]["faut"]),
+			"possible" if il_manque.is_empty() else "il manque " + texte_faut(il_manque)])
+	return "\n".join(lignes)

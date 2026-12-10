@@ -59,6 +59,9 @@ const PAQUET_NOURRITURE := Color(0.70, 0.55, 0.30)   # paquet de nourriture : ca
 const PAQUET_HABIT := Color(0.38, 0.33, 0.40)        # habit plié : laine prune passée
 const PAQUET_BOIS := Color(0.45, 0.33, 0.21)         # fagot de bois
 const PAQUET_DIVERS := Color(0.62, 0.60, 0.55)       # chiffons, ficelle : toile grise
+# (1.57.0) Abri de fortune.
+const ABRI_BOIS := Color(0.33, 0.25, 0.17)           # poteaux, perche, branches : bois brut
+const ABRI_TOIT := Color(0.27, 0.30, 0.19)           # toit de branchages : vert-brun de feuilles sèches
 # Couleurs du sol réel en greybox (aplats, 1.17.0), les mêmes partout : terrain proche, horizon, plus tard la carte.
 # Même ordre que les classes de noyau/sol_reel.gd. Désaturées, façon Road to Vostok.
 const SOL_RIEN := Color(0.46, 0.46, 0.44)           # rien de connu : le gris d'avant

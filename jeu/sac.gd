@@ -36,6 +36,10 @@ const OBJETS := {
 	"chiffon": {"nom": "Chiffon", "faim": 0.0, "soif": 0.0},                 # pour la corde et la torche (fabrication)
 	"manteau_laine": {"nom": "Manteau de laine", "faim": 0.0, "soif": 0.0},
 	"cape_laine": {"nom": "Cape de laine", "faim": 0.0, "soif": 0.0},
+	# (1.57.0) Fabriqués depuis le sac (jeu/fabrication.gd).
+	"baton": {"nom": "Bâton de marche", "faim": 0.0, "soif": 0.0},
+	"cordage": {"nom": "Corde tressée", "faim": 0.0, "soif": 0.0},
+	"torche": {"nom": "Torche", "faim": 0.0, "soif": 0.0},
 }
 ## Ce que donne une cueillette, par espèce : [objet, nombre].
 const RECOLTES := {"ronce": ["mures", 2], "vigne": ["raisin", 2], "pommier": ["pomme", 4],

@@ -18,6 +18,8 @@ const NOMS := {"faim": "Faim", "soif": "Soif", "fatigue": "Fatigue", "froid": "F
 const HEURES := {"faim": 12.0, "soif": 6.0, "fatigue": 16.0}
 ## Effort selon l'allure du joueur (joueur.allure) : multiplie la montée des trois besoins.
 const EFFORTS := {"sommeil": 0.15, "": 0.6, "marche": 1.0, "discrétion": 1.1, "course": 1.3, "sprint": 2.5, "nage": 2.0, "vol": 0.0}
+## (1.57.0) Fatigue de la marche avec un bâton de marche dans le sac (×).
+const BATON := 0.85
 ## (1.45.0) Heures de sommeil pour passer de la fatigue 1 (à bout) à 0.
 const HEURES_SOMMEIL := 8.0
 ## Seuils des niveaux : 0 = rien, 1 = se fait sentir, 2 = fort (plus de sprint), 3 = à bout (marche seule).
@@ -60,7 +62,9 @@ func _process(delta: float) -> void:
 		return                                         # rien ne bouge pendant le chargement
 	if actif:
 		var heures := delta * float(_temps.vitesse) / 3600.0   # heures de jeu écoulées pendant cette image
-		valeurs = monter(valeurs, heures * vitesse, str(_joueur.allure), rythme_froid, soif_chaleur)
+		var sac := get_parent().get_node_or_null("Sac")
+		var baton := sac != null and int(sac.contenu.get("baton", 0)) > 0   # (1.57.0) bâton de marche dans le sac
+		valeurs = monter(valeurs, heures * vitesse, str(_joueur.allure), rythme_froid, soif_chaleur, BATON if baton else 1.0)
 	_appliquer_effets()
 
 
@@ -68,7 +72,8 @@ func _process(delta: float) -> void:
 ## La faim ou la soif fortes (niveau 2 ou plus) font venir la fatigue une fois et demie plus vite.
 ## (1.53.0) « froid » : rythme de la jauge du froid (part par heure, négatif = on se réchauffe) ;
 ## « soif_x » multiplie la soif (chaleur). Grelotter (froid fort) fait venir faim et fatigue 1,5 fois plus vite.
-static func monter(v: Dictionary, heures: float, allure: String, froid := 0.0, soif_x := 1.0) -> Dictionary:
+## (1.57.0) « fatigue_x » multiplie la fatigue en marchant ou en courant (bâton de marche).
+static func monter(v: Dictionary, heures: float, allure: String, froid := 0.0, soif_x := 1.0, fatigue_x := 1.0) -> Dictionary:
 	var effort: float = EFFORTS.get(allure, 1.0)
 	var grelotte := niveau(float(v.get("froid", 0.0))) >= 2   # le corps brûle ses réserves pour se chauffer
 	var neuf := {}
@@ -85,6 +90,8 @@ static func monter(v: Dictionary, heures: float, allure: String, froid := 0.0, s
 			rythme = -1.0 / HEURES_SOMMEIL               # (1.45.0) on dort : la fatigue s'en va
 		elif b == "fatigue" and (niveau(float(v["faim"])) >= 2 or niveau(float(v["soif"])) >= 2):
 			rythme *= 1.5                                # le ventre vide et la gorge sèche épuisent
+		if b == "fatigue" and (allure == "marche" or allure == "course" or allure == "discrétion"):
+			rythme *= fatigue_x                          # (1.57.0) le bâton soulage la marche
 		neuf[b] = clampf(float(v.get(b, 0.0)) + rythme * heures, 0.0, 1.0)
 	return neuf
 

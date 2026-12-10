@@ -1,6 +1,6 @@
 # Sauvegarde de la partie dans user://sauvegarde.cfg : où est le personnage (latitude,
 # longitude, altitude), où il regarde, s'il vole, la distance de vue et l'état du corps
-# (faim, soif, fatigue, section [corps]), le sac ([sac]), les places cueillies ([monde] cueillies), les meubles fouillés ([monde] fouilles) et les feux ([monde] feux).
+# (faim, soif, fatigue, section [corps]), le sac ([sac]), les places cueillies ([monde] cueillies), les meubles fouillés ([monde] fouilles), les abris ([monde] abris), la torche ([corps] torche) et les feux ([monde] feux).
 # L'heure n'est PAS gardée : le jeu suit toujours le temps réel (UTC), donc au retour le temps
 # s'est écoulé comme dans la réalité ; un temps de test (console) s'efface en quittant.
 # Le fichier a déjà une section [monde] avec un numéro de format, pour y ranger plus tard
@@ -83,6 +83,13 @@ func _appliquer() -> void:
 	var vides_lus: Variant = _lu.get_value("monde", "fouilles", {})   # (1.56.0) meubles vidés, pas encore remplis
 	if fouilles != null and vides_lus is Dictionary:
 		fouilles.call("reprendre", vides_lus)
+	var abris := _monde.get_node_or_null("Abris")
+	var abris_lus: Variant = _lu.get_value("monde", "abris", [])   # (1.57.0) abris de fortune
+	if abris != null and abris_lus is Array:
+		abris.call("reprendre", abris_lus)
+	var torche := _monde.get_node_or_null("Torche")
+	if torche != null:                                # (1.57.0) torche allumée : heure de fin (elle brûle aussi jeu fermé)
+		torche.set("fin", float(_lu.get_value("corps", "torche", 0.0)))
 	var feux := _monde.get_node_or_null("Feux")
 	var lus: Variant = _lu.get_value("monde", "feux", [])   # (1.43.0) feux de camp
 	if feux != null and lus is Array:
@@ -158,6 +165,12 @@ func enregistrer() -> void:
 	var fouilles := _monde.get_node_or_null("Fouilles")
 	if fouilles != null:                              # (1.56.0) meubles vidés dans les bâtiments
 		f.set_value("monde", "fouilles", fouilles.call("pour_sauvegarde"))
+	var abris := _monde.get_node_or_null("Abris")
+	if abris != null:                                 # (1.57.0) abris de fortune
+		f.set_value("monde", "abris", abris.call("pour_sauvegarde"))
+	var torche := _monde.get_node_or_null("Torche")
+	if torche != null:                                # (1.57.0) fin de la torche allumée (0 : aucune)
+		f.set_value("corps", "torche", float(torche.get("fin")))
 	var feux := _monde.get_node_or_null("Feux")
 	if feux != null:
 		f.set_value("monde", "feux", feux.call("pour_sauvegarde"))   # (1.43.0) feux de camp (lieu, fin)

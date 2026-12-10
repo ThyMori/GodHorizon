@@ -3,6 +3,8 @@
 # (1.43.0) « Faire un feu » avec 3 branches, et « Cuire » sur les châtaignes et les pommes près d'un feu.
 # (1.54.0) En tête, « Sur toi » : les habits portés, chacun avec « Retirer » (rangé dans le sac), et
 # l'isolation totale ; dans la liste du sac, les habits ont un bouton « Porter ».
+# (1.57.0) En bas, « Fabriquer » : une ligne par recette (ce qu'il faut, ce qui manque), bouton actif si tout y
+# est ; la torche a un bouton « Allumer », et une torche allumée s'éteint d'ici.
 # Le monde continue de vivre pendant qu'elle est ouverte ;
 # le joueur ne bouge plus et la souris sert à cliquer. I ou Échap la ferme.
 extends Control
@@ -10,6 +12,7 @@ extends Control
 const CHARTE := preload("res://interface/charte.gd")    # couleurs et polices de l'interface
 const SAC := preload("res://jeu/sac.gd")                # objets connus (noms, faim calmée)
 const VETEMENTS := preload("res://jeu/vetements.gd")    # (1.54.0) habits : emplacements, isolation
+const FABRICATION := preload("res://jeu/fabrication.gd")   # (1.57.0) recettes
 
 ## Envoyé quand la fenêtre s'ouvre ou se ferme (le joueur ne bouge plus pendant qu'elle est ouverte).
 signal ouvert_change(ouvert: bool)
@@ -106,7 +109,11 @@ func _remplir() -> void:
 	var pres_du_feu := bool(feux.pres_d_un_feu())
 	if int(contenu.get("branche", 0)) >= int(feux.BRANCHES_ALLUMAGE) and not pres_du_feu:
 		_liste.add_child(_ligne("Feu de camp : %d branches de bois mort" % int(feux.BRANCHES_ALLUMAGE), "Faire un feu", _faire_feu))   # (1.43.0)
+	var torche := _monde.get_node_or_null("Torche")
+	if torche != null and bool(torche.allumee()):        # (1.57.0) torche allumée
+		_liste.add_child(_ligne("Torche allumée : encore %d min" % int(float(torche.reste(float(torche.fin), float(_monde.get_node("Temps").maintenant()))) / 60.0), "Éteindre", _eteindre))
 	if contenu.is_empty():
+		_fabriquer_lignes(contenu)
 		_liste.add_child(_texte("Sac vide. Approche-toi d'une ronce, d'un arbre aux fruits mûrs ou d'un meuble dans une maison et appuie sur E.", 15, CHARTE.TEXTE))
 		return
 	for objet: String in contenu:
@@ -118,6 +125,9 @@ func _remplir() -> void:
 		if SAC.buvable(objet):                           # (1.56.0) bouteille d'eau : se boit
 			_liste.add_child(_ligne("%s × %d   (soif −%d %%)" % [str(o["nom"]), int(contenu[objet]), roundi(float(o["soif"]) * 100.0)], "Boire", _manger.bind(objet)))
 			continue
+		if objet == "torche":                            # (1.57.0) torche : s'allume
+			_liste.add_child(_ligne("%s × %d   (45 min de lumière)" % [str(o["nom"]), int(contenu[objet])], "Allumer", _allumer))
+			continue
 		if not SAC.mangeable(objet):
 			_liste.add_child(_ligne("%s × %d" % [str(o["nom"]), int(contenu[objet])], "", Callable()))   # (branches : pas de bouton)
 			continue
@@ -125,6 +135,49 @@ func _remplir() -> void:
 		if pres_du_feu and o.has("cuit"):
 			ligne.add_child(_bouton("Cuire", _cuire.bind(objet)))   # (1.43.0) cru → cuit, au feu
 		_liste.add_child(ligne)
+	_fabriquer_lignes(contenu)
+
+
+# (1.57.0) Partie « Fabriquer » : une ligne par recette ; bouton grisé s'il manque quelque chose.
+func _fabriquer_lignes(contenu: Dictionary) -> void:
+	_liste.add_child(_texte("Fabriquer :", 15, CHARTE.AMBRE))
+	for nom: String in FABRICATION.RECETTES:
+		var r: Dictionary = FABRICATION.RECETTES[nom]
+		var il_manque := FABRICATION.manque(contenu, nom)
+		var texte := "%s : %s" % [str(r["nom"]), FABRICATION.texte_faut(r["faut"])]
+		texte += ("   (%s)" % str(r["aide"])) if il_manque.is_empty() else "   (il manque %s)" % FABRICATION.texte_faut(il_manque)
+		var ligne := _ligne(texte, str(r["verbe"]), _fabriquer.bind(nom))
+		var l := ligne.get_child(0) as Label
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # le texte passe à la ligne, le bouton reste visible
+		if not il_manque.is_empty():
+			l.add_theme_color_override("font_color", CHARTE.DOUX)
+			(ligne.get_child(1) as Button).disabled = true
+		_liste.add_child(ligne)
+
+
+# (1.57.0) Fabrique une recette ; l'abri ferme le sac (pour le voir), le reste remet la liste à jour.
+func _fabriquer(nom: String) -> void:
+	var message := str(_monde.get_node("Fabrication").fabriquer(nom))
+	if nom == "abri" and message.begins_with("Tu construis"):
+		fermer()
+		_monde.avertir(message, 3.5)
+		return
+	_message.text = message
+	_remplir()
+
+
+# (1.57.0) Allume une torche et ferme le sac (pour voir la lumière).
+func _allumer() -> void:
+	var message := str(_monde.get_node("Torche").allumer())
+	fermer()
+	_monde.avertir(message, 3.0)
+
+
+# (1.57.0) Éteint la torche allumée.
+func _eteindre() -> void:
+	_monde.get_node("Torche").eteindre()
+	_message.text = "Tu éteins ta torche."
+	_remplir()
 
 
 # Une ligne : texte à gauche, bouton à droite.

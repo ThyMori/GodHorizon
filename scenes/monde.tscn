@@ -1,4 +1,4 @@
-[gd_scene load_steps=53 format=3]
+[gd_scene load_steps=56 format=3]
 
 [ext_resource type="Script" path="res://monde/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://noyau/temps.gd" id="2_temps"]
@@ -46,6 +46,9 @@
 [ext_resource type="Script" path="res://jeu/vetements.gd" id="55_vetements"]
 [ext_resource type="Script" path="res://jeu/humidite.gd" id="56_humidite"]
 [ext_resource type="Script" path="res://jeu/fouilles.gd" id="57_fouilles"]
+[ext_resource type="Script" path="res://jeu/fabrication.gd" id="58_fabrication"]
+[ext_resource type="Script" path="res://jeu/torche.gd" id="59_torche"]
+[ext_resource type="Script" path="res://jeu/abris.gd" id="60_abris"]
 
 [sub_resource type="ShaderMaterial" id="Ciel_materiau"]
 shader = ExtResource("14_ciel")
@@ -227,6 +230,15 @@ script = ExtResource("56_humidite")
 
 [node name="Fouilles" type="Node3D" parent="."]
 script = ExtResource("57_fouilles")
+
+[node name="Fabrication" type="Node" parent="."]
+script = ExtResource("58_fabrication")
+
+[node name="Torche" type="Node3D" parent="."]
+script = ExtResource("59_torche")
+
+[node name="Abris" type="Node3D" parent="."]
+script = ExtResource("60_abris")
 
 [node name="Interface" type="CanvasLayer" parent="."]
 process_mode = 3

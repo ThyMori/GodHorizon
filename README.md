@@ -76,6 +76,9 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `ressenti` | température ressentie et ce qui la fait (air, vent, soleil, feu, abri), isolation des habits, rythme du froid et de la soif (1.53.0) |
 | `mouille` | jauge Mouillé, ce qui mouille ou sèche, protection des habits contre la pluie ; `mouille 80` : régler (1.55.0) |
 | `fouilles` | meubles à fouiller dans les bâtiments proches, leur pièce, leur époque et leur contenu ; `fouilles oublier` : tous se remplissent (1.56.0) |
+| `fabriquer` | recettes (bâton, cordage, torche, abri) et ce qui manque ; `fabriquer torche` : fabrique (1.57.0) |
+| `torche` | torche allumée et temps restant ; `torche allumer`, `torche eteindre` (1.57.0) |
+| `abris` | abris de fortune et leur âge ; `abris construire` : un abri devant toi sans matériaux (essai) ; `abris oublier` (1.57.0) |
 | `sante` | santé, ce qui la fait baisser, dernier refuge, nombre de morts ; `sante 30` : régler ; `sante refuge` : le refuge est ici ; `sante mourir` : essai de la mort (1.53.0) |
 | `camera` | passe de la 1re à la 3e personne et inversement (comme F) (1.39.0) |
 | `habits` | habits portés, isolation, protection contre la pluie ; `habits porter cire` (objet du sac) ; `habits retirer manteau` (emplacement : tete, pull, veste, manteau, mains, pantalon, chaussures) ; `habits donner` : un exemplaire de chaque habit dans le sac (1.39.0, objets 1.54.0) |
@@ -171,6 +174,9 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `jeu/sac.gd` | le sac : objets (nourriture, bois, habits), 40 places, manger, commande `sac` |
 | `jeu/humidite.gd` | jauge Mouillé : pluie, neige, nage ; séchage à l'air, à l'abri, au feu ; effet sur l'isolation ; commande `mouille` |
 | `jeu/fouilles.gd` | meubles à fouiller dans les intérieurs (un ou deux par pièce, selon la pièce et l'époque du bâtiment), contenu déterministe, E pour tout prendre, remplissage 3 jours plus tard ; commande `fouilles` |
+| `jeu/fabrication.gd` | recettes du sac (bâton, corde, torche, abri), ce qui manque ; commande `fabriquer` |
+| `jeu/torche.gd` | torche allumée tenue à droite : flamme, lumière sans ombre, 45 min, éteinte par l'eau ou une averse ; commande `torche` |
+| `jeu/abris.gd` | abris de fortune construits devant soi (appentis de branches, toit avec collision), tiennent 14 jours ; commande `abris` |
 | `jeu/vetements.gd` | habits portés par emplacement, isolation (clo) et protection contre la pluie, porter / retirer, habits du départ, commande `habits` |
 | `jeu/objectifs.gd` | objectifs « Survivre une nuit », cochés par les autres systèmes, commande `objectifs` |
 | `interface/objectifs.gd` | la liste des objectifs en haut à gauche (J) |
@@ -198,6 +204,13 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `docs/notes-versions.md`, `docs/ancien-jeu.md`, `docs/batiments.md` | notes techniques détaillées par version, description de l'ancien jeu, résumé des bâtiments |
 
 ## Fonctions
+
+### Fabriquer : bâton, corde, torche, abri (1.57.0, survie, étape 2 sur 2)
+- **Dans le sac (I), en bas : « Fabriquer »**. Une ligne par recette, avec ce qu'il faut ; le bouton est grisé et la ligne dit ce qui manque tant que tu n'as pas tout.
+- **Bâton de marche** (1 branche) : tant qu'il est dans le sac, la marche et la course fatiguent 15 % moins.
+- **Corde tressée** (3 chiffons, trouvés dans les maisons).
+- **Torche** (1 bâton + 1 chiffon) : « Allumer » dans le sac. Tu la tiens à droite, elle éclaire autour de toi pendant 45 min (temps réel). Elle s'éteint dans l'eau, sous une averse à découvert, ou avec « Éteindre » dans le sac (elle est alors perdue).
+- **Abri de fortune** (8 branches + 2 cordes) : « Construire » le pose devant toi, ouvert vers toi : deux poteaux, une perche, un toit de branchages en pente jusqu'au sol. Debout sous l'avant (ou accroupi, C, plus au fond), tu es à l'abri : la pluie ne te mouille plus, E pour dormir, il compte comme refuge, et un feu dessous ne s'éteint pas sous l'averse. Il tient 14 jours puis tombe. Refusé sur une forte pente.
 
 ### Fouiller les maisons (1.56.0, survie, étape 1 sur 2)
 - **Dans chaque bâtiment visitable**, chaque pièce a un ou deux meubles dans un coin (formes simples) : buffet, commode, armoire, étagère, casier, panier, coffre, caisse. Un petit paquet posé dessus (ou au pied d'un meuble haut) montre qu'il reste quelque chose dedans ; sa couleur dit quoi : écru = à manger ou à boire, prune = un habit, brun = du bois, gris = chiffons.
