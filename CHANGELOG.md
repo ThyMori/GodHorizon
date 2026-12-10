@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.62.1] - 2026-12-10
+
+- Textures de détail des bâtiments : vraies textures CC0 ambientCG (Plaster/PaintedPlaster, RoofingTiles006, WoodFloor043) à la place des textures fabriquées
+
 ## [1.62.0] - 2026-12-10
 
 - textures de près sur les murs, toits et planchers (quatre textures partagées, fondues au-delà de 45 m, commande textures pour comparer)
