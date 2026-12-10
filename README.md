@@ -181,6 +181,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `jeu/torche.gd` | torche allumée tenue à droite : flamme, lumière sans ombre, 45 min, éteinte par l'eau ou une averse ; commande `torche` |
 | `jeu/camps.gd` | camps (nuits dormies) et terroir qui s'épuise (bois, vivres, meubles) autour de ce qu'on prélève ; commande `camp` (1.64.0) |
 | `interface/icones.gd`, `interface/apercu_personnage.gd` | dessin des objets (cases du sac) ; personnage 3D de la fenêtre du sac (1.68.0) |
+| `monde/ponts.gd`, `monde/ponts_plan.gd` | ponts réels d'OpenStreetMap (1.75.0) : tablier qui suit le relief, garde-corps, piles, collision, ruines ; logique pure dans `ponts_plan.gd` ; commande `ponts` |
 | `jeu/barricades.gd` | barricades (1.72.0) : panneaux de planches ou de tôle sur une porte ou une ouverture, abîmés par les rôdeurs ; commande `barricade` |
 | `jeu/rodeurs.gd` | danger de la nuit (1.71.0) : silhouettes qui apparaissent la nuit, poursuivent, frappent ; feu et torche les repoussent ; commande `rodeurs` |
 | `jeu/travail.gd` | travail chronométré (barre, animation d'ouvrage, interruption) : la fabrication passe par lui ; commande `travail` |
@@ -220,6 +221,9 @@ Le code est rangé en couches qui ne se mélangent pas.
 On ne dort plus n'importe où sous un toit : il faut un **couchage** à moins de 1,5 m, E dessus te couche (même dehors). Trois sources : la **paillasse de chambre** (certaines chambres de bâtiments en ont une le long du mur, posée par `fouilles.gd`) ; la **paillasse** que tu construis devant toi (4 branches + 2 chiffons, 14 jours, ne se reprend pas) ; le **sac de couchage** (5 chiffons + 1 corde, objet du sac : « Poser » dans I, 30 jours, **Maj + E** le replie). L'**abri de fortune** contient maintenant sa paillasse au fond (le camp naît toujours quand on dort : `camps.nuit`). Dehors, la pluie et le froid s'occupent du reste (humidité, chaleur). Sauvegardé dans `[monde] couchages`. Commande `couchage`.
 
 ## Fonctions
+
+### Ponts (1.75.0, ponts et souterrains, étape 1 sur 3)
+Les **vrais ponts d'OpenStreetMap** (routes, voies ferrées, chemins et passerelles marqués « pont » dans les tuiles) sont posés au-dessus du relief : **tablier** qui rejoint le sol aux deux bouts (rampe cachée sous terre : pas de marche), **garde-corps** (muret) des deux côtés, **piles** tous les 14 m quand le tablier est à plus de 2,5 m du sol, rails sur les ponts de voie ferrée. On **marche dessus** (collision comme les bâtiments, à moins de 150 m). **Là où c'est logique** : un pont n'est construit que si le relief passe au moins 1,2 m sous lui (rivière, vallon) ; sinon la route reste sur le sol. **Certains sont ruinés**, selon le quartier comme les bâtiments (≈ 7 % des ponts, 30 % ou 60 % dans les quartiers abîmés, plus pour les voies ferrées) : tablier cassé au milieu ou à moitié emporté (tranches visibles, on tombe dans le vide), blocs de garde-corps tombés, piles réduites à des moignons. Commandes : `ponts` (état), `ponts aller [n]` (au premier bout du n-ième pont le plus proche), `ponts non|oui`, `ponts ruine oui|non|auto` (essai : tous / aucun / selon le quartier).
 
 ### Habits visibles et torche qu'on éteint (1.73.0)
 - **Le personnage de base est en sous-vêtements** (slip gris, peau nue). Chaque habit porté se voit dans l'aperçu du sac **et** à la 3e personne : haut peint (pull, veste, manteau : le plus extérieur), pantalon et chaussures peints, et maintenant **bonnet** (avec pompon), **gants** et **jupe du manteau** (ciré, manteau, cape) posés sur le squelette (`joueur/accessoires.gd`, formes simples).

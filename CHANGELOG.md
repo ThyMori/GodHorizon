@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.75.0] - 2026-12-10
+
+- Ponts : les vrais ponts d'OpenStreetMap (tablier, garde-corps, piles), certains ruinés
+
 ## [1.74.0] - 2026-12-10
 
 - Ouvrir un meuble (E) : fenêtre de contenu, on prend un objet ou tout, à la Fallout 3
