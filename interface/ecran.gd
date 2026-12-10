@@ -80,6 +80,7 @@ func _process(_delta: float) -> void:
 	_voyant.monde = monde
 	_jauges.survie = monde.get_node_or_null("Survie")      # besoins du corps (jeu/survie.gd)
 	_jauges.sante = monde.get_node_or_null("Sante")        # (1.53.0) santé (jeu/sante.gd)
+	_jauges.humidite = monde.get_node_or_null("Humidite")  # (1.55.0) mouillé (jeu/humidite.gd)
 	_jauges.visible = not joueur.get("gele")              # pas pendant le chargement
 	var objectifs := monde.get_node_or_null("Objectifs")   # (1.47.0)
 	_objectifs.objectifs = objectifs

@@ -8,6 +8,7 @@
 extends Node
 
 const SOLEIL := preload("res://noyau/soleil.gd")       # hauteur du soleil au lieu du personnage
+const HUMIDITE := preload("res://jeu/humidite.gd")     # (1.55.0) effet de la mouille (logique pure)
 
 ## (1.54.0) L'isolation des habits portés (clo : 1 = tenue de ville) vient de jeu/vetements.gd.
 ## Température ressentie (°C) supportable sans habit, au repos ; chaque clo la baisse de CLO_DEGRES.
@@ -40,6 +41,7 @@ const PERIODE := 0.5
 var ressenti := 12.0                                   # température ressentie (°C), sans l'effort
 var confort := 13.0                                    # température supportable avec les habits portés
 var detail := {}                                       # morceaux du calcul (air, vent, soleil, abri, feu…)
+var soleil_deg := 0.0                                  # (1.55.0) hauteur du soleil (degrés), lue par jeu/humidite.gd
 
 var _monde: Node                                       # le nœud Monde
 var _joueur: CharacterBody3D                           # le personnage (allure, nage)
@@ -73,6 +75,7 @@ func _calculer() -> void:
 	var lieu: Vector2 = meteo.get("lieu")
 	var instant := float(_monde.get_node("Temps").maintenant())
 	var soleil := SOLEIL.hauteur(SOLEIL.direction(instant, lieu.x, lieu.y))   # degrés, négatif la nuit
+	soleil_deg = soleil
 	var abri := bool(_monde.get_node("Precipitations").get("abrite"))
 	var feux := _monde.get_node_or_null("Feux")
 	var d_feu := INF if feux == null else float(feux.call("distance_feu", _joueur.global_position))
@@ -81,8 +84,11 @@ func _calculer() -> void:
 		var mer := float(_monde.get_node("EtatMer").get("temperature_eau"))
 		eau = mer if not is_nan(mer) else air          # lac ou rivière : à peu près l'air
 	detail = morceaux(air, vent, soleil, nuages, abri, d_feu, eau)
-	ressenti = float(detail["ressenti"])
-	confort = confort_habits(float(_monde.get_node("Vetements").call("clo")))
+	var humidite := _monde.get_node_or_null("Humidite")
+	var m := 0.0 if humidite == null else float(humidite.get("mouille"))   # (1.55.0) mouillé : 0 à 1
+	detail["mouille"] = -HUMIDITE.evaporation(m)        # l'eau qui s'évapore refroidit
+	ressenti = float(detail["ressenti"]) + float(detail["mouille"])
+	confort = confort_habits(HUMIDITE.isolation_mouillee(float(_monde.get_node("Vetements").call("clo")), m))   # habits mouillés : isolent moins
 	var effort: float = EFFORT_DEGRES.get(str(_joueur.get("allure")), 0.0)
 	_survie.set("rythme_froid", rythme_froid(ressenti + effort, confort))
 	var soif := soif_chaleur(ressenti - float(detail["feu"]) + effort, confort)   # un feu de camp n'assoiffe pas
@@ -149,13 +155,14 @@ func texte() -> String:
 func _cmd_ressenti(_m: PackedStringArray) -> String:
 	_calculer()                                        # à jour (un habit vient peut-être d'être mis)
 	var morceaux_txt: Array[String] = ["%s %d °C" % ["eau" if bool(_joueur.get("nage")) else "air", roundi(float(detail["air"]))]]
-	for nom: String in ["vent", "soleil", "feu"]:
+	for nom: String in ["vent", "soleil", "feu", "mouille"]:
 		var v := float(detail[nom])
 		if absf(v) >= 0.5:
 			morceaux_txt.append("%s %+d" % [nom, roundi(v)])
 	var effort: float = EFFORT_DEGRES.get(str(_joueur.get("allure")), 0.0)
 	var rythme := float(_survie.get("rythme_froid"))
-	return "Ressenti %d °C (%s)%s ; habits %s clo : supportable jusqu'à %d °C au repos ; effort %+d ; froid %s%d %%/h ; soif ×%s" % [
+	return "Ressenti %d °C (%s)%s ; habits %s clo%s : supportable jusqu'à %d °C au repos ; effort %+d ; froid %s%d %%/h ; soif ×%s" % [
 		roundi(ressenti), ", ".join(morceaux_txt), " ; à l'abri" if bool(_monde.get_node("Precipitations").get("abrite")) else "",
-		("%.2f" % float(_monde.get_node("Vetements").call("clo"))).replace(".", ","), roundi(confort), roundi(effort),
+		("%.2f" % float(_monde.get_node("Vetements").call("clo"))).replace(".", ","),
+		" (mouillés : moins)" if float(detail["mouille"]) < -0.05 else "", roundi(confort), roundi(effort),
 		"+" if rythme > 0.0 else "", roundi(rythme * 100.0), ("%.1f" % float(_survie.get("soif_chaleur"))).replace(".", ",")]

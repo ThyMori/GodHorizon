@@ -35,6 +35,7 @@ const JAUGE_CALME := Color(0.604, 0.616, 0.584)     # besoin faible : gris-vert 
 const JAUGE_ALERTE := Color(0.820, 0.647, 0.290)    # besoin fort (dès 75 %) : ambre
 const JAUGE_DANGER := Color(0.82, 0.27, 0.22)       # à bout (dès 90 %) : rouge
 const JAUGE_SANTE := Color(0.56, 0.70, 0.52)        # (1.53.0) santé qui va : vert doux
+const JAUGE_MOUILLE := Color(0.45, 0.62, 0.78)      # (1.55.0) mouillé : bleu pluie (trempé : JAUGE_ALERTE)
 const SAC_PERDU := Color(0.36, 0.25, 0.15)          # (1.53.0) sac laissé à terre après une mort : toile brune
 ## (1.54.0) Couleur de chaque habit sur le personnage (sRGB) ; bonnet et gants ne se dessinent pas encore.
 const HABITS := {

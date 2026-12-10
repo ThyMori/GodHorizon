@@ -16,6 +16,8 @@ const COLONNE := 62.0                                  # place du nom à gauche 
 var survie: Node = null
 ## (1.53.0) Le nœud Sante (réglé par ecran.gd) : une barre de plus, en haut, pleine quand tout va.
 var sante: Node = null
+## (1.55.0) Le nœud Humidite (réglé par ecran.gd) : barre « Mouillé » en bas.
+var humidite: Node = null
 
 
 func _ready() -> void:
@@ -23,7 +25,7 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	var n := SURVIE.BESOINS.size() + (1 if sante != null else 0)
+	var n := SURVIE.BESOINS.size() + (1 if sante != null else 0) + (1 if humidite != null else 0)
 	size = Vector2(COLONNE + LARGEUR, ECART * n)
 	position = get_parent().size - size - Vector2(MARGE, MARGE)   # coin bas droit, recalé à chaque image
 	queue_redraw()                                     # les valeurs bougent un peu à chaque image
@@ -44,6 +46,9 @@ func _draw() -> void:
 		var x := clampf(float(valeurs.get(b, 0.0)), 0.0, 1.0)
 		_barre(police, y, str(SURVIE.NOMS[b]), x, _couleur(x))
 		y += ECART
+	if humidite != null:                               # (1.55.0) mouillé en dernier
+		var m := clampf(float(humidite.get("mouille")), 0.0, 1.0)
+		_barre(police, y, "Mouillé", m, CHARTE.JAUGE_ALERTE if m >= 0.7 else CHARTE.JAUGE_MOUILLE)
 
 
 # Dessine une ligne : nom à gauche, barre remplie à la part x dans la couleur c.

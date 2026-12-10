@@ -126,6 +126,11 @@ func clo() -> float:
 	return isolation(portes)
 
 
+## (1.55.0) Protection des habits portés contre la pluie (jeu/humidite.gd).
+func protection_actuelle() -> float:
+	return protection(portes)
+
+
 # Nom affiché d'un objet (jeu/sac.gd).
 func _nom(objet: String) -> String:
 	return str(SAC.OBJETS[objet]["nom"]) if SAC.OBJETS.has(objet) else objet

@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.55.0] - 2026-12-10
+
+- Humidité : jauge Mouillé (pluie, neige, nage ; le ciré protège), séchage à l'air, à l'abri et au feu, mouillé on a froid plus vite ; la pluie use un feu à découvert et une averse l'éteint
+
 ## [1.54.0] - 2026-12-10
 
 - Vêtements : les habits deviennent des objets du sac (pull, ciré, bonnet, gants au départ), avec isolation et protection contre la pluie, à porter ou retirer depuis le sac

@@ -74,6 +74,7 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `cueillir` | fruits mûrs à cueillir à moins de 30 m, places cueillies en attente ; `cueillir oublier` : tout repousse (1.41.0) |
 | `survie` | faim, soif, fatigue, froid et ce que le corps permet ; `survie manger` / `boire` / `dormir` / `rechauffer` : remettre une jauge à zéro ; `survie froid 80` : régler une jauge en % ; `survie vitesse 60` : rythme ×60 ; `survie non` / `oui` : figer / reprendre (1.40.0, froid 1.53.0) |
 | `ressenti` | température ressentie et ce qui la fait (air, vent, soleil, feu, abri), isolation des habits, rythme du froid et de la soif (1.53.0) |
+| `mouille` | jauge Mouillé, ce qui mouille ou sèche, protection des habits contre la pluie ; `mouille 80` : régler (1.55.0) |
 | `sante` | santé, ce qui la fait baisser, dernier refuge, nombre de morts ; `sante 30` : régler ; `sante refuge` : le refuge est ici ; `sante mourir` : essai de la mort (1.53.0) |
 | `camera` | passe de la 1re à la 3e personne et inversement (comme F) (1.39.0) |
 | `habits` | habits portés, isolation, protection contre la pluie ; `habits porter cire` (objet du sac) ; `habits retirer manteau` (emplacement : tete, pull, veste, manteau, mains, pantalon, chaussures) ; `habits donner` : un exemplaire de chaque habit dans le sac (1.39.0, objets 1.54.0) |
@@ -167,6 +168,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `jeu/sante.gd` | santé rongée par les jauges à bout, mort, retour au dernier refuge (abri ou feu), commande `sante` |
 | `jeu/sacs_perdus.gd` | sac laissé là où l'on est mort, repère « Mon sac », E pour le reprendre |
 | `jeu/sac.gd` | le sac : objets (nourriture, bois, habits), 40 places, manger, commande `sac` |
+| `jeu/humidite.gd` | jauge Mouillé : pluie, neige, nage ; séchage à l'air, à l'abri, au feu ; effet sur l'isolation ; commande `mouille` |
 | `jeu/vetements.gd` | habits portés par emplacement, isolation (clo) et protection contre la pluie, porter / retirer, habits du départ, commande `habits` |
 | `jeu/objectifs.gd` | objectifs « Survivre une nuit », cochés par les autres systèmes, commande `objectifs` |
 | `interface/objectifs.gd` | la liste des objectifs en haut à gauche (J) |
@@ -194,6 +196,12 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `docs/notes-versions.md`, `docs/ancien-jeu.md`, `docs/batiments.md` | notes techniques détaillées par version, description de l'ancien jeu, résumé des bâtiments |
 
 ## Fonctions
+
+### Humidité, la pluie éteint le feu (1.55.0, vêtements-froid-humidité, étape 3 sur 3)
+- **Jauge « Mouillé »** (bleue, ambre quand tu es trempé), sous les autres. Elle monte sous la pluie quand tu es dehors : une pluie de 4 mm/h te trempe en une heure sans protection ; la veste de toile protège à 20 %, le ciré à 90 % (il passe toujours un peu d'eau). La neige mouille moins (40 %). Dans l'eau, tu es trempé d'un coup.
+- **Séchage** : à l'air quand il ne pleut plus (environ 8 h, plus vite s'il fait chaud, venté ou au soleil), une fois et demie plus vite sous un toit, en une petite heure près d'un feu. Un feu tout près sèche même sous la pluie.
+- **Effet** : trempé, tes habits isolent 60 % de moins et l'eau qui s'évapore te refroidit de 3 °C : la jauge du froid monte bien plus vite. `ressenti` montre la part de la mouille.
+- **La pluie et le feu** : un feu à découvert brûle plus vite sous la pluie (deux fois plus vite à 1,5 mm/h) et une averse (4 mm/h ou plus) l'éteint en quelques minutes (« La pluie a éteint le feu. »). Un feu sous un toit ne craint rien. Seuls les feux à moins de 2 km de toi comptent (la météo est celle de ton lieu).
 
 ### Vêtements (1.54.0, vêtements-froid-humidité, étape 2 sur 3)
 - Les habits sont des objets. Ceux que tu portes sont « sur toi » (ils ne prennent pas de place dans le sac) ; les autres sont dans le sac.

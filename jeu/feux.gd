@@ -25,6 +25,13 @@ const PORTEE := 2.5
 const PORTEE_LUMIERE := 60.0
 ## Distance (m) devant le personnage où l'on pose le feu.
 const DEVANT := 1.3
+## (1.55.0) Pluie (mm/h) qui éteint un feu à découvert, et son usure (secondes de bois par seconde).
+const PLUIE_FORTE := 4.0
+const USURE_FORTE := 40.0
+## (1.55.0) Distance (m) au personnage au-delà de laquelle la pluie d'ici ne compte pas (météo du lieu).
+const PLUIE_RAYON := 2000.0
+## (1.55.0) Hauteur (m) où l'on cherche un toit au-dessus d'un feu.
+const TOIT_HAUT := 40.0
 
 ## Texte de l'indice à l'écran (vide : pas de feu ici).
 var indice := ""
@@ -36,6 +43,8 @@ var _joueur: CharacterBody3D                              # le personnage
 var _noeuds: Array[Node3D] = []                           # dessin de chaque feu (même ordre que feux)
 var _recherche := 0.0                                     # secondes avant la prochaine recherche
 var _proche := -1                                         # numéro du feu allumé le plus proche (-1 : aucun)
+var _abrites := {}                                        # (1.55.0) numéro du feu → vrai s'il a un toit au-dessus (relevé toutes les 2 s)
+var _releve_toits := 0.0                                  # (1.55.0) secondes avant le prochain relevé des toits
 var _echantillon: Node3D                                  # (1.48.3) feu d'essai montré derrière l'écran d'attente, gardé pour le prochain feu
 
 
@@ -56,6 +65,16 @@ static func avec_branche(fin: float, instant: float) -> float:
 	return minf(maxf(fin, instant) + DUREE_BRANCHE, instant + DUREE_MAX)
 
 
+## (1.55.0) Logique pure : secondes de bois brûlées EN PLUS par seconde sous la pluie (feu à découvert).
+## Petite pluie : le feu dure moins ; forte pluie (≥ PLUIE_FORTE mm/h) : il s'éteint en quelques minutes.
+static func usure_pluie(pluie: float) -> float:
+	if pluie < 0.1:
+		return 0.0                                        # pas de pluie
+	if pluie >= PLUIE_FORTE:
+		return USURE_FORTE                                # averse : 4 h de bois parties en 6 min
+	return pluie / 1.5                                    # 1,5 mm/h : le feu brûle deux fois plus vite
+
+
 ## Logique pure : texte d'une durée (« 1 h 20 », « 35 min »).
 static func duree_texte(s: float) -> String:
 	var m := int(ceilf(s / 60.0))
@@ -69,6 +88,7 @@ func _process(delta: float) -> void:
 		_echantillon.visible = false                      # caché, gardé pour le prochain feu allumé
 	var instant := _maintenant()
 	_oublier_cendres(instant)
+	_pluie(delta, instant)                                # (1.55.0) la pluie use ou éteint les feux à découvert
 	for k: int in feux.size():
 		_dessiner(k, instant, delta)
 	_recherche -= delta
@@ -91,6 +111,47 @@ func _process(delta: float) -> void:
 		indice = "E : ajouter une branche au feu (encore %s)" % duree_texte(r)
 	else:
 		indice = "Feu : encore %s (ramasse du bois mort pour l'entretenir)" % duree_texte(r)
+
+
+# (1.55.0) Sous la pluie, un feu à découvert proche du personnage brûle plus vite ; une averse l'éteint.
+func _pluie(delta: float, instant: float) -> void:
+	var meteo := _monde.get_node("Meteo")
+	var usure := usure_pluie(float(meteo.get("pluie")))
+	if usure <= 0.0:
+		return
+	var secondes := delta * float(_monde.get_node("Temps").vitesse)   # secondes de jeu de cette image
+	var p := _joueur.global_position
+	for k: int in feux.size():
+		var f: Array = feux[k]
+		if reste(float(f[3]), instant) <= 0.0 or bool(_abrites.get(k, false)):
+			continue                                      # éteint, ou abrité sous un toit
+		var q := _position(f)
+		if Vector2(q.x - p.x, q.z - p.z).length() > PLUIE_RAYON:
+			continue                                      # trop loin : la météo d'ici ne vaut pas là-bas
+		f[3] = float(f[3]) - usure * secondes
+		if reste(float(f[3]), instant) <= 0.0:
+			f[3] = instant                                # éteint maintenant : les cendres restent 3 jours
+			if Vector2(q.x - p.x, q.z - p.z).length() < 40.0:
+				_monde.avertir("La pluie a éteint le feu.", 3.0)
+
+
+# (1.55.0) Relève toutes les 2 s quels feux ont un toit au-dessus (dans la boucle de la physique).
+func _physics_process(delta: float) -> void:
+	_releve_toits -= delta
+	if _releve_toits > 0.0:
+		return
+	_releve_toits = 2.0
+	_abrites.clear()
+	var espace := get_viewport().get_world_3d().direct_space_state
+	var p := _joueur.global_position
+	for k: int in feux.size():
+		var q := _position(feux[k])
+		if Vector2(q.x - p.x, q.z - p.z).length() > PLUIE_RAYON:
+			continue
+		var depart := q + Vector3.UP * 0.5                # au-dessus des flammes
+		var requete := PhysicsRayQueryParameters3D.create(depart, depart + Vector3.UP * TOIT_HAUT, 1)   # couche 1 : murs, toits
+		requete.exclude = [_joueur.get_rid()]             # pas le personnage
+		_abrites[k] = not espace.intersect_ray(requete).is_empty()
 
 
 ## (1.48.2) Numéro du foyer (allumé ou éteint) le plus proche à moins de PORTEE m de p, ou -1 ; un feu

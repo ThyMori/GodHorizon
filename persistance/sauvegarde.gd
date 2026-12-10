@@ -69,6 +69,9 @@ func _appliquer() -> void:
 	var vetements := _monde.get_node_or_null("Vetements")
 	if vetements != null and _lu.has_section("vetements"):   # (1.54.0) habits portés (ceux du départ sont donnés juste après, s'il le faut)
 		vetements.call("reprendre", {"portes": _lu.get_value("vetements", "portes", {}), "donnes": _lu.get_value("vetements", "donnes", false)})
+	var humidite := _monde.get_node_or_null("Humidite")
+	if humidite != null:                              # (1.55.0) mouillé
+		humidite.call("reprendre", float(_lu.get_value("sante", "mouille", 0.0)))
 	var sante := _monde.get_node_or_null("Sante")
 	if sante != null and _lu.has_section("sante"):    # (1.53.0) santé, refuge, nombre de morts
 		sante.call("reprendre", {"sante": _lu.get_value("sante", "sante", 1.0), "refuge": _lu.get_value("sante", "refuge", null), "morts": _lu.get_value("sante", "morts", 0)})
@@ -142,6 +145,9 @@ func enregistrer() -> void:
 		var d: Dictionary = sante.call("pour_sauvegarde")
 		for cle: String in d:
 			f.set_value("sante", cle, d[cle])
+	var humidite := _monde.get_node_or_null("Humidite")
+	if humidite != null:                              # (1.55.0) mouillé, rangé avec la santé
+		f.set_value("sante", "mouille", float(humidite.get("mouille")))
 	var perdus := _monde.get_node_or_null("SacsPerdus")
 	if perdus != null:                                # (1.53.0) sacs laissés à la mort
 		f.set_value("monde", "sacs_perdus", perdus.call("pour_sauvegarde"))
