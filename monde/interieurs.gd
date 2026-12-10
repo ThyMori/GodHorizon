@@ -33,16 +33,8 @@ var duree := 0.0
 
 var _poses := {}                                          # clé → {noeud, corps, forme}
 var _calculs := {}                                        # clé → {b, tache, puis dedans, plan…} : plans en calcul dans un fil
-var _materiau: StandardMaterial3D                         # matière commune (couleur des sommets)
 var _attente := 0.0                                       # temps depuis la dernière recherche (s)
 var _version := -1                                        # version des bâtiments lors de la dernière recherche
-
-
-func _ready() -> void:
-	_materiau = StandardMaterial3D.new()
-	_materiau.vertex_color_use_as_albedo = true           # couleur de chaque face dans ses sommets
-	_materiau.vertex_color_is_srgb = true                 # (couleurs de la charte, en sRGB)
-	_materiau.roughness = 0.9                             # plâtre, plancher : mat
 
 
 func distance() -> float:
@@ -329,7 +321,7 @@ func _construire(cle: String, b: Dictionary, calcul: Dictionary) -> void:
 	var maillage := ArrayMesh.new()
 	maillage.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tableaux)
 	noeud.mesh = maillage
-	noeud.material_override = _materiau if (b.get("ruine", {}) as Dictionary).is_empty() else batiments.matiere()   # (1.60.0) ruine : matière des bâtiments
+	noeud.material_override = batiments.matiere()   # (1.61.0) toujours la matière des bâtiments (suie des plafonds ; 1.60.0 : aspect des ruines)
 	noeud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # le toit et les murs font déjà l'ombre
 	add_child(noeud)
 	# Collision (voir « physique » plus haut).

@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.61.0] - 2026-12-10
+
+- suie : un feu allumé sous un plafond le noircit peu à peu (plein en 2 h de feu), pour toujours
+
 ## [1.60.0] - 2026-12-10
 
 - ruines qui font vraiment ruines : enduit écaillé sur les pierres, coulures, suie, mousse, lierre, brèches irrégulières, poutres brisées, éboulis et planches

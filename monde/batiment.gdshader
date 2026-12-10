@@ -15,6 +15,8 @@ uniform vec3 mousse : source_color = vec3(0.30, 0.36, 0.20);     // mousse verte
 uniform vec3 lierre : source_color = vec3(0.17, 0.27, 0.13);     // lierre sombre
 uniform vec3 suie : source_color = vec3(0.10, 0.09, 0.09);       // traces de feu
 uniform vec3 bois : source_color = vec3(0.27, 0.20, 0.14);       // bois vieilli
+uniform int suie_nombre = 0;                       // (1.61.0) traces de suie de feux d'intérieur près du joueur
+uniform vec4 suie_feux[8];                         // (1.61.0) x, y, z du foyer (monde) et noirceur 0 à 1
 uniform float rugosite = 0.95;                     // crépi, béton : mat
 
 varying vec3 pos_monde;                            // position du point dans le monde
@@ -92,6 +94,17 @@ void fragment() {
 			ROUGHNESS = 1.0;
 		}
 		c = r;
+	}
+	// (1.61.0) Suie d'un feu d'intérieur : le plafond au-dessus noircit, les murs un peu tout en haut. Rien à lire, peu de calcul.
+	for (int i = 0; i < suie_nombre; i++) {
+		vec4 s = suie_feux[i];
+		float h = pos_monde.y - s.y;                                 // hauteur au-dessus du foyer
+		float dh = length(pos_monde.xz - s.xz);                      // distance horizontale
+		float rayon = 1.0 + 2.2 * s.w;                               // la tache grandit en noircissant
+		float plafond = step(normale_monde.y, -0.5) * step(1.0, h) * (1.0 - smoothstep(3.5, 4.5, h));
+		float mur = (1.0 - step(0.5, abs(normale_monde.y))) * smoothstep(1.6, 2.6, h) * (1.0 - smoothstep(3.5, 4.5, h)) * 0.5;
+		float zone = (1.0 - smoothstep(0.2 * rayon, rayon, dh + 0.5 * taches(pos_monde.xz * 1.3))) * max(plafond, mur);
+		c = mix(c, suie * 0.6, clamp(zone * s.w * 1.1, 0.0, 0.93));
 	}
 	ALBEDO = c;
 }

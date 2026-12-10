@@ -32,6 +32,13 @@ const USURE_FORTE := 40.0
 const PLUIE_RAYON := 2000.0
 ## (1.55.0) Hauteur (m) où l'on cherche un toit au-dessus d'un feu.
 const TOIT_HAUT := 40.0
+## (1.61.0) Suie : hauteur (m) où l'on cherche un plafond au-dessus d'un feu, heures de feu pour noircir tout à fait,
+## distance (m) à laquelle un nouveau feu reprend la suie d'un ancien, nombre de traces gardées, nombre envoyé au shader.
+const PLAFOND_HAUT := 6.0
+const HEURES_SUIE := 2.0
+const RAYON_SUIE := 1.5
+const SUIE_MAX := 64
+const SUIE_SHADER := 8
 
 ## Texte de l'indice à l'écran (vide : pas de feu ici).
 var indice := ""
@@ -45,6 +52,11 @@ var _recherche := 0.0                                     # secondes avant la pr
 var _proche := -1                                         # numéro du feu allumé le plus proche (-1 : aucun)
 var _abrites := {}                                        # (1.55.0) numéro du feu → vrai s'il a un toit au-dessus (relevé toutes les 2 s)
 var _releve_toits := 0.0                                  # (1.55.0) secondes avant le prochain relevé des toits
+## (1.61.0) Suie laissée au plafond : [latitude, longitude, altitude du foyer, noirceur 0 à 1]. Reste pour toujours.
+var suie: Array = []
+var _plafonds := {}                                       # (1.61.0) numéro du feu → vrai s'il a un plafond à moins de PLAFOND_HAUT
+var _envoi_suie := 0.0                                    # (1.61.0) secondes avant le prochain envoi de la suie au shader
+var _suie_envoyee := 0                                    # (1.61.0) nombre de traces envoyées la dernière fois (pour tout effacer au besoin)
 var _echantillon: Node3D                                  # (1.48.3) feu d'essai montré derrière l'écran d'attente, gardé pour le prochain feu
 
 
@@ -89,6 +101,7 @@ func _process(delta: float) -> void:
 	var instant := _maintenant()
 	_oublier_cendres(instant)
 	_pluie(delta, instant)                                # (1.55.0) la pluie use ou éteint les feux à découvert
+	_noircir(delta, instant)                              # (1.61.0) la suie monte au plafond des feux d'intérieur
 	for k: int in feux.size():
 		_dessiner(k, instant, delta)
 	_recherche -= delta
@@ -142,6 +155,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_releve_toits = 2.0
 	_abrites.clear()
+	_plafonds.clear()
 	var espace := get_viewport().get_world_3d().direct_space_state
 	var p := _joueur.global_position
 	for k: int in feux.size():
@@ -152,6 +166,85 @@ func _physics_process(delta: float) -> void:
 		var requete := PhysicsRayQueryParameters3D.create(depart, depart + Vector3.UP * TOIT_HAUT, 1)   # couche 1 : murs, toits
 		requete.exclude = [_joueur.get_rid()]             # pas le personnage
 		_abrites[k] = not espace.intersect_ray(requete).is_empty()
+		requete = PhysicsRayQueryParameters3D.create(depart, depart + Vector3.UP * PLAFOND_HAUT, 1)   # (1.61.0) plafond proche ?
+		requete.exclude = [_joueur.get_rid()]
+		_plafonds[k] = not espace.intersect_ray(requete).is_empty()
+
+
+## (1.61.0) Logique pure : noirceur (0 à 1) après `secondes` de feu de plus, pleine au bout de HEURES_SUIE heures.
+static func suie_apres(noirceur: float, secondes: float) -> float:
+	return clampf(noirceur + secondes / (HEURES_SUIE * 3600.0), 0.0, 1.0)
+
+
+# (1.61.0) Un feu allumé sous un plafond noircit la trace de suie du plafond (en temps de jeu, donc vite avec `temps`).
+# Une seule trace par endroit (RAYON_SUIE) ; la suie reste après l'extinction. Rien à dessiner par feu : le shader des
+# bâtiments assombrit les plafonds près des traces (au plus SUIE_SHADER envoyées, les plus proches du personnage).
+func _noircir(delta: float, instant: float) -> void:
+	var secondes := delta * float(_monde.get_node("Temps").vitesse)   # secondes de jeu de cette image
+	var change := false
+	for k: int in feux.size():
+		var f: Array = feux[k]
+		if reste(float(f[3]), instant) <= 0.0 or not bool(_plafonds.get(k, false)):
+			continue                                      # éteint, ou pas de plafond au-dessus
+		var q := _position(f)
+		var trouve := -1
+		for i: int in suie.size():
+			var t := _position(suie[i])
+			if Vector2(t.x - q.x, t.z - q.z).length() < RAYON_SUIE and absf(t.y - q.y) < 2.0:
+				trouve = i
+				break
+		if trouve < 0:
+			if suie.size() >= SUIE_MAX:
+				suie.pop_front()                          # la plus ancienne s'efface
+			suie.append([f[0], f[1], f[2], 0.0])
+			trouve = suie.size() - 1
+		var s: Array = suie[trouve]
+		s[3] = suie_apres(float(s[3]), secondes)
+		change = true
+	_envoi_suie -= delta
+	if change or _envoi_suie <= 0.0:
+		if _envoi_suie <= 0.0:
+			_envoyer_suie()
+			_envoi_suie = 1.0
+
+
+# (1.61.0) Envoie au shader des bâtiments les traces de suie les plus proches du personnage (monde repéré en x, y, z + noirceur).
+func _envoyer_suie() -> void:
+	if suie.is_empty() and _suie_envoyee == 0:
+		return
+	var batiments := _monde.get_node_or_null("Batiments")
+	if batiments == null:
+		return
+	var p := _joueur.global_position
+	var proches: Array = []
+	for s: Array in suie:
+		var q := _position(s)
+		proches.append([Vector2(q.x - p.x, q.z - p.z).length(), q, float(s[3])])
+	proches.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	var liste := PackedVector4Array()
+	for i: int in mini(SUIE_SHADER, proches.size()):
+		var q: Vector3 = (proches[i] as Array)[1]
+		liste.append(Vector4(q.x, q.y, q.z, float((proches[i] as Array)[2])))
+	var n := liste.size()
+	_suie_envoyee = n
+	while liste.size() < SUIE_SHADER:
+		liste.append(Vector4.ZERO)
+	var m: ShaderMaterial = batiments.matiere()
+	m.set_shader_parameter("suie_nombre", n)
+	m.set_shader_parameter("suie_feux", liste)
+
+
+## (1.61.0) Traces de suie à sauvegarder.
+func suie_pour_sauvegarde() -> Array:
+	return suie.duplicate(true)
+
+
+## (1.61.0) Traces de suie relues à la sauvegarde.
+func suie_reprendre(a: Array) -> void:
+	suie = []
+	for s: Variant in a:
+		if s is Array and (s as Array).size() == 4:
+			suie.append((s as Array).duplicate())
 
 
 ## (1.48.2) Numéro du foyer (allumé ou éteint) le plus proche à moins de PORTEE m de p, ou -1 ; un feu
@@ -454,6 +547,14 @@ func _cmd_feu(m: PackedStringArray) -> String:
 		if k >= 0:
 			(feux[k] as Array)[3] = _maintenant()
 		return "Feu éteint." if k >= 0 else "Pas de feu allumé à portée."
+	if m.size() == 1 and m[0] == "suie":
+		# Essai : « feu suie » donne la suie la plus proche ; « feu suie pleine » la noircit tout de suite.
+		return "Aucune trace de suie." if suie.is_empty() else "Suie : %d traces, la plus noire %.0f %%" % [suie.size(), 100.0 * suie.map(func(s: Array) -> float: return float(s[3])).max()]
+	if m.size() == 2 and m[0] == "suie" and m[1] == "pleine":
+		for s: Array in suie:
+			s[3] = 1.0
+		_envoi_suie = 0.0
+		return "Suie noircie à fond."
 	var instant := _maintenant()
 	var lignes: Array[String] = []
 	for f: Array in feux:

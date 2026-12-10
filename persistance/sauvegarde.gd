@@ -94,6 +94,9 @@ func _appliquer() -> void:
 	var lus: Variant = _lu.get_value("monde", "feux", [])   # (1.43.0) feux de camp
 	if feux != null and lus is Array:
 		feux.call("reprendre", lus)
+		var lues_suie: Variant = _lu.get_value("monde", "suie", [])   # (1.61.0) suie des plafonds
+		if lues_suie is Array:
+			feux.call("suie_reprendre", lues_suie)
 	var sac := _monde.get_node_or_null("Sac")
 	if sac != null and _lu.has_section("sac"):        # (1.41.0) contenu du sac (jeu/sac.gd)
 		var contenu := {}
@@ -174,6 +177,7 @@ func enregistrer() -> void:
 	var feux := _monde.get_node_or_null("Feux")
 	if feux != null:
 		f.set_value("monde", "feux", feux.call("pour_sauvegarde"))   # (1.43.0) feux de camp (lieu, fin)
+		f.set_value("monde", "suie", feux.call("suie_pour_sauvegarde"))   # (1.61.0) suie des plafonds
 	var sac := _monde.get_node_or_null("Sac")
 	if sac != null:                                   # (1.41.0) contenu du sac
 		var contenu: Dictionary = sac.call("pour_sauvegarde")
