@@ -1,12 +1,15 @@
 # Fenêtre du sac (1.41.0, touche I) : ce que le personnage porte, une ligne par objet avec un bouton
 # « Manger » (un appui = un objet mangé) ; en tête la gourde et son bouton « Boire » (1.42.0) ;
 # (1.43.0) « Faire un feu » avec 3 branches, et « Cuire » sur les châtaignes et les pommes près d'un feu.
+# (1.54.0) En tête, « Sur toi » : les habits portés, chacun avec « Retirer » (rangé dans le sac), et
+# l'isolation totale ; dans la liste du sac, les habits ont un bouton « Porter ».
 # Le monde continue de vivre pendant qu'elle est ouverte ;
 # le joueur ne bouge plus et la souris sert à cliquer. I ou Échap la ferme.
 extends Control
 
 const CHARTE := preload("res://interface/charte.gd")    # couleurs et polices de l'interface
 const SAC := preload("res://jeu/sac.gd")                # objets connus (noms, faim calmée)
+const VETEMENTS := preload("res://jeu/vetements.gd")    # (1.54.0) habits : emplacements, isolation
 
 ## Envoyé quand la fenêtre s'ouvre ou se ferme (le joueur ne bouge plus pendant qu'elle est ouverte).
 signal ouvert_change(ouvert: bool)
@@ -40,9 +43,14 @@ func _ready() -> void:
 	_titre.add_theme_font_override("font", CHARTE.titre())
 	_titre.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	colonne.add_child(_titre)
+	var defilement := ScrollContainer.new()              # (1.54.0) la liste défile si elle est trop longue
+	defilement.custom_minimum_size = Vector2(0.0, 430.0)   # hauteur fixe : tient dans un écran de 720 px
+	defilement.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	colonne.add_child(defilement)
 	_liste = VBoxContainer.new()
 	_liste.add_theme_constant_override("separation", 6)
-	colonne.add_child(_liste)
+	_liste.size_flags_horizontal = Control.SIZE_EXPAND_FILL   # toute la largeur (boutons à droite)
+	defilement.add_child(_liste)
 	_message = _texte("", 15, CHARTE.DOUX)
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	colonne.add_child(_message)
@@ -84,16 +92,29 @@ func _remplir() -> void:
 	var sac := _monde.get_node("Sac")
 	var contenu: Dictionary = sac.contenu
 	_titre.text = "SAC   %d / %d" % [SAC.total(contenu), SAC.PLACES]
+	var vetements := _monde.get_node_or_null("Vetements")
+	if vetements != null:                                # (1.54.0) habits portés
+		var portes: Dictionary = vetements.get("portes")
+		_liste.add_child(_texte("Sur toi : isolation %s clo, protection contre la pluie %d %%" % [("%.2f" % VETEMENTS.isolation(portes)).replace(".", ","), roundi(VETEMENTS.protection(portes) * 100.0)], 15, CHARTE.AMBRE))
+		for e: String in VETEMENTS.EMPLACEMENTS:
+			if portes.has(e):
+				var porte := str(portes[e])
+				_liste.add_child(_ligne("%s : %s   (%s clo)" % [str(VETEMENTS.NOMS_EMPLACEMENTS[e]), str(SAC.OBJETS[porte]["nom"]), ("%.2f" % float(VETEMENTS.HABITS[porte]["clo"])).replace(".", ",")], "Retirer", _retirer.bind(e)))
+		_liste.add_child(_texte("Dans le sac :", 15, CHARTE.AMBRE))
 	_liste.add_child(_ligne("Gourde : %d / %d gorgées   (soif −%d %% chacune)" % [int(sac.gourde), SAC.GOURDE_MAX, roundi(SAC.SOIF_GORGEE * 100.0)], "Boire", _boire))   # (1.42.0)
 	var feux := _monde.get_node("Feux")
 	var pres_du_feu := bool(feux.pres_d_un_feu())
 	if int(contenu.get("branche", 0)) >= int(feux.BRANCHES_ALLUMAGE) and not pres_du_feu:
 		_liste.add_child(_ligne("Feu de camp : %d branches de bois mort" % int(feux.BRANCHES_ALLUMAGE), "Faire un feu", _faire_feu))   # (1.43.0)
 	if contenu.is_empty():
-		_liste.add_child(_texte("Pas de nourriture. Approche-toi d'une ronce ou d'un arbre aux fruits mûrs et appuie sur E.", 15, CHARTE.TEXTE))
+		_liste.add_child(_texte("Sac vide. Approche-toi d'une ronce ou d'un arbre aux fruits mûrs et appuie sur E.", 15, CHARTE.TEXTE))
 		return
 	for objet: String in contenu:
 		var o: Dictionary = SAC.OBJETS[objet]
+		if VETEMENTS.HABITS.has(objet):                  # (1.54.0) habit : se porte
+			var h: Dictionary = VETEMENTS.HABITS[objet]
+			_liste.add_child(_ligne("%s × %d   (%s, %s clo)" % [str(o["nom"]), int(contenu[objet]), str(VETEMENTS.NOMS_EMPLACEMENTS[str(h["place"])]).to_lower(), ("%.2f" % float(h["clo"])).replace(".", ",")], "Porter", _porter.bind(objet)))
+			continue
 		if not SAC.mangeable(objet):
 			_liste.add_child(_ligne("%s × %d" % [str(o["nom"]), int(contenu[objet])], "", Callable()))   # (branches : pas de bouton)
 			continue
@@ -141,6 +162,18 @@ func _cuire(objet: String) -> void:
 # (1.42.0) Boit une gorgée de la gourde et remet la liste à jour.
 func _boire() -> void:
 	_message.text = str(_monde.get_node("Sac").boire())
+	_remplir()
+
+
+# (1.54.0) Porte un habit du sac et remet la liste à jour.
+func _porter(objet: String) -> void:
+	_message.text = str(_monde.get_node("Vetements").porter(objet))
+	_remplir()
+
+
+# (1.54.0) Retire un habit porté (rangé dans le sac) et remet la liste à jour.
+func _retirer(place: String) -> void:
+	_message.text = str(_monde.get_node("Vetements").retirer(place))
 	_remplir()
 
 

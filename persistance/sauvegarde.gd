@@ -66,6 +66,9 @@ func _appliquer() -> void:
 		if sommeil != null and bool(_lu.get_value("corps", "couche", false)):
 			var absence := Time.get_unix_time_from_system() - float(_lu.get_value("partie", "enregistree_utc", Time.get_unix_time_from_system()))
 			sommeil.call("reprendre_absence", true, absence)
+	var vetements := _monde.get_node_or_null("Vetements")
+	if vetements != null and _lu.has_section("vetements"):   # (1.54.0) habits portés (ceux du départ sont donnés juste après, s'il le faut)
+		vetements.call("reprendre", {"portes": _lu.get_value("vetements", "portes", {}), "donnes": _lu.get_value("vetements", "donnes", false)})
 	var sante := _monde.get_node_or_null("Sante")
 	if sante != null and _lu.has_section("sante"):    # (1.53.0) santé, refuge, nombre de morts
 		sante.call("reprendre", {"sante": _lu.get_value("sante", "sante", 1.0), "refuge": _lu.get_value("sante", "refuge", null), "morts": _lu.get_value("sante", "morts", 0)})
@@ -129,6 +132,11 @@ func enregistrer() -> void:
 		f.set_value("jeu", "objectifs", objectifs.call("pour_sauvegarde"))
 		f.set_value("jeu", "objectifs_visibles", bool(objectifs.get("visible")))
 	f.set_value("monde", "cueillies", CUEILLIES.places)   # (1.41.0) fruits cueillis, pas encore repoussés
+	var vetements := _monde.get_node_or_null("Vetements")
+	if vetements != null:                             # (1.54.0) habits portés, habits du départ déjà donnés
+		var v: Dictionary = vetements.call("pour_sauvegarde")
+		f.set_value("vetements", "portes", v["portes"])
+		f.set_value("vetements", "donnes", v["donnes"])
 	var sante := _monde.get_node_or_null("Sante")
 	if sante != null:                                 # (1.53.0) santé, refuge, nombre de morts
 		var d: Dictionary = sante.call("pour_sauvegarde")

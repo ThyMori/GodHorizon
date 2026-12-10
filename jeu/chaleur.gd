@@ -9,10 +9,7 @@ extends Node
 
 const SOLEIL := preload("res://noyau/soleil.gd")       # hauteur du soleil au lieu du personnage
 
-## Isolation de chaque habit porté (clo : 1 = tenue de ville). Les sous-vêtements comptent toujours.
-## (L'étape 2 fera des vêtements de vrais objets du sac, chacun avec son isolation.)
-const ISOLATION := {"veste": 0.35, "pantalon": 0.25, "chaussures": 0.1}
-const ISOLATION_DESSOUS := 0.2                         # tee-shirt et sous-vêtements, toujours portés
+## (1.54.0) L'isolation des habits portés (clo : 1 = tenue de ville) vient de jeu/vetements.gd.
 ## Température ressentie (°C) supportable sans habit, au repos ; chaque clo la baisse de CLO_DEGRES.
 const CONFORT_NU := 22.0
 const CLO_DEGRES := 10.0
@@ -85,7 +82,7 @@ func _calculer() -> void:
 		eau = mer if not is_nan(mer) else air          # lac ou rivière : à peu près l'air
 	detail = morceaux(air, vent, soleil, nuages, abri, d_feu, eau)
 	ressenti = float(detail["ressenti"])
-	confort = confort_habits(isolation(_joueur.get_node("Personnage").get("habits")))
+	confort = confort_habits(float(_monde.get_node("Vetements").call("clo")))
 	var effort: float = EFFORT_DEGRES.get(str(_joueur.get("allure")), 0.0)
 	_survie.set("rythme_froid", rythme_froid(ressenti + effort, confort))
 	var soif := soif_chaleur(ressenti - float(detail["feu"]) + effort, confort)   # un feu de camp n'assoiffe pas
@@ -124,14 +121,6 @@ static func morceaux(air: float, vent: float, soleil_deg: float, nuages: float, 
 		"ressenti": base + par_vent + par_soleil + par_feu}
 
 
-## Logique pure : isolation (clo) des habits portés (emplacement → couleur).
-static func isolation(habits: Dictionary) -> float:
-	var clo := ISOLATION_DESSOUS
-	for e: String in habits.keys():
-		clo += float(ISOLATION.get(e, 0.0))
-	return clo
-
-
 ## Logique pure : température ressentie supportable au repos avec cette isolation.
 static func confort_habits(clo: float) -> float:
 	return CONFORT_NU - CLO_DEGRES * clo
@@ -158,8 +147,7 @@ func texte() -> String:
 
 # Commande « ressenti ».
 func _cmd_ressenti(_m: PackedStringArray) -> String:
-	if detail.is_empty():
-		_calculer()
+	_calculer()                                        # à jour (un habit vient peut-être d'être mis)
 	var morceaux_txt: Array[String] = ["%s %d °C" % ["eau" if bool(_joueur.get("nage")) else "air", roundi(float(detail["air"]))]]
 	for nom: String in ["vent", "soleil", "feu"]:
 		var v := float(detail[nom])
@@ -169,5 +157,5 @@ func _cmd_ressenti(_m: PackedStringArray) -> String:
 	var rythme := float(_survie.get("rythme_froid"))
 	return "Ressenti %d °C (%s)%s ; habits %s clo : supportable jusqu'à %d °C au repos ; effort %+d ; froid %s%d %%/h ; soif ×%s" % [
 		roundi(ressenti), ", ".join(morceaux_txt), " ; à l'abri" if bool(_monde.get_node("Precipitations").get("abrite")) else "",
-		("%.1f" % isolation(_joueur.get_node("Personnage").get("habits"))).replace(".", ","), roundi(confort), roundi(effort),
+		("%.2f" % float(_monde.get_node("Vetements").call("clo"))).replace(".", ","), roundi(confort), roundi(effort),
 		"+" if rythme > 0.0 else "", roundi(rythme * 100.0), ("%.1f" % float(_survie.get("soif_chaleur"))).replace(".", ",")]

@@ -282,7 +282,6 @@ func _declarer_commandes() -> void:
 		var corps := _joueur.get_node("Personnage")
 		corps.basculer()
 		return "Vue à la 3e personne." if corps.troisieme else "Vue à la 1re personne.")
-	_console.ajouter("habits", "habits : ce que tu portes ; habits retirer <veste|pantalon|chaussures> ; habits porter <veste|pantalon|chaussures>", _cmd_habits)
 	_console.ajouter("vue", "vue <km> : distance de vue (3 à 200 ; 30 au départ) ; vue : distance actuelle", _cmd_vue)
 	_console.ajouter("courbure", "Terre ronde ou plate au loin (oui/non)", func(_m: PackedStringArray) -> String:
 		var m_h: ShaderMaterial = _horizon.material_override
@@ -517,19 +516,3 @@ func _cmd_vitesse(mots: PackedStringArray) -> String:
 	return "Le temps passe ×%s." % mots[0]
 
 
-# Commande « habits » : liste, retire ou remet un habit du personnage (essai des emplacements).
-func _cmd_habits(m: PackedStringArray) -> String:
-	var corps := _joueur.get_node("Personnage")
-	if m.size() >= 2 and m[0] in ["retirer", "porter"]:
-		var e := m[1]
-		if not e in CORPS.EMPLACEMENTS:
-			return "Emplacements : " + ", ".join(CORPS.EMPLACEMENTS)
-		if m[0] == "retirer":
-			corps.retirer(e)                               # la peau apparaît
-		else:
-			var depart: Color = CORPS.HABITS_DEPART[e]
-			corps.porter(e, depart)                        # habit du départ remis
-	var portes: Array[String] = []
-	for e: String in CORPS.EMPLACEMENTS:
-		portes.append(e + (" : oui" if corps.habits.has(e) else " : non"))
-	return "Habits portés — " + ", ".join(portes)

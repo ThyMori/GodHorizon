@@ -76,7 +76,7 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `ressenti` | température ressentie et ce qui la fait (air, vent, soleil, feu, abri), isolation des habits, rythme du froid et de la soif (1.53.0) |
 | `sante` | santé, ce qui la fait baisser, dernier refuge, nombre de morts ; `sante 30` : régler ; `sante refuge` : le refuge est ici ; `sante mourir` : essai de la mort (1.53.0) |
 | `camera` | passe de la 1re à la 3e personne et inversement (comme F) (1.39.0) |
-| `habits` | ce que porte le personnage ; `habits retirer veste` / `habits porter veste` (aussi `pantalon`, `chaussures`) : essai des emplacements d'habits (1.39.0) |
+| `habits` | habits portés, isolation, protection contre la pluie ; `habits porter cire` (objet du sac) ; `habits retirer manteau` (emplacement : tete, pull, veste, manteau, mains, pantalon, chaussures) ; `habits donner` : un exemplaire de chaque habit dans le sac (1.39.0, objets 1.54.0) |
 | `foret` | où en est la forêt (blocs, arbres) ; `foret non` / `foret oui` : la cacher / la montrer (comparer les i/s) ; `foret distance <m>` ou `foret distance profil` : jusqu'où planter ; `foret vitesse <n>` : vitesse du vieillissement (52 = un an d'arbre par semaine, défaut ; gardée) ; le texte donne les arbres par stade et les collisions (1.30.0) |
 | `herbe` | où en est l'herbe et le sous-bois (blocs, plantes) ; `herbe non` / `herbe oui` : les cacher / les montrer ; `herbe distance <m>` ou `herbe distance profil` |
 | `batiments` | où en sont les bâtiments (carreaux, nombre, collisions, fenêtres percées en 1.36.0, types en 1.37.0, hauteurs inventées en 1.38.1) ; `batiments non` / `batiments oui` : les cacher / les montrer ; `batiments distance <m>` ou `batiments distance profil` : jusqu'où les construire (1.32.0) |
@@ -166,7 +166,8 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `jeu/chaleur.gd` | température ressentie (météo réelle, vent, soleil, abri, feu), isolation des habits, rythme du froid, soif quand il fait chaud, commande `ressenti` |
 | `jeu/sante.gd` | santé rongée par les jauges à bout, mort, retour au dernier refuge (abri ou feu), commande `sante` |
 | `jeu/sacs_perdus.gd` | sac laissé là où l'on est mort, repère « Mon sac », E pour le reprendre |
-| `jeu/sac.gd` | le sac : objets (nourriture), 40 places, manger, commande `sac` |
+| `jeu/sac.gd` | le sac : objets (nourriture, bois, habits), 40 places, manger, commande `sac` |
+| `jeu/vetements.gd` | habits portés par emplacement, isolation (clo) et protection contre la pluie, porter / retirer, habits du départ, commande `habits` |
 | `jeu/objectifs.gd` | objectifs « Survivre une nuit », cochés par les autres systèmes, commande `objectifs` |
 | `interface/objectifs.gd` | la liste des objectifs en haut à gauche (J) |
 | `jeu/sommeil.gd` | dormir à l'abri : se coucher (E), fatigue qui s'en va en temps réel, sommeil pendant l'absence, commande `dormir` |
@@ -193,6 +194,13 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `docs/notes-versions.md`, `docs/ancien-jeu.md`, `docs/batiments.md` | notes techniques détaillées par version, description de l'ancien jeu, résumé des bâtiments |
 
 ## Fonctions
+
+### Vêtements (1.54.0, vêtements-froid-humidité, étape 2 sur 3)
+- Les habits sont des objets. Ceux que tu portes sont « sur toi » (ils ne prennent pas de place dans le sac) ; les autres sont dans le sac.
+- Fenêtre du sac (I) : en tête, « Sur toi » avec l'isolation totale et la protection contre la pluie, et un bouton « Retirer » par habit (rangé dans le sac). Dans la liste du sac, chaque habit a un bouton « Porter » (celui qui était au même endroit retourne dans le sac). La liste défile si elle est longue.
+- Sept emplacements : tête, sous la veste, veste, par-dessus, mains, jambes, pieds. Au départ tu portes veste, pantalon et chaussures de toile (0,9 clo avec les dessous : supportable jusqu'à 13 °C au repos), et ton sac contient un pull de laine (0,5), un ciré (0,15, protège de la pluie à 90 %), un bonnet (0,15) et des gants (0,15). Tout mis : 1,85 clo, supportable jusqu'à 3,5 °C au repos, vers 0 °C en marchant.
+- Sur le personnage (vue F) se voient le haut (ciré jaune, sinon veste, sinon pull), le pantalon et les chaussures ; le bonnet et les gants pas encore.
+- Une ancienne sauvegarde reçoit une fois les habits du départ.
 
 ### Froid, santé et mort (1.53.0, vêtements-froid-humidité, étape 1 sur 3)
 - **Température ressentie** : d'après la vraie météo du lieu (air, vent qui refroidit sous 10 °C, soleil franc qui réchauffe), affichée dans la 2e ligne du bas (« ressenti 4 °C »). À l'abri sous un toit, plus de vent ni de soleil. Près d'un feu allumé : jusqu'à +20 °C à 1,5 m, plus rien à 5 m. Dans l'eau, on perd sa chaleur bien plus vite.

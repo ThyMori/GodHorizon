@@ -36,6 +36,16 @@ const JAUGE_ALERTE := Color(0.820, 0.647, 0.290)    # besoin fort (dès 75 %) : 
 const JAUGE_DANGER := Color(0.82, 0.27, 0.22)       # à bout (dès 90 %) : rouge
 const JAUGE_SANTE := Color(0.56, 0.70, 0.52)        # (1.53.0) santé qui va : vert doux
 const SAC_PERDU := Color(0.36, 0.25, 0.15)          # (1.53.0) sac laissé à terre après une mort : toile brune
+## (1.54.0) Couleur de chaque habit sur le personnage (sRGB) ; bonnet et gants ne se dessinent pas encore.
+const HABITS := {
+	"veste_toile": Color(0.24, 0.27, 0.22),          # veste de toile olive (celle du départ)
+	"pantalon_toile": Color(0.17, 0.18, 0.21),       # pantalon sombre
+	"chaussures_marche": Color(0.13, 0.11, 0.10),    # chaussures de marche brun-noir
+	"pull_laine": Color(0.45, 0.40, 0.33),           # pull de laine écrue foncée
+	"cire": Color(0.62, 0.50, 0.16),                 # ciré jaune moutarde
+	"bonnet": Color(0.30, 0.15, 0.13),               # bonnet bordeaux
+	"gants": Color(0.20, 0.17, 0.14),                # gants de cuir
+}
 # Couleurs du sol réel en greybox (aplats, 1.17.0), les mêmes partout : terrain proche, horizon, plus tard la carte.
 # Même ordre que les classes de noyau/sol_reel.gd. Désaturées, façon Road to Vostok.
 const SOL_RIEN := Color(0.46, 0.46, 0.44)           # rien de connu : le gris d'avant

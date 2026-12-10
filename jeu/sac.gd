@@ -18,6 +18,14 @@ const OBJETS := {
 	"pomme_cuite": {"nom": "Pomme cuite", "faim": 0.10, "soif": 0.01},          # (1.43.0) cuisson au feu
 	"chataignes_grillees": {"nom": "Poignée de châtaignes grillées", "faim": 0.12, "soif": 0.0},
 	"branche": {"nom": "Branche de bois mort", "faim": 0.0, "soif": 0.0},      # (1.43.0) pour le feu
+	# (1.54.0) Habits (isolation et emplacement dans jeu/vetements.gd) : ne se mangent pas, se portent.
+	"veste_toile": {"nom": "Veste de toile", "faim": 0.0, "soif": 0.0},
+	"pantalon_toile": {"nom": "Pantalon de toile", "faim": 0.0, "soif": 0.0},
+	"chaussures_marche": {"nom": "Chaussures de marche", "faim": 0.0, "soif": 0.0},
+	"pull_laine": {"nom": "Pull de laine", "faim": 0.0, "soif": 0.0},
+	"cire": {"nom": "Ciré", "faim": 0.0, "soif": 0.0},
+	"bonnet": {"nom": "Bonnet de laine", "faim": 0.0, "soif": 0.0},
+	"gants": {"nom": "Gants", "faim": 0.0, "soif": 0.0},
 }
 ## Ce que donne une cueillette, par espèce : [objet, nombre].
 const RECOLTES := {"ronce": ["mures", 2], "vigne": ["raisin", 2], "pommier": ["pomme", 4],

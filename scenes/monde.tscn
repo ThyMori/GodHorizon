@@ -1,4 +1,4 @@
-[gd_scene load_steps=50 format=3]
+[gd_scene load_steps=51 format=3]
 
 [ext_resource type="Script" path="res://monde/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://noyau/temps.gd" id="2_temps"]
@@ -43,6 +43,7 @@
 [ext_resource type="Script" path="res://jeu/chaleur.gd" id="52_chaleur"]
 [ext_resource type="Script" path="res://jeu/sante.gd" id="53_sante"]
 [ext_resource type="Script" path="res://jeu/sacs_perdus.gd" id="54_sacs_perdus"]
+[ext_resource type="Script" path="res://jeu/vetements.gd" id="55_vetements"]
 
 [sub_resource type="ShaderMaterial" id="Ciel_materiau"]
 shader = ExtResource("14_ciel")
@@ -215,6 +216,9 @@ script = ExtResource("53_sante")
 
 [node name="SacsPerdus" type="Node" parent="."]
 script = ExtResource("54_sacs_perdus")
+
+[node name="Vetements" type="Node" parent="."]
+script = ExtResource("55_vetements")
 
 [node name="Interface" type="CanvasLayer" parent="."]
 process_mode = 3

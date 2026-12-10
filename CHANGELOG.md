@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.54.0] - 2026-12-10
+
+- Vêtements : les habits deviennent des objets du sac (pull, ciré, bonnet, gants au départ), avec isolation et protection contre la pluie, à porter ou retirer depuis le sac
+
 ## [1.53.1] - 2026-12-10
 
 - pluie dans les bâtiments : la carte des toits est refaite quand des bâtiments apparaissent sans qu'on bouge (chargement, voyage, réveil), monte plus haut (tours) et est plus fine le long des murs
