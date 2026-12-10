@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.85.1] - 2026-12-10
+
+- Rôdeurs : plus d'erreur d'index quand un coup fatal les retire en pleine boucle
+
 ## [1.85.0] - 2026-12-10
 
 - Terrassement à la pelle : creuser, remblayer, niveler le relief (touche X), terre dans le sac, pelles

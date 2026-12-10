@@ -306,6 +306,8 @@ func _agir(delta: float) -> void:
 	var maxi := PROFIL.valeur("rodeurs")
 	var sol := _monde.get_node("Sol")
 	for i in range(liste.size() - 1, -1, -1):
+		if i >= liste.size():
+			continue                                      # la liste a rétréci (mort du personnage : tous retirés)
 		var e: Dictionary = liste[i]
 		var n: Node3D = e["n"]
 		var t: Dictionary = TYPES[str(e["type"])]
@@ -370,6 +372,8 @@ func _agir(delta: float) -> void:
 			if float(e["coup"]) <= 0.0 and absf(pos.y - joueur.y) < 2.2 and _atteignable(pos, joueur):
 				e["coup"] = ENTRE_COUPS
 				_frapper(float(t["degats"]), str(t["nom"]))
+				if liste.is_empty():
+					return                                # coup fatal : les rôdeurs ont été retirés, on s'arrête là
 		elif etat == "chasse" and float(e["bloque"]) > 0.0:
 			var bar := _monde.get_node_or_null("Barricades")   # (1.72.0) coincé contre un panneau : il s'acharne dessus
 			if bar != null:
