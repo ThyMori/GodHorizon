@@ -74,6 +74,7 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `cueillir` | fruits mûrs à cueillir à moins de 30 m, places cueillies en attente ; `cueillir oublier` : tout repousse (1.41.0) |
 | `survie` | faim, soif, fatigue, froid et ce que le corps permet ; `survie manger` / `boire` / `dormir` / `rechauffer` : remettre une jauge à zéro ; `survie froid 80` : régler une jauge en % ; `survie vitesse 60` : rythme ×60 ; `survie non` / `oui` : figer / reprendre (1.40.0, froid 1.53.0) |
 | `ressenti` | température ressentie et ce qui la fait (air, vent, soleil, feu, abri), isolation des habits, rythme du froid et de la soif (1.53.0) |
+| `gouttes` | gouttes et flocons sur l'écran : état ; `gouttes non` / `oui` : couper / allumer (gardé dans la sauvegarde) ; `gouttes pluie 70` ou `gouttes neige 70` : forcer pour essayer, même à l'abri ; `gouttes auto` : retour à la météo ; `gouttes impacts non` / `oui` : anneaux d'impact au sol (1.78.0) |
 | `mouille` | jauge Mouillé, ce qui mouille ou sèche, protection des habits contre la pluie ; `mouille 80` : régler (1.55.0) |
 | `fouilles` | meubles à fouiller dans les bâtiments proches, leur pièce, leur époque et leur contenu ; `fouilles oublier` : tous se remplissent (1.56.0) |
 | `fabriquer` | recettes (bâton, cordage, torche, abri) et ce qui manque ; `fabriquer torche` : fabrique (1.57.0) |
@@ -163,7 +164,12 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `monde/horizon.gdshader` | horizon gris, effacé sous le sol proche, abaissé par la courbure de la Terre |
 | `monde/ciel.gd` | ciel réel : place le soleil, la Lune et les étoiles, couleurs, brume, clair de lune |
 | `monde/ciel.gdshader` | dessin du ciel : dégradé, disque du soleil, Lune et sa phase, étoiles |
-| `monde/precipitations.gd` | pluie et neige autour de la caméra, poussées par le vent |
+| `monde/precipitations.gd` | pluie et neige autour de la caméra, poussées par le vent ; anneaux d'impact au sol (1.78.0) |
+| `monde/pluie.gdshader` | goutte de pluie : trait fin dont la queue s'efface, tourné vers où elle va (1.78.0) |
+| `monde/neige.gdshader` | flocon : disque doux au cœur blanc qui scintille (1.78.0) |
+| `monde/eclaboussure.gdshader` | anneau posé à plat qui s'élargit et s'efface (impact d'une goutte) (1.78.0) |
+| `interface/gouttes_ecran.gd` | gouttes de pluie et flocons posés sur l'écran, séchage progressif (1.78.0) |
+| `interface/gouttes_ecran.gdshader` | dessin des gouttes (3 couches), flocons qui fondent, buée légère sur les bords (1.78.0) |
 | `monde/mer.gd` | mer proche à vagues (1,2 km autour du joueur) et mer lointaine plate, à la hauteur de la marée |
 | `monde/mer.gdshader` | dessin de la mer : vagues, couleur des crêtes, vue d'en dessous, courbure de la Terre |
 | `monde/grille.gdshader` | sol gris quadrillé (10 m et 100 m), pentes raides plus sombres |
@@ -277,6 +283,7 @@ Ta remarque : les ruines faisaient « bâtiment pas fini ».
 - Tout est dessiné par la carte graphique d'après la position (aucune image à charger) et seulement sur les ruines : les bâtiments intacts ne changent pas. Les brèches et bandes de toit restent numérotées pour la réparation future.
 
 ### Ruines (1.59.0, bâtiments remarquables et ruines, étape 2 sur 2)
+- **Pluie et neige plus belles (1.78.0)** : les gouttes sont de fins traits à la queue qui s'efface, tournés vers où elles vont (le vent les penche), de longueurs et d'opacités variées, et plus pâles la nuit ; les flocons sont des disques doux au cœur blanc qui scintillent, de tailles variées. Chaque goutte qui tombe sur le sol, un toit ou l'eau fait un petit **anneau** qui s'élargit (jusqu'à 11 m autour de toi, seulement par temps de pluie). **Sur l'écran** (comme une caméra) : dehors, à la 1re personne, des gouttes se posent sur l'objectif, grossissent, certaines coulent en laissant une traînée, avec un léger flou sur les bords (buée) ; sous la neige ce sont des flocons blancs qui se posent puis fondent en gouttes. Tout s'arrête dans un bâtiment, sous un toit, sous l'eau, en vue 3e personne : l'objectif sèche alors en une douzaine de secondes, les gouttes rétrécissent une à une ; dehors après la pluie, une quarantaine de secondes. `gouttes non` coupe l'effet d'écran, `gouttes impacts non` les anneaux (réglages gardés). Pas de son : le jeu n'a pas encore de son.
 - **Certains bâtiments sont en ruine** : des brèches dans les murs (le haut du mur s'est effondré en escalier, étroit en bas, large en haut, jamais à moins de 0,8 m du plancher ni à côté de la porte d'entrée), des bandes de toit de 3 m manquantes (le ciel se voit d'en dessous, la pluie entre, on n'y est plus à l'abri pour dormir), des murs salis et verdis, plus de vitres (cassées), des tas de gravats par terre sous les trous du toit (bâtiments de plain-pied). Le pignon d'un mur éventré est tombé avec lui ; un château en ruine perd ses créneaux au-dessus des brèches. Au-delà de 90 %, il ne reste que les murs (plus de toit du tout).
 - **Qui est en ruine** (toujours le même pour un même bâtiment) : selon son époque (1.56.0 : post-apo souvent, médiéval parfois, château médiéval souvent, réel rarement) et le **quartier** (cases d'environ 450 m) : environ 4 bâtiments sur 10 dans un quartier dévasté (12 % des quartiers), 2 sur 10 dans un quartier abîmé (23 %), moins d'1 sur 10 ailleurs.
 - **Réparer plus tard** (ton idée façon 7 Days to Die, pas encore codée) : chaque brèche (« m0 », « m1 »…) et chaque bande de toit (« t0 »…) est numérotée et décrite (mur, rectangles du trou ; bande en travers du bâtiment) : il suffira de garder la liste des parties réparées et de les dessiner en planches ou en tôle.
