@@ -20,6 +20,7 @@ const SOL_REEL := preload("res://noyau/sol_reel.gd")      # numéros des classes
 const CHARTE := preload("res://interface/charte.gd")      # couleurs de l'herbe
 const FORET := preload("res://monde/foret.gd")            # hasard fixe (alea) et bruit lent (bruit)
 const SHADER := preload("res://monde/herbe.gdshader")     # couleur, vent, fondu au loin
+const BATIMENTS := preload("res://monde/batiments.gd")   # (1.67.0) range la texture de feuillage (tableau_textures)
 const FRUITS := preload("res://noyau/fruits.gd")          # calendrier des fleurs et des baies (1.26.0)
 const CUEILLIES := preload("res://noyau/cueillies.gd")    # (1.41.0) places déjà cueillies (fruits pas encore repoussés)
 const SAISONS := preload("res://noyau/saisons.gd")        # (1.46.0) herbe et fougères au fil de l'année
@@ -96,6 +97,9 @@ func _ready() -> void:
 	_materiau_herbe.shader = SHADER
 	_materiau_fougere = ShaderMaterial.new()
 	_materiau_fougere.shader = SHADER
+	var feuillage := BATIMENTS.tableau_textures(["feuillage"])   # (1.67.0) une seule texture pour les trois matières
+	for m: ShaderMaterial in [_materiau, _materiau_herbe, _materiau_fougere]:
+		m.set_shader_parameter("detail_plante", feuillage)
 	_maillages = [_touffe(), _fougere(), _ronce(), FORET.points_sur(Vector3.ZERO, Vector3(0.5, 0.9, 0.5), 20, 0.035, true),
 		_cep(), FORET.points_sur(Vector3(0.0, 0.6, 0.0), Vector3(0.75, 0.12, 0.2), 10, 0.05, false), _pampres(), _roseau(), _jonc(),
 		FORET.rocher(5, 3, 7, Color.WHITE), _bois()]      # caillou, bois flotté : couleur de l'instance
@@ -1148,3 +1152,10 @@ func _ronce() -> ArrayMesh:
 				st.set_color(Color(clarte, clarte, clarte))
 				st.add_vertex(q[0] as Vector3)
 	return st.commit()
+
+
+## (1.67.0) Règle la texture de feuillage des plantes : force 0 à 1 (0 = sans), distance de disparition (m).
+func regler_textures(force: float, distance_m: float) -> void:
+	for m: ShaderMaterial in [_materiau, _materiau_herbe, _materiau_fougere]:
+		m.set_shader_parameter("detail_force", force)
+		m.set_shader_parameter("detail_fin", distance_m)

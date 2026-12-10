@@ -137,7 +137,7 @@ func _process(_delta: float) -> void:
 		_batiments.regler_textures(voulu.x, voulu.y)
 		_sol.regler_textures(voulu.x, PROFIL.valeur("textures_sol"))        # (1.63.0) sol et arbres : leur propre distance (profil)
 		_foret.regler_textures(voulu.x, PROFIL.valeur("textures_arbres"))
-	_temps.lieu = GEO.lat_lon(_joueur.position.x, _joueur.position.z)   # l'heure locale est celle du lieu du personnage
+		_herbe.regler_textures(voulu.x, PROFIL.valeur("textures_herbe"))    # (1.67.0) herbe, fougères, ronces, vigne	_temps.lieu = GEO.lat_lon(_joueur.position.x, _joueur.position.z)   # l'heure locale est celle du lieu du personnage
 	_meteo.lieu = _temps.lieu                            # la météo aussi
 	_etat_mer.lieu = _temps.lieu                         # et l'état de la mer
 	_cotes.lieu = _temps.lieu                            # et la carte terre / mer autour de lui

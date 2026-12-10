@@ -216,6 +216,9 @@ On ne dort plus n'importe où sous un toit : il faut un **couchage** à moins de
 
 ## Fonctions
 
+### Textures des plantes (1.67.0)
+Les arbres avaient déjà leur écorce et leur feuillage (1.63.0, jusqu'à 70 m). Maintenant l'**herbe, les fougères, les ronces, la vigne, les roseaux et les haies** ont aussi une texture de feuillage (veinures, taches) **jusqu'à 16 m** (fondue dès 8 m ; profil `textures_herbe`). Même texture que les arbres, une seule lecture par pixel et seulement de près : coût maîtrisé. La commande `textures non` / `oui` coupe aussi celles-ci ; à comparer avec `saccades` sur ton portable.
+
 ### Le camp se dégrade, on l'entretient (1.65.0, camps de base et nomadisme, étape 2)
 Deuxième ressort : **le lieu s'use**. Chaque camp (lieu où tu as dormi) a une usure de 0 % (remis à neuf) à 100 % (il ne protège plus), en temps réel, même jeu fermé. Par temps doux (15 °C et plus) un abri de fortune tient environ 8 jours ; par grand froid (−10 °C) ou sous la pluie forte, 1 à 2 jours ; un bâtiment s'use 2,5 fois moins vite qu'un abri de branchages. Un camp loin de toi (plus de 5 km, météo inconnue) s'use à un rythme moyen (0,1 par jour). Effet : sous le toit du camp (à moins de 40 m), un camp neuf donne **+4 °C ressentis** (douillet), un camp à 50 % rien, un camp usé **−4 °C** (courant d'air) : `ressenti` montre « camp ». **E** sous le toit, près du centre du camp, l'entretient : 2 branches de bois mort pour −50 % d'usure (indice « E : entretenir le camp », seulement si tu as les 2 branches et que l'usure dépasse 20 %). Des messages te préviennent à 50 % et 80 %. Le bois mort proche s'épuisant (étape 1), l'entretien coûte de plus en plus : rester a un prix.
 

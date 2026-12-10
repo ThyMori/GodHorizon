@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.67.0] - 2026-12-10
+
+- Textures de feuillage sur l'herbe, les fougères, les ronces et la vigne (de près) ; les arbres l'étaient déjà
+
 ## [1.66.2] - 2026-12-10
 
 - Fouille discrète : un meuble vidé n'est ravitaillé qu'après plusieurs jours d'absence, et le jeu n'annonce plus rien

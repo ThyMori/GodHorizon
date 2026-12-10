@@ -14,12 +14,19 @@ uniform float neige_ligne = 99999.0;        // (1.50.0) altitude (m) au-dessus d
 uniform float neige_recente = 0.0;          // neige tombée ces dernières heures (0-1)
 uniform vec3 neige_couleur : source_color = vec3(0.90, 0.92, 0.95);   // neige (charte)
 uniform float saison_part = 0.0;            // part de cette couleur (0 : couleur de la plante)
+uniform sampler2DArray detail_plante : filter_linear_mipmap, repeat_enable;   // (1.67.0) couche 0 : feuillage (monde/textures, niveaux de gris)
+uniform float detail_force = 1.0;           // (1.67.0) 0 : sans texture (commande textures non)
+uniform float detail_fin = 16.0;            // (1.67.0) distance (m) où la texture a disparu (profil « textures_herbe »)
 
 varying vec3 teinte;                        // couleur de ce point
+varying vec3 local;                         // (1.67.0) position du point dans la plante (avant rapetissement)
+varying float distance_vue;                 // (1.67.0) distance de la plante au regard (m)
 
 void vertex() {
 	vec3 pied = MODEL_MATRIX[3].xyz;        // pied de la touffe dans le monde
 	float d = distance(pied.xz, CAMERA_POSITION_WORLD.xz);   // distance au regard
+	local = VERTEX;
+	distance_vue = d;
 	VERTEX *= 1.0 - smoothstep(fin - 15.0, fin, d);           // rapetisse puis disparaît au loin
 	float sous_neige = max(smoothstep(neige_ligne - 150.0, neige_ligne + 150.0, pied.y), neige_recente);   // (1.50.0) neige ici
 	VERTEX *= 1.0 - 0.8 * sous_neige;        // plantes enfouies : on n'en voit que le bout
@@ -34,6 +41,17 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = teinte;                        // couleur
+	// (1.67.0) texture de feuillage de près : veinures et taches sur les brins, les frondes, les feuilles. Les dérivées
+	// sont prises avant le « if ».
+	vec2 uv = vec2(local.x + local.z * 0.6, local.y) * 4.0;
+	vec2 duv_x = dFdx(uv);
+	vec2 duv_y = dFdy(uv);
+	vec3 c = teinte;
+	if (distance_vue < detail_fin && detail_force > 0.0) {
+		float fondu = (1.0 - smoothstep(0.5 * detail_fin, detail_fin, distance_vue)) * detail_force;
+		vec3 t = textureGrad(detail_plante, vec3(uv, 0.0), duv_x, duv_y).rgb;
+		c *= mix(vec3(1.0), t * 1.5, fondu);
+	}
+	ALBEDO = c;                             // couleur
 	ROUGHNESS = 0.9;                        // mat
 }
