@@ -219,7 +219,17 @@ func _remplir_habits() -> void:
 		else:
 			b.disabled = true
 			b.tooltip_text = "%s : rien" % str(VETEMENTS.NOMS_EMPLACEMENTS[e])
+		b.set_drag_forwarding(_glisser.bind("habit", objet, e), _peut_deposer.bind("habit", e), _deposer.bind("habit", e))   # (1.70.0)
 		_habits.add_child(b)
+	var torche := _monde.get_node_or_null("Torche")      # (1.70.0) « En main » : la torche allumée
+	var allumee := torche != null and bool(torche.allumee())
+	var main := _case("torche" if allumee else "", -1, "En main")
+	main.position = Vector2(2.0 + 254.0, 40.0)
+	main.size = Vector2(CASE, CASE)
+	main.disabled = false
+	main.tooltip_text = "En main : torche allumée (glisser vers le sac pour l'éteindre)" if allumee else "En main : glisse une torche ici pour l'allumer"
+	main.set_drag_forwarding(_glisser.bind("main", "torche" if allumee else "", ""), _peut_deposer.bind("main", ""), _deposer.bind("main", ""))
+	_habits.add_child(main)
 	_isolation.text = "Isolation %s clo, protection contre la pluie %d %%" % [("%.2f" % VETEMENTS.isolation(portes)).replace(".", ","), roundi(VETEMENTS.protection(portes) * 100.0)]
 	var corps := _monde.get_node_or_null("Joueur/Personnage")
 	if corps != null:
@@ -240,11 +250,13 @@ func _remplir_grille(contenu: Dictionary) -> void:
 		var b := _case(objet, int(contenu[objet]), str(SAC.OBJETS[objet]["nom"]))
 		b.pressed.connect(_selectionner.bind(objet))
 		b.set_pressed_no_signal(_choix == objet)
+		b.set_drag_forwarding(_glisser.bind("sac", objet, ""), _peut_deposer.bind("sac", ""), _deposer.bind("sac", ""))   # (1.70.0)
 		_grille.add_child(b)
 		n += 1
 	while n < COLONNES * 4:
 		var vide := _case("", -1, "")
 		vide.disabled = true
+		vide.set_drag_forwarding(Callable(), _peut_deposer.bind("sac", ""), _deposer.bind("sac", ""))   # (1.70.0) déposer ici = retirer
 		_grille.add_child(vide)
 		n += 1
 
@@ -291,6 +303,49 @@ func _case(objet: String, nombre: int, nom: String) -> Button:
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(l)
 	return b
+
+
+# (1.70.0) Glisser-déposer : on attrape un objet de la grille (ou un habit porté, ou la torche en main) ;
+# on le lâche sur son emplacement (habit → case de son emplacement, torche → « En main ») ou, pour le
+# retirer, sur la grille. Le clic reste possible. `source` : « sac », « habit » ou « main ».
+func _glisser(_pos: Vector2, source: String, objet: String, place: String) -> Variant:
+	if objet == "":
+		return null                                       # case vide : rien à attraper
+	var apercu := Control.new()
+	apercu.set_script(ICONES)
+	apercu.custom_minimum_size = Vector2(56.0, 56.0)
+	apercu.set("objet", objet)
+	set_drag_preview(apercu)
+	return {"source": source, "objet": objet, "place": place}
+
+
+# Vrai si ce qu'on tient peut être lâché ici (`cible` : « sac », « habit » ou « main » ; `place` : emplacement d'habit).
+func _peut_deposer(_pos: Vector2, data: Variant, cible: String, place: String) -> bool:
+	if not (data is Dictionary):
+		return false
+	var d: Dictionary = data
+	var objet := str(d.get("objet", ""))
+	if str(d.get("source", "")) == "sac":
+		if cible == "habit":
+			return VETEMENTS.HABITS.has(objet) and str(VETEMENTS.HABITS[objet]["place"]) == place
+		return cible == "main" and objet == "torche"
+	return cible == "sac"                                 # habit porté ou torche en main : on le lâche dans le sac
+
+
+# Lâche l'objet : le porte, l'allume, le retire ou l'éteint.
+func _deposer(_pos: Vector2, data: Variant, cible: String, _place: String) -> void:
+	var d: Dictionary = data
+	var objet := str(d.get("objet", ""))
+	match str(d.get("source", "")):
+		"sac":
+			if cible == "habit":
+				_porter(objet)
+			elif cible == "main":
+				_allumer()
+		"habit":
+			_retirer(str(d.get("place", "")))
+		"main":
+			_eteindre()
 
 
 # Choisit un objet de la grille (un second clic sur le même le désélectionne).

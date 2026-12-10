@@ -218,6 +218,9 @@ On ne dort plus n'importe où sous un toit : il faut un **couchage** à moins de
 
 ## Fonctions
 
+### Glisser-déposer dans le sac (1.70.0)
+Dans la fenêtre I, **glisse un habit de la grille vers sa case sur le personnage** pour le porter, et **un habit porté vers la grille** pour le retirer. Une **torche** glissée sur la case « En main » (en haut à droite du personnage) s'allume ; la torche allumée glissée vers la grille s'éteint. Le clic sur la case et les boutons marchent toujours.
+
 ### Fabriquer prend du temps (1.69.0)
 Fabriquer n'est plus instantané : le personnage **s'accroupit et travaille** (animation d'ouvrage, la vue passe derrière lui), une **barre de progression** se remplit (bâton 8 s, torche 10 s, corde 12 s, sac de couchage 25 s, paillasse 30 s, abri 60 s, temps réel). **Un pas, un saut, Ctrl ou Échap interrompt** sans rien perdre : les matériaux ne sont pris qu'à la fin. Nager, voler ou dormir interrompent aussi ; une fenêtre ouverte met le travail en pause. Commandes : `travail` (avancement), `travail stop`, `fabriquer <recette> vite` (essai sans attendre).
 
