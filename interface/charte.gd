@@ -105,6 +105,7 @@ const ICONES := {
 	"conserve": ["conserve", Color(0.62, 0.62, 0.58)], "biscuits": ["paquet", Color(0.72, 0.56, 0.30)],
 	"pain_dur": ["pain", Color(0.62, 0.45, 0.24)], "miel": ["pot", Color(0.80, 0.55, 0.12)],
 	"fruits_secs": ["sachet", Color(0.55, 0.38, 0.20)], "bouteille_eau": ["bouteille", Color(0.40, 0.62, 0.78)],
+	"bandage": ["bandage", Color(0.86, 0.82, 0.72)],
 	"gourde": ["gourde", Color(0.45, 0.38, 0.26)],
 	"veste_toile": ["veste", Color(0.30, 0.38, 0.27)], "pantalon_toile": ["pantalon", Color(0.24, 0.27, 0.34)],
 	"chaussures_marche": ["chaussure", Color(0.36, 0.26, 0.18)], "pull_laine": ["pull", Color(0.66, 0.60, 0.50)],

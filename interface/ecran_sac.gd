@@ -14,6 +14,7 @@ const SAC := preload("res://jeu/sac.gd")                # objets connus (noms, f
 const VETEMENTS := preload("res://jeu/vetements.gd")    # (1.54.0) habits : emplacements, isolation
 const FABRICATION := preload("res://jeu/fabrication.gd")   # (1.57.0) recettes
 const ICONES := preload("res://interface/icones.gd")    # (1.68.0) dessin des objets
+const SOINS := preload("res://jeu/soins.gd")             # (1.78.0) remèdes et maux
 const APERCU := preload("res://interface/apercu_personnage.gd")   # (1.68.0) personnage en 3D
 
 ## Envoyé quand la fenêtre s'ouvre ou se ferme (le joueur ne bouge plus pendant qu'elle est ouverte).
@@ -233,6 +234,9 @@ func _remplir_habits() -> void:
 	main.set_drag_forwarding(_glisser.bind("main", "torche" if allumee else "", ""), _peut_deposer.bind("main", ""), _deposer.bind("main", ""))
 	_habits.add_child(main)
 	_isolation.text = "Isolation %s clo, protection contre la pluie %d %%" % [("%.2f" % VETEMENTS.isolation(portes)).replace(".", ","), roundi(VETEMENTS.protection(portes) * 100.0)]
+	var soins := _monde.get_node_or_null("Soins")
+	if soins != null:                                    # (1.78.0) maux en cours
+		_isolation.text += "\nMaux : " + str(soins.call("texte"))
 	var corps := _monde.get_node_or_null("Joueur/Personnage")
 	if corps != null:
 		_apercu.call("afficher", corps.get("habits"), portes, corps.get("visage"))
@@ -371,6 +375,9 @@ func _remplir_detail(contenu: Dictionary) -> void:
 	if _choix == "gourde":
 		_detail.add_child(_texte("Gourde : %d / %d gorgées (soif −%d %% chacune). Se remplit au bord d'un lac ou d'une rivière (E)." % [int(sac.gourde), SAC.GOURDE_MAX, roundi(SAC.SOIF_GORGEE * 100.0)], 15, CHARTE.TEXTE))
 		boutons.add_child(_bouton("Boire", _boire))
+		var soins_g := _monde.get_node_or_null("Soins")
+		if soins_g != null and float(soins_g.maux.get("brulure", 0.0)) > 0.0:   # (1.78.0) eau fraîche sur une brûlure
+			boutons.add_child(_bouton("Rafraîchir la brûlure", _soigner_eau))
 		_detail.add_child(boutons)
 		return
 	var o: Dictionary = SAC.OBJETS[_choix]
@@ -382,6 +389,9 @@ func _remplir_detail(contenu: Dictionary) -> void:
 		var h: Dictionary = VETEMENTS.HABITS[_choix]
 		texte = "%s. Isolation %s clo, protection contre la pluie %d %%." % [str(VETEMENTS.NOMS_EMPLACEMENTS[str(h["place"])]), ("%.2f" % float(h["clo"])).replace(".", ","), roundi(float(h["pluie"]) * 100.0)]
 		boutons.add_child(_bouton("Porter", _porter.bind(_choix)))
+	elif SOINS.REMEDES.has(_choix):                      # (1.78.0) remède : s'applique ou se boit
+		texte = str(SOINS.REMEDES[_choix].get("texte", ""))
+		boutons.add_child(_bouton(str(SOINS.REMEDES[_choix].get("verbe", "Utiliser")), _soigner.bind(_choix)))
 	elif SAC.buvable(_choix):                            # (1.56.0) bouteille d'eau : se boit
 		texte = "Soif −%d %%." % roundi(float(o["soif"]) * 100.0)
 		boutons.add_child(_bouton("Boire", _manger.bind(_choix)))
@@ -538,6 +548,18 @@ func _cuire(objet: String) -> void:
 # (1.42.0) Boit une gorgée de la gourde et remet la liste à jour.
 func _boire() -> void:
 	_message.text = str(_monde.get_node("Sac").boire())
+	_remplir()
+
+
+# (1.78.0) Utilise un remède et remet la liste à jour.
+func _soigner(objet: String) -> void:
+	_message.text = str(_monde.get_node("Soins").utiliser(objet))
+	_remplir()
+
+
+# (1.78.0) Verse de l'eau de la gourde sur une brûlure.
+func _soigner_eau() -> void:
+	_message.text = str(_monde.get_node("Soins").rafraichir())
 	_remplir()
 
 

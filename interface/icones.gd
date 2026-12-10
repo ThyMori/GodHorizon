@@ -68,6 +68,10 @@ static func dessiner(c: CanvasItem, objet_nom: String, r: Rect2) -> void:
 		"chiffon":                                        # tissu déchiré
 			c.draw_colored_polygon(_pts(r, [0.16, 0.30, 0.46, 0.22, 0.84, 0.30, 0.78, 0.60, 0.86, 0.80, 0.50, 0.72, 0.20, 0.82, 0.26, 0.55]), col)
 			c.draw_polyline(_pts(r, [0.16, 0.30, 0.46, 0.22, 0.84, 0.30, 0.78, 0.60, 0.86, 0.80, 0.50, 0.72, 0.20, 0.82, 0.26, 0.55, 0.16, 0.30]), contour, 1.5)
+		"bandage":                                        # (1.78.0) rouleau de bande et son bout qui pend
+			_boite_ronde(c, r, Rect2(0.18, 0.30, 0.64, 0.40), col, contour)
+			c.draw_line(_p(r, 0.18, 0.50), _p(r, 0.82, 0.50), sombre, 2.0)
+			c.draw_colored_polygon(_pts(r, [0.60, 0.70, 0.78, 0.70, 0.84, 0.88, 0.66, 0.88]), clair)
 		"corde":                                          # corde enroulée
 			for k in 3:
 				c.draw_arc(_p(r, 0.5, 0.5), r.size.x * (0.14 + 0.09 * k), 0.0, TAU, 20, col if k % 2 == 0 else sombre, 4.0)

@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.81.0] - 2026-12-10
+
+- brûlures dans le feu, plaies et rhume : maux qui rongent la santé, premier remède (bandage)
+
 ## [1.80.0] - 2026-12-10
 
 - Sons réalistes enregistrés (ambiances, pas, feu, outils, tonnerre, cris de nuit) et musique lointaine selon la météo, l'heure et l'état ; volumes dans le menu

@@ -87,6 +87,9 @@ func _appliquer() -> void:
 	var sante := _monde.get_node_or_null("Sante")
 	if sante != null and _lu.has_section("sante"):    # (1.53.0) santé, refuge, nombre de morts
 		sante.call("reprendre", {"sante": _lu.get_value("sante", "sante", 1.0), "refuge": _lu.get_value("sante", "refuge", null), "morts": _lu.get_value("sante", "morts", 0)})
+	var soins := _monde.get_node_or_null("Soins")
+	if soins != null and _lu.has_section("soins"):    # (1.78.0) maux : brûlure, plaie, rhume
+		soins.call("reprendre", {"maux": _lu.get_value("soins", "maux", {}), "proteges": _lu.get_value("soins", "proteges", {}), "exposition": _lu.get_value("soins", "exposition", 0.0)})
 	var perdus := _monde.get_node_or_null("SacsPerdus")
 	var sacs_lus: Variant = _lu.get_value("monde", "sacs_perdus", [])   # (1.53.0) sacs laissés à la mort
 	if perdus != null and sacs_lus is Array:
@@ -196,6 +199,11 @@ func enregistrer() -> void:
 	var humidite := _monde.get_node_or_null("Humidite")
 	if humidite != null:                              # (1.55.0) mouillé, rangé avec la santé
 		f.set_value("sante", "mouille", float(humidite.get("mouille")))
+	var soins := _monde.get_node_or_null("Soins")
+	if soins != null:                                 # (1.78.0) maux
+		var ds: Dictionary = soins.call("pour_sauvegarde")
+		for cle: String in ds:
+			f.set_value("soins", cle, ds[cle])
 	var perdus := _monde.get_node_or_null("SacsPerdus")
 	if perdus != null:                                # (1.53.0) sacs laissés à la mort
 		f.set_value("monde", "sacs_perdus", perdus.call("pour_sauvegarde"))

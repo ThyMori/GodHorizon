@@ -48,6 +48,7 @@ const OBJETS := {
 	"metal_brut": {"nom": "Métal brut", "faim": 0.0, "soif": 0.0},               # matière première
 	"clous": {"nom": "Poignée de clous", "faim": 0.0, "soif": 0.0},
 	"couteau": {"nom": "Couteau", "faim": 0.0, "soif": 0.0},
+	"bandage": {"nom": "Bandage de fortune", "faim": 0.0, "soif": 0.0},            # (1.78.0) soigne une plaie (jeu/soins.gd)
 	"sac_couchage": {"nom": "Sac de couchage", "faim": 0.0, "soif": 0.0},         # (1.66.0) se pose au sol (jeu/couchages.gd)
 }
 ## Ce que donne une cueillette, par espèce : [objet, nombre].

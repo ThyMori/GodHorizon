@@ -46,6 +46,8 @@ const REFROIDIT := 30.0 * 60.0
 const FUMEE_RESTE := 10.0 * 60.0
 ## (1.74.0) Distance (m) au-delà de laquelle flammes, fumée et étincelles ne sont plus dessinées ni calculées.
 const PORTEE_PARTICULES := 70.0
+## (1.78.0) Rayon (m) du foyer où l'on se brûle en marchant dedans.
+const RAYON_FOYER := 0.42
 ## (1.74.0) Vitesse du vent (m/s) au-delà de laquelle il ne penche plus la fumée.
 const VENT_MAX := 12.0
 
@@ -298,6 +300,26 @@ func suie_reprendre(a: Array) -> void:
 	for s: Variant in a:
 		if s is Array and (s as Array).size() == 4:
 			suie.append((s as Array).duplicate())
+
+
+## (1.78.0) Contact avec le feu en un point p : 0 s'il n'est pas dans le foyer, jusqu'à 1 en pleines flammes ; des braises
+## vives (feu qui tombe ou vient de s'éteindre) brûlent encore, moins (jeu/soins.gd). Le foyer fait RAYON_FOYER m de rayon
+## (le cercle de pierres est à 0,45 m : on peut le longer) et 1,1 m de haut.
+func contact(p: Vector3) -> float:
+	var instant := _maintenant()
+	var pire := 0.0
+	for f: Array in feux:
+		var q := _position(f)
+		if Vector2(q.x - p.x, q.z - p.z).length() > RAYON_FOYER or p.y - q.y > 1.1 or p.y - q.y < -0.6:
+			continue
+		var r := reste(float(f[3]), instant)
+		var c := intensite_flamme(r)
+		if c <= 0.0:
+			c = lueur_braises(r, maxf(0.0, instant - float(f[3]))) * 0.5   # braises : jusqu'à la moitié, qui baisse en refroidissant
+		else:
+			c = maxf(c, 0.6)                              # flammes : toujours une vraie brûlure
+		pire = maxf(pire, minf(c, 1.0))
+	return pire
 
 
 ## (1.48.2) Numéro du foyer (allumé ou éteint) le plus proche à moins de PORTEE m de p, ou -1 ; un feu

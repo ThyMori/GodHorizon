@@ -19,6 +19,8 @@ const DUREE_DEFAUT := 10.0
 const RECETTES := {
 	"baton": {"duree": 8.0, "nom": "Bâton de marche", "faut": {"branche": 1}, "donne": "baton", "verbe": "Fabriquer",
 		"aide": "la marche fatigue 15 % moins tant qu'il est dans le sac"},
+	"bandage": {"duree": 8.0, "nom": "Bandage de fortune", "faut": {"chiffon": 2}, "donne": "bandage", "verbe": "Fabriquer",
+		"aide": "pour une plaie : arrête l'infection 6 h (E dans le sac : Appliquer)"},
 	"cordage": {"duree": 12.0, "nom": "Corde tressée", "faut": {"chiffon": 3}, "donne": "cordage", "verbe": "Fabriquer",
 		"aide": "pour l'abri"},
 	"miroir_poche": {"duree": 15.0, "nom": "Miroir de poche", "faut": {"eclat_verre": 1, "chiffon": 1}, "donne": "miroir_poche", "verbe": "Fabriquer",
