@@ -98,6 +98,9 @@ func commencer(titre: String, duree: float, fin: Callable) -> String:
 	_libelle.text = titre
 	_barre.value = 0.0
 	_cadre.visible = true
+	var sons := _monde.get_node_or_null("Sons")             # (1.75.0) bruit : outils du travail
+	if sons != null:
+		sons.call("travail_debut", titre)
 	return "Tu te mets au travail (%d s)." % roundi(duree)
 
 
@@ -136,6 +139,9 @@ func _arreter() -> void:
 	en_cours = false
 	_joueur.occupe = false
 	_cadre.visible = false
+	var sons := _monde.get_node_or_null("Sons")             # (1.75.0) bruit : fin des outils
+	if sons != null:
+		sons.call("travail_fin")
 	var corps := _monde.get_node_or_null("Joueur/Personnage")
 	if corps != null and not _etait_troisieme and bool(corps.get("troisieme")):
 		corps.call("basculer")                            # retour à la vue d'avant

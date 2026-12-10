@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.80.0] - 2026-12-10
+
+- Sons réalistes enregistrés (ambiances, pas, feu, outils, tonnerre, cris de nuit) et musique lointaine selon la météo, l'heure et l'état ; volumes dans le menu
+
 ## [1.79.0] - 2026-12-10
 
 - Visage et miroirs : cheveux, barbe, yeux, teint et carrure au miroir (bâtiments et miroir de poche fabriqué)

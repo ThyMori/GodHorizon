@@ -1,4 +1,4 @@
-[gd_scene load_steps=61 format=3]
+[gd_scene load_steps=62 format=3]
 
 [ext_resource type="Script" path="res://monde/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://noyau/temps.gd" id="2_temps"]
@@ -54,6 +54,7 @@
 [ext_resource type="Script" path="res://jeu/couchages.gd" id="62_couchages"]
 [ext_resource type="Script" path="res://jeu/travail.gd" id="63_travail"]
 [ext_resource type="Script" path="res://jeu/rodeurs.gd" id="64_rodeurs"]
+[ext_resource type="Script" path="res://jeu/sons.gd" id="68_sons"]
 [ext_resource type="Script" path="res://jeu/barricades.gd" id="65_barricades"]
 [ext_resource type="Script" path="res://jeu/miroirs.gd" id="66_miroirs"]
 [ext_resource type="Script" path="res://interface/ecran_visage.gd" id="67_ecran_visage"]
@@ -269,6 +270,9 @@ script = ExtResource("65_barricades")
 
 [node name="Miroirs" type="Node" parent="."]
 script = ExtResource("66_miroirs")
+
+[node name="Sons" type="Node3D" parent="."]
+script = ExtResource("68_sons")
 
 [node name="Interface" type="CanvasLayer" parent="."]
 process_mode = 3

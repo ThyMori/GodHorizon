@@ -637,6 +637,9 @@ func fouiller() -> void:
 	if contenu_ouvert().is_empty():
 		_ouvert = []
 		return
+	var sons := _monde.get_node_or_null("Sons")             # (1.75.0) bruit : on fouille
+	if sons != null:
+		sons.call("jouer", "fouille")
 	_monde.get_node("Interface/FenetreContenant").call("ouvrir", self)
 
 
