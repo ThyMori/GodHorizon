@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.83.0] - 2026-12-10
+
+- herboristerie : fouiller les herbes pour récolter 17 plantes médicinales selon l'habitat, la saison et le climat
+
 ## [1.82.0] - 2026-12-10
 
 - Artisanat à la Wurm, phase 1 : outils de pierre, abattage des arbres, rondins, planches, établi, porte, volet (recettes et objets en données JSON)

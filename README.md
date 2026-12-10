@@ -65,7 +65,7 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `sac` | contenu du sac ; `sac boire` : une gorgée de la gourde ; `sac gourde 4` : la remplir (essai, 1.42.0) ; `sac manger pomme` ; `sac donner pomme 5` (essai) ; `sac vider` (1.41.0) |
 | `objectifs` | où tu en es ; `objectifs zero` : tout recommencer ; `objectifs tout` : tout cocher (essai, 1.47.0) |
 | `dormir` | se coucher où que tu sois (essai) ; `dormir absence 7` : simule 7 h d'absence endormi (1.45.0) |
-| `herbes` | ce qui pousse ici et maintenant ; `herbes jour 200` essaie un autre jour ; `herbes oublier` (1.82.0) |
+| `herbes` | ce qui pousse ici et maintenant ; `herbes jour 200` essaie un autre jour ; `herbes oublier` (1.83.0) |
 | `soins` | maux en cours ; `soins brulure 50` (ou plaie, rhume) les règle ; `soins guerir` (1.81.0) |
 | `feu` | feux autour et temps restant ; `feu allumer` : un feu devant toi sans branches (essai) ; `feu eteindre` (1.43.0) ; `textures` / `textures non` / `textures distance <m>` : textures de détail des bâtiments, du sol et des arbres (1.63.0 : `non` les coupe toutes ; la distance ne règle que les bâtiments), à comparer avec `saccades` (1.62.0) ; `feu suie` : traces de suie, `feu suie pleine` les noircit à fond (1.61.0) |
 | `style` | style des bâtiments ici : région du monde, couleurs, part de toits en pente, pente (1.52.0) |
@@ -123,7 +123,7 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `sauvegarde` | enregistre tout de suite (le jeu le fait seul toutes les 10 s et en quittant) |
 | `sauvegarde oublier` | efface la sauvegarde : le prochain lancement repart de Canéjan |
 | `effacer` | vide la console |
-| `abattre` | arbre visé le plus proche (taille, durée) ; `abattre vite` : l'abat tout de suite, sans hache ni attente (1.82.0) |
+| `abattre` | arbre visé le plus proche (taille, durée) ; `abattre vite` : l'abat tout de suite, sans hache ni attente (1.83.0) |
 | `troncs`, `troncs oublier` | troncs au sol près de toi (rondins, branches restants, pourriture) ; les retire tous |
 | `outils`, `outils neufs` | outils du sac et usure du premier exemplaire ; donne hache, marteau et scie de fer (essai) |
 | `competences`, `competences <nom> <0-100>` | niveaux des métiers (bûcheronnage, menuiserie, taille de pierre) ; en fixe un |
@@ -190,7 +190,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `jeu/sante.gd` | santé rongée par les jauges à bout, mort, retour au dernier refuge (abri ou feu), commande `sante` |
 | `jeu/sacs_perdus.gd` | sac laissé là où l'on est mort, repère « Mon sac », E pour le reprendre |
 | `jeu/sac.gd` | le sac : objets (nourriture, bois, habits), 40 places, manger, commande `sac` |
-| `jeu/herboristerie.gd` + `noyau/herbes_medicinales.gd` | fouiller les herbes : plantes par habitat, saison, climat (1.82.0) ; commande `herbes` |
+| `jeu/herboristerie.gd` + `noyau/herbes_medicinales.gd` | fouiller les herbes : plantes par habitat, saison, climat (1.83.0) ; commande `herbes` |
 | `jeu/soins.gd` | maux (brûlure, plaie, rhume) et remèdes du sac (1.81.0) ; commande `soins` |
 | `jeu/humidite.gd` | jauge Mouillé : pluie, neige, nage ; séchage à l'air, à l'abri, au feu ; effet sur l'isolation ; commande `mouille` |
 | `jeu/fouilles.gd` | meubles à fouiller dans les intérieurs (un ou deux par pièce, selon la pièce et l'époque du bâtiment), contenu déterministe, E pour tout prendre, ravitaillement seulement après plusieurs jours d'absence ; commande `fouilles` |
@@ -203,7 +203,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `jeu/sons.gd`, `noyau/sons_mix.gd`, `interface/ecran_sons.gd` | sons (1.81.0) : ambiances, pas, tonnerre, cris de nuit, outils, musique lointaine ; le mélange est en fonctions pures dans `sons_mix.gd` ; écran « Sons » du menu Échap ; commande `son` |
 | `sons/`, `outils/importer_sons.py` | 77 enregistrements CC0 en Ogg Vorbis (`sons/PROVENANCE.md` : auteur, lien et licence de chacun) et l'outil qui les télécharge, vérifie la licence, découpe et reboucle |
 | `jeu/barricades.gd` | barricades (1.72.0) : panneaux de planches ou de tôle sur une porte ou une ouverture, abîmés par les rôdeurs ; commande `barricade` |
-| `noyau/artisanat.gd` | artisanat en données (1.82.0), logique pure : lit `donnees/artisanat/*.json`, durées, gain de compétence, rondins d'un arbre, meilleur outil |
+| `noyau/artisanat.gd` | artisanat en données (1.83.0), logique pure : lit `donnees/artisanat/*.json`, durées, gain de compétence, rondins d'un arbre, meilleur outil |
 | `noyau/abattus.gd` | arbres abattus : place notée, souche 3 j puis repousse en 21 j (temps réel) |
 | `jeu/competences.gd`, `jeu/outils.gd` | niveaux des métiers (0-100, travail plus rapide) ; outils du sac qui s'usent (efficacité, usages, casse) |
 | `jeu/abattage.gd`, `jeu/troncs.gd` | E abat un arbre (hache, travail chronométré, chute animée, souche) ; troncs couchés : élaguer, débiter en rondins |
@@ -275,7 +275,7 @@ Dans le sac, « Recycler » rend une part de la matière (travail chronométré 
 ### Contenants à la Fallout 3 (1.74.0)
 E devant un meuble ouvre une fenêtre (`interface/fenetre_contenant.gd`) : on prend objet par objet ou « Tout prendre ». Ce qu'on laisse reste (`fouilles.partiel`). Ravitaillement seulement après plusieurs jours d'absence, sans délai affiché.
 
-### Herboristerie : fouiller les herbes (1.82.0)
+### Herboristerie : fouiller les herbes (1.83.0)
 Demande de Thierry : récolter des herbes en fouillant, comme dans Wurm. Debout et immobile sur un sol qui porte de la végétation, l'écran propose **E : fouiller les herbes** (dernier recours de E : fruit, meuble, feu, eau, lit passent avant ; rien sous un toit). Le personnage s'accroupit 6 s (un pas interrompt), puis trouve 0 à 2 plantes. Ce qu'on trouve dépend de l'**habitat** (classe du sol réel : prairie, champ, forêt, lande, zone humide, rive d'une eau douce, roche, verger, friche), du **jour de l'année du lieu** (hémisphère sud décalé) et du **climat de Köppen** (conifères selon la part du biome). 17 plantes (`noyau/herbes_medicinales.gd`, données) : plantain, achillée, consoude, millepertuis, joubarbe, camomille, tilleul, sureau, thym, ortie, menthe, reine-des-prés, écorce de saule, sphaigne, églantier, résine et aiguilles de pin ; l'hiver ne laisse que la joubarbe (toits et rochers), la sphaigne, l'écorce de saule, l'églantier et les pins. La même place donne la même chose le même jour ; une place fouillée est vide 3 jours réels (sauvegarde [monde] herbes). Chaque plante a une icône et une phrase dans le sac. Commande `herbes` (ce qui pousse ici, `herbes jour <n>` essaie un autre jour, `herbes oublier`).
 
 ### Brûlures, plaies, rhume : les maux (1.81.0)
