@@ -74,6 +74,7 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `cueillir` | fruits mûrs à cueillir à moins de 30 m, places cueillies en attente ; `cueillir oublier` : tout repousse (1.41.0) |
 | `survie` | faim, soif, fatigue, froid et ce que le corps permet ; `survie manger` / `boire` / `dormir` / `rechauffer` : remettre une jauge à zéro ; `survie froid 80` : régler une jauge en % ; `survie vitesse 60` : rythme ×60 ; `survie non` / `oui` : figer / reprendre (1.40.0, froid 1.53.0) |
 | `ressenti` | température ressentie et ce qui la fait (air, vent, soleil, feu, abri), isolation des habits, rythme du froid et de la soif (1.53.0) |
+| `gouttes` | gouttes et flocons sur l'écran : état ; `gouttes non` / `oui` : couper / allumer (gardé dans la sauvegarde) ; `gouttes pluie 70` ou `gouttes neige 70` : forcer pour essayer, même à l'abri ; `gouttes auto` : retour à la météo ; `gouttes impacts non` / `oui` : anneaux d'impact au sol (1.78.0) |
 | `mouille` | jauge Mouillé, ce qui mouille ou sèche, protection des habits contre la pluie ; `mouille 80` : régler (1.55.0) |
 | `fouilles` | meubles à fouiller dans les bâtiments proches, leur pièce, leur époque et leur contenu ; `fouilles oublier` : tous se remplissent (1.56.0) |
 | `fabriquer` | recettes (bâton, cordage, torche, abri) et ce qui manque ; `fabriquer torche` : fabrique (1.57.0) |
@@ -163,7 +164,12 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `monde/horizon.gdshader` | horizon gris, effacé sous le sol proche, abaissé par la courbure de la Terre |
 | `monde/ciel.gd` | ciel réel : place le soleil, la Lune et les étoiles, couleurs, brume, clair de lune |
 | `monde/ciel.gdshader` | dessin du ciel : dégradé, disque du soleil, Lune et sa phase, étoiles |
-| `monde/precipitations.gd` | pluie et neige autour de la caméra, poussées par le vent |
+| `monde/precipitations.gd` | pluie et neige autour de la caméra, poussées par le vent ; anneaux d'impact au sol (1.78.0) |
+| `monde/pluie.gdshader` | goutte de pluie : trait fin dont la queue s'efface, tourné vers où elle va (1.78.0) |
+| `monde/neige.gdshader` | flocon : disque doux au cœur blanc qui scintille (1.78.0) |
+| `monde/eclaboussure.gdshader` | anneau posé à plat qui s'élargit et s'efface (impact d'une goutte) (1.78.0) |
+| `interface/gouttes_ecran.gd` | gouttes de pluie et flocons posés sur l'écran, séchage progressif (1.78.0) |
+| `interface/gouttes_ecran.gdshader` | dessin des gouttes (3 couches), flocons qui fondent, buée légère sur les bords (1.78.0) |
 | `monde/mer.gd` | mer proche à vagues (1,2 km autour du joueur) et mer lointaine plate, à la hauteur de la marée |
 | `monde/mer.gdshader` | dessin de la mer : vagues, couleur des crêtes, vue d'en dessous, courbure de la Terre |
 | `monde/grille.gdshader` | sol gris quadrillé (10 m et 100 m), pentes raides plus sombres |
@@ -181,10 +187,12 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `jeu/torche.gd` | torche allumée tenue à droite : flamme, lumière sans ombre, 45 min, éteinte par l'eau ou une averse ; commande `torche` |
 | `jeu/camps.gd` | camps (nuits dormies) et terroir qui s'épuise (bois, vivres, meubles) autour de ce qu'on prélève ; commande `camp` (1.64.0) |
 | `interface/icones.gd`, `interface/apercu_personnage.gd` | dessin des objets (cases du sac) ; personnage 3D de la fenêtre du sac (1.68.0) |
-| `noyau/visage.gd`, `joueur/coiffure.gd`, `joueur/apparence.gd`, `joueur/oeil.gdshader`, `jeu/miroirs.gd`, `interface/ecran_visage.gd` | visage du personnage (1.74.0) : choix (rangs), cheveux et barbe dessinés par le code sur la tête du modèle, iris recoloré, teint et carrure ; miroirs et écran du miroir |
+| `noyau/visage.gd`, `joueur/coiffure.gd`, `joueur/apparence.gd`, `joueur/oeil.gdshader`, `jeu/miroirs.gd`, `interface/ecran_visage.gd` | visage du personnage (1.79.0) : choix (rangs), cheveux et barbe dessinés par le code sur la tête du modèle, iris recoloré, teint et carrure ; miroirs et écran du miroir |
+| `monde/ponts.gd`, `monde/ponts_plan.gd` | ponts réels d'OpenStreetMap (1.75.0) : tablier qui suit le relief, garde-corps, piles, collision, ruines ; logique pure dans `ponts_plan.gd` ; commande `ponts` |
 | `jeu/barricades.gd` | barricades (1.72.0) : panneaux de planches ou de tôle sur une porte ou une ouverture, abîmés par les rôdeurs ; commande `barricade` |
 | `jeu/rodeurs.gd` | danger de la nuit (1.71.0) : silhouettes qui apparaissent la nuit, poursuivent, frappent ; feu et torche les repoussent ; commande `rodeurs` |
 | `jeu/travail.gd` | travail chronométré (barre, animation d'ouvrage, interruption) : la fabrication passe par lui ; commande `travail` |
+| `interface/fenetre_contenant.gd` | fenêtre de contenu d'un meuble (1.74.0) |
 | `joueur/accessoires.gd` | bonnet, gants, jupe du manteau posés sur le squelette (jeu et aperçu du sac, 1.73.0) |
 | `jeu/couchages.gd` | paillasses (chambres des bâtiments, ou construites) et sacs de couchage posés : on ne dort que dessus ; commande `couchage` |
 | `jeu/abris.gd` | abris de fortune construits devant soi (appentis de branches, toit avec collision), tiennent 14 jours ; commande `abris` |
@@ -222,13 +230,24 @@ On ne dort plus n'importe où sous un toit : il faut un **couchage** à moins de
 
 ## Fonctions
 
-### Se regarder dans un miroir et changer de visage (1.74.0)
+### Se regarder dans un miroir et changer de visage (1.79.0)
 Demande de Thierry (références Fallout 3, Skyrim, GTA). Le personnage garde son corps Quaternius ; le **visage** se règle devant un miroir : **coiffure** (chauve, rasée, courte, mi-longue, longue, queue de cheval, crête, frisée), **couleur des cheveux** (12 teintes, sourcils assortis), **barbe** (rasé, trois jours, moustache, bouc, bouc et moustache, courte, pleine, longue), **yeux** (8 couleurs d'iris), **teint** (7 nuances) et **carrure** (largeur et épaisseur du corps, pas la taille). Départ : cheveux courts châtain, pas de barbe.
 - **Miroir de bâtiment** : salles de bains et sanitaires (toujours), chambres (6 fois sur 10). Un meuble bas a son miroir accroché au mur au-dessus ; une armoire ou un casier a sa glace sur la porte. Regarde-le de près (moins de 1,6 m, de face) : « **E : te regarder dans le miroir** » (le regard sur le miroir passe avant la fouille du meuble dessous).
 - **Miroir de poche** (objet du sac) : bouton **Se regarder** dans I. Il se **fabrique** (1 éclat de verre + 1 chiffon, 15 s) ; l'**éclat de verre** se trouve en fouillant (salles de bains, chambres, séjours, cuisines ; plus souvent dans les ruines post-apo) et un miroir de poche tout fait s'y trouve parfois.
 - **L'écran** : le visage en gros plan à gauche (glisser pour le tourner), ‹ › par réglage, « Au hasard », **Valider** (Entrée) ou **Annuler** (Échap). Le choix se voit en 3e personne, dans l'aperçu du sac, et est **sauvegardé** (`[visage]`). Un **bonnet** cache la calotte de cheveux (la barbe, la queue et les cheveux longs restent).
 - Pas de vrai reflet : une seconde caméra coûterait cher sur Iris Xe ; la « vue de face » est le gros plan de l'écran.
 - Commandes : `visage` (ton visage), `visage ouvrir`, `visage hasard`, `visage <coiffure|cheveux|barbe|yeux|peau|carrure> <rang>`, `miroir` (donne un miroir de poche).
+### Ponts (1.75.0, ponts et souterrains, étape 1 sur 3)
+Les **vrais ponts d'OpenStreetMap** (routes, voies ferrées, chemins et passerelles marqués « pont » dans les tuiles) sont posés au-dessus du relief : **tablier** qui rejoint le sol aux deux bouts (rampe cachée sous terre : pas de marche), **garde-corps** (muret) des deux côtés, **piles** tous les 14 m quand le tablier est à plus de 2,5 m du sol, rails sur les ponts de voie ferrée. On **marche dessus** (collision comme les bâtiments, à moins de 150 m). **Là où c'est logique** : un pont n'est construit que si le relief passe au moins 1,2 m sous lui (rivière, vallon) ; sinon la route reste sur le sol. **Certains sont ruinés**, selon le quartier comme les bâtiments (≈ 7 % des ponts, 30 % ou 60 % dans les quartiers abîmés, plus pour les voies ferrées) : tablier cassé au milieu ou à moitié emporté (tranches visibles, on tombe dans le vide), blocs de garde-corps tombés, piles réduites à des moignons. Commandes : `ponts` (état), `ponts aller [n]` (au premier bout du n-ième pont le plus proche), `ponts non|oui`, `ponts ruine oui|non|auto` (essai : tous / aucun / selon le quartier).
+
+### Recyclage et métal (1.76.0)
+Dans le sac, « Recycler » rend une part de la matière (travail chronométré et interruptible, comme la fabrication) : habits → chiffons, corde → chiffons, bâton → branche, pièces de métal (« ferraille », trouvée en fouillant ateliers, réserves, halles, cuisines) → métal brut. Nouvelles recettes : clous, couteau, barricade de tôle (4 métal brut + 2 cordes). Table `RECYCLAGE` dans `jeu/fabrication.gd`. Console : `recycler`, `recycler <objet> vite`.
+
+### Contenants à la Fallout 3 (1.74.0)
+E devant un meuble ouvre une fenêtre (`interface/fenetre_contenant.gd`) : on prend objet par objet ou « Tout prendre ». Ce qu'on laisse reste (`fouilles.partiel`). Ravitaillement seulement après plusieurs jours d'absence, sans délai affiché.
+
+### Feu réaliste : flammes, braises, fumée, étincelles (1.77.0)
+Demande de Thierry : le feu doit ressembler à un vrai feu. Chaque feu est maintenant dessiné par trois nuages de particules (`jeu/feux.gd`, `_particules`) : des **flammes** (taches lumineuses jaune clair → orange → rouge qui montent et rétrécissent), une **fumée** grise qui grossit en montant et que **le vent penche** (vitesse et direction de la météo réelle), des **étincelles** qui montent puis retombent. Dessous, un **tas de braises** qui pulse. La **lumière** vacille (trois ondes + un creux de temps en temps, `vacillement`), vire au rouge et baisse quand le feu tombe. **Cycle de vie** : flammes pleines tant qu'il reste 40 min de bois, elles baissent, et dans les 8 dernières minutes elles meurent (il ne reste que des braises) ; éteint, les braises refroidissent en 30 min (elles éclairent encore faiblement) et un filet de fumée dure 10 min. À découvert sous la pluie, les flammes sont plus basses. Coût : au plus ~64 particules par feu, rien au-delà de 70 m (`PORTEE_PARTICULES`), l'ombre en cube seulement pour un vrai feu. Les nouveaux effets sont préchauffés avec le feu d'essai de l'écran d'attente. Non fait : bûches et pierres modélisées dans Blender (Blender non joignable pendant cette version).
 
 ### Habits visibles et torche qu'on éteint (1.73.0)
 - **Le personnage de base est en sous-vêtements** (slip gris, peau nue). Chaque habit porté se voit dans l'aperçu du sac **et** à la 3e personne : haut peint (pull, veste, manteau : le plus extérieur), pantalon et chaussures peints, et maintenant **bonnet** (avec pompon), **gants** et **jupe du manteau** (ciré, manteau, cape) posés sur le squelette (`joueur/accessoires.gd`, formes simples).
@@ -272,6 +291,7 @@ Ta remarque : les ruines faisaient « bâtiment pas fini ».
 - Tout est dessiné par la carte graphique d'après la position (aucune image à charger) et seulement sur les ruines : les bâtiments intacts ne changent pas. Les brèches et bandes de toit restent numérotées pour la réparation future.
 
 ### Ruines (1.59.0, bâtiments remarquables et ruines, étape 2 sur 2)
+- **Pluie et neige plus belles (1.78.0)** : les gouttes sont de fins traits à la queue qui s'efface, tournés vers où elles vont (le vent les penche), de longueurs et d'opacités variées, et plus pâles la nuit ; les flocons sont des disques doux au cœur blanc qui scintillent, de tailles variées. Chaque goutte qui tombe sur le sol, un toit ou l'eau fait un petit **anneau** qui s'élargit (jusqu'à 11 m autour de toi, seulement par temps de pluie). **Sur l'écran** (comme une caméra) : dehors, à la 1re personne, des gouttes se posent sur l'objectif, grossissent, certaines coulent en laissant une traînée, avec un léger flou sur les bords (buée) ; sous la neige ce sont des flocons blancs qui se posent puis fondent en gouttes. Tout s'arrête dans un bâtiment, sous un toit, sous l'eau, en vue 3e personne : l'objectif sèche alors en une douzaine de secondes, les gouttes rétrécissent une à une ; dehors après la pluie, une quarantaine de secondes. `gouttes non` coupe l'effet d'écran, `gouttes impacts non` les anneaux (réglages gardés). Pas de son : le jeu n'a pas encore de son.
 - **Certains bâtiments sont en ruine** : des brèches dans les murs (le haut du mur s'est effondré en escalier, étroit en bas, large en haut, jamais à moins de 0,8 m du plancher ni à côté de la porte d'entrée), des bandes de toit de 3 m manquantes (le ciel se voit d'en dessous, la pluie entre, on n'y est plus à l'abri pour dormir), des murs salis et verdis, plus de vitres (cassées), des tas de gravats par terre sous les trous du toit (bâtiments de plain-pied). Le pignon d'un mur éventré est tombé avec lui ; un château en ruine perd ses créneaux au-dessus des brèches. Au-delà de 90 %, il ne reste que les murs (plus de toit du tout).
 - **Qui est en ruine** (toujours le même pour un même bâtiment) : selon son époque (1.56.0 : post-apo souvent, médiéval parfois, château médiéval souvent, réel rarement) et le **quartier** (cases d'environ 450 m) : environ 4 bâtiments sur 10 dans un quartier dévasté (12 % des quartiers), 2 sur 10 dans un quartier abîmé (23 %), moins d'1 sur 10 ailleurs.
 - **Réparer plus tard** (ton idée façon 7 Days to Die, pas encore codée) : chaque brèche (« m0 », « m1 »…) et chaque bande de toit (« t0 »…) est numérotée et décrite (mur, rectangles du trou ; bande en travers du bâtiment) : il suffira de garder la liste des parties réparées et de les dessiner en planches ou en tôle.

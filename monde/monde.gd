@@ -31,8 +31,9 @@ const CORPS := preload("res://joueur/corps.gd")          # emplacements des habi
 @onready var _menu: Control = $Interface/Menu
 @onready var _carte: Control = $Interface/Carte
 @onready var _fenetre_sac: Control = $Interface/FenetreSac   # (1.41.0) fenêtre du sac (touche I)
+@onready var _fenetre_contenant: Control = $Interface/FenetreContenant   # (1.74.0) contenu d'un meuble (E)
 @onready var _fenetre_repere: Control = $Interface/FenetreRepere   # (1.44.0) poser un repère personnel (touche B)
-@onready var _fenetre_visage: Control = $Interface/FenetreVisage   # (1.74.0) écran du miroir (changer de visage)
+@onready var _fenetre_visage: Control = $Interface/FenetreVisage   # (1.79.0) écran du miroir (changer de visage)
 var _legende: Control = preload("res://interface/legende_sol.gd").new()   # couleurs du sol (commande legende)
 var _chrono := CHRONO.new()                              # temps de chaque système par image (commande saccades)
 var _saisons: Node = preload("res://monde/saisons.gd").new()   # (1.46.0) saisons de la végétation (commande saison)
@@ -62,19 +63,22 @@ func _ready() -> void:
 		_sol.refaire_tout()                              # des lacs arrivent : morceaux refaits avec leur eau
 		_foret.refaire_tout()                            # et arbres replantés
 		_herbe.refaire_tout()                            # et herbe
-		_batiments.refaire_tout())                       # et bâtiments reposés sur le relief
+		_batiments.refaire_tout()                        # et bâtiments reposés sur le relief
+		$Ponts.refaire_tout())                           # et ponts (le relief passe sous eux ?)
 	_joueur.lacs = _lacs                                 # le joueur nage aussi dans les lacs
 	_rivieres.case_prete.connect(func(_k: Vector2i) -> void:
 		_sol.refaire_tout()                              # des rivières arrivent : lit creusé et eau
 		_foret.refaire_tout()                            # et arbres replantés
 		_herbe.refaire_tout()                            # et herbe
-		_batiments.refaire_tout())                       # et bâtiments reposés sur le relief
+		_batiments.refaire_tout()                        # et bâtiments reposés sur le relief
+		$Ponts.refaire_tout())                           # et ponts (le relief passe sous eux ?)
 	_joueur.rivieres = _rivieres                         # et dans les rivières
 	_cotes.case_prete.connect(func(_k: Vector2i) -> void:
 		_sol.refaire_tout()                              # une carte terre / mer arrive : le sol en tient compte
 		_foret.refaire_tout()                            # (et les arbres replantés à la bonne hauteur)
 		_herbe.refaire_tout()                            # (et l'herbe)
 		_batiments.refaire_tout()                        # (et les bâtiments)
+		$Ponts.refaire_tout()                            # (et les ponts)
 		$Horizon.refaire())
 	_horizon.sol = _sol                                  # l'horizon lit l'altitude et la zone du sol proche
 	_foret.sol = _sol                                    # les arbres : altitude du relief,
@@ -88,6 +92,9 @@ func _ready() -> void:
 	_batiments.sol = _sol                                # bâtiments : relief sous les murs,
 	_batiments.tuiles_osm = $TuilesOsm                   # tuiles OSM (contours, hauteurs),
 	_batiments.cible = _joueur                           # autour du joueur
+	$Ponts.sol = _sol                                    # ponts : relief sous les tabliers,
+	$Ponts.tuiles_osm = $TuilesOsm                       # tuiles OSM (ponts « bridge »),
+	$Ponts.cible = _joueur                               # autour du joueur
 	_interieurs.batiments = _batiments                   # intérieurs : bâtiments à porte proches
 	_interieurs.cible = _joueur                          # du joueur
 	_sol_reel.carte_changee.connect(_regler_sol_reel)    # nouvelle carte : coin et image réglés dans la même image (sinon saute)
@@ -104,8 +111,9 @@ func _ready() -> void:
 	_menu.ouvert_change.connect(_fenetre_change)
 	_carte.ouvert_change.connect(_fenetre_change)
 	_fenetre_sac.ouvert_change.connect(_fenetre_change)  # (1.41.0) sac ouvert : le joueur ne bouge plus
+	_fenetre_contenant.ouvert_change.connect(_fenetre_change)   # (1.74.0) meuble ouvert : pareil
 	_fenetre_repere.ouvert_change.connect(_fenetre_change)   # (1.44.0) fenêtre des repères : pareil
-	_fenetre_visage.ouvert_change.connect(_fenetre_change)   # (1.74.0) écran du miroir : pareil
+	_fenetre_visage.ouvert_change.connect(_fenetre_change)   # (1.79.0) écran du miroir : pareil
 	_legende.name = "LegendeSol"
 	$Interface/Ecran.add_child(_legende)                 # panneau des couleurs du sol, fermé au départ
 	_chrono.name = "Chrono"
@@ -124,7 +132,7 @@ func _ready() -> void:
 
 # Console ou menu ouvert : le joueur ignore le clavier.
 func _fenetre_change(_ouvert: bool) -> void:
-	_joueur.commandes_actives = not (_console.ouverte() or _menu.visible or _carte.visible or _fenetre_sac.visible or _fenetre_repere.visible or _fenetre_visage.visible)
+	_joueur.commandes_actives = not (_console.ouverte() or _menu.visible or _carte.visible or _fenetre_sac.visible or _fenetre_contenant.visible or _fenetre_repere.visible or _fenetre_visage.visible)
 
 
 # (1.62.0) Distance (m) des textures de détail : celle de la commande, sinon celle du profil.

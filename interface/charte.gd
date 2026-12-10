@@ -55,10 +55,10 @@ const MEUBLE_PEINT := Color(0.52, 0.50, 0.44)        # meuble peint, écaillé :
 const MEUBLE_COFFRE := Color(0.29, 0.21, 0.14)       # coffre médiéval : chêne sombre
 const MEUBLE_FER := Color(0.30, 0.28, 0.27)          # ferrures du coffre, casier de métal
 const MEUBLE_ROUILLE := Color(0.40, 0.25, 0.16)      # caisse post-apo : métal rouillé
-const MIROIR := Color(0.62, 0.72, 0.78)               # (1.74.0) glace d'un miroir mural : bleu-gris pâle
+const MIROIR := Color(0.62, 0.72, 0.78)               # (1.79.0) glace d'un miroir mural : bleu-gris pâle
 const MIROIR_CADRE := Color(0.20, 0.17, 0.14)         # cadre du miroir : bois sombre
 
-# (1.74.0) Visage du personnage (noyau/visage.gd) : palettes proposées à l'écran du miroir. [nom, couleur sRGB].
+# (1.79.0) Visage du personnage (noyau/visage.gd) : palettes proposées à l'écran du miroir. [nom, couleur sRGB].
 const CHEVEUX_TEINTES := [
 	["Noir", Color(0.05, 0.045, 0.045)], ["Brun foncé", Color(0.13, 0.08, 0.06)], ["Châtain", Color(0.25, 0.15, 0.09)],
 	["Châtain clair", Color(0.38, 0.26, 0.15)], ["Blond foncé", Color(0.52, 0.39, 0.20)], ["Blond", Color(0.76, 0.62, 0.36)],
@@ -111,6 +111,8 @@ const ICONES := {
 	"cire": ["manteau", Color(0.80, 0.68, 0.18)], "bonnet": ["bonnet", Color(0.60, 0.22, 0.20)],
 	"gants": ["gant", Color(0.40, 0.30, 0.22)], "manteau_laine": ["manteau", Color(0.34, 0.30, 0.28)],
 	"cape_laine": ["cape", Color(0.40, 0.18, 0.20)],
+	"ferraille": ["lingot", Color(0.42, 0.34, 0.28)], "metal_brut": ["lingot", Color(0.58, 0.60, 0.64)],   # (1.75.0)
+	"clous": ["lingot", Color(0.34, 0.34, 0.36)], "couteau": ["baton", Color(0.62, 0.64, 0.68)],
 }
 # Couleurs du sol réel en greybox (aplats, 1.17.0), les mêmes partout : terrain proche, horizon, plus tard la carte.
 # Même ordre que les classes de noyau/sol_reel.gd. Désaturées, façon Road to Vostok.
@@ -183,6 +185,13 @@ const RUINE_MOUSSE := Color(0.30, 0.36, 0.20)        # mousse verte
 const RUINE_LIERRE := Color(0.17, 0.27, 0.13)        # lierre sombre
 const RUINE_SUIE := Color(0.10, 0.09, 0.09)          # traces d'un vieil incendie
 const RUINE_BOIS := Color(0.27, 0.20, 0.14)          # poutres brisées, planches
+const PONT_TABLIER := Color(0.30, 0.30, 0.29)        # (1.73.0) dessus d'un pont de route : bitume vieilli
+const PONT_BALLAST := Color(0.33, 0.31, 0.28)        # pont de voie ferrée : ballast
+const PONT_PLANCHES := Color(0.38, 0.30, 0.22)       # passerelle : planches
+const PONT_RAIL := Color(0.36, 0.25, 0.20)           # rails rouillés
+const PONT_PIERRE := Color(0.50, 0.47, 0.42)         # flancs et dessous du tablier : béton, pierre
+const PONT_GARDE := Color(0.54, 0.51, 0.46)          # garde-corps (muret)
+const PONT_PILE := Color(0.46, 0.43, 0.39)           # piles
 ## (1.52.0) Styles des bâtiments par région (noyau/styles_batiments.gd) : [couleurs des murs, couleurs des toits en
 ## pente, couleur des toits plats]. Une couleur de mur et une de toit tirées par bâtiment (doublons = plus fréquentes).
 const STYLES_BATI := {
@@ -264,6 +273,11 @@ const FEU_CHARBON := Color(0.07, 0.065, 0.06)       # (1.48.2) bûches carbonis�
 const FEU_CENDRES := Color(0.58, 0.57, 0.55)        # (1.48.2) tas de cendres grises
 const FEU_NOIRCI := Color(0.10, 0.095, 0.09)        # (1.48.2) sol noirci du foyer
 const FEU_LUMIERE := Color(1.00, 0.62, 0.30)        # lumière du feu
+const FEU_COEUR := Color(1.00, 0.92, 0.55)          # (1.79.0) cœur jaune clair de la flamme
+const FEU_ROUGE := Color(0.85, 0.20, 0.05)          # (1.79.0) pointe rouge de la flamme, lumière qui rougit
+const FEU_BRAISES := Color(1.00, 0.30, 0.06)        # (1.79.0) braises rougeoyantes sous les flammes
+const FEU_FUMEE := Color(0.32, 0.31, 0.30)          # (1.79.0) fumée grise
+const FEU_ETINCELLE := Color(1.00, 0.78, 0.35)      # (1.79.0) étincelles
 const RODEUR_CORPS := Color(0.07, 0.075, 0.09)       # (1.70.0) rôdeur de la nuit : silhouette sombre
 const RODEUR_YEUX := Color(0.78, 0.86, 0.95)        # (1.70.0) yeux pâles (émissifs)
 const BARRICADE_TOLE := Color(0.46, 0.48, 0.50)        # (1.72.0) barricade de tôle

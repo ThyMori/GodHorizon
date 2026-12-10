@@ -1,4 +1,4 @@
-# Apparence du personnage (1.74.0) : applique un visage (noyau/visage.gd) sur le modèle importé, dans le monde
+# Apparence du personnage (1.79.0) : applique un visage (noyau/visage.gd) sur le modèle importé, dans le monde
 # (joueur/corps.gd) comme dans l'aperçu du sac et du miroir (interface/apercu_personnage.gd) :
 # teint et carrure (matière de la peau), iris, sourcils, cheveux et barbe (géométrie de joueur/coiffure.gd,
 # accrochée à l'os de la tête pour suivre les animations).
@@ -57,7 +57,7 @@ func _init(modele: Node3D, peaux: Array[ShaderMaterial]) -> void:
 		pieces.append(_face)                              # yeux et sourcils : cachés à la 1re personne comme le reste
 
 
-## (1.74.0) Un bonnet couvre la tête : la calotte de cheveux est cachée (rideau, queue et barbe restent).
+## (1.79.0) Un bonnet couvre la tête : la calotte de cheveux est cachée (rideau, queue et barbe restent).
 func couvrir(oui: bool) -> void:
 	_couvert = oui
 	if _calotte != null and is_instance_valid(_calotte):

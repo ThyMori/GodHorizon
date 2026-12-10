@@ -1,4 +1,4 @@
-# Écran du miroir (1.74.0) : on se voit de près à gauche (le glisser de la souris tourne la tête), et à droite on
+# Écran du miroir (1.79.0) : on se voit de près à gauche (le glisser de la souris tourne la tête), et à droite on
 # choisit coiffure, couleur des cheveux, barbe, yeux, teint et carrure avec ‹ et ›, comme devant le miroir de
 # Fallout 3 ou de Skyrim. Les choix se voient tout de suite dans l'aperçu ; « Valider » (ou Entrée) les garde et
 # les envoie au personnage du monde, « Annuler » (ou Échap) les laisse de côté. Le monde continue de vivre

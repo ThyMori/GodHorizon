@@ -6,14 +6,14 @@ extends SubViewportContainer
 const MODELE := "res://modeles/personnage/personnage.gltf"   # le même modèle que le personnage du monde
 const PEAU := preload("res://joueur/personnage.gdshader")    # peau du modèle + habits peints par-dessus
 const CORPS := preload("res://joueur/corps.gd")              # emplacements d'habits peints
-const APPARENCE := preload("res://joueur/apparence.gd")      # (1.74.0) cheveux, barbe, yeux, teint
-const VISAGE := preload("res://noyau/visage.gd")             # (1.74.0) visage par défaut
+const APPARENCE := preload("res://joueur/apparence.gd")      # (1.79.0) cheveux, barbe, yeux, teint
+const VISAGE := preload("res://noyau/visage.gd")             # (1.79.0) visage par défaut
 const ACCESSOIRES := preload("res://joueur/accessoires.gd")   # bonnet, gants, manteau (comme dans le jeu)
 
 var _vue: SubViewport                                     # le petit monde
 var _pivot: Node3D                                        # tourne avec la souris
 var _peau: Array[ShaderMaterial] = []                     # matières de la peau et des habits
-var _apparence                                            # (1.74.0) cheveux, barbe, yeux, teint (joueur/apparence.gd)
+var _apparence                                            # (1.79.0) cheveux, barbe, yeux, teint (joueur/apparence.gd)
 var _camera: Camera3D                                     # sa position change pour le gros plan du visage
 var _de_face := false                                     # gros plan du visage (écran du miroir)
 var _squelette: Skeleton3D                                # squelette du modèle (accessoires)
@@ -53,7 +53,7 @@ func _ready() -> void:
 	_pivot.add_child(modele)
 	for n: Node in modele.find_children("*", "MeshInstance3D", true, false):
 		_habiller(n as MeshInstance3D)
-	_apparence = APPARENCE.new(modele, _peau)             # (1.74.0) visage du personnage
+	_apparence = APPARENCE.new(modele, _peau)             # (1.79.0) visage du personnage
 	_apparence.appliquer(VISAGE.defaut())
 	var squelettes := modele.find_children("*", "Skeleton3D", true, false)
 	if not squelettes.is_empty():
@@ -78,11 +78,11 @@ func afficher(habits: Dictionary, portes: Dictionary = {}, visage: Dictionary = 
 				m.set_shader_parameter("couleur_" + e, habits[e])
 	ACCESSOIRES.mettre(_squelette, portes)                # (1.71.0) bonnet, gants, manteau
 	if _apparence != null:
-		_apparence.couvrir(portes.has("tete"))            # (1.74.0) bonnet : pas de cheveux qui dépassent
+		_apparence.couvrir(portes.has("tete"))            # (1.79.0) bonnet : pas de cheveux qui dépassent
 	_vue.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 
 
-## (1.74.0) Gros plan du visage (écran du miroir) ou personnage en pied (sac).
+## (1.79.0) Gros plan du visage (écran du miroir) ou personnage en pied (sac).
 func gros_plan(oui: bool) -> void:
 	_de_face = oui
 	if oui:

@@ -1,4 +1,4 @@
-// Œil du personnage (1.74.0) : la texture du modèle (iris marron dans un coin de peau rosée) dont l'iris prend
+// Œil du personnage (1.79.0) : la texture du modèle (iris marron dans un coin de peau rosée) dont l'iris prend
 // la couleur choisie à l'écran du miroir. Le blanc, la pupille et le reflet restent ceux de la texture.
 shader_type spatial;
 

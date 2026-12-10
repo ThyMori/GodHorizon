@@ -20,6 +20,7 @@ var _nuit: ColorRect                                     # (1.45.0) voile sombre
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)   # couvre tout l'écran
 	mouse_filter = Control.MOUSE_FILTER_IGNORE           # les clics traversent
+	add_child(preload("res://interface/gouttes_ecran.gd").new())   # (1.74.0) gouttes de pluie et flocons sur l'objectif (sous tous les textes)
 	_sous_l_eau = ColorRect.new()                        # créé en premier : il reste sous les textes
 	_sous_l_eau.color = Color(0.08, 0.22, 0.26, 0.72)
 	_sous_l_eau.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -122,7 +123,7 @@ func _process(_delta: float) -> void:
 		indice = str(perdus.get("indice"))               # (1.53.0) son sac laissé à la mort passe avant tout
 	var miroirs := monde.get_node_or_null("Miroirs")
 	if indice == "" and miroirs != null:
-		indice = str(miroirs.get("indice"))              # (1.74.0) se regarder dans un miroir (avant le meuble dessous)
+		indice = str(miroirs.get("indice"))              # (1.79.0) se regarder dans un miroir (avant le meuble dessous)
 	var fouilles := monde.get_node_or_null("Fouilles")
 	if indice == "" and fouilles != null:
 		indice = str(fouilles.get("indice"))             # (1.56.0) meuble à fouiller dans un bâtiment

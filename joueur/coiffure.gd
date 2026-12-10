@@ -1,4 +1,4 @@
-# Cheveux et barbe du personnage (1.74.0) : la géométrie, calculée par le code (le modèle d'origine est chauve
+# Cheveux et barbe du personnage (1.79.0) : la géométrie, calculée par le code (le modèle d'origine est chauve
 # et sans barbe). Tout est dessiné dans le repère du modèle au repos (la tête à y ≈ 1,7 m, le visage vers +z) ;
 # joueur/apparence.gd l'accroche à l'os de la tête.
 # - Cheveux : calottes posées sur un ellipsoïde qui épouse le crâne, plus des pièces (rideau, queue, crête).

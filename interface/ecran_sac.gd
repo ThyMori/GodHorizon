@@ -396,10 +396,12 @@ func _remplir_detail(contenu: Dictionary) -> void:
 		if _choix == "torche_entamee":
 			texte = "Une torche éteinte en route : encore %d min de lumière. Rien ne se consume éteinte." % int(ceil(float(_monde.get_node("Torche").reserve) / 60.0))
 		boutons.add_child(_bouton("Allumer" if _choix == "torche" else "Rallumer", _allumer))
-	if _choix == "miroir_poche":                         # (1.74.0) miroir de poche : on se regarde
+	if _choix == "miroir_poche":                         # (1.79.0) miroir de poche : on se regarde
 		boutons.add_child(_bouton("Se regarder", _se_regarder))
 	if _choix == "sac_couchage":                         # (1.66.0) sac de couchage : se pose au sol
 		boutons.add_child(_bouton("Poser", _poser_couchage))
+	if FABRICATION.recyclable(_choix):                   # (1.75.0) recyclage : rend une part de la matière
+		boutons.add_child(_bouton("Recycler (%s)" % FABRICATION.texte_rend(_choix), _recycler.bind(_choix)))
 	if texte != "":
 		var l := _texte(texte, 15, CHARTE.TEXTE)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -467,6 +469,17 @@ func _poser_couchage() -> void:
 	_remplir()
 
 
+# (1.75.0) Recycle un objet : ferme le sac, le personnage se met au travail.
+func _recycler(objet: String) -> void:
+	var message := str(_monde.get_node("Fabrication").recycler(objet))
+	if message.begins_with("Tu te mets"):
+		fermer()
+		_monde.avertir(message, 3.0)
+		return
+	_message.text = message
+	_remplir()
+
+
 # (1.57.0) Allume une torche et ferme le sac (pour voir la lumière).
 func _allumer() -> void:
 	var message := str(_monde.get_node("Torche").allumer())
@@ -503,7 +516,7 @@ func _bouton(action: String, quoi: Callable) -> Button:
 	return b
 
 
-# (1.74.0) Sort le miroir de poche : le sac se ferme, l'écran du visage s'ouvre.
+# (1.79.0) Sort le miroir de poche : le sac se ferme, l'écran du visage s'ouvre.
 func _se_regarder() -> void:
 	fermer()
 	_monde.get_node("Miroirs").call("ouvrir_poche")

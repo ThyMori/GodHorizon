@@ -1,8 +1,28 @@
 # Journal des versions
 
-## [1.74.0] - 2026-12-10
+## [1.79.0] - 2026-12-10
 
 - Visage et miroirs : cheveux, barbe, yeux, teint et carrure au miroir (bâtiments et miroir de poche fabriqué)
+
+## [1.78.0] - 2026-12-10
+
+- Pluie et neige plus belles : gouttes en traits, flocons doux, anneaux d'impact, gouttes et flocons sur l'écran
+
+## [1.77.0] - 2026-12-10
+
+- feu réaliste : flammes, braises, fumée penchée par le vent, étincelles, lumière qui vacille
+
+## [1.76.0] - 2026-12-10
+
+- recyclage et métal
+
+## [1.75.0] - 2026-12-10
+
+- Ponts : les vrais ponts d'OpenStreetMap (tablier, garde-corps, piles), certains ruinés
+
+## [1.74.0] - 2026-12-10
+
+- Ouvrir un meuble (E) : fenêtre de contenu, on prend un objet ou tout, à la Fallout 3
 
 ## [1.73.0] - 2026-12-10
 

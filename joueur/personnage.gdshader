@@ -14,7 +14,7 @@ uniform vec3 couleur_chaussures : source_color = vec3(0.13, 0.11, 0.10);      //
 uniform bool porte_veste = true;        // faux : pas de veste, on voit la peau (joueur/corps.gd)
 uniform bool porte_pantalon = true;     // faux : pas de pantalon
 uniform bool porte_chaussures = true;   // faux : pieds nus
-uniform vec3 teint = vec3(1.0);         // (1.74.0) teint choisi : facteur sur la couleur de la peau (1 = celle du modèle)
+uniform vec3 teint = vec3(1.0);         // (1.79.0) teint choisi : facteur sur la couleur de la peau (1 = celle du modèle)
 uniform bool cacher_tete = false;   // 1re personne : efface la tête (alpha de la couleur des points = 1 - part de la tête)
 
 // Bruit doux (0 à 1) sur une grille, pour les plis et l'usure du tissu.

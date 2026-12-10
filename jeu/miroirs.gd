@@ -1,4 +1,4 @@
-# Miroirs (1.74.0) : se regarder pour changer de visage (cheveux, barbe, yeux, teint, carrure : noyau/visage.gd,
+# Miroirs (1.79.0) : se regarder pour changer de visage (cheveux, barbe, yeux, teint, carrure : noyau/visage.gd,
 # écran interface/ecran_visage.gd). Deux façons :
 # - un miroir de bâtiment (salle de bains, sanitaires, parfois chambre : posé par jeu/fouilles.gd, glace sur le
 #   mur ou sur la porte d'une armoire) : on le regarde de près, « E : te regarder dans le miroir » ;
