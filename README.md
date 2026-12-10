@@ -123,7 +123,7 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `sauvegarde` | enregistre tout de suite (le jeu le fait seul toutes les 10 s et en quittant) |
 | `sauvegarde oublier` | efface la sauvegarde : le prochain lancement repart de Canéjan |
 | `effacer` | vide la console |
-| `abattre` | arbre visé le plus proche (taille, durée) ; `abattre vite` : l'abat tout de suite, sans hache ni attente (1.83.0) |
+| `abattre` | arbre visé le plus proche (taille, durée) ; `abattre vite` : l'abat tout de suite, sans hache ni attente (1.82.0) |
 | `troncs`, `troncs oublier` | troncs au sol près de toi (rondins, branches restants, pourriture) ; les retire tous |
 | `outils`, `outils neufs` | outils du sac et usure du premier exemplaire ; donne hache, marteau et scie de fer (essai) |
 | `competences`, `competences <nom> <0-100>` | niveaux des métiers (bûcheronnage, menuiserie, taille de pierre) ; en fixe un |
@@ -203,7 +203,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `jeu/sons.gd`, `noyau/sons_mix.gd`, `interface/ecran_sons.gd` | sons (1.81.0) : ambiances, pas, tonnerre, cris de nuit, outils, musique lointaine ; le mélange est en fonctions pures dans `sons_mix.gd` ; écran « Sons » du menu Échap ; commande `son` |
 | `sons/`, `outils/importer_sons.py` | 77 enregistrements CC0 en Ogg Vorbis (`sons/PROVENANCE.md` : auteur, lien et licence de chacun) et l'outil qui les télécharge, vérifie la licence, découpe et reboucle |
 | `jeu/barricades.gd` | barricades (1.72.0) : panneaux de planches ou de tôle sur une porte ou une ouverture, abîmés par les rôdeurs ; commande `barricade` |
-| `noyau/artisanat.gd` | artisanat en données (1.83.0), logique pure : lit `donnees/artisanat/*.json`, durées, gain de compétence, rondins d'un arbre, meilleur outil |
+| `noyau/artisanat.gd` | artisanat en données (1.82.0), logique pure : lit `donnees/artisanat/*.json`, durées, gain de compétence, rondins d'un arbre, meilleur outil |
 | `noyau/abattus.gd` | arbres abattus : place notée, souche 3 j puis repousse en 21 j (temps réel) |
 | `jeu/competences.gd`, `jeu/outils.gd` | niveaux des métiers (0-100, travail plus rapide) ; outils du sac qui s'usent (efficacité, usages, casse) |
 | `jeu/abattage.gd`, `jeu/troncs.gd` | E abat un arbre (hache, travail chronométré, chute animée, souche) ; troncs couchés : élaguer, débiter en rondins |
