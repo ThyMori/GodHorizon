@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.77.0] - 2026-12-10
+
+- feu réaliste : flammes, braises, fumée penchée par le vent, étincelles, lumière qui vacille
+
 ## [1.76.0] - 2026-12-10
 
 - recyclage et métal
