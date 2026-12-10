@@ -142,6 +142,9 @@ func _process(_delta: float) -> void:
 	var camps := monde.get_node_or_null("Camps")
 	if indice == "" and camps != null:
 		indice = str(camps.get("indice"))                # (1.65.0) entretenir le camp
+	var herboristerie := monde.get_node_or_null("Herboristerie")
+	if indice == "" and herboristerie != null:
+		indice = str(herboristerie.get("indice"))        # (1.82.0) fouiller les herbes (dernier recours de E)
 	var sommeil := monde.get_node_or_null("Sommeil")
 	if sommeil != null and (indice == "" or bool(sommeil.get("couche"))):
 		indice = str(sommeil.get("indice"))              # (1.45.0) se coucher à l'abri, ou « tu dors »

@@ -91,6 +91,10 @@ func _appliquer() -> void:
 	var sante := _monde.get_node_or_null("Sante")
 	if sante != null and _lu.has_section("sante"):    # (1.53.0) santé, refuge, nombre de morts
 		sante.call("reprendre", {"sante": _lu.get_value("sante", "sante", 1.0), "refuge": _lu.get_value("sante", "refuge", null), "morts": _lu.get_value("sante", "morts", 0)})
+	var herboristerie := _monde.get_node_or_null("Herboristerie")
+	var herbes_lues: Variant = _lu.get_value("monde", "herbes", {})   # (1.82.0) places fouillées
+	if herboristerie != null and herbes_lues is Dictionary:
+		herboristerie.call("reprendre", herbes_lues)
 	var soins := _monde.get_node_or_null("Soins")
 	if soins != null and _lu.has_section("soins"):    # (1.78.0) maux : brûlure, plaie, rhume
 		soins.call("reprendre", {"maux": _lu.get_value("soins", "maux", {}), "proteges": _lu.get_value("soins", "proteges", {}), "exposition": _lu.get_value("soins", "exposition", 0.0)})
@@ -227,6 +231,9 @@ func enregistrer() -> void:
 	var humidite := _monde.get_node_or_null("Humidite")
 	if humidite != null:                              # (1.55.0) mouillé, rangé avec la santé
 		f.set_value("sante", "mouille", float(humidite.get("mouille")))
+	var herboristerie := _monde.get_node_or_null("Herboristerie")
+	if herboristerie != null:                         # (1.82.0) places d'herbes fouillées
+		f.set_value("monde", "herbes", herboristerie.call("pour_sauvegarde"))
 	var soins := _monde.get_node_or_null("Soins")
 	if soins != null:                                 # (1.78.0) maux
 		var ds: Dictionary = soins.call("pour_sauvegarde")

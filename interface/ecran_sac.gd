@@ -14,6 +14,7 @@ const SAC := preload("res://jeu/sac.gd")                # objets connus (noms, f
 const VETEMENTS := preload("res://jeu/vetements.gd")    # (1.54.0) habits : emplacements, isolation
 const FABRICATION := preload("res://jeu/fabrication.gd")   # (1.57.0) recettes
 const ICONES := preload("res://interface/icones.gd")    # (1.68.0) dessin des objets
+const HERBES := preload("res://noyau/herbes_medicinales.gd")   # (1.82.0) plantes médicinales
 const SOINS := preload("res://jeu/soins.gd")             # (1.78.0) remèdes et maux
 const APERCU := preload("res://interface/apercu_personnage.gd")   # (1.68.0) personnage en 3D
 
@@ -402,6 +403,8 @@ func _remplir_detail(contenu: Dictionary) -> void:
 			boutons.add_child(_bouton("Cuire", _cuire.bind(_choix)))   # (1.43.0) cru → cuit, au feu
 	else:
 		texte = str(DESCRIPTIONS.get(_choix, o.get("desc", "")))   # (1.72.0) objets d'artisanat : texte des données
+		if texte == "" and HERBES.PLANTES.has(_choix):     # (1.82.0) plante médicinale : à quoi elle sert
+			texte = str(HERBES.PLANTES[_choix]["texte"])
 	if _choix == "torche" or _choix == "torche_entamee":   # (1.57.0) torche : s'allume (1.71.0 : l'entamée se rallume)
 		if _choix == "torche_entamee":
 			texte = "Une torche éteinte en route : encore %d min de lumière. Rien ne se consume éteinte." % int(ceil(float(_monde.get_node("Torche").reserve) / 60.0))

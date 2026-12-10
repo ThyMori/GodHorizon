@@ -82,6 +82,27 @@ static func dessiner(c: CanvasItem, objet_nom: String, r: Rect2) -> void:
 		"chiffon":                                        # tissu déchiré
 			c.draw_colored_polygon(_pts(r, [0.16, 0.30, 0.46, 0.22, 0.84, 0.30, 0.78, 0.60, 0.86, 0.80, 0.50, 0.72, 0.20, 0.82, 0.26, 0.55]), col)
 			c.draw_polyline(_pts(r, [0.16, 0.30, 0.46, 0.22, 0.84, 0.30, 0.78, 0.60, 0.86, 0.80, 0.50, 0.72, 0.20, 0.82, 0.26, 0.55, 0.16, 0.30]), contour, 1.5)
+		"herbe":                                          # (1.82.0) trois feuilles sur leurs tiges
+			for q: Vector3 in [Vector3(0.32, 0.46, -0.3), Vector3(0.50, 0.30, 0.0), Vector3(0.68, 0.46, 0.3)]:
+				c.draw_line(_p(r, 0.5, 0.88), _p(r, q.x, q.y + 0.18), sombre, 2.0)
+				c.draw_colored_polygon(_ellipse(r, Vector2(q.x, q.y), Vector2(0.10, 0.20)), col)
+		"fleur":                                          # (1.82.0) fleur à pétales et tige
+			c.draw_line(_p(r, 0.5, 0.88), _p(r, 0.5, 0.50), Color(0.25, 0.42, 0.20), 3.0)
+			for k in 6:
+				var a := TAU * k / 6.0
+				_disque(c, r, Vector2(0.5 + cos(a) * 0.15, 0.38 + sin(a) * 0.15), 0.09, col, contour)
+			_disque(c, r, Vector2(0.5, 0.38), 0.07, Color(0.90, 0.70, 0.20), contour)
+		"rosette":                                        # (1.82.0) rosette de feuilles (joubarbe, mousse)
+			for k in 8:
+				var a := TAU * k / 8.0
+				c.draw_colored_polygon(_ellipse(r, Vector2(0.5 + cos(a) * 0.17, 0.55 + sin(a) * 0.17), Vector2(0.11, 0.11)), col if k % 2 == 0 else sombre)
+			_disque(c, r, Vector2(0.5, 0.55), 0.10, clair, contour)
+		"ecorce":                                         # (1.82.0) bande d'écorce roulée
+			_boite_ronde(c, r, Rect2(0.16, 0.34, 0.68, 0.34), col, contour)
+			c.draw_line(_p(r, 0.20, 0.51), _p(r, 0.80, 0.51), sombre, 2.0)
+		"goutte":                                         # (1.82.0) goutte de résine
+			c.draw_colored_polygon(_pts(r, [0.50, 0.14, 0.68, 0.52, 0.64, 0.72, 0.50, 0.82, 0.36, 0.72, 0.32, 0.52]), col)
+			c.draw_line(_p(r, 0.42, 0.50), _p(r, 0.46, 0.68), clair, 2.0)
 		"bandage":                                        # (1.78.0) rouleau de bande et son bout qui pend
 			_boite_ronde(c, r, Rect2(0.18, 0.30, 0.64, 0.40), col, contour)
 			c.draw_line(_p(r, 0.18, 0.50), _p(r, 0.82, 0.50), sombre, 2.0)

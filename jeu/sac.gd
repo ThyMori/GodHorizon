@@ -50,6 +50,24 @@ static var OBJETS := {
 	"metal_brut": {"nom": "Métal brut", "faim": 0.0, "soif": 0.0},               # matière première
 	"clous": {"nom": "Poignée de clous", "faim": 0.0, "soif": 0.0},
 	"couteau": {"nom": "Couteau", "faim": 0.0, "soif": 0.0},
+	# (1.82.0) Plantes médicinales récoltées en fouillant les herbes (jeu/herboristerie.gd, noyau/herbes_medicinales.gd).
+	"plantain": {"nom": "Plantain lancéolé", "faim": 0.0, "soif": 0.0},
+	"achillee": {"nom": "Achillée millefeuille", "faim": 0.0, "soif": 0.0},
+	"consoude": {"nom": "Consoude", "faim": 0.0, "soif": 0.0},
+	"millepertuis": {"nom": "Millepertuis", "faim": 0.0, "soif": 0.0},
+	"joubarbe": {"nom": "Joubarbe des toits", "faim": 0.0, "soif": 0.0},
+	"camomille": {"nom": "Camomille sauvage", "faim": 0.0, "soif": 0.0},
+	"tilleul": {"nom": "Fleurs de tilleul", "faim": 0.0, "soif": 0.0},
+	"sureau": {"nom": "Sureau noir", "faim": 0.0, "soif": 0.0},
+	"thym": {"nom": "Thym sauvage", "faim": 0.0, "soif": 0.0},
+	"ortie": {"nom": "Ortie", "faim": 0.0, "soif": 0.0},
+	"menthe": {"nom": "Menthe aquatique", "faim": 0.0, "soif": 0.0},
+	"reine_des_pres": {"nom": "Reine-des-prés", "faim": 0.0, "soif": 0.0},
+	"ecorce_saule": {"nom": "Écorce de saule", "faim": 0.0, "soif": 0.0},
+	"mousse": {"nom": "Sphaigne", "faim": 0.0, "soif": 0.0},
+	"eglantier": {"nom": "Fruits d'églantier", "faim": 0.0, "soif": 0.0},
+	"resine": {"nom": "Résine de pin", "faim": 0.0, "soif": 0.0},
+	"aiguilles": {"nom": "Aiguilles de pin", "faim": 0.0, "soif": 0.0},
 	"bandage": {"nom": "Bandage de fortune", "faim": 0.0, "soif": 0.0},            # (1.78.0) soigne une plaie (jeu/soins.gd)
 	"sac_couchage": {"nom": "Sac de couchage", "faim": 0.0, "soif": 0.0},         # (1.66.0) se pose au sol (jeu/couchages.gd)
 }
