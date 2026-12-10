@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.73.0] - 2026-12-10
+
+- Bonnet, gants et manteau visibles sur le personnage ; la torche s'éteint (L) et se rallume avec sa durée restante
+
 ## [1.72.0] - 2026-12-10
 
 - Barricades : panneaux de planches ou de tôle sur une porte ou une ouverture, abîmés par les rôdeurs

@@ -169,7 +169,7 @@ func _rafraichir() -> void:
 	for c: Array in VISAGE.CHAMPS:
 		var cle: String = c[0]
 		(_valeurs[cle] as Label).text = VISAGE.nom(cle, int(_brouillon[cle]))
-	_apercu.call("afficher", _corps.get("habits"), _brouillon)
+	_apercu.call("afficher", _corps.get("habits"), {}, _brouillon)   # sans bonnet ni gants : on voit ses cheveux
 
 
 # Entrée valide, Échap annule (avant le menu du jeu).

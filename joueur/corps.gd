@@ -12,6 +12,7 @@ const BRAS_VUE := preload("res://joueur/bras_vue.gd")        # mains devant soi 
 const PEAU := preload("res://joueur/personnage.gdshader")    # peau du modèle + habits peints par-dessus
 const APPARENCE := preload("res://joueur/apparence.gd")      # (1.73.0) cheveux, barbe, yeux, teint, carrure
 const VISAGE := preload("res://noyau/visage.gd")             # (1.73.0) choix du visage
+const ACCESSOIRES := preload("res://joueur/accessoires.gd")  # (1.71.0) bonnet, gants, manteau en formes simples
 
 ## Emplacements d'habits dessinés sur le corps (une zone de la couleur des points chacun).
 const EMPLACEMENTS: Array[String] = ["veste", "pantalon", "chaussures"]
@@ -111,6 +112,13 @@ func porter(emplacement: String, couleur: Color) -> void:
 	if emplacement in EMPLACEMENTS:
 		habits[emplacement] = couleur
 		_regler_habits()
+
+
+## (1.71.0) Pose les accessoires des habits portés (emplacement → objet) : bonnet, gants, jupe du manteau.
+func accessoires(portes: Dictionary) -> void:
+	ACCESSOIRES.mettre(_squelette, portes)
+	if _apparence != null:
+		_apparence.couvrir(portes.has("tete"))            # (1.74.0) bonnet sur la tête : pas de cheveux qui dépassent
 
 
 ## Retire l'habit d'un emplacement : la peau apparaît.

@@ -19,6 +19,8 @@ var _sourcils: StandardMaterial3D                         # matière des sourcil
 var _face: MeshInstance3D                                 # maillage des yeux et sourcils
 var _attache: BoneAttachment3D                            # suit l'os de la tête : cheveux et barbe
 var _tete := {}                                           # triangles de la tête du modèle : {sommets, normales}
+var _calotte: MeshInstance3D                              # la calotte de cheveux (cachée sous un bonnet)
+var _couvert := false                                     # vrai : un bonnet couvre la tête
 var _courant := {}                                        # visage appliqué en dernier
 
 
@@ -55,6 +57,13 @@ func _init(modele: Node3D, peaux: Array[ShaderMaterial]) -> void:
 		pieces.append(_face)                              # yeux et sourcils : cachés à la 1re personne comme le reste
 
 
+## (1.74.0) Un bonnet couvre la tête : la calotte de cheveux est cachée (rideau, queue et barbe restent).
+func couvrir(oui: bool) -> void:
+	_couvert = oui
+	if _calotte != null and is_instance_valid(_calotte):
+		_calotte.visible = not oui
+
+
 ## Applique un visage. Rend vrai si les pièces de la tête ont changé (le corps doit alors refaire ses ombres).
 func appliquer(v: Dictionary) -> bool:
 	var visage := VISAGE.nettoyer(v)
@@ -84,6 +93,7 @@ func _reconstruire(visage: Dictionary, cheveux: Color) -> void:
 		if p != _face and is_instance_valid(p):
 			p.queue_free()
 	pieces.assign([_face] if _face != null else [])
+	_calotte = null
 	if _squelette == null:
 		return
 	var os := _squelette.find_bone("Head")
@@ -101,7 +111,8 @@ func _reconstruire(visage: Dictionary, cheveux: Color) -> void:
 	var rang := int(visage["coiffure"])
 	var calotte := COIFFURE.calotte(rang)
 	if calotte != null:
-		_ajouter(fixe, calotte, cheveux, bool((COIFFURE.CALOTTES[rang] as Dictionary).get("translucide", false)))
+		_calotte = _ajouter(fixe, calotte, cheveux, bool((COIFFURE.CALOTTES[rang] as Dictionary).get("translucide", false)))
+		_calotte.visible = not _couvert
 	if rang == 4:
 		_ajouter(fixe, COIFFURE.rideau(rang), cheveux, false)
 	elif rang == 6:

@@ -8,6 +8,7 @@ const PEAU := preload("res://joueur/personnage.gdshader")    # peau du modèle +
 const CORPS := preload("res://joueur/corps.gd")              # emplacements d'habits peints
 const APPARENCE := preload("res://joueur/apparence.gd")      # (1.73.0) cheveux, barbe, yeux, teint
 const VISAGE := preload("res://noyau/visage.gd")             # (1.73.0) visage par défaut
+const ACCESSOIRES := preload("res://joueur/accessoires.gd")   # bonnet, gants, manteau (comme dans le jeu)
 
 var _vue: SubViewport                                     # le petit monde
 var _pivot: Node3D                                        # tourne avec la souris
@@ -15,6 +16,7 @@ var _peau: Array[ShaderMaterial] = []                     # matières de la peau
 var _apparence                                            # (1.73.0) cheveux, barbe, yeux, teint (joueur/apparence.gd)
 var _camera: Camera3D                                     # sa position change pour le gros plan du visage
 var _de_face := false                                     # gros plan du visage (écran du miroir)
+var _squelette: Skeleton3D                                # squelette du modèle (accessoires)
 
 
 func _ready() -> void:
@@ -53,6 +55,9 @@ func _ready() -> void:
 		_habiller(n as MeshInstance3D)
 	_apparence = APPARENCE.new(modele, _peau)             # (1.73.0) visage du personnage
 	_apparence.appliquer(VISAGE.defaut())
+	var squelettes := modele.find_children("*", "Skeleton3D", true, false)
+	if not squelettes.is_empty():
+		_squelette = squelettes[0] as Skeleton3D
 	var anim := modele.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if anim != null:
 		for nom: StringName in anim.get_animation_list():
@@ -63,7 +68,7 @@ func _ready() -> void:
 
 
 ## Montre l'aperçu avec ces habits (emplacement peint → couleur, comme `corps.habits`) et ce visage (rangs de noyau/visage.gd).
-func afficher(habits: Dictionary, visage: Dictionary = {}) -> void:
+func afficher(habits: Dictionary, portes: Dictionary = {}, visage: Dictionary = {}) -> void:
 	if not visage.is_empty() and _apparence != null:
 		_apparence.appliquer(visage)
 	for m: ShaderMaterial in _peau:
@@ -71,6 +76,9 @@ func afficher(habits: Dictionary, visage: Dictionary = {}) -> void:
 			m.set_shader_parameter("porte_" + e, habits.has(e))
 			if habits.has(e):
 				m.set_shader_parameter("couleur_" + e, habits[e])
+	ACCESSOIRES.mettre(_squelette, portes)                # (1.71.0) bonnet, gants, manteau
+	if _apparence != null:
+		_apparence.couvrir(portes.has("tete"))            # (1.74.0) bonnet : pas de cheveux qui dépassent
 	_vue.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 
 

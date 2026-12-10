@@ -149,6 +149,7 @@ func _habiller() -> void:
 		else:
 			var c: Color = CHARTE.HABITS[objet]
 			_corps.call("porter", zone, c)
+	_corps.call("accessoires", portes)                 # (1.71.0) bonnet, gants, manteau : formes posées sur le squelette
 
 
 ## Valeurs à sauvegarder.

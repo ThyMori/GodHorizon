@@ -40,6 +40,7 @@ const OBJETS := {
 	"baton": {"nom": "Bâton de marche", "faim": 0.0, "soif": 0.0},
 	"cordage": {"nom": "Corde tressée", "faim": 0.0, "soif": 0.0},
 	"torche": {"nom": "Torche", "faim": 0.0, "soif": 0.0},
+	"torche_entamee": {"nom": "Torche entamée", "faim": 0.0, "soif": 0.0},          # (1.71.0) éteinte avant d'être consumée
 	"sac_couchage": {"nom": "Sac de couchage", "faim": 0.0, "soif": 0.0},         # (1.66.0) se pose au sol (jeu/couchages.gd)
 }
 ## Ce que donne une cueillette, par espèce : [objet, nombre].
