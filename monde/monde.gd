@@ -31,6 +31,7 @@ const CORPS := preload("res://joueur/corps.gd")          # emplacements des habi
 @onready var _menu: Control = $Interface/Menu
 @onready var _carte: Control = $Interface/Carte
 @onready var _fenetre_sac: Control = $Interface/FenetreSac   # (1.41.0) fenêtre du sac (touche I)
+@onready var _fenetre_contenant: Control = $Interface/FenetreContenant   # (1.74.0) contenu d'un meuble (E)
 @onready var _fenetre_repere: Control = $Interface/FenetreRepere   # (1.44.0) poser un repère personnel (touche B)
 var _legende: Control = preload("res://interface/legende_sol.gd").new()   # couleurs du sol (commande legende)
 var _chrono := CHRONO.new()                              # temps de chaque système par image (commande saccades)
@@ -103,6 +104,7 @@ func _ready() -> void:
 	_menu.ouvert_change.connect(_fenetre_change)
 	_carte.ouvert_change.connect(_fenetre_change)
 	_fenetre_sac.ouvert_change.connect(_fenetre_change)  # (1.41.0) sac ouvert : le joueur ne bouge plus
+	_fenetre_contenant.ouvert_change.connect(_fenetre_change)   # (1.74.0) meuble ouvert : pareil
 	_fenetre_repere.ouvert_change.connect(_fenetre_change)   # (1.44.0) fenêtre des repères : pareil
 	_legende.name = "LegendeSol"
 	$Interface/Ecran.add_child(_legende)                 # panneau des couleurs du sol, fermé au départ
@@ -122,7 +124,7 @@ func _ready() -> void:
 
 # Console ou menu ouvert : le joueur ignore le clavier.
 func _fenetre_change(_ouvert: bool) -> void:
-	_joueur.commandes_actives = not (_console.ouverte() or _menu.visible or _carte.visible or _fenetre_sac.visible or _fenetre_repere.visible)
+	_joueur.commandes_actives = not (_console.ouverte() or _menu.visible or _carte.visible or _fenetre_sac.visible or _fenetre_contenant.visible or _fenetre_repere.visible)
 
 
 # (1.62.0) Distance (m) des textures de détail : celle de la commande, sinon celle du profil.

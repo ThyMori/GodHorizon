@@ -1,4 +1,4 @@
-[gd_scene load_steps=60 format=3]
+[gd_scene load_steps=61 format=3]
 
 [ext_resource type="Script" path="res://monde/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://noyau/temps.gd" id="2_temps"]
@@ -54,6 +54,7 @@
 [ext_resource type="Script" path="res://jeu/travail.gd" id="63_travail"]
 [ext_resource type="Script" path="res://jeu/rodeurs.gd" id="64_rodeurs"]
 [ext_resource type="Script" path="res://jeu/barricades.gd" id="65_barricades"]
+[ext_resource type="Script" path="res://interface/fenetre_contenant.gd" id="66_fenetre_contenant"]
 
 [sub_resource type="ShaderMaterial" id="Ciel_materiau"]
 shader = ExtResource("14_ciel")
@@ -277,6 +278,9 @@ script = ExtResource("13_carte")
 
 [node name="FenetreSac" type="Control" parent="Interface"]
 script = ExtResource("32_ecran_sac")
+
+[node name="FenetreContenant" type="Control" parent="Interface"]
+script = ExtResource("66_fenetre_contenant")
 
 [node name="FenetreRepere" type="Control" parent="Interface"]
 script = ExtResource("41_fenetre_repere")

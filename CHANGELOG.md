@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.74.0] - 2026-12-10
+
+- Ouvrir un meuble (E) : fenêtre de contenu, on prend un objet ou tout, à la Fallout 3
+
 ## [1.73.0] - 2026-12-10
 
 - Bonnet, gants et manteau visibles sur le personnage ; la torche s'éteint (L) et se rallume avec sa durée restante
