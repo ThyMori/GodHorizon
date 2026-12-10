@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.58.0] - 2026-12-10
+
+- église (nef, chœur, bancs, clocher), château (grandes salles, tours d'angle, créneaux), école (classes à pupitres, cantine), mairie (salle du conseil, clocheton)
+
 ## [1.57.0] - 2026-12-10
 
 - fabrication depuis le sac : bâton de marche (la marche fatigue moins), corde tressée, torche (45 min de lumière), abri de fortune en branches construit devant soi (à l'abri de la pluie, on peut y dormir, tient 14 jours)

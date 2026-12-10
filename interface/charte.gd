@@ -120,6 +120,11 @@ const BATI_VITRE := Color(0.20, 0.25, 0.29, 0.35)   # (1.36.0) vitres de près :
 const BATI_VITRE_LOIN := Color(0.16, 0.18, 0.20)     # fenêtres de loin : aplat sombre sur le mur
 const BATI_BALCON := Color(0.58, 0.56, 0.53)         # dalles de balcon : béton
 const BATI_RAMBARDE := Color(0.27, 0.27, 0.28)       # garde-corps des balcons : métal sombre
+const DECOR_BOIS := Color(0.40, 0.29, 0.19)          # (1.58.0) bancs, pupitres, tables : bois ciré
+const DECOR_PIERRE := Color(0.66, 0.63, 0.57)        # autel : pierre claire
+const DECOR_TABLEAU := Color(0.14, 0.22, 0.18)       # tableau noir des classes : vert ardoise
+const BATI_CLOCHER_TOIT := Color(0.26, 0.28, 0.31)   # flèches des clochers, toits des tours : ardoise
+const BATI_ABAT_SON := Color(0.12, 0.12, 0.13)       # baies du clocher : ombre
 ## (1.52.0) Styles des bâtiments par région (noyau/styles_batiments.gd) : [couleurs des murs, couleurs des toits en
 ## pente, couleur des toits plats]. Une couleur de mur et une de toit tirées par bâtiment (doublons = plus fréquentes).
 const STYLES_BATI := {

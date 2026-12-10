@@ -27,6 +27,7 @@ const SOL_REEL := preload("res://noyau/sol_reel.gd")      # classes des voies (r
 const CHRONO := preload("res://monde/chrono.gd")          # (1.48.3) étapes lentes notées pour « saccades »
 const STYLES := preload("res://noyau/styles_batiments.gd")  # (1.52.0) style des bâtiments selon la région du monde
 const CLIMAT := preload("res://noyau/climat.gd")          # (1.52.0) climat du carreau (choix du style)
+const MONUMENTS := preload("res://monde/monuments.gd")    # (1.58.0) clochers, tours et créneaux
 
 const CARREAU := 256.0                                    # côté d'un carreau de bâtiments (m)
 const BUDGET_MS := 2                                      # temps de construction par image (ms)
@@ -682,12 +683,33 @@ static func _boite(b: Array, mz: Dictionary, centre: Vector3, sommets: PackedVec
 		_triangle(sommets, normales, couleurs, Vector3(p0.x, toit, p0.y), Vector3(p1.x, toit, p1.y), Vector3(p2.x, toit, p2.y), Vector3.UP, dessus)
 	if not style.is_empty():                              # (1.52.0) toit en pente posé sur le toit plat, selon la région
 		_toit_style(b, points, normales_murs, toit, type, style, sommets, normales, couleurs, couleur_pente, mur)
+	_monument(b, mz, type, sommets, normales, couleurs, mur)   # (1.58.0) clocher, clocheton, tours et créneaux
 	if bas_osm > 0.0:                                     # dessous visible (bâtiment sur pilotis)
 		for i in range(0, tris.size(), 3):
 			var p0 := points[tris[i]]
 			var p1 := points[tris[i + 1]]
 			var p2 := points[tris[i + 2]]
 			_triangle(sommets, normales, couleurs, Vector3(p0.x, pied, p0.y), Vector3(p1.x, pied, p1.y), Vector3(p2.x, pied, p2.y), Vector3.DOWN, mur)
+
+
+# (1.58.0) Ce qui fait reconnaître de loin une église (clocher), une mairie (clocheton) ou un château (tours d'angle,
+# créneaux) : de près comme de loin (repères dans le paysage).
+static func _monument(b: Array, mz: Dictionary, type: int, sommets: PackedVector3Array, normales: PackedVector3Array, couleurs: PackedColorArray, mur: Color) -> void:
+	if type != TYPES.EGLISE and type != TYPES.MAIRIE and type != TYPES.CHATEAU:
+		return
+	var points: PackedVector2Array = mz["points"]
+	var toit: float = mz["toit"]
+	var bords: PackedVector2Array = mz["bords"]
+	var r := rectangle_serre(points)
+	if type == TYPES.EGLISE:
+		var porte := (bords[0] + bords[1]) * 0.5 if bords.size() == 2 else Vector2.INF
+		MONUMENTS.clocher(points, r, porte, toit, float(b[1]), FORET.alea(int(b[4]), 0, 77), sommets, normales, couleurs, mur)
+	elif type == TYPES.MAIRIE:
+		MONUMENTS.clocheton(points, r, toit, sommets, normales, couleurs, mur)
+	else:
+		var places := MONUMENTS.places_tours(points, mz["normales_murs"], r, bords)
+		MONUMENTS.tours(places, float(mz["pied"]), toit, sommets, normales, couleurs, mur)
+		MONUMENTS.creneaux(points, mz["normales_murs"], b[8] if b.size() > 8 else [], toit, sommets, normales, couleurs, mur)
 
 
 # (1.52.0) Toit en pente d'un bâtiment, selon le style de la région : deux pans (pignons) ou quatre (croupe), sur
@@ -701,6 +723,8 @@ static func _toit_style(b: Array, points: PackedVector2Array, normales_murs: Pac
 		return
 	var graine: int = b[4]
 	var st := STYLES.reglages(style)
+	if type == TYPES.CHATEAU:
+		return                                            # (1.58.0) château : toit en terrasse derrière les créneaux
 	var petit := type != TYPES.HANGAR and type != TYPES.COMMERCE   # hangars et grandes surfaces : toujours plats
 	# Axe imposé par les murs mitoyens : le faîte leur est perpendiculaire.
 	var axe := Vector2.ZERO
@@ -719,6 +743,8 @@ static func _toit_style(b: Array, points: PackedVector2Array, normales_murs: Pac
 	var surface := absf(aire(points))
 	var remplissage := surface / maxf(4.0 * l * w, 0.01)
 	var forme := STYLES.forme_toit(st, petit, surface, float(b[1]), remplissage, FORET.alea(graine, 0, 75), FORET.alea(graine, 0, 76))
+	if type == TYPES.EGLISE and remplissage >= STYLES.REMPLISSAGE_MIN:
+		forme = STYLES.PIGNONS                            # (1.58.0) église : toujours un toit à deux pans, même grande
 	if forme == STYLES.PLAT:
 		return
 	var croupe := forme == STYLES.CROUPE and l > w        # quatre pans seulement si le faîte garde une longueur

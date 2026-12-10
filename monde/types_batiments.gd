@@ -6,17 +6,17 @@
 # d'autre), halle (un grand volume, avec une bande de bureaux ou de réserves).
 extends RefCounted
 
-enum { MAISON, IMMEUBLE, BUREAUX, HOTEL, HOPITAL, ECOLE, CHATEAU, HANGAR, COMMERCE, EGLISE }   # types
+enum { MAISON, IMMEUBLE, BUREAUX, HOTEL, HOPITAL, ECOLE, CHATEAU, HANGAR, COMMERCE, EGLISE, MAIRIE }   # types (1.58.0 : mairie)
 enum { G_MAISON, G_COULOIR, G_HALLE }                    # gabarits
 
 ## Nom de chaque type (commande « batiments »), dans l'ordre de l'énumération.
-const NOMS := ["maison", "immeuble", "bureaux", "hôtel", "hôpital", "école", "château", "hangar", "commerce", "lieu de culte"]
+const NOMS := ["maison", "immeuble", "bureaux", "hôtel", "hôpital", "école", "château", "hangar", "commerce", "lieu de culte", "mairie"]
 
 ## Gabarit de chaque type, dans l'ordre de l'énumération.
-const GABARITS := [G_MAISON, G_COULOIR, G_COULOIR, G_COULOIR, G_COULOIR, G_COULOIR, G_COULOIR, G_HALLE, G_HALLE, G_HALLE]
+const GABARITS := [G_MAISON, G_COULOIR, G_COULOIR, G_COULOIR, G_COULOIR, G_COULOIR, G_COULOIR, G_HALLE, G_HALLE, G_HALLE, G_COULOIR]
 
 ## Largeur des pièces le long du couloir (m), dans l'ordre de l'énumération (0 = sans objet).
-const MODULES := [0.0, 6.0, 4.5, 3.6, 4.0, 7.0, 6.0, 4.0, 6.0, 0.0]
+const MODULES := [0.0, 6.0, 4.5, 3.6, 4.0, 7.0, 6.0, 4.0, 6.0, 0.0, 5.0]
 
 ## Classes et sous-classes de points d'intérêt OpenMapTiles (couche « poi ») → type. La sous-classe est la valeur
 ## OSM d'origine (amenity, tourism, historic…), la classe un regroupement d'OpenMapTiles.
@@ -26,7 +26,7 @@ const POI := {
 	"school": ECOLE, "college": ECOLE, "university": ECOLE, "kindergarten": ECOLE,
 	"place_of_worship": EGLISE,
 	"castle": CHATEAU, "fort": CHATEAU, "palace": CHATEAU, "manor": CHATEAU,
-	"town_hall": BUREAUX, "office": BUREAUX, "post": BUREAUX, "police": BUREAUX, "courthouse": BUREAUX, "library": BUREAUX,
+	"town_hall": MAIRIE, "office": BUREAUX, "post": BUREAUX, "police": BUREAUX, "courthouse": BUREAUX, "library": BUREAUX,
 	"shop": COMMERCE, "grocery": COMMERCE, "supermarket": COMMERCE, "mall": COMMERCE, "department_store": COMMERCE,
 	"clothing_store": COMMERCE, "furniture": COMMERCE, "hardware": COMMERCE, "doityourself": COMMERCE, "car": COMMERCE,
 }
@@ -79,6 +79,26 @@ static func gabarit(type: int) -> int:
 	return GABARITS[clampi(type, 0, GABARITS.size() - 1)]
 
 
+## (1.58.0) Époque d'un bâtiment (« reel », « postapo », « medieval ») d'après sa graine et son type : 50 % réel,
+## 25 % post-apo, 25 % médiéval ; vieilles pierres (château, église) surtout médiévales, grandes surfaces et zones
+## d'activité surtout post-apo. (Venue de jeu/fouilles.gd, qui l'utilise pour les meubles : même tirage.)
+static func epoque(graine: int, type: int) -> String:
+	var t := _hasard(graine, 911)                         # même tirage qu'avant (PLAN.hasard, même formule)
+	var medieval := 0.25                                  # 50 % réel, 25 % post-apo, 25 % médiéval
+	var postapo := 0.25
+	if type == CHATEAU or type == EGLISE:
+		medieval = 0.7                                    # vieilles pierres : dominante médiévale
+		postapo = 0.1
+	elif type == COMMERCE or type == HANGAR:
+		medieval = 0.1                                    # grandes surfaces, zones d'activité : dominante post-apo
+		postapo = 0.6
+	if t < medieval:
+		return "medieval"
+	if t < medieval + postapo:
+		return "postapo"
+	return "reel"
+
+
 ## Nom d'un type.
 static func nom(type: int) -> String:
 	return NOMS[clampi(type, 0, NOMS.size() - 1)]
@@ -96,7 +116,7 @@ const PARTS_ETAGE := [[60.0, 0.65], [100.0, 0.5], [150.0, 0.4], [250.0, 0.3], [4
 const PART_COLLEE := 0.2                                  # en plus pour une maison collée à une voisine (maisons de ville)
 ## Hauteur inventée par type d'établissement : [min, max] (m).
 const HAUTEURS_TYPES := {BUREAUX: [9.5, 10.5], HOTEL: [9.5, 12.5], HOPITAL: [12.0, 13.0], ECOLE: [6.5, 7.5],
-	CHATEAU: [10.0, 12.0], HANGAR: [6.0, 9.0], COMMERCE: [5.0, 7.0], EGLISE: [10.0, 15.0]}
+	CHATEAU: [10.0, 12.0], HANGAR: [6.0, 9.0], COMMERCE: [5.0, 7.0], EGLISE: [10.0, 15.0], MAIRIE: [8.5, 10.5]}
 
 
 ## Vrai si la hauteur des étiquettes n'est que le repli d'OpenMapTiles (ni hauteur, ni étages).

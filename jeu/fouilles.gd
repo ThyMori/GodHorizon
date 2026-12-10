@@ -56,6 +56,14 @@ const MEUBLES_USAGES := {
 	"bureau": {"reel": "casier", "postapo": "casier", "medieval": "coffre"},
 	"bureau_atelier": {"reel": "etagere", "postapo": "caisse", "medieval": "coffre"},
 	"halle": {"reel": "etagere", "postapo": "caisse", "medieval": "coffre"},
+	"nef": {"reel": "coffre", "postapo": "caisse", "medieval": "coffre"},           # (1.58.0) églises, châteaux, écoles, mairies
+	"choeur": {"reel": "armoire", "postapo": "coffre", "medieval": "coffre"},
+	"grande_salle": {"reel": "buffet", "postapo": "caisse", "medieval": "coffre"},
+	"salle": {"reel": "commode", "postapo": "caisse", "medieval": "coffre"},
+	"classe": {"reel": "armoire", "postapo": "casier", "medieval": "coffre"},
+	"cantine": {"reel": "buffet", "postapo": "caisse", "medieval": "coffre"},
+	"sanitaires": {"reel": "casier", "postapo": "casier", "medieval": "panier"},
+	"salle_conseil": {"reel": "armoire", "postapo": "casier", "medieval": "coffre"},
 }
 ## Ce qu'on trouve, par usage de pièce : [objet, poids, nombre au plus]. Usage absent : « piece ».
 const TROUVAILLES := {
@@ -74,6 +82,11 @@ const TROUVAILLES := {
 	"salle": [["branche", 3.0, 4], ["pain_dur", 2.0, 1], ["miel", 1.5, 1], ["cape_laine", 1.0, 1], ["chiffon", 1.0, 2]],
 	"reserve": [["conserve", 4.0, 3], ["biscuits", 3.0, 2], ["bouteille_eau", 3.0, 2], ["fruits_secs", 2.0, 2], ["cire", 1.0, 1], ["gants", 1.0, 1]],
 	"nef": [["chiffon", 2.0, 2], ["pain_dur", 2.0, 1], ["miel", 1.0, 1], ["cape_laine", 1.0, 1], ["branche", 1.0, 2]],
+	"choeur": [["cire", 2.0, 1], ["chiffon", 2.0, 2], ["cape_laine", 1.5, 1], ["pain_dur", 1.0, 1]],   # (1.58.0) linge et cierges de la sacristie
+	"grande_salle": [["branche", 3.0, 4], ["pain_dur", 2.0, 1], ["miel", 1.0, 1], ["chiffon", 1.0, 2], ["bouteille_eau", 1.0, 1]],
+	"cantine": [["conserve", 3.0, 3], ["biscuits", 3.0, 2], ["bouteille_eau", 2.0, 2], ["fruits_secs", 1.0, 1]],
+	"sanitaires": [["chiffon", 4.0, 3], ["bouteille_eau", 1.0, 1]],
+	"salle_conseil": [["bouteille_eau", 2.0, 1], ["biscuits", 1.0, 1], ["chiffon", 1.0, 1], ["cire", 0.5, 1]],
 	"halle": [["conserve", 2.0, 2], ["branche", 3.0, 4], ["chiffon", 2.0, 2], ["bouteille_eau", 1.0, 1]],
 	"piece": [["chiffon", 2.0, 2], ["branche", 2.0, 3], ["conserve", 1.0, 1], ["biscuits", 1.0, 1], ["bouteille_eau", 1.0, 1], ["pull_laine", 0.5, 1]],
 }
@@ -118,20 +131,7 @@ func _ready() -> void:
 
 ## Logique pure : époque d'un bâtiment (« reel », « postapo », « medieval ») d'après sa graine et son type.
 static func epoque(graine: int, type: int) -> String:
-	var t := PLAN.hasard(graine, 911)
-	var medieval := 0.25                                  # 50 % réel, 25 % post-apo, 25 % médiéval
-	var postapo := 0.25
-	if type == TYPES.CHATEAU or type == TYPES.EGLISE:
-		medieval = 0.7                                    # vieilles pierres : dominante médiévale
-		postapo = 0.1
-	elif type == TYPES.COMMERCE or type == TYPES.HANGAR:
-		medieval = 0.1                                    # grandes surfaces, zones d'activité : dominante post-apo
-		postapo = 0.6
-	if t < medieval:
-		return "medieval"
-	if t < medieval + postapo:
-		return "postapo"
-	return "reel"
+	return TYPES.epoque(graine, type)                    # (1.58.0) logique déplacée dans monde/types_batiments.gd
 
 
 ## Logique pure : meuble d'une pièce selon son usage et l'époque (« haut_permis » faux : devant une fenêtre).
@@ -205,6 +205,7 @@ static func meubles(b: Dictionary, plan: Dictionary) -> Array:
 	var pieces: Array = plan.get("pieces", [])
 	var cloisons: Array = plan.get("cloisons", [])
 	var esc: Dictionary = plan.get("escalier", {})
+	var decor: Array = plan.get("decor", [])              # (1.58.0) mobilier fixe du plan
 	var bords: PackedVector2Array = b.get("bords", PackedVector2Array())
 	var porte := Vector2.INF
 	if bords.size() == 2:
@@ -270,12 +271,29 @@ static func meubles(b: Dictionary, plan: Dictionary) -> Array:
 					libre = false
 				if not esc.is_empty() and _pres_escalier(c, esc, ECART_ESCALIER + w * 0.5):
 					libre = false
+				if _sur_decor(c, k, decor, w * 0.5 + 0.3):
+					libre = false                         # (1.58.0) bancs, pupitres, tables : pas dessus
 				if not libre:
 					continue
 				pris.append(c)
 				r.append({"cle": "%d:%d:%d:%d" % [ident, k, i, pris.size() - 1], "usage": usage, "meuble": m,
 					"p": Vector3(c.x, plancher + k * etage, c.y), "dir": dir, "dedans": vers, "epoque": ep})
 	return r
+
+
+# Logique pure (1.58.0) : vrai si le point c de l'étage k est à moins de « marge » d'un meuble fixe du plan.
+static func _sur_decor(c: Vector2, k: int, decor: Array, marge: float) -> bool:
+	for d: Dictionary in decor:
+		if int(d.get("k", 0)) != k:
+			continue
+		var centre: Vector2 = d["c"]
+		var dir: Vector2 = d["dir"]
+		var q := c - centre
+		var le_long := absf(q.dot(dir)) - float(d["l"]) * 0.5   # dépassement le long du meuble
+		var travers := absf(q.dot(Vector2(-dir.y, dir.x))) - float(d["p"]) * 0.5
+		if le_long < marge and travers < marge:
+			return true
+	return false
 
 
 # Logique pure : milieux des passages des cloisons d'un étage ([a, b, passages (début, fin depuis a)]).

@@ -183,6 +183,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `jeu/sommeil.gd` | dormir à l'abri : se coucher (E), fatigue qui s'en va en temps réel, sommeil pendant l'absence, commande `dormir` |
 | `jeu/feux.gd` | feux de camp : allumer, entretenir, s'éteindre en temps réel, dessin greybox, commande `feu` |
 | `noyau/adresses.gd` | noms des rues et numéros des maisons lus dans les tuiles OSM, adresse la plus proche, commande `adresse` |
+| `monde/monuments.gd` | (1.58.0) clocher des églises, clocheton des mairies, tours d'angle et créneaux des châteaux (logique pure, triangles ajoutés au maillage des bâtiments) |
 | `monde/plaques.gd` | plaques bleues de numéro à côté des portes, commande `plaques` |
 | `jeu/reperes.gd` | repères personnels : liste, fichier `user://reperes.cfg`, piquets et noms dans le monde, commandes `repere` et `reperes` |
 | `jeu/boire.gd` | boire avec E au bord d'un lac ou d'une rivière, remplir la gourde, eau de mer refusée |
@@ -204,6 +205,14 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `docs/notes-versions.md`, `docs/ancien-jeu.md`, `docs/batiments.md` | notes techniques détaillées par version, description de l'ancien jeu, résumé des bâtiments |
 
 ## Fonctions
+
+### Église, château, école, mairie (1.58.0, bâtiments remarquables et ruines, étape 1 sur 2)
+- **Église** (lieu de culte OSM) : une nef dans la longueur et un chœur au bout opposé à la porte, séparés par un mur percé d'un grand arc ; des rangées de bancs de part et d'autre d'une allée centrale, tournés vers le chœur ; un autel de pierre au fond du chœur. Dehors : toujours un toit à deux pans, et un **clocher carré** au bout de la nef côté porte, avec des baies sombres en haut et une flèche d'ardoise (de 9 à 24 m au-dessus du toit selon l'église) : on le voit de loin. Une petite chapelle (moins de 11 m) reste un seul volume, sans clocher si elle est trop étroite.
+- **Château** (château, fort, palais, manoir OSM) : grandes salles découpées selon la forme (grande salle avec sa grande table et cuisine en bas, salles et chambres aux étages). Dehors : **tours rondes aux angles** (jusqu'à 4, toits pointus en poivrière) et **créneaux** sur tout le haut des murs, toit en terrasse derrière.
+- **École** : classes le long du couloir, chacune avec un tableau noir sur un mur sans porte (une cloison plutôt que la façade), le bureau du maître et des pupitres en rangées avec des allées ; cantine au rez-de-chaussée (tables en rangées), sanitaires.
+- **Mairie** (nouveau type, auparavant « bureaux ») : bureaux et salle du conseil avec sa grande table ; un petit **clocheton** au milieu du toit.
+- Le mobilier fixe (bancs, autel, pupitres, tables) a une collision ; les rangées gardent toujours des allées d'au moins 0,8 m et rien n'est posé devant une porte ou un escalier. Les meubles à fouiller (1.56.0) évitent ce mobilier ; nouveaux contenus : chœur (cierges, linge), grande salle (bois, pain, miel), cantine (conserves, biscuits, eau), sanitaires (chiffons), salle du conseil.
+- Console : `batiments` compte aussi les mairies ; `interieurs` nomme les nouvelles pièces (nef, chœur, grande salle, classe, cantine, sanitaires, salle du conseil).
 
 ### Fabriquer : bâton, corde, torche, abri (1.57.0, survie, étape 2 sur 2)
 - **Dans le sac (I), en bas : « Fabriquer »**. Une ligne par recette, avec ce qu'il faut ; le bouton est grisé et la ligne dit ce qui manque tant que tu n'as pas tout.

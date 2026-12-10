@@ -1,4 +1,4 @@
-# Bâtiments et intérieurs : résumé (état au 1.38.1)
+# Bâtiments et intérieurs : résumé (état au 1.58.0)
 
 À lire avant de toucher aux bâtiments ; détails dans `docs/notes-versions.md`, lignes 1.32.0 à 1.38.1.
 
@@ -8,4 +8,6 @@
 - Gabarits : maison (pièces coupées en deux puis en deux, surfaces visées 32/18/22 m²), couloir (immeuble, hôtel, bureaux, hôpital, école, château : couloir + pièces au module du type), halle (hangar, grande surface : 1 niveau, bande de bureaux/réserves au fond ; lieu de culte : volume unique). Étages = hauteur libre / 2,7 m (≤ 6), escalier droit (2 voies au-delà de 2 niveaux), trémie + garde-corps.
 - Fenêtres : pièce par pièce selon l'usage (`FENETRES_USAGES`), jamais dans la cage d'escalier, sur un couloir, contre la porte, en face d'un voisin collé ou sur un mur de coupure de tuile ; balcons sur 1 immeuble ≥ 3 niveaux sur 2.
 - Pièges : toute hauteur posée d'après `altitude.hauteur` qu'on doit franchir à pied demande une rampe (écart relief/collision jusqu'à 0,29 m) ; un plan doit rester déterministe (même graine = même plan : extérieur et intérieur doivent coïncider) ; le plan calculé par `batiments` est repris tel quel par `interieurs` (description « plan ») ; tester avec l'inondation sur grille 0,5 m (toutes les pièces reliées à chaque niveau) et « aucune fin de cloison à < 0,3 m d'une fenêtre » ; pas de tuiles OSM dans le conteneur : injecter des éléments dans `batiments._tuiles` ou appeler `lire_batiments` avec des couches fabriquées.
-- Prochaines étapes possibles : autres types un par un (château, église, école…), toits en pente, aspect « ruines ».
+- (1.58.0) Église (nef + chœur, bancs, autel, clocher), château (grandes salles, tours d'angle, créneaux), école (classes à pupitres, cantine), mairie (salle du conseil, clocheton). Mobilier fixe dans `plan["decor"]` (avec collision : garder des allées ≥ 0,8 m, rien à < 1 m d'un passage) ; formes extérieures dans `monde/monuments.gd`, calculées d'après le contour seul (visibles de loin, sans plan).
+- Toits en pente par région : 1.52.0 (`noyau/styles_batiments.gd`).
+- Prochaine étape : ruines (murs et toits manquants, repérables pour une réparation future).

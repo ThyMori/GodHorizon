@@ -273,6 +273,9 @@ static func _geometrie(b: Dictionary, calcul: Dictionary) -> void:
 			var cb: Vector2 = c[1]
 			_cloison(sommets, normales, couleurs, ca - origine, cb - origine, c[2] as PackedVector2Array, bas, haut, c_cloison)
 			nb_cloisons += 1
+	# (1.58.0) Mobilier fixe du plan (bancs, autel, pupitres, tables, tableau) : des pavés, avec collision.
+	for d: Dictionary in plan.get("decor", []):
+		_meuble_fixe(sommets, normales, couleurs, d, origine, plancher + int(d.get("k", 0)) * etage)
 	# Collision : tout ce qui précède ; puis les volées (marches à l'œil seulement, pente pour la collision).
 	var physique := sommets.duplicate()
 	if not esc.is_empty():
@@ -465,6 +468,46 @@ static func _plein(sommets: PackedVector3Array, normales: PackedVector3Array, co
 	var p1 := a + dir * d1
 	_mur(sommets, normales, couleurs, p0 + n * e, p1 + n * e, y0, y1, Vector3(n.x, 0.0, n.y), couleur)       # face d'un côté
 	_mur(sommets, normales, couleurs, p0 - n * e, p1 - n * e, y0, y1, Vector3(-n.x, 0.0, -n.y), couleur)     # et de l'autre
+
+
+# (1.58.0) Un meuble fixe du plan (voir PLAN._decor) posé sur le plancher y. Banc : assise et dossier.
+static func _meuble_fixe(sommets: PackedVector3Array, normales: PackedVector3Array, couleurs: PackedColorArray, d: Dictionary, origine: Vector2, y: float) -> void:
+	var c: Vector2 = d["c"]
+	var dir: Vector2 = d["dir"]
+	var avant: Vector2 = d["avant"]
+	var l: float = d["l"]
+	var p: float = d["p"]
+	var h: float = d["h"]
+	var bas: float = d.get("b", 0.0)
+	var genre: String = d["genre"]
+	var n := Vector2(-dir.y, dir.x)                       # perpendiculaire (profondeur)
+	if avant != Vector2.ZERO and n.dot(avant) < 0.0:
+		n = -n                                            # n regarde vers l'avant du meuble
+	var couleur := CHARTE.DECOR_BOIS
+	if genre == "autel":
+		couleur = CHARTE.DECOR_PIERRE
+	elif genre == "tableau":
+		couleur = CHARTE.DECOR_TABLEAU
+	var centre := c - origine
+	if genre == "banc":
+		_pave(sommets, normales, couleurs, centre, dir, n, l, p, y, y + 0.45, couleur)   # assise
+		_pave(sommets, normales, couleurs, centre - n * (p * 0.5 - 0.03), dir, n, l, 0.06, y + 0.45, y + h, couleur)   # dossier, derrière
+		return
+	_pave(sommets, normales, couleurs, centre, dir, n, l, p, y + bas, y + bas + h, couleur)
+
+
+# (1.58.0) Pavé centré en c (sol), long de l selon dir, profond de p selon n, de y0 à y1 : quatre côtés et le dessus.
+static func _pave(sommets: PackedVector3Array, normales: PackedVector3Array, couleurs: PackedColorArray, c: Vector2, dir: Vector2, n: Vector2, l: float, p: float, y0: float, y1: float, couleur: Color) -> void:
+	var a0 := c - dir * l * 0.5 - n * p * 0.5             # quatre coins au sol
+	var a1 := c + dir * l * 0.5 - n * p * 0.5
+	var a2 := c + dir * l * 0.5 + n * p * 0.5
+	var a3 := c - dir * l * 0.5 + n * p * 0.5
+	_mur(sommets, normales, couleurs, a3, a2, y0, y1, Vector3(n.x, 0.0, n.y), couleur)        # devant
+	_mur(sommets, normales, couleurs, a0, a1, y0, y1, Vector3(-n.x, 0.0, -n.y), couleur)      # derrière
+	_mur(sommets, normales, couleurs, a1, a2, y0, y1, Vector3(dir.x, 0.0, dir.y), couleur)    # bouts
+	_mur(sommets, normales, couleurs, a0, a3, y0, y1, Vector3(-dir.x, 0.0, -dir.y), couleur)
+	_triangle(sommets, normales, couleurs, Vector3(a0.x, y1, a0.y), Vector3(a1.x, y1, a1.y), Vector3(a2.x, y1, a2.y), Vector3.UP, couleur)   # dessus
+	_triangle(sommets, normales, couleurs, Vector3(a0.x, y1, a0.y), Vector3(a2.x, y1, a2.y), Vector3(a3.x, y1, a3.y), Vector3.UP, couleur)
 
 
 # Un pan de mur de a à e (x, z), de y0 à y1, tourné vers n.

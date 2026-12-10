@@ -332,11 +332,13 @@ static func plan(dedans: PackedVector2Array, bords: PackedVector2Array, graine: 
 			"largeur": LARGEUR_ESCALIER, "longueur": esc["longueur"], "marches": esc["marches"], "voies": esc["voies"]}
 	var toutes: Array = []
 	var pieces: Array = []                                # (1.38.0) par étage : [contour en monde, usage]
+	var decor: Array = []                                 # (1.58.0) mobilier fixe de tous les étages (voir _decor)
 	var genre: int = schema["genre"]
 	r["reste"] = "nef" if type == TYPES.EGLISE else RESTES.get(genre, "piece")   # usage de ce qui n'est dans aucune pièce (couloir, halle)
 	for k in n:
 		var coupes: Array = []                            # [a, b, passages] dans le repère local
 		var feuilles: Array = []                          # pièces de cet étage (repère local)
+		var ctx_niveau := {"passages": [], "zone": esc.get("zone", Rect2()), "emprise": local}   # (1.58.0) repris par _decor
 		if genre != S_RIEN:
 			# Bâtiments collectifs (couloir, bande) : même tirage à chaque étage, les façades restent alignées.
 			var g := graine if genre != S_PIECES or TYPES.gabarit(type) != TYPES.G_MAISON else graine + k * 7919
@@ -344,9 +346,12 @@ static func plan(dedans: PackedVector2Array, bords: PackedVector2Array, graine: 
 				"fenetres": fenetres_locales}
 			if k == 0:                                    # la porte d'entrée compte comme un passage
 				ctx["passages"].append([Vector2(-LARGEUR_PORTE * 0.5, EPAISSEUR), Vector2(LARGEUR_PORTE * 0.5, EPAISSEUR)])
+			ctx_niveau = ctx                              # (1.58.0) passages de cet étage, pour le mobilier
 			match genre:
 				S_PIECES:
 					var surface: float = schema["surface"]
+					if type == TYPES.CHATEAU and k == 0:
+						surface *= 1.6                    # (1.58.0) château : grandes salles en bas
 					if surface <= 0.0:                    # maison : grandes pièces en bas, chambres en haut
 						surface = SURFACE_ETAGE if k > 0 else (SURFACE_PLAIN_PIED if n == 1 else SURFACE_REZ)
 					_couper(local, _nombre(aire, surface), coupes, ctx, feuilles)
@@ -354,6 +359,8 @@ static func plan(dedans: PackedVector2Array, bords: PackedVector2Array, graine: 
 					_avec_couloir(local, schema, coupes, ctx, feuilles)
 				S_BANDE:
 					_avec_bande(local, schema, coupes, ctx, feuilles)
+				S_EGLISE:
+					_eglise(local, schema, coupes, ctx, feuilles)   # (1.58.0) nef et chœur
 		elif TYPES.gabarit(type) != TYPES.G_HALLE:
 			feuilles.append(local)                        # une seule pièce
 		var monde: Array = []
@@ -363,6 +370,16 @@ static func plan(dedans: PackedVector2Array, bords: PackedVector2Array, graine: 
 			monde.append([centre + u * a.x + v * a.y, centre + u * b.x + v * b.y, c[2]])
 		toutes.append(monde)
 		var usages := usages_pieces(feuilles, type, k, n)
+		if genre != S_RIEN:                               # (1.58.0) mobilier fixe (bancs, pupitres, tables), en monde
+			for d: Dictionary in _decor(local, feuilles, usages, schema, ctx_niveau, k):
+				var c: Vector2 = d["c"]
+				var dl: Vector2 = d["dir"]
+				var av: Vector2 = d["avant"]
+				d["c"] = centre + u * c.x + v * c.y
+				d["dir"] = u * dl.x + v * dl.y
+				d["avant"] = u * av.x + v * av.y
+				d["k"] = k
+				decor.append(d)
 		var du_niveau: Array = []
 		for i in feuilles.size():
 			var f: PackedVector2Array = feuilles[i]
@@ -373,6 +390,7 @@ static func plan(dedans: PackedVector2Array, bords: PackedVector2Array, graine: 
 		pieces.append(du_niveau)
 	r["cloisons"] = toutes
 	r["pieces"] = pieces
+	r["decor"] = decor
 	return r
 
 
@@ -408,7 +426,7 @@ static func _repere(dedans: PackedVector2Array, bords: PackedVector2Array) -> Ar
 #   porte par pièce sur la halle. Lieu de culte : un seul volume.
 # Si la forme ne s'y prête pas (trop étroite, couloir coupé en deux par un angle), repli sur les pièces.
 
-enum { S_RIEN, S_PIECES, S_COULOIR_V, S_COULOIR_H, S_BANDE }   # découpages
+enum { S_RIEN, S_PIECES, S_COULOIR_V, S_COULOIR_H, S_BANDE, S_EGLISE }   # découpages (1.58.0 : église)
 const DEMI_HALL := 1.0                                    # hall d'entrée de 2 m (porte sur le long côté)
 const COULOIR_MIN := 9.0                                  # un couloir laisse au moins deux pièces de 3,9 m (m)
 const COULOIR_ALLONGE := 1.25                             # couloir parallèle à la façade si le bâtiment est au moins ça fois plus large que profond
@@ -426,6 +444,12 @@ static func _schema(local: PackedVector2Array, type: int) -> Dictionary:
 	var s := {"genre": S_RIEN, "surface": 0.0, "module": 0.0, "lignes": [], "evite": [], "hall": Rect2()}
 	if aire < AIRE_SANS_CLOISON:
 		return s                                          # une seule pièce
+	if type == TYPES.EGLISE:
+		return _schema_eglise(local, boite, s)            # (1.58.0) nef et chœur
+	if type == TYPES.CHATEAU:                             # (1.58.0) grandes salles découpées selon la forme
+		s["genre"] = S_PIECES
+		s["surface"] = SURFACE_CHATEAU
+		return s
 	var g := TYPES.gabarit(type)
 	var bas := boite.position.y - 1.0                     # lignes qui traversent toute l'emprise
 	var haut := boite.end.y + 1.0
@@ -616,6 +640,267 @@ static func _avec_bande(local: PackedVector2Array, schema: Dictionary, coupes: A
 	for p: PackedVector2Array in _moitie_v(local, float(l[1]), true):
 		_couper(p, clampi(roundi(_boite(p).size.x / module), 1, PIECES_COULOIR_MAX), coupes, ctx, feuilles)
 	_mur_de_ligne(local, l, feuilles, coupes, ctx, Rect2())
+
+
+# --- Église, château, école, mairie (1.58.0) ------------------------------------------------------------------
+# Église : une nef dans la longueur, un chœur au bout opposé à la porte, séparé par un mur percé d'un grand arc ;
+# des rangées de bancs de part et d'autre d'une allée centrale, un autel dans le chœur. Château : grandes salles
+# découpées selon la forme (grande salle et cuisine en bas, salles et chambres en haut). École : classes le long
+# du couloir (pupitres en rangées face au tableau), cantine au rez-de-chaussée. Mairie : bureaux et salle du
+# conseil. Le mobilier fixe (« decor ») a une collision : les rangées gardent toujours des allées.
+
+const SURFACE_CHATEAU := 40.0                             # surface visée par salle d'un château (m²)
+const NEF_LONG_MIN := 11.0                                # nef plus courte : un seul volume, sans chœur (chapelle)
+const CHOEUR_PART := 0.25                                 # profondeur du chœur : part de la longueur de l'église
+const CHOEUR_MIN := 3.5                                   # ... au moins (m)
+const CHOEUR_MAX := 10.0                                  # ... au plus (m)
+const ARC_LARGEUR := 4.0                                  # largeur de l'arc entre la nef et le chœur, au plus (m)
+const BANC_PAS := 0.95                                    # écart entre deux rangées de bancs (m)
+const BANC_PROFONDEUR := 0.45                             # profondeur d'un banc (m)
+const BANC_HAUT := 0.9                                    # haut du dossier (m)
+const ALLEE := 0.8                                        # demi-largeur de l'allée centrale (m)
+const BAS_COTE := 0.9                                     # allée le long des murs (m)
+const DECOR_PASSAGE := 1.0                                # aucun meuble fixe à moins de ça du milieu d'un passage (m)
+const DECOR_PORTE := 2.5                                  # pas de rangée de bancs à moins de ça de la porte (m)
+
+
+# (1.58.0) Schéma d'une église : nef dans la plus grande longueur, chœur au bout le plus loin de la porte. Une
+# forme trop petite ou qui ne se coupe pas en deux morceaux simples reste un seul volume (S_RIEN : « nef »).
+static func _schema_eglise(local: PackedVector2Array, boite: Rect2, s: Dictionary) -> Dictionary:
+	var axe := 1 if boite.size.y >= boite.size.x else 0   # coordonnée le long de la nef (0 = u, 1 = v)
+	var lo: float = boite.position[axe]
+	var hi: float = boite.end[axe]
+	var longueur := hi - lo
+	if longueur < NEF_LONG_MIN or boite.size[1 - axe] < 5.0:
+		return s                                          # chapelle : un seul volume
+	var prof := clampf(longueur * CHOEUR_PART, CHOEUR_MIN, CHOEUR_MAX)
+	var haut := absf(hi) >= absf(lo)                      # chœur au bout le plus loin de la porte (origine)
+	var val := hi - prof if haut else lo + prof           # mur entre la nef et le chœur
+	var autre_lo: float = boite.position[1 - axe] - 1.0
+	var autre_hi: float = boite.end[1 - axe] + 1.0
+	var ligne := [axe, val, autre_lo, autre_hi]           # [axe : 0 = u constant, 1 = v constant] comme les schémas
+	var segs := Geometry2D.intersect_polyline_with_polygon(_segment(ligne), local)
+	if segs.size() != 1 or (segs[0] as PackedVector2Array).size() < 2:
+		return s                                          # la forme coupe le mur en plusieurs morceaux : un seul volume
+	var seg: PackedVector2Array = segs[0]
+	if seg[0].distance_to(seg[seg.size() - 1]) < 4.0:
+		return s
+	var avant := _cote(local, axe, val, not haut)
+	var apres := _cote(local, axe, val, haut)
+	if avant.size() != 1 or apres.size() != 1:
+		return s
+	s["genre"] = S_EGLISE
+	s["lignes"] = [ligne]
+	s["axe"] = axe
+	s["choeur_haut"] = haut
+	return s
+
+
+# Part d'un polygone d'un côté d'une ligne u = val (axe 0) ou v = val (axe 1).
+static func _cote(p: PackedVector2Array, axe: int, val: float, plus: bool) -> Array:
+	return _moitie(p, val, plus) if axe == 0 else _moitie_v(p, val, plus)
+
+
+# (1.58.0) Église : nef puis chœur (dans cet ordre : usages_pieces), mur percé d'un arc centré.
+static func _eglise(local: PackedVector2Array, schema: Dictionary, coupes: Array, ctx: Dictionary, feuilles: Array) -> void:
+	var l: Array = schema["lignes"][0]
+	var axe: int = l[0]
+	var val: float = l[1]
+	var haut: bool = schema["choeur_haut"]
+	feuilles.append(_cote(local, axe, val, not haut)[0])  # nef
+	feuilles.append(_cote(local, axe, val, haut)[0])      # chœur
+	var seg: PackedVector2Array = Geometry2D.intersect_polyline_with_polygon(_segment(l), local)[0]
+	var a := seg[0]
+	var b := seg[seg.size() - 1]
+	var longueur := a.distance_to(b)
+	var arc := minf(ARC_LARGEUR, longueur - 2.0 * BORD_PASSAGE)
+	var milieu := longueur * 0.5
+	coupes.append([a, b, PackedVector2Array([Vector2(milieu - arc * 0.5, milieu + arc * 0.5)])])
+	var dir := (b - a) / longueur
+	ctx["passages"].append([a + dir * (milieu - arc * 0.5), a + dir * (milieu + arc * 0.5)])
+
+
+## (1.58.0) Mobilier fixe d'un étage (repère local) : liste de {genre, c (centre au sol), dir (le long du meuble),
+## avant (vers où il regarde), l (longueur), p (profondeur), h (hauteur), b (bas au-dessus du plancher)}.
+## Genres : banc, autel, pupitre, bureau_maitre, tableau, table.
+static func _decor(local: PackedVector2Array, feuilles: Array, usages: PackedStringArray, schema: Dictionary, ctx: Dictionary, k: int) -> Array:
+	var r: Array = []
+	for i in feuilles.size():
+		var f: PackedVector2Array = feuilles[i]
+		var u: String = usages[i]
+		if u == "nef" and int(schema.get("genre", S_RIEN)) == S_EGLISE:
+			r.append_array(_bancs(f, schema, ctx))
+		elif u == "choeur":
+			r.append_array(_autel(f, schema, ctx))
+		elif u in ["classe", "cantine", "grande_salle", "salle_conseil"]:
+			r.append_array(_decor_salle(f, u, ctx))
+	return r
+
+
+# Vrai si un meuble fixe (rectangle local) tient dans la pièce, loin des passages et de l'escalier.
+static func _libre(rect: Rect2, piece: PackedVector2Array, ctx: Dictionary) -> bool:
+	if not _dedans(rect.grow(0.05), piece):
+		return false
+	for pa: Array in ctx.get("passages", []):
+		var m := ((pa[0] as Vector2) + (pa[1] as Vector2)) * 0.5
+		if rect.grow(DECOR_PASSAGE).has_point(m):
+			return false                                  # devant un passage, une porte
+	var z: Rect2 = ctx.get("zone", Rect2())
+	if z.has_area() and rect.intersects(z.grow(0.6)):
+		return false                                      # escalier et ses paliers
+	return true
+
+
+# Rectangle local d'un meuble centré en c, long de l le long de l'axe « le_long » (0 = u, 1 = v), profond de p.
+static func _rect_meuble(c: Vector2, le_long: int, l: float, p: float) -> Rect2:
+	if le_long == 0:
+		return Rect2(c.x - l * 0.5, c.y - p * 0.5, l, p)
+	return Rect2(c.x - p * 0.5, c.y - l * 0.5, p, l)
+
+
+# Meuble (dictionnaire de _decor) si sa place est libre, sinon {}.
+static func _meuble(genre: String, c: Vector2, le_long: int, avant: Vector2, l: float, p: float, h: float, piece: PackedVector2Array, ctx: Dictionary, b: float = 0.0) -> Dictionary:
+	if genre != "tableau" and not _libre(_rect_meuble(c, le_long, l, p), piece, ctx):
+		return {}
+	var dir := Vector2(1.0, 0.0) if le_long == 0 else Vector2(0.0, 1.0)
+	return {"genre": genre, "c": c, "dir": dir, "avant": avant, "l": l, "p": p, "h": h, "b": b}
+
+
+# Rangées de bancs de la nef, de part et d'autre d'une allée centrale, tournés vers le chœur.
+static func _bancs(nef: PackedVector2Array, schema: Dictionary, ctx: Dictionary) -> Array:
+	var r: Array = []
+	var axe: int = schema["axe"]                          # le long de la nef
+	var travers := 1 - axe
+	var val: float = schema["lignes"][0][1]               # mur du chœur
+	var sens := 1.0 if bool(schema["choeur_haut"]) else -1.0   # vers le chœur
+	var bt := _boite(nef)
+	var milieu: float = bt.get_center()[travers]          # allée centrale
+	var t: float = (bt.position[axe] if sens > 0.0 else bt.end[axe]) + sens * 1.2
+	var fin := val - sens * 1.5                           # dernière rangée : 1,5 m avant le chœur
+	var avant := Vector2(sens, 0.0) if axe == 0 else Vector2(0.0, sens)
+	while (fin - t) * sens > 0.0:
+		if absf(t) >= DECOR_PORTE:                        # la porte est à 0 le long de la nef : passage gardé
+			var a := Vector2(t, bt.position.y - 1.0) if axe == 0 else Vector2(bt.position.x - 1.0, t)
+			var e := Vector2(t, bt.end.y + 1.0) if axe == 0 else Vector2(bt.end.x + 1.0, t)
+			var plus_long := 0.0
+			var w0 := 0.0
+			var w1 := 0.0
+			for seg: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([a, e]), nef):
+				var x0: float = seg[0][travers]
+				var x1: float = seg[seg.size() - 1][travers]
+				if absf(x1 - x0) > plus_long:
+					plus_long = absf(x1 - x0)
+					w0 = minf(x0, x1)
+					w1 = maxf(x0, x1)
+			for bloc: Vector2 in [Vector2(w0 + BAS_COTE, milieu - ALLEE), Vector2(milieu + ALLEE, w1 - BAS_COTE)]:
+				var l := bloc.y - bloc.x
+				if l < 1.2:
+					continue                              # trop court pour un banc
+				var m := (bloc.x + bloc.y) * 0.5
+				var c := Vector2(t, m) if axe == 0 else Vector2(m, t)
+				var d := _meuble("banc", c, travers, avant, l, BANC_PROFONDEUR, BANC_HAUT, nef, ctx)
+				if not d.is_empty():
+					r.append(d)
+		t += sens * BANC_PAS
+	return r
+
+
+# Autel au fond du chœur, tourné vers la nef.
+static func _autel(choeur: PackedVector2Array, schema: Dictionary, ctx: Dictionary) -> Array:
+	if not schema.has("axe"):
+		return []
+	var axe: int = schema["axe"]
+	var travers := 1 - axe
+	var sens := 1.0 if bool(schema["choeur_haut"]) else -1.0
+	var bc := _boite(choeur)
+	var fond: float = bc.end[axe] if sens > 0.0 else bc.position[axe]
+	var t := fond - sens * 1.6
+	var m: float = bc.get_center()[travers]
+	var c := Vector2(t, m) if axe == 0 else Vector2(m, t)
+	var avant := Vector2(-sens, 0.0) if axe == 0 else Vector2(0.0, -sens)
+	var d := _meuble("autel", c, travers, avant, minf(2.0, bc.size[travers] - 2.0), 0.9, 1.0, choeur, ctx)
+	return [] if d.is_empty() or float(d["l"]) < 1.0 else [d]
+
+
+# Classe (tableau, bureau du maître, pupitres en rangées), cantine (tables en rangées), grande salle et salle du
+# conseil (une grande table au milieu). La pièce doit être à peu près rectangulaire.
+static func _decor_salle(piece: PackedVector2Array, usage: String, ctx: Dictionary) -> Array:
+	var r: Array = []
+	var bt := _boite(piece)
+	var cote_min := 3.5 if usage == "grande_salle" or usage == "salle_conseil" else 4.0   # une table tient dans une salle étroite
+	if bt.size.x < cote_min or bt.size.y < cote_min or absf(_aire(piece)) < bt.get_area() * 0.85:
+		return r
+	var emprise: PackedVector2Array = ctx.get("emprise", piece)
+	if usage == "grande_salle" or usage == "salle_conseil":
+		var sens_table := 0 if bt.size.x >= bt.size.y else 1   # la table suit la plus grande longueur
+		var largeur_table := 1.0 if usage == "grande_salle" else 1.2
+		var longueur_table := clampf(bt.size[sens_table] - 3.0, 2.0, 8.0)
+		while longueur_table >= 2.0:                      # plus courte si la place manque
+			var table := _meuble("table", bt.get_center(), sens_table, Vector2.ZERO, longueur_table, largeur_table, 0.78, piece, ctx)
+			if not table.is_empty():
+				r.append(table)
+				break
+			longueur_table -= 1.0
+		return r
+	# Mur du tableau (ou du fond pour la cantine) : un côté de la boîte sans passage, de préférence une cloison.
+	var meilleur := -1
+	var note_min := INF
+	for cote in 4:
+		var av := [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)][cote] as Vector2
+		var axe_av := 0 if cote < 2 else 1
+		var s0: float = bt.position[axe_av] if cote % 2 == 0 else bt.end[axe_av]
+		var w0: float = bt.position[1 - axe_av]
+		var w1: float = bt.end[1 - axe_av]
+		var a := Vector2(s0, w0) if axe_av == 0 else Vector2(w0, s0)
+		var e := Vector2(s0, w1) if axe_av == 0 else Vector2(w1, s0)
+		var note := 0.0
+		for pa: Array in ctx.get("passages", []):
+			var m := ((pa[0] as Vector2) + (pa[1] as Vector2)) * 0.5
+			if m.distance_to(Geometry2D.get_closest_point_to_segment(m, a, e)) < 0.8:
+				note += 100.0                             # un passage dans ce mur
+		if not Geometry2D.is_point_in_polygon((a + e) * 0.5 - av * 0.4, emprise):
+			note += 1.0                                   # mur extérieur (fenêtres) : moins bien
+		note += 0.01 * cote
+		if note < note_min:
+			note_min = note
+			meilleur = cote
+	if note_min >= 100.0:
+		return r                                          # des passages partout : pas de rangées
+	var av := [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)][meilleur] as Vector2
+	var axe_av := 0 if meilleur < 2 else 1                # axe de la profondeur (depuis le mur du tableau)
+	var le_long := 1 - axe_av                             # axe des rangées
+	var s0: float = bt.position[axe_av] if meilleur % 2 == 0 else bt.end[axe_av]
+	var w0: float = bt.position[le_long]
+	var w1: float = bt.end[le_long]
+	var profondeur: float = bt.size[axe_av]
+	var sg := 1.0 if meilleur % 2 == 0 else -1.0
+	var ici := func(d: float, w: float) -> Vector2: return Vector2(s0 + sg * d, w) if axe_av == 0 else Vector2(w, s0 + sg * d)
+	var classe := usage == "classe"
+	if classe:
+		var lt := minf(3.5, (w1 - w0) - 2.0)
+		if lt >= 1.5:                                     # tableau noir contre le mur, de 0,9 à 2,1 m
+			r.append(_meuble("tableau", ici.call(0.03, (w0 + w1) * 0.5), le_long, av, lt, 0.04, 1.2, piece, ctx, 0.9))
+		var bm := _meuble("bureau_maitre", ici.call(1.2, w0 + 1.4), le_long, -av, 1.4, 0.7, 0.75, piece, ctx)
+		if not bm.is_empty():
+			r.append(bm)
+	var l := 1.2 if classe else 2.4                       # pupitre de deux, ou table de cantine
+	var p := 0.5 if classe else 0.8
+	var ecart := 0.9 if classe else 1.0                   # allées entre les meubles d'une rangée
+	var pas := 1.3 if classe else 2.0                     # écart entre les rangées
+	var marge := 0.8
+	var place := (w1 - w0) - 2.0 * marge
+	var nombre := floori((place + ecart) / (l + ecart))
+	if nombre < 1:
+		return r
+	var debut := w0 + marge + (place - (nombre * l + (nombre - 1) * ecart)) * 0.5 + l * 0.5
+	var d := 2.4 if classe else 1.5
+	while d <= profondeur - 1.1:
+		for j in nombre:
+			var m := _meuble("pupitre" if classe else "table", ici.call(d, debut + j * (l + ecart)), le_long, -av, l, p, 0.75, piece, ctx)
+			if not m.is_empty():
+				r.append(m)
+		d += pas
+	return r
 
 
 # Mur sans porte le long d'une ligne de schéma, coupé par l'emprise.
@@ -1045,7 +1330,7 @@ const RESTES := {S_COULOIR_V: "circulation", S_COULOIR_H: "circulation", S_BANDE
 ## Usage des pièces des bâtiments à couloir et des halles, par type.
 const USAGES_TYPES := {TYPES.IMMEUBLE: "logement", TYPES.BUREAUX: "bureau", TYPES.HOTEL: "chambre_hotel",
 	TYPES.HOPITAL: "chambre_hopital", TYPES.ECOLE: "classe", TYPES.CHATEAU: "salle", TYPES.HANGAR: "bureau_atelier",
-	TYPES.COMMERCE: "reserve", TYPES.EGLISE: "nef"}
+	TYPES.COMMERCE: "reserve", TYPES.EGLISE: "nef", TYPES.MAIRIE: "bureau"}
 ## Fenêtres par usage : [largeur, allège, haut (au-dessus du plancher), fenêtres au plus par pièce (0 = selon la
 ## longueur), écart visé (m)]. Sans entrée : pas de fenêtre. « halle » et « nef » se calculent d'après l'étage.
 const FENETRES_USAGES := {
@@ -1053,14 +1338,17 @@ const FENETRES_USAGES := {
 	"sdb": [0.6, 1.5, 2.1, 1, 0.0], "wc": [0.45, 1.6, 2.1, 1, 0.0], "piece": [1.0, 0.9, 2.2, 2, 2.8],
 	"logement": [1.2, 0.9, 2.2, 2, 2.6], "chambre_hotel": [1.0, 0.9, 2.2, 1, 0.0], "chambre_hopital": [1.2, 0.9, 2.2, 1, 0.0],
 	"bureau": [1.2, 0.9, 2.3, 0, 2.4], "bureau_atelier": [1.2, 0.9, 2.2, 1, 0.0], "classe": [1.6, 0.9, 2.4, 0, 2.2],
-	"salle": [1.0, 0.9, 2.4, 2, 3.0]}
+	"salle": [1.0, 0.9, 2.4, 2, 3.0],
+	"grande_salle": [1.2, 1.0, 2.6, 3, 3.0], "cantine": [1.6, 0.9, 2.4, 0, 2.4], "sanitaires": [0.6, 1.6, 2.1, 1, 0.0],
+	"salle_conseil": [1.4, 0.9, 2.6, 0, 2.6]}   # (1.58.0)
 ## Usages qui ont un balcon (immeubles de BALCON_NIVEAUX niveaux et plus, un sur deux) : un par pièce.
 const USAGES_BALCON := ["sejour", "logement", "chambre_hotel", "piece"]
 ## Noms lisibles (commande « interieurs »).
 const NOMS_USAGES := {"sejour": "séjour", "cuisine": "cuisine", "chambre": "chambre", "sdb": "salle de bains", "wc": "WC",
 	"piece": "pièce", "logement": "logement", "chambre_hotel": "chambre d'hôtel", "chambre_hopital": "chambre d'hôpital",
 	"bureau": "bureau", "bureau_atelier": "bureau d'atelier", "classe": "classe", "salle": "salle", "reserve": "réserve",
-	"nef": "nef", "halle": "halle", "circulation": "couloir", "placard": "placard"}
+	"nef": "nef", "halle": "halle", "circulation": "couloir", "placard": "placard",
+	"choeur": "chœur", "grande_salle": "grande salle", "cantine": "cantine", "sanitaires": "sanitaires", "salle_conseil": "salle du conseil"}
 
 
 ## Usage de chaque pièce (même ordre que « feuilles », contours dans n'importe quel repère) d'un étage k sur n.
@@ -1072,10 +1360,40 @@ static func usages_pieces(feuilles: Array, type: int, k: int, n: int) -> PackedS
 		r.append("piece")
 	if feuilles.is_empty():
 		return r
+	if type == TYPES.EGLISE:                              # (1.58.0) nef, puis chœur (ordre de _eglise)
+		for i in r.size():
+			r[i] = "nef" if i == 0 else "choeur"
+		return r
+	if type == TYPES.CHATEAU:                             # (1.58.0) grande salle et cuisine en bas, salles et chambres en haut
+		aires.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) > float(y[0]))
+		for j in aires.size():
+			var i: int = aires[j][1]
+			if k == 0:
+				r[i] = "grande_salle" if j == 0 else ("cuisine" if j == 1 and aires.size() >= 3 else "salle")
+			else:
+				r[i] = "salle" if j == 0 else "chambre"
+			if float(aires[j][0]) < PLACARD:
+				r[i] = "placard"
+		return r
 	if TYPES.gabarit(type) != TYPES.G_MAISON:
 		var u: String = USAGES_TYPES.get(type, "piece")
 		for e: Array in aires:
 			r[int(e[1])] = "placard" if float(e[0]) < PLACARD else u
+		if type == TYPES.ECOLE or type == TYPES.MAIRIE:   # (1.58.0) cantine, sanitaires, salle du conseil
+			var tri := aires.duplicate()
+			tri.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) > float(y[0]))
+			var vraies: Array = []                        # pièces qui ne sont pas des placards, la plus grande d'abord
+			for e: Array in tri:
+				if float(e[0]) >= PLACARD:
+					vraies.append(e[1])
+			if type == TYPES.MAIRIE:
+				if k == 0 and not vraies.is_empty():
+					r[int(vraies[0])] = "salle_conseil"
+			else:
+				if k == 0 and vraies.size() >= 3:
+					r[int(vraies[0])] = "cantine"
+				if vraies.size() >= 4:
+					r[int(vraies[vraies.size() - 1])] = "sanitaires"
 		return r
 	aires.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) > float(y[0]))   # la plus grande d'abord
 	var nb := aires.size()
@@ -1227,7 +1545,7 @@ static func _forme_fenetre(usage: String, etage: float) -> Array:
 	if usage == "halle":                                  # bandeau haut, larges baies
 		var bas := maxf(FENETRE_ALLEGE, etage - 2.6)
 		return [2.0, bas, minf(bas + 1.6, etage - 0.4), 0, 5.0]
-	if usage == "nef":                                    # hautes et étroites
+	if usage == "nef" or usage == "choeur":               # hautes et étroites
 		return [1.2, minf(2.0, etage * 0.3), etage - 1.0, 0, 4.0]
 	if not FENETRES_USAGES.has(usage):
 		return []
