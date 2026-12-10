@@ -28,6 +28,7 @@ const ACTIONS := [
 	["vue", "Vue 1re / 3e personne", KEY_F, true],
 	["inventaire", "Sac (inventaire)", KEY_I, true],
 	["torche", "Allumer ou éteindre la torche", KEY_L, true],   # (1.71.0)
+	["terrasser", "Pelle : creuser, remblayer, niveler (Maj : changer de geste)", KEY_X, true],   # (1.76.0)
 	["repere", "Poser ou modifier un repère personnel", KEY_B, true],   # (1.44.0) B, libre dans Skyrim
 	["favoris", "Favoris (plus tard)", KEY_Q, false],     # A sur AZERTY
 	["attendre", "Attendre (plus tard)", KEY_T, false],

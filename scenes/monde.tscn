@@ -58,6 +58,7 @@
 [ext_resource type="Script" path="res://jeu/outils.gd" id="66_outils"]
 [ext_resource type="Script" path="res://jeu/troncs.gd" id="67_troncs"]
 [ext_resource type="Script" path="res://jeu/abattage.gd" id="68_abattage"]
+[ext_resource type="Script" path="res://jeu/terrassement.gd" id="99_terrassement"]
 [ext_resource type="Script" path="res://jeu/poses.gd" id="69_poses"]
 [ext_resource type="Script" path="res://jeu/sons.gd" id="68_sons"]
 [ext_resource type="Script" path="res://jeu/barricades.gd" id="65_barricades"]
@@ -283,6 +284,9 @@ script = ExtResource("67_troncs")
 
 [node name="Abattage" type="Node" parent="."]
 script = ExtResource("68_abattage")
+
+[node name="Terrassement" type="Node" parent="."]
+script = ExtResource("99_terrassement")
 
 [node name="Poses" type="Node3D" parent="."]
 script = ExtResource("69_poses")

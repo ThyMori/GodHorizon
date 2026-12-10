@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.85.0] - 2026-12-10
+
+- Terrassement à la pelle : creuser, remblayer, niveler le relief (touche X), terre dans le sac, pelles
+
 ## [1.84.0] - 2026-12-10
 
 - remèdes : bandage aux herbes, cataplasme, onguents, pommade, sirop, neuf tisanes (feu et gourde) ; correction de l'en-tête de la scène

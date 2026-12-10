@@ -76,7 +76,7 @@ func reprendre(d: Dictionary) -> void:
 # Commande « outils ».
 func _cmd_outils(m: PackedStringArray) -> String:
 	if m.size() == 1 and m[0] == "neufs":
-		for o: String in ["hache_fer", "marteau_fer", "scie_fer"]:
+		for o: String in ["hache_fer", "marteau_fer", "scie_fer", "pelle_fer"]:
 			_sac.ajouter(o, 1)
 	var lignes: Array[String] = []
 	for o: String in _sac.contenu:

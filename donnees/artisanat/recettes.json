@@ -244,6 +244,8 @@
 	 "duree": 45,
 	 "verbe": "Forger",
 	 "aide": "scie droit et vite"
-	}
+	},
+	"pelle_pierre": {"nom": "Pelle de pierre", "faut": {"baton": 1, "pierre": 2, "cordage": 1}, "donne": {"pelle_pierre": 1}, "competence": "taille_pierre", "difficulte": 8, "duree": 25, "verbe": "Fabriquer", "aide": "creuse lentement (touche X)"},
+	"pelle_fer": {"nom": "Pelle de fer", "faut": {"metal_brut": 2, "baton": 1, "cordage": 1}, "donne": {"pelle_fer": 1}, "outils": ["marteau"], "competence": "menuiserie", "difficulte": 25, "duree": 35, "verbe": "Forger", "aide": "creuse deux fois plus vite que la pierre (touche X)"}
  }
 }

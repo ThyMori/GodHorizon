@@ -4,6 +4,7 @@
 		"bucheronnage": {"nom": "Bûcheronnage", "desc": "Abattre, élaguer, débiter les arbres."},
 		"menuiserie": {"nom": "Menuiserie", "desc": "Planches, établi, portes, volets, barricades."},
 		"herboristerie": {"nom": "Herboristerie", "desc": "Bandages, onguents, pommades, tisanes."},
-		"taille_pierre": {"nom": "Taille de pierre", "desc": "Outils de pierre."}
+		"taille_pierre": {"nom": "Taille de pierre", "desc": "Outils de pierre."},
+		"terrassement": {"nom": "Terrassement", "desc": "Creuser, remblayer, niveler le terrain."}
 	}
 }

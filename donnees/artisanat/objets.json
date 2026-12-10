@@ -145,6 +145,9 @@
 	 ],
 	 "desc": "Un volet plein pour une fenêtre. Se pose, se ferme à la nuit.",
 	 "pose": "volet"
-	}
+	},
+	"terre": {"nom": "Terre", "matiere": "terre", "icone": ["terre", "terre"], "desc": "Une pelletée de terre, à peu près 2,5 m³ : sert à remblayer et à niveler."},
+	"pelle_pierre": {"nom": "Pelle de pierre", "matiere": "bois", "icone": ["pelle", "pierre"], "desc": "Un éclat de pierre sur un manche : creuse, remblaie, nivelle (touche X). Lente, s'use vite.", "outil": {"type": "pelle", "efficacite": 0.5, "usages": 60}},
+	"pelle_fer": {"nom": "Pelle de fer", "matiere": "metal", "icone": ["pelle", "fer"], "desc": "Une vraie pelle : creuse, remblaie, nivelle (touche X). S'use lentement.", "outil": {"type": "pelle", "efficacite": 1.0, "usages": 250}}
  }
 }

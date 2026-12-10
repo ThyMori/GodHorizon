@@ -140,6 +140,14 @@ func refaire_tout() -> void:
 	_revoir = 0.0
 
 
+## (1.76.0) Refait les morceaux touchés par un cercle (x, z, rayon en m) : le relief a changé là (terrassement).
+func refaire_en(x: float, z: float, rayon: float) -> void:
+	for cle: Vector2i in [_cle_de(x - rayon, z - rayon), _cle_de(x + rayon, z - rayon), _cle_de(x - rayon, z + rayon), _cle_de(x + rayon, z + rayon)]:
+		if _morceaux.has(cle):
+			_morceaux[cle]["complet"] = false             # refait dès l'image suivante (relief déjà là)
+	_revoir = 0.0
+
+
 ## Vrai quand le morceau sous ce point est construit (on peut y poser le joueur).
 func pret_en(x: float, z: float) -> bool:
 	return _morceaux.has(_cle_de(x, z))

@@ -203,6 +203,14 @@ static func dessiner(c: CanvasItem, objet_nom: String, r: Rect2) -> void:
 		"hache":                                          # manche et tête
 			c.draw_colored_polygon(_pts(r, [0.44, 0.88, 0.50, 0.88, 0.58, 0.20, 0.52, 0.20]), Color(0.46, 0.34, 0.20))
 			c.draw_colored_polygon(_pts(r, [0.50, 0.16, 0.84, 0.10, 0.80, 0.42, 0.52, 0.34]), col)
+		"pelle":                                          # (1.76.0) manche, poignée et lame
+			c.draw_colored_polygon(_pts(r, [0.47, 0.10, 0.53, 0.10, 0.53, 0.60, 0.47, 0.60]), Color(0.46, 0.34, 0.20))
+			c.draw_rect(Rect2(_p(r, 0.40, 0.06), r.size * Vector2(0.20, 0.07)), Color(0.46, 0.34, 0.20))
+			c.draw_colored_polygon(_pts(r, [0.34, 0.58, 0.66, 0.58, 0.62, 0.90, 0.50, 0.96, 0.38, 0.90]), col)
+		"terre":                                          # (1.76.0) tas de terre
+			c.draw_colored_polygon(_pts(r, [0.14, 0.78, 0.30, 0.46, 0.50, 0.30, 0.70, 0.44, 0.86, 0.78]), col)
+			c.draw_colored_polygon(_pts(r, [0.30, 0.46, 0.50, 0.30, 0.46, 0.52]), clair)
+			c.draw_line(_p(r, 0.14, 0.78), _p(r, 0.86, 0.78), sombre, 2.0)
 		"marteau":                                        # manche et masse
 			c.draw_colored_polygon(_pts(r, [0.46, 0.90, 0.54, 0.90, 0.54, 0.26, 0.46, 0.26]), Color(0.46, 0.34, 0.20))
 			c.draw_rect(Rect2(_p(r, 0.24, 0.12), r.size * Vector2(0.52, 0.20)), col)

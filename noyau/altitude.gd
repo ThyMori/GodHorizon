@@ -8,6 +8,7 @@ extends RefCounted
 const GEO := preload("res://noyau/geo.gd")         # passage mètres ↔ latitude / longitude
 const LACS := preload("res://noyau/lacs.gd")       # profondeur des lacs
 const RIVIERES := preload("res://noyau/rivieres.gd") # profondeur des rivières
+const TERRASSEMENT := preload("res://noyau/terrassement.gd")   # (1.76.0) creusé, remblayé, nivelé à la pelle
 const MARGE_EAU := 25.0                             # berges retouchées jusqu'à 25 m de l'eau (lacs et rivières)
 const PENTE_BERGE := 0.4                            # une berge monte de 40 cm par mètre au plus
 const PORTEE_RIVAGE := 60.0                         # sous 60 m d'altitude ou de fond, la pente est redressée
@@ -83,6 +84,15 @@ func etat(x: float, z: float, zoom: int = ZOOM) -> int:
 ## et des berges qui suivent le vrai contour de l'eau (sol_eau). En mer (trait de côte), ni lit ni berge :
 ## un tracé de rivière qui traverse un estuaire ne doit pas y relever le fond en bandes de terre.
 func hauteur(x: float, z: float) -> float:
+	var h := hauteur_naturelle(x, z)
+	if not TERRASSEMENT.cellules.is_empty():            # (1.76.0) le terrain travaillé à la pelle (rien à payer sinon)
+		var ll := GEO.lat_lon(x, z)
+		h += TERRASSEMENT.delta(ll.x, ll.y)
+	return h
+
+
+## Altitude du sol sans le terrassement du joueur (relief réel, lacs et rivières creusés).
+func hauteur_naturelle(x: float, z: float) -> float:
 	var h := hauteur_sans_eau(x, z)
 	if cotes != null:
 		var ll := GEO.lat_lon(x, z)
