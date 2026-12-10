@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.82.0] - 2026-12-10
+
+- Artisanat à la Wurm, phase 1 : outils de pierre, abattage des arbres, rondins, planches, établi, porte, volet (recettes et objets en données JSON)
+
 ## [1.81.0] - 2026-12-10
 
 - brûlures dans le feu, plaies et rhume : maux qui rongent la santé, premier remède (bandage)

@@ -122,6 +122,12 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `sauvegarde` | enregistre tout de suite (le jeu le fait seul toutes les 10 s et en quittant) |
 | `sauvegarde oublier` | efface la sauvegarde : le prochain lancement repart de Canéjan |
 | `effacer` | vide la console |
+| `abattre` | arbre visé le plus proche (taille, durée) ; `abattre vite` : l'abat tout de suite, sans hache ni attente (1.82.0) |
+| `troncs`, `troncs oublier` | troncs au sol près de toi (rondins, branches restants, pourriture) ; les retire tous |
+| `outils`, `outils neufs` | outils du sac et usure du premier exemplaire ; donne hache, marteau et scie de fer (essai) |
+| `competences`, `competences <nom> <0-100>` | niveaux des métiers (bûcheronnage, menuiserie, taille de pierre) ; en fixe un |
+| `poses`, `poses poser <type>`, `poses oublier` | établis, portes, volets posés ; en pose un sans matériaux (essai) ; tous retirés |
+| `fabriquer <recette> vite` | fabrique tout de suite (les recettes en données : `fabriquer` les liste, `ramasser_pierres`, `planches_scie`…) |
 
 ## Organisation
 
@@ -195,6 +201,12 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `jeu/sons.gd`, `noyau/sons_mix.gd`, `interface/ecran_sons.gd` | sons (1.81.0) : ambiances, pas, tonnerre, cris de nuit, outils, musique lointaine ; le mélange est en fonctions pures dans `sons_mix.gd` ; écran « Sons » du menu Échap ; commande `son` |
 | `sons/`, `outils/importer_sons.py` | 77 enregistrements CC0 en Ogg Vorbis (`sons/PROVENANCE.md` : auteur, lien et licence de chacun) et l'outil qui les télécharge, vérifie la licence, découpe et reboucle |
 | `jeu/barricades.gd` | barricades (1.72.0) : panneaux de planches ou de tôle sur une porte ou une ouverture, abîmés par les rôdeurs ; commande `barricade` |
+| `noyau/artisanat.gd` | artisanat en données (1.82.0), logique pure : lit `donnees/artisanat/*.json`, durées, gain de compétence, rondins d'un arbre, meilleur outil |
+| `noyau/abattus.gd` | arbres abattus : place notée, souche 3 j puis repousse en 21 j (temps réel) |
+| `jeu/competences.gd`, `jeu/outils.gd` | niveaux des métiers (0-100, travail plus rapide) ; outils du sac qui s'usent (efficacité, usages, casse) |
+| `jeu/abattage.gd`, `jeu/troncs.gd` | E abat un arbre (hache, travail chronométré, chute animée, souche) ; troncs couchés : élaguer, débiter en rondins |
+| `jeu/poses.gd` | établi, porte, volet posés dans le monde (E ouvre, Maj + E démonte, les rôdeurs cognent) ; `donnees/artisanat/poses.json` |
+| `donnees/artisanat/` | objets, recettes, compétences, objets posables : ajouter une ligne = ajouter un objet ou une recette |
 | `jeu/rodeurs.gd` | danger de la nuit (1.71.0) : silhouettes qui apparaissent la nuit, poursuivent, frappent ; feu et torche les repoussent ; commande `rodeurs` |
 | `jeu/travail.gd` | travail chronométré (barre, animation d'ouvrage, interruption) : la fabrication passe par lui ; commande `travail` |
 | `interface/fenetre_contenant.gd` | fenêtre de contenu d'un meuble (1.74.0) |
@@ -234,6 +246,16 @@ Le code est rangé en couches qui ne se mélangent pas.
 On ne dort plus n'importe où sous un toit : il faut un **couchage** à moins de 1,5 m, E dessus te couche (même dehors). Trois sources : la **paillasse de chambre** (certaines chambres de bâtiments en ont une le long du mur, posée par `fouilles.gd`) ; la **paillasse** que tu construis devant toi (4 branches + 2 chiffons, 14 jours, ne se reprend pas) ; le **sac de couchage** (5 chiffons + 1 corde, objet du sac : « Poser » dans I, 30 jours, **Maj + E** le replie). L'**abri de fortune** contient maintenant sa paillasse au fond (le camp naît toujours quand on dort : `camps.nuit`). Dehors, la pluie et le froid s'occupent du reste (humidité, chaleur). Sauvegardé dans `[monde] couchages`. Commande `couchage`.
 
 ## Fonctions
+
+### Outils, abattage, planches, menuiserie (1.82.0, phase 1 « bois » de l'artisanat à la Wurm)
+**Chaîne** : pierres → outils de pierre → abattre → élaguer → rondins → planches → établi → porte, volet, barricade.
+- **Pierres** : onglet Fabriquer, « Ramasser des pierres » (12 s, 2 pierres, partout). **Hache de pierre**, **marteau de pierre** (bâton + pierre + corde), **scie de pierre** (2 pierres + 2 branches + corde, demande un marteau). Les vrais outils (hache en fer, marteau, scie) se trouvent dans les **ateliers** (fouille) ou se **forgent** (métal brut du recyclage 1.76.0 : 2 à 3 métal brut + bâton). Un outil **s'use** à chaque travail, le premier exemplaire entamé est suivi, il casse à zéro ; il suffit de l'avoir dans le sac.
+- **Abattre** : une hache dans le sac, face au pied d'un arbre de plus de 3 m, « E : abattre l'arbre » (Maj + E pour un fruitier). Durée selon la grosseur (≈ 25 s pour un arbre mûr avec une hache de fer, deux fois plus avec la pierre), accroupi, une barre ; un pas l'interrompt sans rien perdre. L'arbre **tombe en 2 s à l'opposé de toi** ; à sa place une **souche** (3 jours), puis une **pousse** qui regrandit en 21 jours (temps réel), puis la forêt reprend sa vie normale. Le bloc de forêt est replanté, pas le monde. Chaque arbre pèse sur le **bois du terroir** du camp (1.64.0) : de plus en plus rare autour d'un camp.
+- **Tronc au sol** (collision ; pourrit en 8 jours) : E **élague** (branches dans le sac, même sans outil mais plus lentement) puis **débite** (un rondin de 2 m par travail, 3 places du sac ; si le sac est plein le tronc attend).
+- **Rondin** → bois de chauffe (8 branches, hache) ou **planches** (scie : 4, hache : 2). **Établi** (6 planches + 1 rondin + 2 cordes, marteau) : « Poser » dans le sac ; **porte** (4 planches + 2 clous) et **volet** (2 planches + 1 clou) se fabriquent **à moins de 4 m d'un établi** et se posent (« Poser ») dans une ouverture, E les ouvre et les ferme, Maj + E les démonte ; les rôdeurs coincés contre eux les abîment. **Barricade de planches clouées** (4 planches + 1 corde) : le système de 1.72.0.
+- **Compétences** (Bûcheronnage, Menuiserie, Taille de pierre, 0-100) : montent à l'usage, vite au début ; à 100 un travail dure moitié moins. Gardées dans la sauvegarde (`[metiers]`).
+- **Extensible** : tout est dans `donnees/artisanat/` (`objets.json`, `recettes.json`, `competences.json`, `poses.json`) : ajouter l'argile, la poterie ou le chariot = ajouter des lignes. Un modèle Blender `res://modeles/artisanat/<type>.glb` remplace automatiquement les boîtes d'un objet posé (Blender n'était pas joignable : formes simples pour l'instant).
+- **Feuille de route Wurm (phases, au choix de Thierry)** : 1 bois (fait) ; 2 pierre, argile, briques, poterie, four ; 3 métal : minerai, charbon de bois, forge, enclume, outils et armes de fer ; 4 cuisine et conservation : farine, pain, salaison, fumage, séchage ; 5 conteneurs : tonneaux, caisses, jarres, paniers ; 6 textile et cuir ; 7 agriculture : labour, semis, moulin ; 8 animaux et transport : cheval, selle, charrette, chariot, barque ; 9 construction libre case par case.
 
 ### Se regarder dans un miroir et changer de visage (1.79.0)
 Demande de Thierry (références Fallout 3, Skyrim, GTA). Le personnage garde son corps Quaternius ; le **visage** se règle devant un miroir : **coiffure** (chauve, rasée, courte, mi-longue, longue, queue de cheval, crête, frisée), **couleur des cheveux** (12 teintes, sourcils assortis), **barbe** (rasé, trois jours, moustache, bouc, bouc et moustache, courte, pleine, longue), **yeux** (8 couleurs d'iris), **teint** (7 nuances) et **carrure** (largeur et épaisseur du corps, pas la taille). Départ : cheveux courts châtain, pas de barbe.
