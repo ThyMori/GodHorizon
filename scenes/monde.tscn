@@ -1,5 +1,4 @@
-[gd_scene load_steps=72 format=3]
-[gd_scene load_steps=64 format=3]
+[gd_scene load_steps=73 format=3]
 
 [ext_resource type="Script" path="res://monde/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://noyau/temps.gd" id="2_temps"]

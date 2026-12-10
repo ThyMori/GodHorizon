@@ -6,6 +6,7 @@
 # Les règles (place, repas) sont des fonctions pures, sans accès au jeu.
 extends Node
 
+const SOINS := preload("res://jeu/soins.gd")                # (1.84.0) remèdes : objets du sac
 const ARTISANAT := preload("res://noyau/artisanat.gd")      # (1.72.0) objets de l'artisanat (données JSON)
 
 ## Objets connus : nom affiché, faim et soif calmées par objet (part de la jauge) ; « cuit » : ce qu'il
@@ -93,6 +94,7 @@ func _ready() -> void:
 	_monde = get_parent()
 	ARTISANAT.charger()                                   # (1.72.0) les objets de donnees/artisanat/objets.json rejoignent la liste
 	OBJETS.merge(ARTISANAT.objets, false)
+	OBJETS.merge(SOINS.OBJETS, false)                     # (1.84.0) remèdes (jeu/soins.gd)
 	_monde.get_node("Interface/Console").ajouter("sac",
 		"sac : ce qu'il contient ; sac manger <objet> ; sac boire : une gorgée de la gourde ; sac gourde <0-4> (essai) ; sac donner <objet> <n> (essai) ; sac vider. Objets : " + ", ".join(OBJETS.keys()), _cmd_sac)
 

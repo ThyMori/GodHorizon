@@ -10,6 +10,7 @@
 extends Node
 
 const SAC := preload("res://jeu/sac.gd")                  # noms des objets
+const SOINS := preload("res://jeu/soins.gd")                # (1.84.0) recettes des remèdes
 const ARTISANAT := preload("res://noyau/artisanat.gd")    # (1.72.0) recettes en données (donnees/artisanat/recettes.json)
 
 ## (1.69.0) Durée (s, temps réel) d'une fabrication quand la recette n'a pas sa « duree ».
@@ -72,6 +73,9 @@ func _ready() -> void:
 	for id: String in ARTISANAT.recettes:
 		if not RECETTES.has(id):
 			RECETTES[id] = _normaliser(ARTISANAT.recettes[id])
+	for id: String in SOINS.RECETTES:                     # (1.84.0) bandages, onguents, pommades, tisanes
+		if not RECETTES.has(id):
+			RECETTES[id] = SOINS.RECETTES[id]
 	_monde.get_node("Interface/Console").ajouter("fabriquer",
 		"fabriquer : recettes et ce qui manque ; fabriquer <recette> : la fabrique. Recettes : " + ", ".join(RECETTES.keys()), _cmd_fabriquer)
 	_monde.get_node("Interface/Console").ajouter("recycler",
@@ -93,6 +97,9 @@ static func manque(contenu: Dictionary, recette: String) -> Dictionary:
 static func texte_faut(faut: Dictionary) -> String:
 	var morceaux: Array[String] = []
 	for o: String in faut:
+		if o.begins_with("feu:") or o.begins_with("eau:"):   # (1.84.0) un feu allumé ou de l'eau qui manque
+			morceaux.append(o.replace("feu:allume", "un feu allumé à portée").replace("eau:gourde", "une gorgée dans la gourde"))
+			continue
 		if o.begins_with("outil:") or o.begins_with("atelier:"):   # (1.72.0) un outil ou un atelier qui manque
 			morceaux.append(o.replace("outil:", "un outil : ").replace("atelier:", "un atelier : "))
 			continue
@@ -139,6 +146,12 @@ func manque_complet(contenu: Dictionary, recette: String) -> Dictionary:
 	for type: String in def.get("outils", []):
 		if outils == null or not bool(outils.call("a", type)):
 			r["outil:" + type] = 1
+	if bool(def.get("feu", false)):                       # (1.84.0) tisanes, sirop : il faut un feu allumé à portée
+		var feux := _monde.get_node_or_null("Feux")
+		if feux == null or not bool(feux.call("pres_d_un_feu")):
+			r["feu:allume"] = 1
+	if int(def.get("eau", 0)) > int(_sac.gourde):          # (1.84.0) gorgées de gourde pour l'infusion
+		r["eau:gourde"] = 1
 	var atelier := str(def.get("atelier", ""))
 	if atelier != "":
 		var poses := _monde.get_node_or_null("Poses")
@@ -220,6 +233,7 @@ func _terminer(recette: String) -> String:
 	var faut: Dictionary = r["faut"]
 	for o: String in faut:
 		_sac.retirer(o, int(faut[o]))
+	_sac.gourde = int(_sac.gourde) - int(r.get("eau", 0))   # (1.84.0) l'infusion boit une gorgée
 	var suite := ""                                       # (1.72.0) outil cassé, niveau gagné
 	var outils := _monde.get_node_or_null("Outils")
 	if outils != null:

@@ -13,7 +13,6 @@
 extends Node
 
 const SURVIE := preload("res://jeu/survie.gd")            # niveaux des jauges (froid)
-const SAC := preload("res://jeu/sac.gd")                  # noms des objets
 
 ## Les maux : nom affiché ; heures pour guérir seul (toute la gravité) ; santé perdue (part de 1) par heure à gravité 1.
 const MAUX := {
@@ -42,8 +41,92 @@ const GORGEE_REFROIDIT := 0.15
 ## Remèdes (objets du sac) : « soigne » : mal → gravité ôtée ; « protege » : mal → heures de pansement ; « sante » : santé
 ## rendue ; « besoin » : jauge → part soulagée (tisane : chaud, un peu d'eau) ; « verbe » du bouton ; « texte » du sac.
 const REMEDES := {
-	"bandage": {"soigne": {"plaie": 0.15}, "protege": {"plaie": 6.0}, "verbe": "Appliquer",
+	"bandage": {"soigne": {"plaie": 0.15}, "protege": {"plaie": 6.0}, "verbe": "Appliquer", "fait": "Tu bandes la plaie avec",
 		"texte": "Un bandage de chiffons : arrête l'infection d'une plaie pendant 6 h et la fait guérir plus vite."},
+	"bandage_herbes": {"soigne": {"plaie": 0.35}, "protege": {"plaie": 10.0}, "sante": 0, "besoin": {}, "verbe": "Appliquer", "fait": "Tu bandes la plaie avec",
+		"texte": "Plantain sur un linge : panse une plaie (−35 %), l'infection est tenue à l'écart 10 h."},
+	"cataplasme": {"soigne": {"plaie": 0.25, "brulure": 0.15}, "protege": {"plaie": 4.0}, "sante": 0, "besoin": {}, "verbe": "Appliquer", "fait": "Tu poses",
+		"texte": "Achillée et sphaigne écrasées : calme une plaie (−25 %) ou une brûlure (−15 %)."},
+	"onguent": {"soigne": {"plaie": 0.5, "brulure": 0.2}, "protege": {"plaie": 12.0}, "sante": 0, "besoin": {}, "verbe": "Appliquer", "fait": "Tu étales",
+		"texte": "Consoude et résine : referme une plaie (−50 %) et la protège 12 h."},
+	"onguent_millepertuis": {"soigne": {"plaie": 0.25, "brulure": 0.35}, "protege": {"brulure": 6.0, "plaie": 6.0}, "sante": 0, "besoin": {}, "verbe": "Appliquer", "fait": "Tu étales",
+		"texte": "Millepertuis et résine : apaise une brûlure (−35 %) et une plaie (−25 %)."},
+	"pommade": {"soigne": {"brulure": 0.6}, "protege": {"brulure": 8.0}, "sante": 0, "besoin": {}, "verbe": "Appliquer", "fait": "Tu étales",
+		"texte": "Joubarbe et miel : soigne une brûlure (−60 %) et la protège 8 h."},
+	"sirop_thym": {"soigne": {"rhume": 0.5}, "protege": {}, "sante": 0, "besoin": {"faim": 0.02}, "verbe": "Boire", "fait": "Tu avales",
+		"texte": "Thym et miel chauffés : soigne un rhume (−50 %)."},
+	"tisane_camomille": {"soigne": {"rhume": 0.1}, "protege": {}, "sante": 0, "besoin": {"soif": 0.1, "froid": 0.12, "fatigue": 0.06}, "verbe": "Boire", "fait": "Tu bois",
+		"texte": "Tisane chaude : apaise et repose : fatigue −6 %, rhume −10 % ; soif −10 %, froid −12 %."},
+	"tisane_tilleul": {"soigne": {"rhume": 0.3}, "protege": {}, "sante": 0, "besoin": {"soif": 0.1, "froid": 0.12, "fatigue": 0.03}, "verbe": "Boire", "fait": "Tu bois",
+		"texte": "Tisane chaude : contre le rhume (−30 %) ; soif −10 %, froid −12 %."},
+	"tisane_sureau": {"soigne": {"rhume": 0.4}, "protege": {}, "sante": 0, "besoin": {"soif": 0.1, "froid": 0.12}, "verbe": "Boire", "fait": "Tu bois",
+		"texte": "Tisane chaude : contre le rhume (−40 %) ; soif −10 %, froid −12 %."},
+	"tisane_saule": {"soigne": {"rhume": 0.2, "plaie": 0.1}, "protege": {}, "sante": 0.02, "besoin": {"soif": 0.1, "froid": 0.12}, "verbe": "Boire", "fait": "Tu bois",
+		"texte": "Tisane chaude : contre fièvre et douleur : rhume −20 %, plaie −10 %, un peu de santé ; soif −10 %, froid −12 %."},
+	"tisane_eglantier": {"soigne": {"rhume": 0.25}, "protege": {}, "sante": 0.05, "besoin": {"soif": 0.1, "froid": 0.12}, "verbe": "Boire", "fait": "Tu bois",
+		"texte": "Tisane chaude : vitamine C : rhume −25 %, santé +5 % ; soif −10 %, froid −12 %."},
+	"tisane_menthe": {"soigne": {"rhume": 0.15}, "protege": {}, "sante": 0, "besoin": {"soif": 0.1, "froid": 0.12, "fatigue": 0.05}, "verbe": "Boire", "fait": "Tu bois",
+		"texte": "Tisane chaude : rafraîchit : fatigue −5 %, rhume −15 % ; soif −10 %, froid −12 %."},
+	"tisane_ortie": {"soigne": {}, "protege": {}, "sante": 0.03, "besoin": {"soif": 0.1, "froid": 0.12, "faim": 0.05, "fatigue": 0.05}, "verbe": "Boire", "fait": "Tu bois",
+		"texte": "Tisane chaude : fortifie : faim −5 %, fatigue −5 %, santé +3 % ; soif −10 %, froid −12 %."},
+	"tisane_aiguilles": {"soigne": {"rhume": 0.2}, "protege": {}, "sante": 0.03, "besoin": {"soif": 0.1, "froid": 0.12}, "verbe": "Boire", "fait": "Tu bois",
+		"texte": "Tisane chaude : vitamine C : rhume −20 %, santé +3 % ; soif −10 %, froid −12 %."},
+	"tisane_reine": {"soigne": {"rhume": 0.25, "plaie": 0.05}, "protege": {}, "sante": 0, "besoin": {"soif": 0.1, "froid": 0.12}, "verbe": "Boire", "fait": "Tu bois",
+		"texte": "Tisane chaude : contre fièvre et douleur : rhume −25 % ; soif −10 %, froid −12 %."},
+}
+
+## (1.84.0) Recettes des remèdes (fusionnées dans jeu/fabrication.gd, onglet Fabriquer) : « feu » : il faut un feu allumé à portée ;
+## « eau » : gorgées de gourde utilisées. Compétence « herboristerie » (donnees/artisanat/competences.json).
+const RECETTES := {
+	"bandage_herbes": {"duree": 12.0, "nom": "Bandage aux herbes", "faut": {"chiffon": 1, "plantain": 2}, "donne": "bandage_herbes", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 10,
+		"aide": "un chiffon et du plantain"},
+	"cataplasme": {"duree": 10.0, "nom": "Cataplasme", "faut": {"achillee": 2, "mousse": 1}, "donne": "cataplasme", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 10,
+		"aide": "achillée et sphaigne écrasées"},
+	"onguent": {"duree": 20.0, "nom": "Onguent cicatrisant", "faut": {"consoude": 2, "resine": 1}, "donne": "onguent", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 10,
+		"aide": "consoude et résine de pin"},
+	"onguent_millepertuis": {"duree": 20.0, "nom": "Onguent de millepertuis", "faut": {"millepertuis": 2, "resine": 1}, "donne": "onguent_millepertuis", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 10,
+		"aide": "millepertuis et résine de pin"},
+	"pommade": {"duree": 15.0, "nom": "Pommade pour brûlures", "faut": {"joubarbe": 2, "miel": 1}, "donne": "pommade", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 10,
+		"aide": "joubarbe et miel"},
+	"sirop_thym": {"duree": 25.0, "nom": "Sirop de thym", "faut": {"thym": 3, "miel": 1}, "donne": "sirop_thym", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 10, "feu": true,
+		"aide": "thym et miel, près d'un feu"},
+	"tisane_camomille": {"duree": 15.0, "nom": "Tisane de camomille", "faut": {"camomille": 2}, "donne": "tisane_camomille", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 5, "feu": true, "eau": 1,
+		"aide": "camomille ×2 infusés dans une gorgée de gourde, près d'un feu"},
+	"tisane_tilleul": {"duree": 15.0, "nom": "Tisane de tilleul", "faut": {"tilleul": 2}, "donne": "tisane_tilleul", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 5, "feu": true, "eau": 1,
+		"aide": "tilleul ×2 infusés dans une gorgée de gourde, près d'un feu"},
+	"tisane_sureau": {"duree": 15.0, "nom": "Tisane de sureau", "faut": {"sureau": 2}, "donne": "tisane_sureau", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 5, "feu": true, "eau": 1,
+		"aide": "sureau ×2 infusés dans une gorgée de gourde, près d'un feu"},
+	"tisane_saule": {"duree": 15.0, "nom": "Tisane de saule", "faut": {"ecorce_saule": 1}, "donne": "tisane_saule", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 5, "feu": true, "eau": 1,
+		"aide": "ecorce saule ×1 infusés dans une gorgée de gourde, près d'un feu"},
+	"tisane_eglantier": {"duree": 15.0, "nom": "Tisane de églantier", "faut": {"eglantier": 3}, "donne": "tisane_eglantier", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 5, "feu": true, "eau": 1,
+		"aide": "eglantier ×3 infusés dans une gorgée de gourde, près d'un feu"},
+	"tisane_menthe": {"duree": 15.0, "nom": "Tisane de menthe", "faut": {"menthe": 2}, "donne": "tisane_menthe", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 5, "feu": true, "eau": 1,
+		"aide": "menthe ×2 infusés dans une gorgée de gourde, près d'un feu"},
+	"tisane_ortie": {"duree": 15.0, "nom": "Tisane de ortie", "faut": {"ortie": 3}, "donne": "tisane_ortie", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 5, "feu": true, "eau": 1,
+		"aide": "ortie ×3 infusés dans une gorgée de gourde, près d'un feu"},
+	"tisane_aiguilles": {"duree": 15.0, "nom": "Tisane de pin", "faut": {"aiguilles": 3}, "donne": "tisane_aiguilles", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 5, "feu": true, "eau": 1,
+		"aide": "aiguilles ×3 infusés dans une gorgée de gourde, près d'un feu"},
+	"tisane_reine": {"duree": 15.0, "nom": "Tisane de reine-des-prés", "faut": {"reine_des_pres": 2}, "donne": "tisane_reine", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 5, "feu": true, "eau": 1,
+		"aide": "reine des pres ×2 infusés dans une gorgée de gourde, près d'un feu"},
+}
+
+## (1.84.0) Objets du sac de ces remèdes (fusionnés dans jeu/sac.gd).
+const OBJETS := {
+	"bandage_herbes": {"nom": "Bandage aux herbes", "faim": 0.0, "soif": 0.0},
+	"cataplasme": {"nom": "Cataplasme", "faim": 0.0, "soif": 0.0},
+	"onguent": {"nom": "Onguent cicatrisant", "faim": 0.0, "soif": 0.0},
+	"onguent_millepertuis": {"nom": "Onguent de millepertuis", "faim": 0.0, "soif": 0.0},
+	"pommade": {"nom": "Pommade pour brûlures", "faim": 0.0, "soif": 0.0},
+	"sirop_thym": {"nom": "Sirop de thym", "faim": 0.0, "soif": 0.0},
+	"tisane_camomille": {"nom": "Tisane de camomille", "faim": 0.0, "soif": 0.0},
+	"tisane_tilleul": {"nom": "Tisane de tilleul", "faim": 0.0, "soif": 0.0},
+	"tisane_sureau": {"nom": "Tisane de sureau", "faim": 0.0, "soif": 0.0},
+	"tisane_saule": {"nom": "Tisane de saule", "faim": 0.0, "soif": 0.0},
+	"tisane_eglantier": {"nom": "Tisane de églantier", "faim": 0.0, "soif": 0.0},
+	"tisane_menthe": {"nom": "Tisane de menthe", "faim": 0.0, "soif": 0.0},
+	"tisane_ortie": {"nom": "Tisane de ortie", "faim": 0.0, "soif": 0.0},
+	"tisane_aiguilles": {"nom": "Tisane de pin", "faim": 0.0, "soif": 0.0},
+	"tisane_reine": {"nom": "Tisane de reine-des-prés", "faim": 0.0, "soif": 0.0},
 }
 
 ## Gravité de chaque mal (absent : 0).
@@ -281,7 +364,7 @@ func utiliser(objet: String) -> String:
 		_monde.get_node("Sante").call("soigner", sante_rendue)
 	for b: String in besoin:
 		_survie.call("soulager", b, float(besoin[b]))
-	return "%s : %s." % [str(r.get("fait", "Tu utilises")), str(SAC.OBJETS[objet]["nom"]).to_lower()]
+	return "%s : %s." % [str(r.get("fait", "Tu utilises")), str(sac.OBJETS[objet]["nom"]).to_lower()]
 
 
 ## Verse une gorgée de la gourde sur la brûlure (eau fraîche) ; rend le message.

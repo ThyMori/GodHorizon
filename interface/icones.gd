@@ -82,6 +82,12 @@ static func dessiner(c: CanvasItem, objet_nom: String, r: Rect2) -> void:
 		"chiffon":                                        # tissu déchiré
 			c.draw_colored_polygon(_pts(r, [0.16, 0.30, 0.46, 0.22, 0.84, 0.30, 0.78, 0.60, 0.86, 0.80, 0.50, 0.72, 0.20, 0.82, 0.26, 0.55]), col)
 			c.draw_polyline(_pts(r, [0.16, 0.30, 0.46, 0.22, 0.84, 0.30, 0.78, 0.60, 0.86, 0.80, 0.50, 0.72, 0.20, 0.82, 0.26, 0.55, 0.16, 0.30]), contour, 1.5)
+		"tasse":                                          # (1.84.0) tasse de tisane fumante
+			c.draw_colored_polygon(_pts(r, [0.22, 0.42, 0.70, 0.42, 0.64, 0.80, 0.28, 0.80]), CHARTE.ICONES["chiffon"][1])
+			c.draw_colored_polygon(_pts(r, [0.26, 0.46, 0.66, 0.46, 0.65, 0.54, 0.27, 0.54]), col)
+			c.draw_arc(_p(r, 0.76, 0.56), r.size.x * 0.10, -PI * 0.5, PI * 0.5, 10, contour, 3.0)
+			c.draw_line(_p(r, 0.38, 0.32), _p(r, 0.42, 0.14), clair, 2.0)
+			c.draw_line(_p(r, 0.56, 0.32), _p(r, 0.52, 0.14), clair, 2.0)
 		"herbe":                                          # (1.82.0) trois feuilles sur leurs tiges
 			for q: Vector3 in [Vector3(0.32, 0.46, -0.3), Vector3(0.50, 0.30, 0.0), Vector3(0.68, 0.46, 0.3)]:
 				c.draw_line(_p(r, 0.5, 0.88), _p(r, q.x, q.y + 0.18), sombre, 2.0)
