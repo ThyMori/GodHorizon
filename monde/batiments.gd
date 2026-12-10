@@ -118,10 +118,16 @@ func matiere_interieur() -> ShaderMaterial:
 ## 4 × 170 Ko de mémoire graphique, un seul échantillonneur. Fait une fois. Sans fichier : tableau vide (couleur unie).
 static var _detail: Texture2DArray = null
 static func textures_detail() -> Texture2DArray:
-	if _detail != null:
-		return _detail
+	if _detail == null:
+		_detail = tableau_textures(["platre", "facade", "tuiles", "plancher", "ardoise"])   # (1.62.2) 5e couche : ardoise
+	return _detail
+
+
+## (1.63.0) Range des textures de monde/textures/<nom>.png (512 × 512, niveaux de gris) dans une texture à couches avec
+## mipmaps, compressée en BC1. Sans fichier ou en cas d'échec : null (couleur unie). Utilisé aussi par sol.gd et foret.gd.
+static func tableau_textures(noms: Array) -> Texture2DArray:
 	var images: Array[Image] = []
-	for nom: String in ["platre", "facade", "tuiles", "plancher", "ardoise"]:   # (1.62.2) 5e couche : ardoise
+	for nom: String in noms:
 		var octets := FileAccess.get_file_as_bytes("res://monde/textures/%s.png" % nom)   # lu tel quel (pas d'import à attendre)
 		var image := Image.new()
 		if octets.is_empty() or image.load_png_from_buffer(octets) != OK:
@@ -133,8 +139,7 @@ static func textures_detail() -> Texture2DArray:
 	var tableau := Texture2DArray.new()
 	if tableau.create_from_images(images) != OK:
 		return null
-	_detail = tableau
-	return _detail
+	return tableau
 
 
 ## (1.62.0) Règle les textures de détail des deux matières : force 0 à 1 (0 = sans), distance de disparition (m).

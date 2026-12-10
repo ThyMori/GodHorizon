@@ -25,6 +25,7 @@
 #   (noyau/fruits.gd) : des points de couleur sur la couronne, de près seulement. Rien en hiver.
 extends Node3D
 
+const BATIMENTS := preload("res://monde/batiments.gd")   # (1.63.0) chargeur des textures de détail (tableau_textures)
 const GEO := preload("res://noyau/geo.gd")                # mètres ↔ latitude / longitude
 const PROFIL := preload("res://noyau/profil.gd")          # distances des arbres (selon le déplacement)
 const SOL_REEL := preload("res://noyau/sol_reel.gd")      # numéros des classes du sol (FORET…)
@@ -96,6 +97,7 @@ var duree_bloc := 0.0                                     # temps de plantation 
 func _ready() -> void:
 	_materiau = ShaderMaterial.new()
 	_materiau.shader = SHADER
+	_materiau.set_shader_parameter("detail_arbre", BATIMENTS.tableau_textures(["ecorce", "feuillage"]))   # (1.63.0) écorce et feuillage
 	_materiau.set_shader_parameter("debourre", SAISONS.DEBOURRE)   # (1.46.0) calendrier des feuillus (noyau/saisons.gd)
 	_materiau.set_shader_parameter("jaunit", SAISONS.JAUNIT)
 	_materiau.set_shader_parameter("chute", SAISONS.CHUTE)
@@ -978,3 +980,9 @@ func _boule(st: SurfaceTool, centre: Vector3, rayons: Vector3, cotes: int, annea
 				_tri(st, s00, s01, s10, couleur)
 			if a < anneaux - 1:
 				_tri(st, s01, s11, s10, couleur)
+
+
+## (1.63.0) Règle les textures de détail des arbres : force 0 à 1 (0 = sans), distance de disparition (m).
+func regler_textures(force: float, distance_m: float) -> void:
+	_materiau.set_shader_parameter("detail_force", force)
+	_materiau.set_shader_parameter("detail_fin", distance_m)

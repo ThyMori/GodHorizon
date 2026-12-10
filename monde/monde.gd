@@ -135,6 +135,8 @@ func _process(_delta: float) -> void:
 	if voulu != _textures_reglees:                           # (1.62.0) textures : envoyées aux matières seulement si ça change
 		_textures_reglees = voulu
 		_batiments.regler_textures(voulu.x, voulu.y)
+		_sol.regler_textures(voulu.x, PROFIL.valeur("textures_sol"))        # (1.63.0) sol et arbres : leur propre distance (profil)
+		_foret.regler_textures(voulu.x, PROFIL.valeur("textures_arbres"))
 	_temps.lieu = GEO.lat_lon(_joueur.position.x, _joueur.position.z)   # l'heure locale est celle du lieu du personnage
 	_meteo.lieu = _temps.lieu                            # la météo aussi
 	_etat_mer.lieu = _temps.lieu                         # et l'état de la mer

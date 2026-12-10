@@ -19,6 +19,9 @@ uniform vec3 couleur_roux : source_color = vec3(0.54, 0.34, 0.19);      // autom
 uniform vec3 couleur_ramure : source_color = vec3(0.36, 0.32, 0.30);    // branches nues (charte)
 uniform float neige_ligne = 99999.0;        // (1.50.0) altitude (m) au-dessus de laquelle il y a de la neige (climat)
 uniform float neige_recente = 0.0;          // neige tombée ces dernières heures (0-1)
+uniform sampler2DArray detail_arbre : filter_linear_mipmap, repeat_enable;   // (1.63.0) 0 écorce, 1 feuillage (monde/textures, niveaux de gris)
+uniform float detail_force = 1.0;           // (1.63.0) 0 : sans texture (commande textures non)
+uniform float detail_fin = 70.0;            // (1.63.0) distance (m) où la texture a disparu (profil « textures_arbres »)
 uniform vec3 neige_couleur : source_color = vec3(0.90, 0.92, 0.95);   // neige (charte)
 
 varying vec3 teinte;                        // couleur de ce point de cet arbre (feuilles)
@@ -26,7 +29,9 @@ varying vec3 branches;                      // couleur des branches nues de cet 
 varying float caduc;                        // 1 : couronne d'un feuillu (suit les saisons), 0 : le reste
 varying float feuilles;                     // part des feuilles encore là (0 nu, 1 plein)
 varying vec3 local;                         // position du point dans la forme (avant agrandissement)
-varying float neige;                        // (1.50.0) neige posée sur ce point (dessus des branches, des cônes)
+varying float neige;
+varying float distance_vue;                 // (1.63.0) distance à la caméra (m)
+varying float ecorce;                       // (1.63.0) 1 : tronc ou branche (couleur brune), 0 : feuillage ou aiguilles (vert)                        // (1.50.0) neige posée sur ce point (dessus des branches, des cônes)
 
 // Monte de 0 à 1 entre a et b.
 float rampe(float a, float b, float x) {
@@ -41,7 +46,9 @@ float hasard(vec3 c) {
 void vertex() {
 	vec3 base = COLOR.rgb * INSTANCE_CUSTOM.rgb;   // couleur de la pièce × nuance propre à l'arbre
 	caduc = COLOR.a < 0.75 ? 1.0 : 0.0;     // couronne caduque (marquée dans foret.gd)
-	local = VERTEX;                         // position dans la forme (les taches restent collées à l'arbre)
+	local = VERTEX;
+	distance_vue = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z;
+	ecorce = COLOR.r >= COLOR.g * 0.95 ? 1.0 : 0.0;                         // position dans la forme (les taches restent collées à l'arbre)
 	float nuance = dot(INSTANCE_CUSTOM.rgb, vec3(0.333));   // clarté propre à l'arbre
 	float j = jour + (INSTANCE_CUSTOM.a - 0.5) * ecart;      // jour vu par cet arbre (en avance ou en retard)
 	if (j > 365.0) { j -= 365.0; }          // reste dans l'année
@@ -60,6 +67,15 @@ void vertex() {
 }
 
 void fragment() {
+	// (1.63.0) texture de détail : écorce autour des troncs, feuillage en taches ailleurs. Les dérivées sont prises
+	// avant le « discard » des feuilles tombées.
+	vec2 uv = ecorce > 0.5 ? vec2(atan(local.z, local.x) * 0.5, local.y * 25.0) : vec2(local.x + local.z * 0.7, local.y) * 14.0;
+	vec2 duv_x = dFdx(uv);
+	vec2 duv_y = dFdy(uv);
+	if (ecorce > 0.5) {                     // tour du tronc : la couture de atan se recolle (0,5 par demi-tour)
+		duv_x.x = abs(duv_x.x) > 1.0 ? 0.0 : duv_x.x;
+		duv_y.x = abs(duv_y.x) > 1.0 ? 0.0 : duv_y.x;
+	}
 	vec3 c = teinte;                        // couleur des feuilles
 	if (caduc > 0.5 && feuilles < 0.999) {
 		float h = hasard(floor(local * 16.0));   // une tache (≈ 1/16 de la taille de l'arbre)
@@ -69,6 +85,11 @@ void fragment() {
 		if (h >= feuilles) {
 			c = branches;                   // branches nues
 		}
+	}
+	if (distance_vue < detail_fin && detail_force > 0.0) {
+		float fondu = (1.0 - smoothstep(0.5 * detail_fin, detail_fin, distance_vue)) * detail_force;
+		vec3 t = textureGrad(detail_arbre, vec3(uv, ecorce > 0.5 ? 0.0 : 1.0), duv_x, duv_y).rgb;
+		c *= mix(vec3(1.0), t * 1.5, fondu);
 	}
 	c = mix(c, neige_couleur, neige * 0.85);   // (1.50.0) neige sur le dessus
 	ALBEDO = c;                             // couleur

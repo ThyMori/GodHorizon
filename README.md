@@ -65,7 +65,7 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `sac` | contenu du sac ; `sac boire` : une gorgée de la gourde ; `sac gourde 4` : la remplir (essai, 1.42.0) ; `sac manger pomme` ; `sac donner pomme 5` (essai) ; `sac vider` (1.41.0) |
 | `objectifs` | où tu en es ; `objectifs zero` : tout recommencer ; `objectifs tout` : tout cocher (essai, 1.47.0) |
 | `dormir` | se coucher où que tu sois (essai) ; `dormir absence 7` : simule 7 h d'absence endormi (1.45.0) |
-| `feu` | feux autour et temps restant ; `feu allumer` : un feu devant toi sans branches (essai) ; `feu eteindre` (1.43.0) ; `textures` / `textures non` / `textures distance <m>` : textures de détail des bâtiments, à comparer avec `saccades` (1.62.0) ; `feu suie` : traces de suie, `feu suie pleine` les noircit à fond (1.61.0) |
+| `feu` | feux autour et temps restant ; `feu allumer` : un feu devant toi sans branches (essai) ; `feu eteindre` (1.43.0) ; `textures` / `textures non` / `textures distance <m>` : textures de détail des bâtiments, du sol et des arbres (1.63.0 : `non` les coupe toutes ; la distance ne règle que les bâtiments), à comparer avec `saccades` (1.62.0) ; `feu suie` : traces de suie, `feu suie pleine` les noircit à fond (1.61.0) |
 | `style` | style des bâtiments ici : région du monde, couleurs, part de toits en pente, pente (1.52.0) |
 | `cultures` | ce qui pousse dans les champs de la région (parts) et où en est chaque culture aujourd'hui (1.51.0) |
 | `neige` | neige au sol ici (climat et météo des dernières heures) ; `neige 10` : 10 cm pour essayer ; `neige reel` : la vraie (1.50.0) |
@@ -761,6 +761,7 @@ Le monde n'est calculé finement qu'autour de toi. À pied (profil par défaut) 
 ## Sources des données et des modèles
 - Personnage : Quaternius, Universal Base Characters et Universal Animation Library (CC0), voir `modeles/personnage/PROVENANCE.md`.
 - Textures de détail des bâtiments : Poly Haven roof_09 (https://polyhaven.com, CC0) ; ambientCG (https://ambientcg.com, CC0 1.0) : PaintedPlaster017, Plaster007, RoofingTiles003, WoodFloor043.
+- Textures du sol et des arbres : ambientCG (CC0) Grass004, Ground112, Gravel043, Rock058, Ground080, Bark001, Moss002 (1.63.0).
 - Météo : Open-Meteo (https://open-meteo.com, CC BY 4.0), données des services météo nationaux.
 - Fuseaux horaires : carte « timezone-boundary-builder » d'Evan Siroky (ODbL, d'après OpenStreetMap) et base tz de l'IANA (domaine public), voir `donnees/FUSEAUX-LICENCE.txt` ; préparés par `outils/preparer_fuseaux.py`.
 - Rivières et lacs de la carte : Natural Earth (domaine public), préparés par `outils/preparer_hydro.py`.

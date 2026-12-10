@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.63.0] - 2026-12-10
+
+- Textures de détail du sol (herbe, terre, gravier, roche, sable) et des arbres (écorce, feuillage), CC0 ambientCG
+
 ## [1.62.2] - 2026-12-10
 
 - Textures des bâtiments : moins répétitives (2 échelles, teinte variable), tuiles canal (Poly Haven roof_09), ardoise pour les toits sombres

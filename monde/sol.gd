@@ -8,6 +8,7 @@
 # leurs points suivent la ligne droite entre deux points de l'horizon, exactement comme lui.
 extends Node3D
 
+const BATIMENTS := preload("res://monde/batiments.gd")   # (1.63.0) chargeur des textures de détail (tableau_textures)
 const ALTITUDE := preload("res://noyau/altitude.gd")      # calcul de l'altitude
 const GEO := preload("res://noyau/geo.gd")                # mètres ↔ latitude / longitude (rivières en mer)
 const RELIEF := preload("res://noyau/relief.gd")          # relief de secours (ETOPO)
@@ -63,6 +64,7 @@ func _ready() -> void:
 	_materiau_eau.set_shader_parameter("taille_motif", RIDES.TUILE)
 	_materiau = ShaderMaterial.new()                      # une seule matière pour tous les morceaux
 	_materiau.shader = preload("res://monde/grille.gdshader")
+	_materiau.set_shader_parameter("detail_sol", BATIMENTS.tableau_textures(["sol_herbe", "sol_terre", "sol_gravier", "sol_roche", "sol_sable"]))   # (1.63.0)
 	_masque = Image.create(MASQUE, MASQUE, false, Image.FORMAT_R8)   # tout à 0 : rien de construit
 	_texture_masque = ImageTexture.create_from_image(_masque)
 
@@ -680,3 +682,9 @@ func regler_courant_maree(vitesse: float) -> void:
 ## Niveau de la mer affiché (marée), pour l'eau des rivières près de la mer (réglé par le monde).
 func regler_niveau_mer(niveau: float) -> void:
 	_materiau_eau.set_shader_parameter("niveau_mer", niveau)
+
+
+## (1.63.0) Règle les textures de détail du sol : force 0 à 1 (0 = sans), distance de disparition (m).
+func regler_textures(force: float, distance_m: float) -> void:
+	_materiau.set_shader_parameter("detail_force", force)
+	_materiau.set_shader_parameter("detail_fin", distance_m)
