@@ -128,6 +128,9 @@ func _remplir() -> void:
 		if objet == "torche":                            # (1.57.0) torche : s'allume
 			_liste.add_child(_ligne("%s × %d   (45 min de lumière)" % [str(o["nom"]), int(contenu[objet])], "Allumer", _allumer))
 			continue
+		if objet == "sac_couchage":                      # (1.66.0) sac de couchage : se pose au sol
+			_liste.add_child(_ligne("%s × %d   (se pose, on y dort)" % [str(o["nom"]), int(contenu[objet])], "Poser", _poser_couchage))
+			continue
 		if not SAC.mangeable(objet):
 			_liste.add_child(_ligne("%s × %d" % [str(o["nom"]), int(contenu[objet])], "", Callable()))   # (branches : pas de bouton)
 			continue
@@ -158,9 +161,20 @@ func _fabriquer_lignes(contenu: Dictionary) -> void:
 # (1.57.0) Fabrique une recette ; l'abri ferme le sac (pour le voir), le reste remet la liste à jour.
 func _fabriquer(nom: String) -> void:
 	var message := str(_monde.get_node("Fabrication").fabriquer(nom))
-	if nom == "abri" and message.begins_with("Tu construis"):
+	if (nom == "abri" or nom == "paillasse") and message.begins_with("Tu construis"):
 		fermer()
 		_monde.avertir(message, 3.5)
+		return
+	_message.text = message
+	_remplir()
+
+
+# (1.66.0) Pose le sac de couchage devant soi et ferme le sac (pour le voir).
+func _poser_couchage() -> void:
+	var message := str(_monde.get_node("Couchages").poser_sac())
+	if message.begins_with("Tu poses"):
+		fermer()
+		_monde.avertir(message + " E pour y dormir, Maj + E pour le replier.", 4.0)
 		return
 	_message.text = message
 	_remplir()

@@ -79,6 +79,7 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `fabriquer` | recettes (bâton, cordage, torche, abri) et ce qui manque ; `fabriquer torche` : fabrique (1.57.0) |
 | `torche` | torche allumée et temps restant ; `torche allumer`, `torche eteindre` (1.57.0) |
 | `abris` | abris de fortune et leur âge ; `abris construire` : un abri devant toi sans matériaux (essai) ; `abris oublier` (1.57.0) |
+| `couchage` | couchages posés ; `couchage poser <paillasse\|sac>` : en pose un devant toi sans matériaux (essai) ; `couchage oublier` (1.66.0) |
 | `camp` | état du terrain autour de toi (bois, vivres, meubles : abondant / se raréfie / rare / épuisé) et camps où tu as dormi ; `camp prelever <bois\|vivres\|fouilles> <n>` : essai, pèse sur le terrain ; `camp usure <0 à 1>` : essai, fixe l'usure du camp le plus proche (1.65.0) ; `camp oublier` (1.64.0) |
 | `sante` | santé, ce qui la fait baisser, dernier refuge, nombre de morts ; `sante 30` : régler ; `sante refuge` : le refuge est ici ; `sante mourir` : essai de la mort (1.53.0) |
 | `camera` | passe de la 1re à la 3e personne et inversement (comme F) (1.39.0) |
@@ -179,6 +180,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `jeu/fabrication.gd` | recettes du sac (bâton, corde, torche, abri), ce qui manque ; commande `fabriquer` |
 | `jeu/torche.gd` | torche allumée tenue à droite : flamme, lumière sans ombre, 45 min, éteinte par l'eau ou une averse ; commande `torche` |
 | `jeu/camps.gd` | camps (nuits dormies) et terroir qui s'épuise (bois, vivres, meubles) autour de ce qu'on prélève ; commande `camp` (1.64.0) |
+| `jeu/couchages.gd` | paillasses (chambres des bâtiments, ou construites) et sacs de couchage posés : on ne dort que dessus ; commande `couchage` |
 | `jeu/abris.gd` | abris de fortune construits devant soi (appentis de branches, toit avec collision), tiennent 14 jours ; commande `abris` |
 | `jeu/vetements.gd` | habits portés par emplacement, isolation (clo) et protection contre la pluie, porter / retirer, habits du départ, commande `habits` |
 | `jeu/objectifs.gd` | objectifs « Survivre une nuit », cochés par les autres systèmes, commande `objectifs` |
@@ -208,6 +210,9 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `scripts/bump-version.mjs` | change le numéro de version |
 | `CLAUDE.md` | règles du projet et état du jeu pour Claude (court, à jour à chaque version) |
 | `docs/notes-versions.md`, `docs/ancien-jeu.md`, `docs/batiments.md` | notes techniques détaillées par version, description de l'ancien jeu, résumé des bâtiments |
+
+### Dormir sur une paillasse ou dans un sac de couchage (1.66.0)
+On ne dort plus n'importe où sous un toit : il faut un **couchage** à moins de 1,5 m, E dessus te couche (même dehors). Trois sources : la **paillasse de chambre** (certaines chambres de bâtiments en ont une le long du mur, posée par `fouilles.gd`) ; la **paillasse** que tu construis devant toi (4 branches + 2 chiffons, 14 jours, ne se reprend pas) ; le **sac de couchage** (5 chiffons + 1 corde, objet du sac : « Poser » dans I, 30 jours, **Maj + E** le replie). L'**abri de fortune** contient maintenant sa paillasse au fond (le camp naît toujours quand on dort : `camps.nuit`). Dehors, la pluie et le froid s'occupent du reste (humidité, chaleur). Sauvegardé dans `[monde] couchages`. Commande `couchage`.
 
 ## Fonctions
 

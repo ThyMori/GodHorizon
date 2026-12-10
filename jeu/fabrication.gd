@@ -3,6 +3,8 @@
 # - bâton de marche (1 branche) : tant qu'il est dans le sac, la marche fatigue un peu moins (jeu/survie.gd) ;
 # - corde tressée (3 chiffons) ;
 # - torche (1 bâton + 1 chiffon) : « Allumer » dans le sac, elle éclaire autour de toi (jeu/torche.gd) ;
+# - sac de couchage (5 chiffons + 1 corde) : objet du sac, « Poser » au sol pour dormir, E + Maj le reprend ;
+# - paillasse (4 branches + 2 chiffons) : construite devant toi, on y dort (jeu/couchages.gd) ;
 # - abri de fortune (8 branches + 2 cordes) : construit devant toi, il protège de la pluie (jeu/abris.gd).
 # Tout est instantané. Les règles (ce qu'il faut, ce qui manque) sont des fonctions pures.
 extends Node
@@ -18,6 +20,10 @@ const RECETTES := {
 		"aide": "pour l'abri"},
 	"torche": {"nom": "Torche", "faut": {"baton": 1, "chiffon": 1}, "donne": "torche", "verbe": "Fabriquer",
 		"aide": "éclaire 45 min"},
+	"sac_couchage": {"nom": "Sac de couchage", "faut": {"chiffon": 5, "cordage": 1}, "donne": "sac_couchage", "verbe": "Fabriquer",
+		"aide": "se pose au sol pour dormir, se reprend"},
+	"paillasse": {"nom": "Paillasse", "faut": {"branche": 4, "chiffon": 2}, "donne": "paillasse", "verbe": "Construire",
+		"aide": "posée devant toi : on peut y dormir (elle ne se reprend pas)"},
 	"abri": {"nom": "Abri de fortune", "faut": {"branche": 8, "cordage": 2}, "donne": "abri", "verbe": "Construire",
 		"aide": "devant toi : à l'abri de la pluie, on peut y dormir"},
 }
@@ -65,11 +71,17 @@ func fabriquer(recette: String) -> String:
 		var refus := str(_monde.get_node("Abris").peut_construire())
 		if refus != "":
 			return refus
+	if donne == "paillasse":
+		var refus := str(_monde.get_node("Couchages").peut_poser())
+		if refus != "":
+			return refus
 	var faut: Dictionary = r["faut"]
 	for o: String in faut:
 		_sac.retirer(o, int(faut[o]))
 	if donne == "abri":
 		return str(_monde.get_node("Abris").construire())
+	if donne == "paillasse":
+		return str(_monde.get_node("Couchages").poser("paillasse"))
 	_sac.ajouter(donne, 1)                                # (les objets retirés ont libéré au moins une place)
 	return "Tu fabriques : %s." % str(r["nom"]).to_lower()
 

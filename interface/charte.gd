@@ -62,6 +62,10 @@ const PAQUET_DIVERS := Color(0.62, 0.60, 0.55)       # chiffons, ficelle : toile
 # (1.57.0) Abri de fortune.
 const ABRI_BOIS := Color(0.33, 0.25, 0.17)           # poteaux, perche, branches : bois brut
 const ABRI_TOIT := Color(0.27, 0.30, 0.19)           # toit de branchages : vert-brun de feuilles sèches
+# (1.66.0) Couchages : paillasse (toile et paille), sac de couchage, oreiller.
+const COUCHAGE_PAILLASSE := Color(0.50, 0.42, 0.26)  # paillasse : toile de jute bourrée de paille
+const COUCHAGE_SAC := Color(0.20, 0.29, 0.22)        # sac de couchage : toile verte
+const COUCHAGE_OREILLER := Color(0.60, 0.56, 0.46)   # roulé de chiffons sous la tête
 # Couleurs du sol réel en greybox (aplats, 1.17.0), les mêmes partout : terrain proche, horizon, plus tard la carte.
 # Même ordre que les classes de noyau/sol_reel.gd. Désaturées, façon Road to Vostok.
 const SOL_RIEN := Color(0.46, 0.46, 0.44)           # rien de connu : le gris d'avant

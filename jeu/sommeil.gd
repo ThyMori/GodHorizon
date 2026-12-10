@@ -1,5 +1,7 @@
 # Sommeil (1.45.0, jalon « survivre une nuit », choix de Thierry : « dormir en quittant le jeu »).
-# Sous un toit (bâtiment : monde/precipitations.gd voit un toit au-dessus), E couche le personnage :
+# (1.66.0) On ne dort que sur un couchage (jeu/couchages.gd : paillasse, sac de couchage posé) : E dessus
+# couche le personnage ; la nuit compte pour le camp d'ici (jeu/camps.gd). Plus besoin d'un toit.
+# Avant 1.66.0 : sous un toit (bâtiment : monde/precipitations.gd voit un toit au-dessus), E couche le personnage :
 # il dort, la fatigue s'en va en temps réel (8 h pour une nuit complète), la faim et la soif montent
 # doucement. On peut alors quitter le jeu : le sommeil continue pendant l'absence, et au retour le jeu dit
 # combien de temps on a dormi. L'heure du jeu reste l'heure réelle (pas de saut jusqu'au matin).
@@ -34,8 +36,13 @@ func _process(_delta: float) -> void:
 		return
 	if _joueur.gele or _joueur.vol or _joueur.nage or not _joueur.commandes_actives:
 		return
-	if bool(_monde.get_node("Precipitations").get("abrite")) and _joueur.is_on_floor():
-		indice = "E : te coucher pour dormir"
+	var couchages := _monde.get_node_or_null("Couchages")
+	if couchages == null or not _joueur.is_on_floor():
+		return
+	var c: Dictionary = couchages.call("proche", _joueur.global_position)
+	if c.is_empty():
+		return
+	indice = "E : dormir sur la paillasse" if str(c["type"]) == "paillasse" else "E : dormir dans ton sac de couchage   (Maj + E : le replier)"
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -48,6 +55,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if not event.is_action_pressed("activer") or event.is_echo() or not _joueur.commandes_actives:
 		return
+	if (event as InputEventKey).shift_pressed:
+		return                                            # Maj + E : replier le sac de couchage (jeu/couchages.gd)
 	if not indice.begins_with("E :"):
 		return
 	for nom: String in ["Cueillette", "Feux", "Boire", "Camps"]:   # ordre de E : ce qui est plus près de la main d'abord

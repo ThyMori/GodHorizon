@@ -1,4 +1,4 @@
-[gd_scene load_steps=56 format=3]
+[gd_scene load_steps=57 format=3]
 
 [ext_resource type="Script" path="res://monde/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://noyau/temps.gd" id="2_temps"]
@@ -50,6 +50,7 @@
 [ext_resource type="Script" path="res://jeu/torche.gd" id="59_torche"]
 [ext_resource type="Script" path="res://jeu/abris.gd" id="60_abris"]
 [ext_resource type="Script" path="res://jeu/camps.gd" id="61_camps"]
+[ext_resource type="Script" path="res://jeu/couchages.gd" id="62_couchages"]
 
 [sub_resource type="ShaderMaterial" id="Ciel_materiau"]
 shader = ExtResource("14_ciel")
@@ -243,6 +244,9 @@ script = ExtResource("60_abris")
 
 [node name="Camps" type="Node" parent="."]
 script = ExtResource("61_camps")
+
+[node name="Couchages" type="Node3D" parent="."]
+script = ExtResource("62_couchages")
 
 [node name="Interface" type="CanvasLayer" parent="."]
 process_mode = 3

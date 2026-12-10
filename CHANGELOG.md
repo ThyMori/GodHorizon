@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.66.0] - 2026-12-10
+
+- On ne dort que sur une paillasse ou dans un sac de couchage (fabriqué, posé au sol, repris) ; l'abri de fortune a sa paillasse
+
 ## [1.65.0] - 2026-12-10
 
 - Le camp se dégrade (froid, pluie, abri de fortune) : usure, bonus de chaleur douillet, entretien contre du bois (E)

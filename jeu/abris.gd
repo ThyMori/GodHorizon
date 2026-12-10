@@ -65,7 +65,12 @@ func construire() -> String:
 	_noeuds.append(_construire_noeud())
 	_placer(abris.size() - 1)
 	_monde.get_node("Precipitations").refaire_carte()   # la pluie s'arrêtera sous son toit
-	return "Tu construis un abri de fortune (il tiendra %d jours)." % int(DUREE / 86400.0)
+	var couchages := _monde.get_node_or_null("Couchages")   # (1.66.0) une paillasse au fond : on peut y dormir
+	if couchages != null:
+		var fond := avant + dir * 1.3
+		fond.y = float(_monde.get_node("Sol").altitude.hauteur(fond.x, fond.z))
+		couchages.call("poser_en", "paillasse", fond, atan2(dir.x, dir.z))
+	return "Tu construis un abri de fortune avec sa paillasse (il tiendra %d jours)." % int(DUREE / 86400.0)
 
 
 # Avant de l'abri (au sol) et direction vers son fond (devant le personnage, à plat).

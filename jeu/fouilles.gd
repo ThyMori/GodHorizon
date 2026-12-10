@@ -27,6 +27,9 @@ const PORTEE := 1.3
 const VIDES := 0.3
 ## Meubles au plus par bâtiment (grands immeubles : pas de maillage géant).
 const MEUBLES_MAX := 30
+## (1.66.0) Taille (m) d'une paillasse posée dans une chambre : le long du mur, en travers.
+const LIT_LONG := 1.9
+const LIT_LARGE := 0.9
 ## Écart (m) entre un meuble et un passage, la porte d'entrée, l'escalier.
 const ECART_PASSAGE := 0.9
 const ECART_PORTE := 1.6
@@ -232,6 +235,7 @@ static func meubles(b: Dictionary, plan: Dictionary) -> Array:
 			if aire > 120.0:
 				voulus = 3                                # halle, nef
 			var pris: Array[Vector2] = []
+			var lits_pris: Array[Vector2] = []            # (1.66.0) paillasses déjà posées dans cette pièce
 			var n := forme.size()
 			var depart := int(PLAN.hasard(graine + k * 131 + i, 6) * n)   # coin de départ tiré au hasard fixe
 			for essai in n * 2:
@@ -266,6 +270,9 @@ static func meubles(b: Dictionary, plan: Dictionary) -> Array:
 				for q: Vector2 in pris:
 					if q.distance_to(c) < 1.8:
 						libre = false                     # pas deux meubles dans le même coin
+				for q: Vector2 in lits_pris:
+					if q.distance_to(c) < 1.4 + w * 0.5:
+						libre = false                     # (1.66.0) pas sur une paillasse
 				for q: Vector2 in passages:
 					if q.distance_to(c) < ECART_PASSAGE + w * 0.5:
 						libre = false
@@ -278,8 +285,24 @@ static func meubles(b: Dictionary, plan: Dictionary) -> Array:
 				if not libre:
 					continue
 				pris.append(c)
-				r.append({"cle": "%d:%d:%d:%d" % [ident, k, i, pris.size() - 1], "usage": usage, "meuble": m,
-					"p": Vector3(c.x, plancher + k * etage, c.y), "dir": dir, "dedans": vers, "epoque": ep})
+				var fiche := {"cle": "%d:%d:%d:%d" % [ident, k, i, pris.size() - 1], "usage": usage, "meuble": m,
+					"p": Vector3(c.x, plancher + k * etage, c.y), "dir": dir, "dedans": vers, "epoque": ep}
+				if usage == "chambre":                    # (1.66.0) une paillasse le long du mur, à côté du meuble, si elle tient
+					var lit := a + dir * (0.1 + w + 0.15 + LIT_LONG * 0.5) + vers * (0.06 + LIT_LARGE * 0.5)
+					var lit_libre := _boite_dedans(lit, dir, vers, LIT_LONG, LIT_LARGE, forme)
+					for q: Vector2 in passages:
+						if q.distance_to(lit) < ECART_PASSAGE + LIT_LONG * 0.5:
+							lit_libre = false
+					if k == 0 and porte != Vector2.INF and porte.distance_to(lit) < ECART_PORTE + LIT_LONG * 0.5:
+						lit_libre = false
+					if not esc.is_empty() and _pres_escalier(lit, esc, ECART_ESCALIER + LIT_LONG * 0.5):
+						lit_libre = false
+					if _sur_decor(lit, k, decor, LIT_LONG * 0.5 + 0.3):
+						lit_libre = false
+					if lit_libre:
+						lits_pris.append(lit)
+						fiche["lit"] = Vector3(lit.x, plancher + k * etage, lit.y)
+				r.append(fiche)
 	return r
 
 
@@ -390,6 +413,16 @@ func contenu_actuel(m: Dictionary, instant: float) -> Dictionary:
 	if vides.has(cle) and instant - float(vides[cle]) < remplissage_de(cle) and instant >= float(vides[cle]):
 		return {}
 	return contenu(str(m["usage"]), str(m["epoque"]), graine_contenu(cle, periode(instant)))
+
+
+## (1.66.0) Paillasses des chambres des bâtiments posés : liste de [clé, centre (Vector3), direction le long du mur (Vector2)].
+func lits() -> Array:
+	var r: Array = []
+	for cle: String in _poses:
+		for m: Dictionary in _poses[cle]["meubles"]:
+			if m.has("lit"):
+				r.append(["%s/lit" % str(m["cle"]), m["lit"], m["dir"]])
+	return r
 
 
 func _process(delta: float) -> void:
