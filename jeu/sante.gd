@@ -22,9 +22,11 @@ const JAUGE_APRES := 0.55
 const SEUILS_SANTE: Array[float] = [0.5, 0.25]
 const MESSAGES_SANTE: Array[String] = ["Ta santé baisse : occupe-toi de toi.", "Ta santé est au plus bas : tu vas mourir."]
 ## Causes de la mort, selon la jauge qui a pesé le plus.
-const CAUSES := {"froid": "de froid", "soif": "de soif", "faim": "de faim", "fatigue": "d'épuisement"}
+const CAUSES := {"froid": "de froid", "soif": "de soif", "faim": "de faim", "fatigue": "d'épuisement", "rodeur": "sous les coups d'une créature de la nuit"}
 ## Distance (m) au-delà de laquelle le retour au refuge passe par une téléportation (monde refait).
 const LOIN := 1500.0
+## (1.70.0) Secondes après un coup reçu pendant lesquelles la santé ne remonte pas.
+const REPIT_SOIN := 30.0
 ## Secondes entre deux relevés du refuge.
 const PERIODE_REFUGE := 2.0
 
@@ -36,6 +38,9 @@ const INCONNUE := -9999.0
 var refuge := Vector3(GEO.BASE.x, GEO.BASE.y, INCONNUE)
 ## Nombre de morts (pour info, commande « sante »).
 var morts := 0
+## Instant (s, horloge de l'appareil) du dernier coup reçu d'un agresseur ; la santé ne remonte pas juste après.
+var _dernier_coup := -999.0
+var _causee_par := ""                                  # agresseur du dernier coup (cause de la mort si récent)
 
 var _monde: Node                                       # le nœud Monde
 var _joueur: CharacterBody3D                           # le personnage
@@ -64,10 +69,28 @@ func _process(delta: float) -> void:
 	if not bool(_survie.get("actif")):
 		return                                         # jauges figées (commande « survie non »)
 	var heures := delta * float(_temps.vitesse) * float(_survie.get("vitesse")) / 3600.0
-	sante = clampf(sante + variation(_survie.get("valeurs"), _joueur.allure == "sommeil") * heures, 0.0, 1.0)
+	var v := variation(_survie.get("valeurs"), _joueur.allure == "sommeil")
+	if v > 0.0 and _secondes() - _dernier_coup < REPIT_SOIN:
+		v = 0.0                                        # blessé à l'instant : pas de soin tout de suite
+	sante = clampf(sante + v * heures, 0.0, 1.0)
 	_prevenir()
 	if sante <= 0.0:
 		mourir()
+
+
+## (1.70.0) Un coup d'un agresseur (jeu/rodeurs.gd) : la santé baisse de « montant » (part de 1) ; à zéro, mort.
+func blesser(montant: float, agresseur: String) -> void:
+	sante = clampf(sante - montant, 0.0, 1.0)
+	_dernier_coup = _secondes()
+	_causee_par = agresseur
+	_prevenir()
+	if sante <= 0.0:
+		mourir()
+
+
+# Secondes de l'horloge de l'appareil (pour le répit après un coup).
+static func _secondes() -> float:
+	return float(Time.get_ticks_msec()) / 1000.0
 
 
 ## Logique pure : variation de la santé par heure d'après les jauges (négative si une jauge est à bout).
@@ -122,7 +145,8 @@ func _prevenir() -> void:
 ## Mort : retour au refuge, santé à moitié, jauges à bout ramenées un peu au-dessus de « se fait sentir ».
 func mourir() -> void:
 	var valeurs: Dictionary = _survie.get("valeurs")
-	var c := cause(valeurs)
+	var c := _causee_par if (_causee_par != "" and _secondes() - _dernier_coup < 5.0) else cause(valeurs)
+	_causee_par = ""
 	var neuves := {}
 	for b: String in SURVIE.BESOINS:
 		neuves[b] = minf(float(valeurs.get(b, 0.0)), JAUGE_APRES)
@@ -136,6 +160,9 @@ func mourir() -> void:
 	var perdus := _monde.get_node_or_null("SacsPerdus")
 	if perdus != null:
 		perdus.call("laisser")                         # le sac reste là, avec un repère « Mon sac »
+	var rodeurs := _monde.get_node_or_null("Rodeurs")
+	if rodeurs != null:
+		rodeurs.call("apres_mort")                      # les créatures proches disparaissent, un peu de répit
 	_ramener()
 	_monde.avertir("Tu es mort%s. Tu reviens à ton dernier refuge ; ton sac est resté là-bas (repère « Mon sac »)." % ("" if c == "" else " " + str(CAUSES[c])), 8.0)
 

@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.70.0] - 2026-12-10
+
+- Rôdeurs de la nuit : apparition, poursuite, coups sur la santé, feu et torche qui repoussent
+
 ## [1.69.0] - 2026-12-10
 
 - Fabriquer prend du temps : le personnage s'accroupit et travaille, barre de progression, un pas l'interrompt
