@@ -67,11 +67,18 @@ var _poses_orphelines: Array[int] = []                    # (1.48.3) maillages d
 var _attente := {}                                        # Vector2i → instant (s) où le carreau a été voulu pour la 1re fois
 var _materiau: ShaderMaterial                             # matière commune (couleur des sommets ; 1.60.0 : aspect des ruines)
 var _materiau_vitres: StandardMaterial3D                  # (1.36.0) vitres : transparentes, brillantes
+var _materiau_int: ShaderMaterial                         # (1.62.0) même shader pour les intérieurs (planchers, plafonds), `interieur` vrai
 var _a_refaire := false                                   # vrai : tous les carreaux sont refaits (relief changé)
 
 
 func _ready() -> void:
 	_materiau = matiere_ruines()                          # (1.60.0) couleur des sommets + pierres, mousse, lierre des ruines
+	var t0 := Time.get_ticks_usec()
+	_materiau.set_shader_parameter("detail", textures_detail())   # (1.62.0) textures de près, partagées (une seule matière de plus)
+	_materiau_int = matiere_ruines()
+	_materiau_int.set_shader_parameter("detail", textures_detail())
+	_materiau_int.set_shader_parameter("interieur", true)
+	CHRONO.etape("Textures detail", t0)
 	_materiau_vitres = StandardMaterial3D.new()
 	_materiau_vitres.vertex_color_use_as_albedo = true    # teinte et transparence de la charte (alpha)
 	_materiau_vitres.vertex_color_is_srgb = true
@@ -99,6 +106,42 @@ static func matiere_ruines() -> ShaderMaterial:
 ## (1.60.0) La matière des bâtiments, partagée avec les intérieurs des ruines.
 func matiere() -> ShaderMaterial:
 	return _materiau
+
+
+## (1.62.0) La matière des intérieurs intacts (même shader, textures de plancher et de plafond).
+func matiere_interieur() -> ShaderMaterial:
+	return _materiau_int
+
+
+## (1.62.0) Les quatre textures de détail (monde/textures/*.png, 512 × 512, niveaux de gris fabriqués par
+## outils/fabriquer_textures.py) rangées dans une seule texture à couches, avec mipmaps, compressées en BC1 (DXT1) :
+## 4 × 170 Ko de mémoire graphique, un seul échantillonneur. Fait une fois. Sans fichier : tableau vide (couleur unie).
+static var _detail: Texture2DArray = null
+static func textures_detail() -> Texture2DArray:
+	if _detail != null:
+		return _detail
+	var images: Array[Image] = []
+	for nom: String in ["platre", "facade", "tuiles", "plancher"]:
+		var octets := FileAccess.get_file_as_bytes("res://monde/textures/%s.png" % nom)   # lu tel quel (pas d'import à attendre)
+		var image := Image.new()
+		if octets.is_empty() or image.load_png_from_buffer(octets) != OK:
+			return null
+		image.convert(Image.FORMAT_RGB8)
+		image.generate_mipmaps()
+		image.compress(Image.COMPRESS_S3TC)               # BC1 : Intel Iris Xe, NVIDIA, AMD (échec : on garde le RGB8)
+		images.append(image)
+	var tableau := Texture2DArray.new()
+	if tableau.create_from_images(images) != OK:
+		return null
+	_detail = tableau
+	return _detail
+
+
+## (1.62.0) Règle les textures de détail des deux matières : force 0 à 1 (0 = sans), distance de disparition (m).
+func regler_textures(force: float, distance_m: float) -> void:
+	for m: ShaderMaterial in [_materiau, _materiau_int]:
+		m.set_shader_parameter("detail_force", force)
+		m.set_shader_parameter("detail_fin", distance_m)
 
 
 func distance() -> float:

@@ -47,6 +47,9 @@ const CHUTE_MAX := 20.0                                   # plus bas que ça sou
 var avertissement := ""
 var _avertissement_fin := 0.0                            # instant (s) où le message s'efface
 var _dernier_bon := Vector3.INF                          # dernière position où le relief réel était là
+var _textures_actives := true                            # (1.62.0) textures de détail des bâtiments (commande textures)
+var _textures_distance := -1.0                           # (1.62.0) distance voulue (m) ; -1 : celle du profil
+var _textures_reglees := Vector2(-1.0, -1.0)             # (1.62.0) (force, distance) déjà envoyées aux matières
 var _version_sol_reel := -1                              # fenêtre du sol réel déjà envoyée aux shaders
 var _version_nette := -1                                 # carte nette (1 m) déjà envoyée aux shaders
 
@@ -122,7 +125,16 @@ func _fenetre_change(_ouvert: bool) -> void:
 	_joueur.commandes_actives = not (_console.ouverte() or _menu.visible or _carte.visible or _fenetre_sac.visible or _fenetre_repere.visible)
 
 
+# (1.62.0) Distance (m) des textures de détail : celle de la commande, sinon celle du profil.
+func _distance_textures() -> float:
+	return _textures_distance if _textures_distance > 0.0 else PROFIL.valeur("textures")
+
+
 func _process(_delta: float) -> void:
+	var voulu := Vector2(1.0 if _textures_actives else 0.0, _distance_textures())
+	if voulu != _textures_reglees:                           # (1.62.0) textures : envoyées aux matières seulement si ça change
+		_textures_reglees = voulu
+		_batiments.regler_textures(voulu.x, voulu.y)
 	_temps.lieu = GEO.lat_lon(_joueur.position.x, _joueur.position.z)   # l'heure locale est celle du lieu du personnage
 	_meteo.lieu = _temps.lieu                            # la météo aussi
 	_etat_mer.lieu = _temps.lieu                         # et l'état de la mer
@@ -340,6 +352,12 @@ func _declarer_commandes() -> void:
 		if m.size() >= 1 and (m[0] == "non" or m[0] == "oui"):
 			_interieurs.active = m[0] == "oui"
 		return _interieurs.detail())
+	_console.ajouter("textures", "textures : textures de détail des murs, toits et planchers de près ; textures non / oui ; textures distance <m> (par défaut celle du profil) ; à comparer avec « saccades »", func(m: PackedStringArray) -> String:
+		if m.size() >= 1 and (m[0] == "non" or m[0] == "oui"):
+			_textures_actives = m[0] == "oui"
+		elif m.size() >= 2 and m[0] == "distance":
+			_textures_distance = -1.0 if m[1] == "profil" else maxf(10.0, m[1].to_float())
+		return "Textures de détail : %s, jusqu'à %.0f m (profil : %.0f m)" % ["oui" if _textures_actives else "non", _distance_textures(), PROFIL.valeur("textures")])   # (1.62.0)
 	_console.ajouter("ruines", "ruines : bâtiments en ruine autour de toi (brèches, bandes de toit manquantes) et part des ruines chargées", func(_m: PackedStringArray) -> String:
 		return _batiments.detail_ruines(Vector2(_joueur.position.x, _joueur.position.z)))   # (1.59.0)
 	_console.ajouter("fruits", "fruits : fleurs et fruits de chaque espèce aujourd'hui, ici (vrai calendrier, hémisphère du lieu)", func(_m: PackedStringArray) -> String:

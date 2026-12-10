@@ -321,7 +321,7 @@ func _construire(cle: String, b: Dictionary, calcul: Dictionary) -> void:
 	var maillage := ArrayMesh.new()
 	maillage.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tableaux)
 	noeud.mesh = maillage
-	noeud.material_override = batiments.matiere()   # (1.61.0) toujours la matière des bâtiments (suie des plafonds ; 1.60.0 : aspect des ruines)
+	noeud.material_override = batiments.matiere_interieur() if (b.get("ruine", {}) as Dictionary).is_empty() else batiments.matiere()   # (1.62.0) même shader que dehors : suie (1.61.0), textures de plancher et plafond ; ruine : aspect 1.60.0
 	noeud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # le toit et les murs font déjà l'ombre
 	add_child(noeud)
 	# Collision (voir « physique » plus haut).

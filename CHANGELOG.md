@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.62.0] - 2026-12-10
+
+- textures de près sur les murs, toits et planchers (quatre textures partagées, fondues au-delà de 45 m, commande textures pour comparer)
+
 ## [1.61.0] - 2026-12-10
 
 - suie : un feu allumé sous un plafond le noircit peu à peu (plein en 2 h de feu), pour toujours

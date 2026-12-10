@@ -229,9 +229,9 @@ func _envoyer_suie() -> void:
 	_suie_envoyee = n
 	while liste.size() < SUIE_SHADER:
 		liste.append(Vector4.ZERO)
-	var m: ShaderMaterial = batiments.matiere()
-	m.set_shader_parameter("suie_nombre", n)
-	m.set_shader_parameter("suie_feux", liste)
+	for m: ShaderMaterial in [batiments.matiere(), batiments.matiere_interieur()]:   # (1.62.0) dehors et dedans
+		m.set_shader_parameter("suie_nombre", n)
+		m.set_shader_parameter("suie_feux", liste)
 
 
 ## (1.61.0) Traces de suie à sauvegarder.

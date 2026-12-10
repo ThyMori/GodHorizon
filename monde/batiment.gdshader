@@ -17,14 +17,20 @@ uniform vec3 suie : source_color = vec3(0.10, 0.09, 0.09);       // traces de fe
 uniform vec3 bois : source_color = vec3(0.27, 0.20, 0.14);       // bois vieilli
 uniform int suie_nombre = 0;                       // (1.61.0) traces de suie de feux d'intérieur près du joueur
 uniform vec4 suie_feux[8];                         // (1.61.0) x, y, z du foyer (monde) et noirceur 0 à 1
+uniform sampler2DArray detail : filter_linear_mipmap, repeat_enable;   // (1.62.0) 0 plâtre, 1 façade, 2 tuiles, 3 plancher (monde/textures, niveaux de gris)
+uniform float detail_force = 1.0;                  // (1.62.0) 0 : sans texture (commande textures non)
+uniform float detail_fin = 45.0;                   // (1.62.0) distance (m) où la texture a disparu (profil « textures »)
+uniform bool interieur = false;                    // (1.62.0) vrai pour la matière des intérieurs : planchers et plafonds
 uniform float rugosite = 0.95;                     // crépi, béton : mat
 
 varying vec3 pos_monde;                            // position du point dans le monde
 varying vec3 normale_monde;                        // orientation de la face dans le monde
+varying float distance_vue;                        // (1.62.0) distance à la caméra (m)
 
 void vertex() {
 	pos_monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	normale_monde = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	distance_vue = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z;
 }
 
 // Hasard fixe d'une case entière (0 à 1).
@@ -54,6 +60,22 @@ void fragment() {
 	vec3 c = lineaire(COLOR.rgb);                                    // couleur de la face (charte)
 	float genre = COLOR.a;
 	ROUGHNESS = rugosite;
+	// (1.62.0) Texture de détail multipliée sur la couleur des faces intactes, seulement de près. Les dérivées sont
+	// prises hors de tout « if » ; au-delà de detail_fin, aucune lecture de texture (couleur unie).
+	vec3 nd = normalize(normale_monde);
+	bool paroi = abs(nd.y) <= 0.6;
+	vec2 hori = normalize(nd.xz + vec2(1e-4));                       // sens de la pente d'un toit
+	vec2 uv = paroi ? vec2(dot(pos_monde.xz, normalize(vec2(-nd.z, nd.x) + vec2(1e-4))), pos_monde.y) / 2.0
+		: (nd.y < 0.97 && nd.y > 0.0 && !interieur) ? vec2(dot(pos_monde.xz, vec2(-hori.y, hori.x)), dot(pos_monde.xz, hori) / max(nd.y, 0.5)) / 2.5
+		: pos_monde.xz / (nd.y > 0.0 && interieur ? 0.9 : 2.0);
+	float couche = paroi ? (interieur ? 0.0 : 1.0) : (nd.y < 0.0 ? 0.0 : (interieur ? 3.0 : (nd.y < 0.97 ? 2.0 : 1.0)));
+	vec2 duv_x = dFdx(uv);
+	vec2 duv_y = dFdy(uv);
+	if (genre > 0.95 && distance_vue < detail_fin && detail_force > 0.0) {
+		float fondu = (1.0 - smoothstep(0.55 * detail_fin, detail_fin, distance_vue)) * detail_force;
+		vec3 t = textureGrad(detail, vec3(uv, couche), duv_x, duv_y).rgb;
+		c *= mix(vec3(1.0), t * 1.5, fondu);
+	}
 	if (genre < 0.95) {
 		vec3 n = normalize(normale_monde);
 		// Coordonnées sur la face : le long du mur et en hauteur ; sur un sol ou un toit, x et z.

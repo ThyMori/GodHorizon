@@ -65,7 +65,7 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `sac` | contenu du sac ; `sac boire` : une gorgée de la gourde ; `sac gourde 4` : la remplir (essai, 1.42.0) ; `sac manger pomme` ; `sac donner pomme 5` (essai) ; `sac vider` (1.41.0) |
 | `objectifs` | où tu en es ; `objectifs zero` : tout recommencer ; `objectifs tout` : tout cocher (essai, 1.47.0) |
 | `dormir` | se coucher où que tu sois (essai) ; `dormir absence 7` : simule 7 h d'absence endormi (1.45.0) |
-| `feu` | feux autour et temps restant ; `feu allumer` : un feu devant toi sans branches (essai) ; `feu eteindre` (1.43.0) ; `feu suie` : traces de suie, `feu suie pleine` les noircit à fond (1.61.0) |
+| `feu` | feux autour et temps restant ; `feu allumer` : un feu devant toi sans branches (essai) ; `feu eteindre` (1.43.0) ; `textures` / `textures non` / `textures distance <m>` : textures de détail des bâtiments, à comparer avec `saccades` (1.62.0) ; `feu suie` : traces de suie, `feu suie pleine` les noircit à fond (1.61.0) |
 | `style` | style des bâtiments ici : région du monde, couleurs, part de toits en pente, pente (1.52.0) |
 | `cultures` | ce qui pousse dans les champs de la région (parts) et où en est chaque culture aujourd'hui (1.51.0) |
 | `neige` | neige au sol ici (climat et météo des dernières heures) ; `neige 10` : 10 cm pour essayer ; `neige reel` : la vraie (1.50.0) |
@@ -184,7 +184,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `jeu/sommeil.gd` | dormir à l'abri : se coucher (E), fatigue qui s'en va en temps réel, sommeil pendant l'absence, commande `dormir` |
 | `jeu/feux.gd` | feux de camp : allumer, entretenir, s'éteindre en temps réel, dessin greybox, commande `feu` |
 | `noyau/adresses.gd` | noms des rues et numéros des maisons lus dans les tuiles OSM, adresse la plus proche, commande `adresse` |
-| `monde/batiment.gdshader` | (1.61.0 : suie des plafonds) (1.60.0) matière des bâtiments : couleur des sommets ; sur les ruines, pierres, enduit écaillé, coulures, suie, mousse, lierre, bois (choisis par l'alpha des sommets) |
+| `monde/batiment.gdshader` | (1.62.0 : textures de détail de près) (1.61.0 : suie des plafonds) (1.60.0) matière des bâtiments : couleur des sommets ; sur les ruines, pierres, enduit écaillé, coulures, suie, mousse, lierre, bois (choisis par l'alpha des sommets) |
 | `monde/ruines.gd` | (1.59.0) ruines : qui est en ruine (époque, quartier), brèches des murs, bandes de toit manquantes (logique pure, parties numérotées pour une réparation future) |
 | `monde/monuments.gd` | (1.58.0) clocher des églises, clocheton des mairies, tours d'angle et créneaux des châteaux (logique pure, triangles ajoutés au maillage des bâtiments) |
 | `monde/plaques.gd` | plaques bleues de numéro à côté des portes, commande `plaques` |
@@ -208,6 +208,9 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `docs/notes-versions.md`, `docs/ancien-jeu.md`, `docs/batiments.md` | notes techniques détaillées par version, description de l'ancien jeu, résumé des bâtiments |
 
 ## Fonctions
+
+### Textures de près sur les bâtiments (1.62.0)
+Demande de Thierry : plus de couleurs unies de près. Quatre textures de détail 512 × 512 (plâtre, façade en crépi, tuiles, plancher en lames), rangées dans UNE texture à couches compressée (BC1, ≈ 700 Ko de mémoire graphique), multipliées sur la couleur de chaque face : la charte et les styles de bâtiments gardent la teinte. Murs de dehors : crépi ; toits en pente : tuiles, rangées dans le sens de la pente ; toits plats : crépi ; dedans : plâtre aux murs et plafonds, plancher en lames. Seulement à moins de 45 m (profil « textures »), fondue dès 25 m, aucune lecture de texture au-delà : couleur unie comme avant. Les ruines gardent leur aspect dessiné (1.60.0). Deux matières partagées (dehors, dedans) pour tous les bâtiments. Commande `textures non` / `oui` / `distance <m>` pour comparer avec `saccades`. **Les textures sont fabriquées par `outils/fabriquer_textures.py`** (aucun site de textures libres n'était joignable depuis mon conteneur) : tu peux les remplacer par des images CC0 de ton choix (ambientCG, Poly Haven), 512 × 512 en niveaux de gris centrés sur 67 %, mêmes noms de fichier dans `monde/textures/`.
 
 ### Suie au plafond (1.61.0)
 Demande de Thierry : un feu allumé dans une pièce noircit le plafond juste au-dessus (et un peu le haut des murs). Un détecteur cherche un plafond à moins de 6 m au-dessus du feu ; le noir monte en temps de jeu (plein au bout de 2 h de feu) et ne part plus, même feu éteint, même après avoir quitté le jeu (sauvegarde [monde] suie, 64 traces, les plus anciennes s'effacent). Un feu en plein air ne noircit rien. Coût : aucun objet de plus ; le shader des bâtiments lit au plus 8 traces proches du personnage. Les intérieurs utilisent désormais la même matière que les murs de dehors.
