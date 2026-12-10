@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.65.0] - 2026-12-10
+
+- Le camp se dégrade (froid, pluie, abri de fortune) : usure, bonus de chaleur douillet, entretien contre du bois (E)
+
 ## [1.64.0] - 2026-12-10
 
 - Camps et terrain qui s'épuise : bois, fruits et meubles se raréfient là où on prélève, un camp se fonde en dormant

@@ -50,7 +50,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if not indice.begins_with("E :"):
 		return
-	for nom: String in ["Cueillette", "Feux", "Boire"]:   # ordre de E : ce qui est plus près de la main d'abord
+	for nom: String in ["Cueillette", "Feux", "Boire", "Camps"]:   # ordre de E : ce qui est plus près de la main d'abord
 		if str(_monde.get_node(nom).get("indice")).begins_with("E :"):
 			return
 	coucher()

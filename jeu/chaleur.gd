@@ -87,7 +87,9 @@ func _calculer() -> void:
 	var humidite := _monde.get_node_or_null("Humidite")
 	var m := 0.0 if humidite == null else float(humidite.get("mouille"))   # (1.55.0) mouillé : 0 à 1
 	detail["mouille"] = -HUMIDITE.evaporation(m)        # l'eau qui s'évapore refroidit
-	ressenti = float(detail["ressenti"]) + float(detail["mouille"])
+	var camps := _monde.get_node_or_null("Camps")       # (1.65.0) camp douillet (+) ou courant d'air (−) sous son toit
+	detail["camp"] = 0.0 if camps == null else float(camps.call("bonus_chaud_ici", _joueur.global_position, abri))
+	ressenti = float(detail["ressenti"]) + float(detail["mouille"]) + float(detail["camp"])
 	confort = confort_habits(HUMIDITE.isolation_mouillee(float(_monde.get_node("Vetements").call("clo")), m))   # habits mouillés : isolent moins
 	var effort: float = EFFORT_DEGRES.get(str(_joueur.get("allure")), 0.0)
 	_survie.set("rythme_froid", rythme_froid(ressenti + effort, confort))
@@ -155,7 +157,7 @@ func texte() -> String:
 func _cmd_ressenti(_m: PackedStringArray) -> String:
 	_calculer()                                        # à jour (un habit vient peut-être d'être mis)
 	var morceaux_txt: Array[String] = ["%s %d °C" % ["eau" if bool(_joueur.get("nage")) else "air", roundi(float(detail["air"]))]]
-	for nom: String in ["vent", "soleil", "feu", "mouille"]:
+	for nom: String in ["vent", "soleil", "feu", "mouille", "camp"]:
 		var v := float(detail[nom])
 		if absf(v) >= 0.5:
 			morceaux_txt.append("%s %+d" % [nom, roundi(v)])
