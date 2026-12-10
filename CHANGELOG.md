@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.66.1] - 2026-12-10
+
+- Nuit plus claire : lumière ambiante et clair de lune relevés (la nuit reste sombre sans lune)
+
 ## [1.66.0] - 2026-12-10
 
 - On ne dort que sur une paillasse ou dans un sac de couchage (fabriqué, posé au sol, repris) ; l'abri de fortune a sa paillasse

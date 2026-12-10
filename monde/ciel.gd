@@ -7,6 +7,13 @@ const SOLEIL := preload("res://noyau/soleil.gd")      # position du soleil et co
 const ASTRO := preload("res://noyau/astro.gd")        # Lune, phase, rotation du ciel étoilé
 const ETOILES := preload("res://noyau/etoiles.gd")    # image des vraies étoiles
 
+## (1.67.0) Nuit jouable : lumière ambiante au plus noir (sans lune), ajout par la pleine lune levée, et
+## énergie du clair de lune à la pleine lune (retour de Thierry : la nuit était trop sombre pour jouer).
+## Sans lune, le monde reste sombre : la torche ou le feu y servent encore.
+const NUIT_NOIRE := Color(0.085, 0.10, 0.145)
+const NUIT_LUNE := Color(0.07, 0.09, 0.13)
+const CLAIR_DE_LUNE := 0.9
+
 const INTERVALLE := 0.25                               # ciel recalculé au plus 4 fois par seconde
 
 @onready var _temps: Node = $"../Temps"                # horloge du jeu (UTC) et lieu du personnage
@@ -110,7 +117,7 @@ func regler() -> void:
 	var levee := smoothstep(-1.0, 6.0, SOLEIL.hauteur(vers_lune))
 	var nuit := 1.0 - smoothstep(-6.0, 2.0, h)           # 0 le jour, 1 la nuit
 	_lune.basis = _orientation(vers_lune)
-	_lune.light_energy = 0.3 * pow(part, 1.5) * levee * nuit * (1.0 - 0.7 * _nuages) + 2.5 * _eclair
+	_lune.light_energy = CLAIR_DE_LUNE * pow(part, 1.2) * levee * nuit * (1.0 - 0.7 * _nuages) + 2.5 * _eclair
 	_lune.visible = _lune.light_energy > 0.002
 	if _eclair > 0.0:
 		_lune.basis = _orientation(Vector3(0.3, 1.0, 0.2).normalized())   # l'éclair éclaire d'en haut
@@ -142,7 +149,7 @@ func regler() -> void:
 	# Lumière ambiante (le ciel éclaire les ombres) : moyenne du ciel, avec un plancher de nuit
 	# un peu plus clair sous la pleine lune, pour que le relief reste lisible.
 	var ambiance := (c["zenith"] as Color).lerp(horizon, 0.5)
-	var plancher := Color(0.035, 0.045, 0.07) + Color(0.03, 0.04, 0.06) * part * levee
+	var plancher := NUIT_NOIRE + NUIT_LUNE * part * levee
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_env.ambient_light_color = Color(maxf(ambiance.r, plancher.r), maxf(ambiance.g, plancher.g), maxf(ambiance.b, plancher.b))
 	_env.ambient_light_energy = 1.0
