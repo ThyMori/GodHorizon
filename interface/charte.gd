@@ -46,7 +46,19 @@ const HABITS := {
 	"cire": Color(0.62, 0.50, 0.16),                 # ciré jaune moutarde
 	"bonnet": Color(0.30, 0.15, 0.13),               # bonnet bordeaux
 	"gants": Color(0.20, 0.17, 0.14),                # gants de cuir
+	"manteau_laine": Color(0.22, 0.20, 0.19),        # (1.56.0) manteau de laine gris anthracite (trouvé dans les maisons)
+	"cape_laine": Color(0.27, 0.22, 0.16),           # (1.56.0) cape de laine brune, à capuche (médiévale)
 }
+# (1.56.0) Meubles à fouiller dans les bâtiments (greybox) et paquets posés dessus tant qu'ils ne sont pas vidés.
+const MEUBLE_BOIS := Color(0.36, 0.27, 0.19)         # buffet, commode, armoire : bois brun
+const MEUBLE_PEINT := Color(0.52, 0.50, 0.44)        # meuble peint, écaillé : gris-vert passé
+const MEUBLE_COFFRE := Color(0.29, 0.21, 0.14)       # coffre médiéval : chêne sombre
+const MEUBLE_FER := Color(0.30, 0.28, 0.27)          # ferrures du coffre, casier de métal
+const MEUBLE_ROUILLE := Color(0.40, 0.25, 0.16)      # caisse post-apo : métal rouillé
+const PAQUET_NOURRITURE := Color(0.70, 0.55, 0.30)   # paquet de nourriture : carton, toile écrue
+const PAQUET_HABIT := Color(0.38, 0.33, 0.40)        # habit plié : laine prune passée
+const PAQUET_BOIS := Color(0.45, 0.33, 0.21)         # fagot de bois
+const PAQUET_DIVERS := Color(0.62, 0.60, 0.55)       # chiffons, ficelle : toile grise
 # Couleurs du sol réel en greybox (aplats, 1.17.0), les mêmes partout : terrain proche, horizon, plus tard la carte.
 # Même ordre que les classes de noyau/sol_reel.gd. Désaturées, façon Road to Vostok.
 const SOL_RIEN := Color(0.46, 0.46, 0.44)           # rien de connu : le gris d'avant

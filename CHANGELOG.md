@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.56.0] - 2026-12-10
+
+- fouiller les bâtiments : un ou deux meubles par pièce (buffet, armoire, coffre, caisse…) à fouiller avec E ; nourriture, bouteilles d'eau, habits, bois, chiffons selon la pièce et l'époque du bâtiment ; un meuble vidé se remplit 3 jours plus tard
+
 ## [1.55.0] - 2026-12-10
 
 - Humidité : jauge Mouillé (pluie, neige, nage ; le ciré protège), séchage à l'air, à l'abri et au feu, mouillé on a froid plus vite ; la pluie use un feu à découvert et une averse l'éteint

@@ -1,4 +1,4 @@
-[gd_scene load_steps=52 format=3]
+[gd_scene load_steps=53 format=3]
 
 [ext_resource type="Script" path="res://monde/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://noyau/temps.gd" id="2_temps"]
@@ -45,6 +45,7 @@
 [ext_resource type="Script" path="res://jeu/sacs_perdus.gd" id="54_sacs_perdus"]
 [ext_resource type="Script" path="res://jeu/vetements.gd" id="55_vetements"]
 [ext_resource type="Script" path="res://jeu/humidite.gd" id="56_humidite"]
+[ext_resource type="Script" path="res://jeu/fouilles.gd" id="57_fouilles"]
 
 [sub_resource type="ShaderMaterial" id="Ciel_materiau"]
 shader = ExtResource("14_ciel")
@@ -223,6 +224,9 @@ script = ExtResource("55_vetements")
 
 [node name="Humidite" type="Node" parent="."]
 script = ExtResource("56_humidite")
+
+[node name="Fouilles" type="Node3D" parent="."]
+script = ExtResource("57_fouilles")
 
 [node name="Interface" type="CanvasLayer" parent="."]
 process_mode = 3

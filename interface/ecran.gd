@@ -120,6 +120,9 @@ func _process(_delta: float) -> void:
 	var perdus := monde.get_node_or_null("SacsPerdus")
 	if perdus != null and str(perdus.get("indice")) != "":
 		indice = str(perdus.get("indice"))               # (1.53.0) son sac laissé à la mort passe avant tout
+	var fouilles := monde.get_node_or_null("Fouilles")
+	if indice == "" and fouilles != null:
+		indice = str(fouilles.get("indice"))             # (1.56.0) meuble à fouiller dans un bâtiment
 	var feux := monde.get_node_or_null("Feux")
 	if indice == "" and feux != null:
 		indice = str(feux.get("indice"))                 # (1.43.0) feu à entretenir

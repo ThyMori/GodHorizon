@@ -1,6 +1,6 @@
 # Sauvegarde de la partie dans user://sauvegarde.cfg : où est le personnage (latitude,
 # longitude, altitude), où il regarde, s'il vole, la distance de vue et l'état du corps
-# (faim, soif, fatigue, section [corps]), le sac ([sac]), les places cueillies ([monde] cueillies) et les feux ([monde] feux).
+# (faim, soif, fatigue, section [corps]), le sac ([sac]), les places cueillies ([monde] cueillies), les meubles fouillés ([monde] fouilles) et les feux ([monde] feux).
 # L'heure n'est PAS gardée : le jeu suit toujours le temps réel (UTC), donc au retour le temps
 # s'est écoulé comme dans la réalité ; un temps de test (console) s'efface en quittant.
 # Le fichier a déjà une section [monde] avec un numéro de format, pour y ranger plus tard
@@ -79,6 +79,10 @@ func _appliquer() -> void:
 	var sacs_lus: Variant = _lu.get_value("monde", "sacs_perdus", [])   # (1.53.0) sacs laissés à la mort
 	if perdus != null and sacs_lus is Array:
 		perdus.call("reprendre", sacs_lus)
+	var fouilles := _monde.get_node_or_null("Fouilles")
+	var vides_lus: Variant = _lu.get_value("monde", "fouilles", {})   # (1.56.0) meubles vidés, pas encore remplis
+	if fouilles != null and vides_lus is Dictionary:
+		fouilles.call("reprendre", vides_lus)
 	var feux := _monde.get_node_or_null("Feux")
 	var lus: Variant = _lu.get_value("monde", "feux", [])   # (1.43.0) feux de camp
 	if feux != null and lus is Array:
@@ -151,6 +155,9 @@ func enregistrer() -> void:
 	var perdus := _monde.get_node_or_null("SacsPerdus")
 	if perdus != null:                                # (1.53.0) sacs laissés à la mort
 		f.set_value("monde", "sacs_perdus", perdus.call("pour_sauvegarde"))
+	var fouilles := _monde.get_node_or_null("Fouilles")
+	if fouilles != null:                              # (1.56.0) meubles vidés dans les bâtiments
+		f.set_value("monde", "fouilles", fouilles.call("pour_sauvegarde"))
 	var feux := _monde.get_node_or_null("Feux")
 	if feux != null:
 		f.set_value("monde", "feux", feux.call("pour_sauvegarde"))   # (1.43.0) feux de camp (lieu, fin)

@@ -107,13 +107,16 @@ func _remplir() -> void:
 	if int(contenu.get("branche", 0)) >= int(feux.BRANCHES_ALLUMAGE) and not pres_du_feu:
 		_liste.add_child(_ligne("Feu de camp : %d branches de bois mort" % int(feux.BRANCHES_ALLUMAGE), "Faire un feu", _faire_feu))   # (1.43.0)
 	if contenu.is_empty():
-		_liste.add_child(_texte("Sac vide. Approche-toi d'une ronce ou d'un arbre aux fruits mûrs et appuie sur E.", 15, CHARTE.TEXTE))
+		_liste.add_child(_texte("Sac vide. Approche-toi d'une ronce, d'un arbre aux fruits mûrs ou d'un meuble dans une maison et appuie sur E.", 15, CHARTE.TEXTE))
 		return
 	for objet: String in contenu:
 		var o: Dictionary = SAC.OBJETS[objet]
 		if VETEMENTS.HABITS.has(objet):                  # (1.54.0) habit : se porte
 			var h: Dictionary = VETEMENTS.HABITS[objet]
 			_liste.add_child(_ligne("%s × %d   (%s, %s clo)" % [str(o["nom"]), int(contenu[objet]), str(VETEMENTS.NOMS_EMPLACEMENTS[str(h["place"])]).to_lower(), ("%.2f" % float(h["clo"])).replace(".", ",")], "Porter", _porter.bind(objet)))
+			continue
+		if SAC.buvable(objet):                           # (1.56.0) bouteille d'eau : se boit
+			_liste.add_child(_ligne("%s × %d   (soif −%d %%)" % [str(o["nom"]), int(contenu[objet]), roundi(float(o["soif"]) * 100.0)], "Boire", _manger.bind(objet)))
 			continue
 		if not SAC.mangeable(objet):
 			_liste.add_child(_ligne("%s × %d" % [str(o["nom"]), int(contenu[objet])], "", Callable()))   # (branches : pas de bouton)

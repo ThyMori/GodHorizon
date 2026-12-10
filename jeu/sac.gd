@@ -26,6 +26,16 @@ const OBJETS := {
 	"cire": {"nom": "Ciré", "faim": 0.0, "soif": 0.0},
 	"bonnet": {"nom": "Bonnet de laine", "faim": 0.0, "soif": 0.0},
 	"gants": {"nom": "Gants", "faim": 0.0, "soif": 0.0},
+	# (1.56.0) Trouvés en fouillant les bâtiments (jeu/fouilles.gd).
+	"conserve": {"nom": "Boîte de conserve", "faim": 0.16, "soif": 0.02},
+	"biscuits": {"nom": "Paquet de biscuits secs", "faim": 0.10, "soif": 0.0},
+	"pain_dur": {"nom": "Miche de pain dur", "faim": 0.12, "soif": 0.0},
+	"miel": {"nom": "Pot de miel", "faim": 0.10, "soif": 0.0},
+	"fruits_secs": {"nom": "Sachet de fruits secs", "faim": 0.07, "soif": 0.0},
+	"bouteille_eau": {"nom": "Bouteille d'eau", "faim": 0.0, "soif": 0.30},   # se boit (soif seule)
+	"chiffon": {"nom": "Chiffon", "faim": 0.0, "soif": 0.0},                 # pour la corde et la torche (fabrication)
+	"manteau_laine": {"nom": "Manteau de laine", "faim": 0.0, "soif": 0.0},
+	"cape_laine": {"nom": "Cape de laine", "faim": 0.0, "soif": 0.0},
 }
 ## Ce que donne une cueillette, par espèce : [objet, nombre].
 const RECOLTES := {"ronce": ["mures", 2], "vigne": ["raisin", 2], "pommier": ["pomme", 4],
@@ -77,6 +87,11 @@ static func mangeable(objet: String) -> bool:
 	return OBJETS.has(objet) and float(OBJETS[objet]["faim"]) > 0.0
 
 
+## (1.56.0) Logique pure : vrai si l'objet se boit (il calme la soif sans nourrir : bouteille d'eau).
+static func buvable(objet: String) -> bool:
+	return OBJETS.has(objet) and float(OBJETS[objet]["faim"]) <= 0.0 and float(OBJETS[objet]["soif"]) > 0.0
+
+
 ## (1.43.0) Retire n objets (s'il y en a assez) ; vrai si c'est fait.
 func retirer(objet: String, n: int) -> bool:
 	if int(contenu.get(objet, 0)) < n:
@@ -101,18 +116,24 @@ func cuire(objet: String) -> String:
 func manger(objet: String) -> String:
 	if int(contenu.get(objet, 0)) <= 0 or not OBJETS.has(objet):
 		return "Tu n'as pas ça dans ton sac."
-	if not mangeable(objet):
+	var boisson := buvable(objet)                         # (1.56.0) bouteille d'eau : se boit
+	if not mangeable(objet) and not boisson:
 		return "Ça ne se mange pas."
 	var survie := _monde.get_node_or_null("Survie")
 	var o: Dictionary = OBJETS[objet]
-	if survie != null and float(survie.valeurs["faim"]) < float(o["faim"]) * 0.5:
+	if survie != null and not boisson and float(survie.valeurs["faim"]) < float(o["faim"]) * 0.5:
 		return "Tu n'as plus faim."                        # (rien de perdu)
+	if survie != null and boisson and float(survie.valeurs["soif"]) < float(o["soif"]) * 0.3:
+		return "Tu n'as plus soif."                        # (1.56.0) bouteille gardée
 	contenu[objet] = int(contenu[objet]) - 1
 	if int(contenu[objet]) <= 0:
 		contenu.erase(objet)
 	if survie != null:
 		survie.soulager("faim", float(o["faim"]))
 		survie.soulager("soif", float(o["soif"]))
+	if boisson:
+		_monde.get_node("Objectifs").marquer("boire")                  # (1.56.0) boire une bouteille compte aussi
+		return "Tu bois : %s." % str(o["nom"]).to_lower()
 	_monde.get_node("Objectifs").marquer("manger")                     # (1.47.0) objectif atteint
 	return "Tu manges : %s." % str(o["nom"]).to_lower()
 

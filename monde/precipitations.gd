@@ -82,6 +82,11 @@ func _preparer(p: GPUParticles3D, nombre: int, vie: float, taille: Vector2, coul
 	add_child(p)
 
 
+## (1.57.0) Carte des toits à refaire (un abri de fortune vient d'être construit) : la pluie s'y arrêtera.
+func refaire_carte() -> void:
+	_version_bati = -1                                   # comme si des bâtiments avaient changé
+
+
 # Cherche un toit au-dessus de la caméra (dans la boucle de la physique : l'espace physique y est sûr).
 func _physics_process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()

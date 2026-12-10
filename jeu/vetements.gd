@@ -27,6 +27,8 @@ const HABITS := {
 	"cire": {"place": "manteau", "clo": 0.15, "pluie": 0.9},
 	"bonnet": {"place": "tete", "clo": 0.15, "pluie": 0.0},
 	"gants": {"place": "mains", "clo": 0.15, "pluie": 0.0},
+	"manteau_laine": {"place": "manteau", "clo": 0.6, "pluie": 0.35},   # (1.56.0) trouvés dans les maisons
+	"cape_laine": {"place": "manteau", "clo": 0.45, "pluie": 0.5},
 }
 ## Habits portés au tout début.
 const PORTES_DEPART := {"veste": "veste_toile", "pantalon": "pantalon_toile", "chaussures": "chaussures_marche"}

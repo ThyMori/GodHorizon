@@ -75,6 +75,7 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `survie` | faim, soif, fatigue, froid et ce que le corps permet ; `survie manger` / `boire` / `dormir` / `rechauffer` : remettre une jauge à zéro ; `survie froid 80` : régler une jauge en % ; `survie vitesse 60` : rythme ×60 ; `survie non` / `oui` : figer / reprendre (1.40.0, froid 1.53.0) |
 | `ressenti` | température ressentie et ce qui la fait (air, vent, soleil, feu, abri), isolation des habits, rythme du froid et de la soif (1.53.0) |
 | `mouille` | jauge Mouillé, ce qui mouille ou sèche, protection des habits contre la pluie ; `mouille 80` : régler (1.55.0) |
+| `fouilles` | meubles à fouiller dans les bâtiments proches, leur pièce, leur époque et leur contenu ; `fouilles oublier` : tous se remplissent (1.56.0) |
 | `sante` | santé, ce qui la fait baisser, dernier refuge, nombre de morts ; `sante 30` : régler ; `sante refuge` : le refuge est ici ; `sante mourir` : essai de la mort (1.53.0) |
 | `camera` | passe de la 1re à la 3e personne et inversement (comme F) (1.39.0) |
 | `habits` | habits portés, isolation, protection contre la pluie ; `habits porter cire` (objet du sac) ; `habits retirer manteau` (emplacement : tete, pull, veste, manteau, mains, pantalon, chaussures) ; `habits donner` : un exemplaire de chaque habit dans le sac (1.39.0, objets 1.54.0) |
@@ -169,6 +170,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `jeu/sacs_perdus.gd` | sac laissé là où l'on est mort, repère « Mon sac », E pour le reprendre |
 | `jeu/sac.gd` | le sac : objets (nourriture, bois, habits), 40 places, manger, commande `sac` |
 | `jeu/humidite.gd` | jauge Mouillé : pluie, neige, nage ; séchage à l'air, à l'abri, au feu ; effet sur l'isolation ; commande `mouille` |
+| `jeu/fouilles.gd` | meubles à fouiller dans les intérieurs (un ou deux par pièce, selon la pièce et l'époque du bâtiment), contenu déterministe, E pour tout prendre, remplissage 3 jours plus tard ; commande `fouilles` |
 | `jeu/vetements.gd` | habits portés par emplacement, isolation (clo) et protection contre la pluie, porter / retirer, habits du départ, commande `habits` |
 | `jeu/objectifs.gd` | objectifs « Survivre une nuit », cochés par les autres systèmes, commande `objectifs` |
 | `interface/objectifs.gd` | la liste des objectifs en haut à gauche (J) |
@@ -196,6 +198,14 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `docs/notes-versions.md`, `docs/ancien-jeu.md`, `docs/batiments.md` | notes techniques détaillées par version, description de l'ancien jeu, résumé des bâtiments |
 
 ## Fonctions
+
+### Fouiller les maisons (1.56.0, survie, étape 1 sur 2)
+- **Dans chaque bâtiment visitable**, chaque pièce a un ou deux meubles dans un coin (formes simples) : buffet, commode, armoire, étagère, casier, panier, coffre, caisse. Un petit paquet posé dessus (ou au pied d'un meuble haut) montre qu'il reste quelque chose dedans ; sa couleur dit quoi : écru = à manger ou à boire, prune = un habit, brun = du bois, gris = chiffons.
+- **E : fouiller** prend tout le contenu (s'il y a la place dans le sac). Cuisine : conserves, biscuits, pain dur, miel, fruits secs, bouteilles d'eau. Chambre et placard : pull, bonnet, gants, manteau ou cape de laine, ciré, chaussures. Séjour et grandes salles : bois de chauffage (branches pour le feu). Salle de bains, WC, chambres d'hôtel ou d'hôpital : chiffons (pour la fabrication, prochaine étape). Bureaux, classes, réserves des grandes surfaces, hangars : un peu de tout.
+- **Époque du bâtiment** (au hasard fixe) : 50 % réel, 25 % post-apo (caisses rouillées, conserves), 25 % médiéval (coffres, pain, miel, capes) ; châteaux et lieux de culte surtout médiévaux, grandes surfaces et hangars surtout post-apo. Un meuble sur trois environ est déjà vide : le monde a été fouillé avant toi.
+- **Un meuble vidé se remplit 3 jours plus tard**, en temps réel, même jeu fermé ; ce qu'on y trouve change. S'approcher d'un meuble vide dit quand.
+- **Nouveaux objets** dans le sac : la bouteille d'eau se boit (bouton « Boire », soif −30 %), le manteau et la cape de laine se portent (« Par-dessus »).
+- Console : `fouilles` (meubles proches et leur contenu), `fouilles oublier`.
 
 ### Humidité, la pluie éteint le feu (1.55.0, vêtements-froid-humidité, étape 3 sur 3)
 - **Jauge « Mouillé »** (bleue, ambre quand tu es trempé), sous les autres. Elle monte sous la pluie quand tu es dehors : une pluie de 4 mm/h te trempe en une heure sans protection ; la veste de toile protège à 20 %, le ciré à 90 % (il passe toujours un peu d'eau). La neige mouille moins (40 %). Dans l'eau, tu es trempé d'un coup.

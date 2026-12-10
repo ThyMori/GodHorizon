@@ -506,6 +506,14 @@ func _exit_tree() -> void:
 	_attendre_calculs()
 
 
+## (1.56.0) Intérieurs posés : [clé, description du bâtiment, plan] (lus par jeu/fouilles.gd pour y poser les meubles).
+func poses() -> Array:
+	var r: Array = []
+	for cle: String in _poses:
+		r.append([cle, _poses[cle]["description"], _poses[cle]["plan"]])
+	return r
+
+
 ## Texte de la commande « interieurs ».
 func detail() -> String:
 	var triangles := 0

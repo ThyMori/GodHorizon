@@ -1,0 +1,631 @@
+# Fouilles (1.56.0) : dans les bâtiments visitables (intérieurs de monde/interieurs.gd), chaque pièce reçoit un ou
+# deux meubles à fouiller (buffet, commode, armoire, coffre, caisse…), posés dans un coin de la pièce. Ce qu'on y
+# trouve dépend de la pièce (cuisine : nourriture ; chambre : habits ; séjour : bois de chauffage…) et de l'époque
+# du bâtiment, tirée au hasard fixe : 50 % réel, 25 % post-apo (conserves, caisses rouillées), 25 % médiéval
+# (pain, miel, coffres, capes), avec une dominante selon le type (château, lieu de culte : médiéval ; grande
+# surface, hangar : post-apo). Tout est déterministe : le même meuble a toujours le même contenu.
+# E prend tout ce qu'il contient (s'il y a la place dans le sac). Un meuble vidé se remplit de nouveau
+# REMPLISSAGE plus tard, en temps réel (même jeu fermé), comme la repousse des fruits ; son nouveau contenu change.
+# Certains meubles sont vides d'emblée (le monde a été fouillé avant toi).
+# Un petit paquet posé sur le meuble montre qu'il reste quelque chose dedans.
+# Les meubles n'ont pas de collision (greybox : on passe au travers, ils ne bouchent jamais un passage).
+# Les règles (places, contenu, époque) sont des fonctions pures, sans accès au jeu.
+extends Node3D
+
+const PLAN := preload("res://monde/plan_interieur.gd")    # escalier, passages, hasard fixe, décalage des murs
+const TYPES := preload("res://monde/types_batiments.gd")  # types de bâtiments
+const CHARTE := preload("res://interface/charte.gd")      # couleurs des meubles et des paquets
+const SAC := preload("res://jeu/sac.gd")                  # noms des objets
+const VETEMENTS := preload("res://jeu/vetements.gd")      # habits (paquet de couleur « habit »)
+const CHRONO := preload("res://monde/chrono.gd")          # étapes lentes notées pour « saccades »
+
+## Durée (s) avant qu'un meuble vidé se remplisse de nouveau (temps réel, nature rapide façon Wurm).
+const REMPLISSAGE := 3.0 * 86400.0
+## Distance (m) entre le joueur et le bord du meuble pour le fouiller.
+const PORTEE := 1.3
+## Part des meubles vides d'emblée (déjà fouillés par d'autres).
+const VIDES := 0.3
+## Meubles au plus par bâtiment (grands immeubles : pas de maillage géant).
+const MEUBLES_MAX := 30
+## Écart (m) entre un meuble et un passage, la porte d'entrée, l'escalier.
+const ECART_PASSAGE := 0.9
+const ECART_PORTE := 1.6
+const ECART_ESCALIER := 0.5
+
+## Meubles : [largeur, profondeur, hauteur, couleur (nom de la charte)].
+const MEUBLES := {
+	"buffet": [1.1, 0.5, 0.9, CHARTE.MEUBLE_BOIS], "commode": [0.9, 0.45, 0.85, CHARTE.MEUBLE_PEINT],
+	"armoire": [1.0, 0.55, 1.9, CHARTE.MEUBLE_BOIS], "coffre": [0.9, 0.5, 0.55, CHARTE.MEUBLE_COFFRE],
+	"caisse": [0.7, 0.6, 0.6, CHARTE.MEUBLE_ROUILLE], "casier": [0.6, 0.5, 1.8, CHARTE.MEUBLE_FER],
+	"etagere": [1.2, 0.4, 1.8, CHARTE.MEUBLE_PEINT], "panier": [0.6, 0.45, 0.45, CHARTE.MEUBLE_COFFRE],
+}
+## Noms affichés (« E : fouiller le buffet »).
+const NOMS := {"buffet": "le buffet", "commode": "la commode", "armoire": "l'armoire", "coffre": "le coffre",
+	"caisse": "la caisse", "casier": "le casier", "etagere": "l'étagère", "panier": "le panier"}
+## Meubles hauts : jamais devant une fenêtre.
+const HAUTS: Array[String] = ["armoire", "casier", "etagere"]
+## Meuble par usage de pièce et par époque.
+const MEUBLES_USAGES := {
+	"cuisine": {"reel": "buffet", "postapo": "caisse", "medieval": "coffre"},
+	"sejour": {"reel": "commode", "postapo": "caisse", "medieval": "coffre"},
+	"chambre": {"reel": "armoire", "postapo": "commode", "medieval": "coffre"},
+	"sdb": {"reel": "commode", "postapo": "casier", "medieval": "panier"},
+	"wc": {"reel": "panier", "postapo": "panier", "medieval": "panier"},
+	"placard": {"reel": "etagere", "postapo": "etagere", "medieval": "coffre"},
+	"reserve": {"reel": "etagere", "postapo": "caisse", "medieval": "coffre"},
+	"bureau": {"reel": "casier", "postapo": "casier", "medieval": "coffre"},
+	"bureau_atelier": {"reel": "etagere", "postapo": "caisse", "medieval": "coffre"},
+	"halle": {"reel": "etagere", "postapo": "caisse", "medieval": "coffre"},
+}
+## Ce qu'on trouve, par usage de pièce : [objet, poids, nombre au plus]. Usage absent : « piece ».
+const TROUVAILLES := {
+	"cuisine": [["conserve", 3.0, 2], ["biscuits", 2.0, 1], ["pain_dur", 2.0, 1], ["miel", 1.0, 1], ["fruits_secs", 2.0, 2], ["bouteille_eau", 3.0, 2], ["chiffon", 1.0, 2]],
+	"sejour": [["branche", 4.0, 4], ["chiffon", 2.0, 2], ["biscuits", 1.0, 1], ["bouteille_eau", 1.0, 1], ["pull_laine", 0.5, 1]],
+	"chambre": [["pull_laine", 2.0, 1], ["bonnet", 1.5, 1], ["gants", 1.5, 1], ["manteau_laine", 1.0, 1], ["cape_laine", 1.0, 1], ["veste_toile", 1.0, 1], ["pantalon_toile", 1.0, 1], ["chiffon", 2.0, 2]],
+	"sdb": [["chiffon", 4.0, 3], ["bouteille_eau", 1.0, 1]],
+	"wc": [["chiffon", 3.0, 2]],
+	"placard": [["chiffon", 2.0, 2], ["pull_laine", 1.0, 1], ["gants", 1.0, 1], ["cire", 1.0, 1], ["chaussures_marche", 0.7, 1], ["conserve", 1.0, 1]],
+	"logement": [["conserve", 2.0, 2], ["biscuits", 1.0, 1], ["bouteille_eau", 2.0, 1], ["pull_laine", 1.0, 1], ["manteau_laine", 0.6, 1], ["chiffon", 2.0, 2], ["branche", 1.0, 3]],
+	"chambre_hotel": [["chiffon", 3.0, 2], ["bouteille_eau", 2.0, 1], ["biscuits", 1.0, 1], ["bonnet", 0.7, 1], ["cape_laine", 0.5, 1]],
+	"chambre_hopital": [["chiffon", 4.0, 3], ["bouteille_eau", 2.0, 2], ["biscuits", 1.0, 1]],
+	"bureau": [["biscuits", 2.0, 1], ["bouteille_eau", 2.0, 1], ["chiffon", 1.0, 1], ["gants", 0.5, 1]],
+	"bureau_atelier": [["chiffon", 3.0, 3], ["branche", 3.0, 4], ["gants", 1.0, 1], ["cire", 1.0, 1], ["bouteille_eau", 1.0, 1]],
+	"classe": [["biscuits", 2.0, 1], ["chiffon", 2.0, 2], ["bouteille_eau", 1.0, 1], ["bonnet", 0.5, 1]],
+	"salle": [["branche", 3.0, 4], ["pain_dur", 2.0, 1], ["miel", 1.5, 1], ["cape_laine", 1.0, 1], ["chiffon", 1.0, 2]],
+	"reserve": [["conserve", 4.0, 3], ["biscuits", 3.0, 2], ["bouteille_eau", 3.0, 2], ["fruits_secs", 2.0, 2], ["cire", 1.0, 1], ["gants", 1.0, 1]],
+	"nef": [["chiffon", 2.0, 2], ["pain_dur", 2.0, 1], ["miel", 1.0, 1], ["cape_laine", 1.0, 1], ["branche", 1.0, 2]],
+	"halle": [["conserve", 2.0, 2], ["branche", 3.0, 4], ["chiffon", 2.0, 2], ["bouteille_eau", 1.0, 1]],
+	"piece": [["chiffon", 2.0, 2], ["branche", 2.0, 3], ["conserve", 1.0, 1], ["biscuits", 1.0, 1], ["bouteille_eau", 1.0, 1], ["pull_laine", 0.5, 1]],
+}
+## Poids multipliés selon l'époque du bâtiment (objet → facteur ; absent : 1).
+const EPOQUES := {
+	"reel": {"pain_dur": 0.4, "miel": 0.6, "cape_laine": 0.2},
+	"postapo": {"conserve": 2.0, "bouteille_eau": 1.3, "biscuits": 1.5, "pain_dur": 0.2, "miel": 0.3, "cape_laine": 0.2, "manteau_laine": 0.6},
+	"medieval": {"conserve": 0.1, "biscuits": 0.2, "bouteille_eau": 0.1, "fruits_secs": 1.5, "pain_dur": 3.0, "miel": 3.0, "cape_laine": 4.0, "manteau_laine": 0.3, "cire": 0.1, "veste_toile": 0.5, "branche": 1.5},
+}
+## Usages sans meuble (couloirs).
+const SANS_MEUBLE: Array[String] = ["circulation"]
+
+## Meubles vidés : clé → instant (s, UTC) où on les a vidés. Sauvegardé ([monde] fouilles).
+var vides := {}
+## Texte de l'indice à l'écran (vide : aucun meuble à portée).
+var indice := ""
+
+var _monde: Node                                          # le nœud Monde
+var _joueur: CharacterBody3D                              # le personnage
+var _interieurs: Node                                     # intérieurs posés (monde/interieurs.gd)
+var _sac: Node                                            # le sac
+var _materiau: StandardMaterial3D                         # matière commune (couleur des sommets, comme les intérieurs)
+var _poses := {}                                          # clé de l'intérieur → {description, meubles: Array, noeud, paquets}
+var _proche: Array = []                                   # meuble à portée : [clé du bâtiment, numéro du meuble], vide : aucun
+var _revue := 0.0                                         # secondes avant la prochaine revue des intérieurs
+var _recherche := 0.0                                     # secondes avant la prochaine recherche du meuble proche
+var _periode := -1                                        # période de remplissage lors du dernier dessin des paquets
+
+
+func _ready() -> void:
+	_monde = get_parent()
+	_joueur = _monde.get_node("Joueur")
+	_interieurs = _monde.get_node("Interieurs")
+	_sac = _monde.get_node("Sac")
+	_materiau = StandardMaterial3D.new()
+	_materiau.vertex_color_use_as_albedo = true           # même matière que les intérieurs : rien de neuf à compiler
+	_materiau.vertex_color_is_srgb = true
+	_materiau.roughness = 0.9
+	_monde.get_node("Interface/Console").ajouter("fouilles",
+		"fouilles : meubles à fouiller autour de toi et leur contenu ; fouilles oublier : tous les meubles se remplissent", _cmd_fouilles)
+
+
+## Logique pure : époque d'un bâtiment (« reel », « postapo », « medieval ») d'après sa graine et son type.
+static func epoque(graine: int, type: int) -> String:
+	var t := PLAN.hasard(graine, 911)
+	var medieval := 0.25                                  # 50 % réel, 25 % post-apo, 25 % médiéval
+	var postapo := 0.25
+	if type == TYPES.CHATEAU or type == TYPES.EGLISE:
+		medieval = 0.7                                    # vieilles pierres : dominante médiévale
+		postapo = 0.1
+	elif type == TYPES.COMMERCE or type == TYPES.HANGAR:
+		medieval = 0.1                                    # grandes surfaces, zones d'activité : dominante post-apo
+		postapo = 0.6
+	if t < medieval:
+		return "medieval"
+	if t < medieval + postapo:
+		return "postapo"
+	return "reel"
+
+
+## Logique pure : meuble d'une pièce selon son usage et l'époque (« haut_permis » faux : devant une fenêtre).
+static func meuble(usage: String, ep: String, haut_permis: bool) -> String:
+	var par_epoque: Dictionary = MEUBLES_USAGES.get(usage, {"reel": "commode", "postapo": "caisse", "medieval": "coffre"})
+	var m: String = par_epoque.get(ep, "commode")
+	if not haut_permis and HAUTS.has(m):
+		m = "commode" if ep != "postapo" else "caisse"    # rien de haut devant une fenêtre
+	return m
+
+
+## Logique pure : contenu d'un meuble (objet → nombre) pour un tirage donné (0 à 1, plusieurs valeurs tirées
+## de « graine »). Vide une fois sur trois environ.
+static func contenu(usage: String, ep: String, graine: int) -> Dictionary:
+	var r := {}
+	if PLAN.hasard(graine, 1) < VIDES:
+		return r                                          # déjà fouillé par d'autres
+	var liste: Array = TROUVAILLES.get(usage, TROUVAILLES["piece"])
+	var facteurs: Dictionary = EPOQUES.get(ep, {})
+	var poids: Array[float] = []
+	var somme := 0.0
+	for t: Array in liste:
+		var o: String = t[0]
+		var w := float(t[1]) * float(facteurs.get(o, 1.0))
+		poids.append(w)
+		somme += w
+	if somme <= 0.0:
+		return r
+	var nombre := 1 + int(PLAN.hasard(graine, 2) * 2.4)   # 1 à 3 sortes d'objets
+	for k in nombre:
+		var x := PLAN.hasard(graine, 10 + k) * somme
+		for i in liste.size():
+			x -= poids[i]
+			if x <= 0.0:
+				var t: Array = liste[i]
+				var o: String = t[0]
+				var n := 1 + int(PLAN.hasard(graine, 20 + k) * float(t[2]))
+				r[o] = clampi(int(r.get(o, 0)) + n, 1, int(t[2]))
+				break
+	return r
+
+
+## Logique pure : genre du paquet posé sur le meuble (couleur) d'après son contenu.
+static func genre_paquet(c: Dictionary) -> String:
+	for o: String in c:
+		if VETEMENTS.HABITS.has(o):
+			return "habit"
+	for o: String in c:
+		if SAC.OBJETS.has(o) and (SAC.mangeable(o) or SAC.buvable(o)):
+			return "nourriture"
+	if c.has("branche"):
+		return "bois"
+	return "divers"
+
+
+## Logique pure : meubles d'un bâtiment d'après sa description (monde/batiments.gd) et son plan.
+## Chaque meuble : {cle, usage, meuble, p (Vector3 : centre au sol), dir (Vector2 : le long du mur), dedans
+## (Vector2 : vers la pièce), epoque}. Placés dans un coin de chaque pièce, loin des passages, de la porte
+## d'entrée et de l'escalier ; rien de haut devant une fenêtre.
+static func meubles(b: Dictionary, plan: Dictionary) -> Array:
+	var r: Array = []
+	var points: PackedVector2Array = b["points"]
+	var plancher: float = b["plancher"]
+	var graine: int = b["graine"]
+	var ident := int(b.get("id", 0))
+	if ident == 0:
+		ident = graine                                    # (bâtiment sans numéro OSM : sa graine)
+	var ep := epoque(graine, int(b.get("type", 0)))
+	var niveaux: int = plan.get("niveaux", 1)
+	var etage: float = plan.get("etage", 3.0)
+	var pieces: Array = plan.get("pieces", [])
+	var cloisons: Array = plan.get("cloisons", [])
+	var esc: Dictionary = plan.get("escalier", {})
+	var bords: PackedVector2Array = b.get("bords", PackedVector2Array())
+	var porte := Vector2.INF
+	if bords.size() == 2:
+		porte = (bords[0] + bords[1]) * 0.5               # milieu de la porte d'entrée
+	var vitres := _vitres(b)                              # fenêtres (segments sur le nu intérieur)
+	var dedans := PLAN.decaler(points, PLAN.normales_dehors(points), PLAN.EPAISSEUR)
+	for k in niveaux:
+		var du_niveau: Array = pieces[k] if k < pieces.size() else []
+		if du_niveau.is_empty():                          # halle, nef, petit bâtiment sans plan : tout le volume
+			du_niveau = [[dedans, str(plan.get("reste", "piece"))]]
+		var passages := _passages(cloisons[k] if k < cloisons.size() else [])
+		for i in du_niveau.size():
+			var pc: Array = du_niveau[i]
+			var forme: PackedVector2Array = pc[0]
+			var usage: String = pc[1]
+			if SANS_MEUBLE.has(usage) or forme.size() < 3:
+				continue
+			var aire := absf(_aire(forme))
+			var voulus := 1
+			if aire > 30.0 and PLAN.hasard(graine + k * 131 + i, 5) < 0.5:
+				voulus = 2                                # grande pièce : parfois deux meubles
+			if aire > 120.0:
+				voulus = 3                                # halle, nef
+			var pris: Array[Vector2] = []
+			var n := forme.size()
+			var depart := int(PLAN.hasard(graine + k * 131 + i, 6) * n)   # coin de départ tiré au hasard fixe
+			for essai in n * 2:
+				if pris.size() >= voulus or r.size() >= MEUBLES_MAX:
+					break
+				var j := (depart + essai) % n
+				var a := forme[j]
+				var e := forme[(j + 1) % n]
+				var sens := 1.0 if essai < n else -1.0    # 2e tour : coin de l'autre bout du mur
+				if sens < 0.0:
+					var t := a
+					a = e
+					e = t
+				var l := a.distance_to(e)
+				if l < 1.6:
+					continue                              # mur trop court
+				var dir := (e - a) / l
+				var vers := Vector2(-dir.y, dir.x)        # perpendiculaire : vers la pièce, ou dehors
+				if not Geometry2D.is_point_in_polygon((a + e) * 0.5 + vers * 0.3, forme):
+					vers = -vers
+				var pres_fenetre := _pres_vitre(a + dir * 0.8, vitres, 0.9)
+				var m := meuble(usage, ep, not pres_fenetre)
+				var dims: Array = MEUBLES[m]
+				var w := float(dims[0])
+				var d := float(dims[1])
+				var c := a + dir * (0.1 + w * 0.5) + vers * (0.06 + d * 0.5)
+				if not _boite_dedans(c, dir, vers, w, d, forme):
+					continue
+				if pres_fenetre and HAUTS.has(m):
+					continue
+				var libre := true
+				for q: Vector2 in pris:
+					if q.distance_to(c) < 1.8:
+						libre = false                     # pas deux meubles dans le même coin
+				for q: Vector2 in passages:
+					if q.distance_to(c) < ECART_PASSAGE + w * 0.5:
+						libre = false
+				if k == 0 and porte != Vector2.INF and porte.distance_to(c) < ECART_PORTE + w * 0.5:
+					libre = false
+				if not esc.is_empty() and _pres_escalier(c, esc, ECART_ESCALIER + w * 0.5):
+					libre = false
+				if not libre:
+					continue
+				pris.append(c)
+				r.append({"cle": "%d:%d:%d:%d" % [ident, k, i, pris.size() - 1], "usage": usage, "meuble": m,
+					"p": Vector3(c.x, plancher + k * etage, c.y), "dir": dir, "dedans": vers, "epoque": ep})
+	return r
+
+
+# Logique pure : milieux des passages des cloisons d'un étage ([a, b, passages (début, fin depuis a)]).
+static func _passages(liste: Array) -> Array[Vector2]:
+	var r: Array[Vector2] = []
+	for cl: Array in liste:
+		var a: Vector2 = cl[0]
+		var b: Vector2 = cl[1]
+		var pas: PackedVector2Array = cl[2]
+		var dir := (b - a).normalized()
+		for q: Vector2 in pas:
+			r.append(a + dir * (q.x + q.y) * 0.5)
+	return r
+
+
+# Logique pure : fenêtres d'un bâtiment, en segments du monde (le long du mur extérieur).
+static func _vitres(b: Dictionary) -> Array:
+	var r: Array = []
+	var points: PackedVector2Array = b["points"]
+	for f: Array in b.get("fenetres", []):
+		var i_mur: int = f[0]
+		var o: Rect2 = f[1]
+		if i_mur >= points.size():
+			continue
+		var a := points[i_mur]
+		var dir := (points[(i_mur + 1) % points.size()] - a).normalized()
+		r.append([a + dir * o.position.x, a + dir * o.end.x])
+	return r
+
+
+# Logique pure : vrai si p est à moins de « ecart » d'une fenêtre (mur extérieur, épaisseur comprise).
+static func _pres_vitre(p: Vector2, vitres: Array, ecart: float) -> bool:
+	for v: Array in vitres:
+		var a: Vector2 = v[0]
+		var b: Vector2 = v[1]
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) < ecart + PLAN.EPAISSEUR:
+			return true
+	return false
+
+
+# Logique pure : vrai si p est près de l'escalier ou de ses paliers (même emprise à chaque étage : trémie).
+static func _pres_escalier(p: Vector2, esc: Dictionary, ecart: float) -> bool:
+	var pied: Vector2 = esc["pied"]
+	var dir: Vector2 = esc["dir"]
+	var cote: Vector2 = esc["cote"]
+	var longueur: float = esc["longueur"]
+	var largeur := float(esc["largeur"]) * float(esc.get("voies", 1))
+	var q := p - pied
+	var u := q.dot(dir)                                   # le long de la montée
+	var v := q.dot(cote)                                  # en travers
+	return u > -PLAN.PALIER - ecart and u < longueur + PLAN.PALIER + ecart and v > -largeur - ecart and v < largeur + ecart
+
+
+# Logique pure : vrai si les quatre coins du meuble (un peu rentrés) sont dans la pièce.
+static func _boite_dedans(c: Vector2, dir: Vector2, vers: Vector2, w: float, d: float, forme: PackedVector2Array) -> bool:
+	for sx: float in [-0.5, 0.5]:
+		for sy: float in [-0.5, 0.5]:
+			var q := c + dir * (w * sx * 0.96) + vers * (d * sy * 0.96)
+			if not Geometry2D.is_point_in_polygon(q, forme):
+				return false
+	return true
+
+
+# Logique pure : aire signée d'un polygone.
+static func _aire(p: PackedVector2Array) -> float:
+	var s := 0.0
+	for i in p.size():
+		var a := p[i]
+		var b := p[(i + 1) % p.size()]
+		s += a.x * b.y - b.x * a.y
+	return s * 0.5
+
+
+## Logique pure : période de remplissage d'un instant (le contenu change d'une période à l'autre).
+static func periode(instant: float) -> int:
+	return int(floorf(instant / REMPLISSAGE))
+
+
+## Logique pure : graine du contenu d'un meuble pendant une période.
+static func graine_contenu(cle: String, per: int) -> int:
+	return (cle.hash() ^ (per * 2654435761)) & 0x7FFFFFFF
+
+
+## Contenu actuel d'un meuble (vide s'il a été vidé et pas encore rempli).
+func contenu_actuel(m: Dictionary, instant: float) -> Dictionary:
+	var cle: String = m["cle"]
+	if vides.has(cle) and instant - float(vides[cle]) < REMPLISSAGE and instant >= float(vides[cle]):
+		return {}
+	return contenu(str(m["usage"]), str(m["epoque"]), graine_contenu(cle, periode(instant)))
+
+
+func _process(delta: float) -> void:
+	_revue -= delta
+	var instant := _maintenant()
+	if _revue <= 0.0:
+		_revue = 0.5
+		_suivre(instant)
+	if periode(instant) != _periode:                      # nouvelle période : les contenus changent, paquets redessinés
+		_periode = periode(instant)
+		for cle: String in _poses:
+			_dessiner_paquets(cle, instant)
+	_recherche -= delta
+	if _recherche > 0.0:
+		return
+	_recherche = 0.2
+	_chercher(instant)
+
+
+# Suit les intérieurs posés : meubles posés avec eux, retirés quand ils partent.
+func _suivre(instant: float) -> void:
+	for c: String in vides.keys():                        # meubles remplis : oubliés
+		if instant - float(vides[c]) >= REMPLISSAGE or instant < float(vides[c]):
+			vides.erase(c)
+	var voulus := {}
+	for e: Array in _interieurs.poses():
+		voulus[e[0]] = e
+	for cle: String in _poses.keys():
+		if not voulus.has(cle) or not is_same((voulus[cle] as Array)[1], _poses[cle]["description"]):
+			(_poses[cle]["noeud"] as Node).queue_free()
+			_poses.erase(cle)
+	for cle: String in voulus:
+		if _poses.has(cle):
+			continue
+		var e: Array = voulus[cle]
+		var b: Dictionary = e[1]
+		var plan: Dictionary = e[2]
+		var t0 := Time.get_ticks_usec()
+		var liste := meubles(b, plan)
+		var noeud := MeshInstance3D.new()
+		noeud.material_override = _materiau
+		noeud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # comme les intérieurs
+		noeud.mesh = _maillage_meubles(liste)
+		add_child(noeud)
+		var paquets := MeshInstance3D.new()
+		paquets.material_override = _materiau
+		paquets.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		noeud.add_child(paquets)
+		_poses[cle] = {"description": b, "meubles": liste, "noeud": noeud, "paquets": paquets}
+		_dessiner_paquets(cle, instant)
+		CHRONO.etape("Fouilles meubles", t0)
+		return                                            # un bâtiment par revue : pas de pic
+
+
+# Maillage de tous les meubles d'un bâtiment (une boîte chacun, un coffre a un couvercle de fer).
+func _maillage_meubles(liste: Array) -> ArrayMesh:
+	var s := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	for m: Dictionary in liste:
+		var dims: Array = MEUBLES[str(m["meuble"])]
+		var couleur: Color = dims[3]
+		var p: Vector3 = m["p"]
+		var h := float(dims[2])
+		_boite(s, n, c, p, m["dir"], m["dedans"], float(dims[0]), float(dims[1]), 0.0, h, couleur)
+		if str(m["meuble"]) == "coffre":                  # bande de fer sur le couvercle
+			_boite(s, n, c, p, m["dir"], m["dedans"], float(dims[0]) + 0.02, 0.08, h - 0.04, h + 0.01, CHARTE.MEUBLE_FER)
+	return _maillage(s, n, c)
+
+
+# Redessine les paquets d'un bâtiment (un par meuble qui contient encore quelque chose).
+func _dessiner_paquets(cle: String, instant: float) -> void:
+	var pose: Dictionary = _poses[cle]
+	var s := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	for m: Dictionary in pose["meubles"]:
+		var dedans := contenu_actuel(m, instant)
+		if dedans.is_empty():
+			continue
+		var dims: Array = MEUBLES[str(m["meuble"])]
+		var couleur: Color = {"habit": CHARTE.PAQUET_HABIT, "nourriture": CHARTE.PAQUET_NOURRITURE,
+			"bois": CHARTE.PAQUET_BOIS, "divers": CHARTE.PAQUET_DIVERS}[genre_paquet(dedans)]
+		var p: Vector3 = m["p"]
+		var vers: Vector2 = m["dedans"]
+		var h := float(dims[2])
+		if HAUTS.has(str(m["meuble"])):                   # meuble haut : le paquet est au pied, devant
+			p += Vector3(vers.x, 0.0, vers.y) * (float(dims[1]) * 0.5 + 0.2)
+			h = 0.0
+		_boite(s, n, c, p, m["dir"], vers, 0.34, 0.26, h, h + 0.2, couleur)
+	(pose["paquets"] as MeshInstance3D).mesh = _maillage(s, n, c) if not s.is_empty() else null
+
+
+# Cherche le meuble le plus proche du joueur (même étage) et prépare l'indice.
+func _chercher(instant: float) -> void:
+	_proche = []
+	indice = ""
+	if _joueur.gele or _joueur.vol or _joueur.nage or not _joueur.commandes_actives:
+		return
+	var p := _joueur.global_position
+	var meilleur := INF
+	for cle: String in _poses:
+		var liste: Array = _poses[cle]["meubles"]
+		for i in liste.size():
+			var m: Dictionary = liste[i]
+			var q: Vector3 = m["p"]
+			if absf(p.y - q.y) > 1.0:
+				continue                                  # autre étage
+			var dims: Array = MEUBLES[str(m["meuble"])]
+			var d := Vector2(q.x - p.x, q.z - p.z).length() - float(dims[1]) * 0.5
+			if d < PORTEE and d < meilleur:
+				meilleur = d
+				_proche = [cle, i]
+	if _proche.is_empty():
+		return
+	var m: Dictionary = (_poses[_proche[0]]["meubles"] as Array)[int(_proche[1])]
+	var nom: String = NOMS[str(m["meuble"])]
+	if contenu_actuel(m, instant).is_empty():
+		var reste := REMPLISSAGE
+		if vides.has(str(m["cle"])):
+			reste = REMPLISSAGE - (instant - float(vides[str(m["cle"])]))
+		indice = "%s : vide (rien de neuf avant %s)" % [_majuscule(nom), _duree(reste)]
+	else:
+		indice = "E : fouiller %s" % nom
+
+
+func _input(event: InputEvent) -> void:
+	if _proche.is_empty() or not event.is_action_pressed("activer") or event.is_echo() or not _joueur.commandes_actives:
+		return
+	if str(_monde.get_node("SacsPerdus").get("indice")) != "":
+		return                                            # son sac laissé à la mort passe avant
+	if not indice.begins_with("E :"):
+		return                                            # meuble vide : E sert à autre chose (dormir…)
+	fouiller()
+	get_viewport().set_input_as_handled()
+
+
+## Fouille le meuble à portée : tout son contenu va dans le sac s'il y a la place.
+func fouiller() -> void:
+	if _proche.is_empty():
+		return
+	var cle_bati: String = _proche[0]
+	var m: Dictionary = (_poses[cle_bati]["meubles"] as Array)[int(_proche[1])]
+	var instant := _maintenant()
+	var dedans := contenu_actuel(m, instant)
+	if dedans.is_empty():
+		return
+	var total := SAC.total(dedans)
+	if SAC.ajout_possible(_sac.contenu, total) < total:
+		_monde.avertir("Pas assez de place dans ton sac (il faut %d places)." % total, 3.0)
+		return
+	var lignes: Array[String] = []
+	for o: String in dedans:
+		_sac.ajouter(o, int(dedans[o]))
+		lignes.append("%s × %d" % [str(SAC.OBJETS[o]["nom"]).to_lower(), int(dedans[o])])
+	vides[str(m["cle"])] = instant
+	_dessiner_paquets(cle_bati, instant)
+	_monde.avertir("Tu trouves : %s." % ", ".join(lignes), 3.5)
+	_recherche = 0.0
+
+
+# Première lettre en majuscule.
+static func _majuscule(t: String) -> String:
+	return t.substr(0, 1).to_upper() + t.substr(1)
+
+
+# Durée lisible (« 2 j 5 h », « 3 h », « 20 min »).
+static func _duree(s: float) -> String:
+	if s >= 86400.0:
+		return "%d j %d h" % [int(s / 86400.0), int(fmod(s, 86400.0) / 3600.0)]
+	if s >= 3600.0:
+		return "%d h" % int(s / 3600.0)
+	return "%d min" % maxi(1, int(s / 60.0))
+
+
+# Une boîte posée au sol en p, orientée le long de « dir » (largeur w) et vers « vers » (profondeur d), de y0 à y1.
+static func _boite(s: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, p: Vector3, dir: Vector2, vers: Vector2, w: float, d: float, y0: float, y1: float, couleur: Color) -> void:
+	var u := Vector3(dir.x, 0.0, dir.y) * (w * 0.5)
+	var v := Vector3(vers.x, 0.0, vers.y) * (d * 0.5)
+	var b := Vector3(p.x, p.y + y0, p.z)
+	var hh := Vector3(0.0, y1 - y0, 0.0)
+	var coins: Array[Vector3] = [b - u - v, b + u - v, b + u + v, b - u + v]   # au sol
+	for i in 4:                                           # quatre côtés
+		var a: Vector3 = coins[i]
+		var e: Vector3 = coins[(i + 1) % 4]
+		var nm := (e - a).cross(Vector3.UP).normalized()
+		if nm.dot(a - b) < 0.0:
+			nm = -nm                                      # normale vers l'extérieur
+		_quad(s, n, c, a, e, e + hh, a + hh, nm, couleur)
+	_quad(s, n, c, coins[0] + hh, coins[1] + hh, coins[2] + hh, coins[3] + hh, Vector3.UP, couleur)   # dessus
+
+
+# Un quadrilatère (deux triangles), tourné vers nm quel que soit l'ordre des coins.
+static func _quad(s: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, a: Vector3, b: Vector3, e: Vector3, f: Vector3, nm: Vector3, couleur: Color) -> void:
+	var tri: Array[Vector3] = [a, b, e, a, e, f]
+	if (b - a).cross(e - a).dot(nm) > 0.0:
+		tri = [a, e, b, a, f, e]                          # Godot : faces avant dans le sens des aiguilles d'une montre
+	for q: Vector3 in tri:
+		s.append(q)
+		n.append(nm)
+		c.append(couleur)
+
+
+# Maillage à partir des tableaux.
+static func _maillage(s: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray) -> ArrayMesh:
+	var m := ArrayMesh.new()
+	if s.is_empty():
+		return m
+	var t := []
+	t.resize(Mesh.ARRAY_MAX)
+	t[Mesh.ARRAY_VERTEX] = s
+	t[Mesh.ARRAY_NORMAL] = n
+	t[Mesh.ARRAY_COLOR] = c
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, t)
+	return m
+
+
+## Meubles vidés à sauvegarder.
+func pour_sauvegarde() -> Dictionary:
+	return vides.duplicate()
+
+
+## Meubles vidés relus à la sauvegarde.
+func reprendre(d: Dictionary) -> void:
+	vides = {}
+	for c: Variant in d:
+		vides[str(c)] = float(d[c])
+	for cle: String in _poses:
+		_dessiner_paquets(cle, _maintenant())
+
+
+# Instant du jeu (s, UTC).
+func _maintenant() -> float:
+	return float(_monde.get_node("Temps").maintenant())
+
+
+# Commande « fouilles ».
+func _cmd_fouilles(m: PackedStringArray) -> String:
+	var instant := _maintenant()
+	if m.size() == 1 and m[0] == "oublier":
+		vides.clear()
+		for cle: String in _poses:
+			_dessiner_paquets(cle, instant)
+		return "Tous les meubles se remplissent."
+	var p := _joueur.global_position
+	var lignes: Array[String] = []
+	var total := 0
+	var pleins := 0
+	for cle: String in _poses:
+		for mb: Dictionary in _poses[cle]["meubles"]:
+			total += 1
+			var dedans := contenu_actuel(mb, instant)
+			if not dedans.is_empty():
+				pleins += 1
+			var q: Vector3 = mb["p"]
+			var d := Vector2(q.x - p.x, q.z - p.z).length()
+			if d < 15.0 and absf(q.y - p.y) < 1.5:
+				var objets: Array[String] = []
+				for o: String in dedans:
+					objets.append("%s %d" % [o, int(dedans[o])])
+				lignes.append("%s (%s, %s) à %.0f m : %s" % [str(mb["meuble"]), str(mb["usage"]), str(mb["epoque"]), d,
+					", ".join(objets) if not objets.is_empty() else "vide"])
+	return "%d meubles dans %d bâtiments proches (%d avec quelque chose), %d vidés en attente.%s" % [total, _poses.size(), pleins, vides.size(),
+		("\n" + "\n".join(lignes)) if not lignes.is_empty() else ""]
