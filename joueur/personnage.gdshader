@@ -14,6 +14,7 @@ uniform vec3 couleur_chaussures : source_color = vec3(0.13, 0.11, 0.10);      //
 uniform bool porte_veste = true;        // faux : pas de veste, on voit la peau (joueur/corps.gd)
 uniform bool porte_pantalon = true;     // faux : pas de pantalon
 uniform bool porte_chaussures = true;   // faux : pieds nus
+uniform vec3 teint = vec3(1.0);         // (1.79.0) teint choisi : facteur sur la couleur de la peau (1 = celle du modèle)
 uniform bool cacher_tete = false;   // 1re personne : efface la tête (alpha de la couleur des points = 1 - part de la tête)
 
 // Bruit doux (0 à 1) sur une grille, pour les plis et l'usure du tissu.
@@ -34,7 +35,8 @@ void fragment() {
 	if (cacher_tete && COLOR.a < 0.7 && length(VERTEX) < 1.0) {
 		discard;
 	}
-	vec3 peau_ici = texture(peau, UV).rgb;                          // couleur de la peau à cet endroit
+	vec3 peau_brute = texture(peau, UV).rgb;                        // couleur d'origine de la peau à cet endroit
+	vec3 peau_ici = peau_brute * teint;                             // couleur de la peau, selon le teint choisi
 	// Part de chaque habit, avec un bord net (poignets, ceinture, chevilles).
 	float veste = porte_veste ? smoothstep(0.4, 0.6, COLOR.r) : 0.0;
 	float pantalon = porte_pantalon ? smoothstep(0.4, 0.6, COLOR.g) : 0.0;
@@ -43,7 +45,7 @@ void fragment() {
 	vec3 tissu = couleur_veste * veste + couleur_pantalon * pantalon + couleur_chaussures * chaussures;
 	tissu /= max(veste + pantalon + chaussures, 0.001);             // couleur de l'habit seul
 	// Ombres de la texture (creux, plis du corps) gardées sur le tissu, sans la couleur de la peau.
-	float ombre = clamp(dot(peau_ici, vec3(0.3, 0.59, 0.11)) / 0.42, 0.75, 1.15);
+	float ombre = clamp(dot(peau_brute, vec3(0.3, 0.59, 0.11)) / 0.42, 0.75, 1.15);
 	// Tissage fin et usure irrégulière (taches plus claires ou plus sombres).
 	float trame = 0.93 + 0.07 * sin(UV.x * 2600.0) * sin(UV.y * 2600.0);
 	float usure = 0.85 + 0.3 * bruit(UV * 60.0);

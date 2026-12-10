@@ -4,6 +4,7 @@ extends Control
 
 const CHARTE := preload("res://interface/charte.gd")   # couleurs et polices de l'interface
 const ECRAN_TOUCHES := preload("res://interface/ecran_touches.gd")   # écran « Touches »
+const ECRAN_SONS := preload("res://interface/ecran_sons.gd")         # (1.75.0) écran « Sons » (volumes par catégorie)
 
 ## Envoyé à l'ouverture (vrai) et à la fermeture (faux).
 signal ouvert_change(ouvert: bool)
@@ -11,6 +12,7 @@ signal ouvert_change(ouvert: bool)
 var _boutons: VBoxContainer                              # colonne de boutons
 var _cadre: PanelContainer                               # panneau des boutons (caché pendant l'écran « Touches »)
 var _touches: ECRAN_TOUCHES                              # écran « Touches »
+var _sons: Control = ECRAN_SONS.new()                    # (1.75.0) écran « Sons »
 
 
 func _ready() -> void:
@@ -48,6 +50,9 @@ func _ready() -> void:
 	_touches = ECRAN_TOUCHES.new()                       # écran d'affectation des touches, caché
 	add_child(_touches)
 	_touches.ferme.connect(_fermer_touches)
+	ajouter_bouton("Sons", _ouvrir_sons)
+	add_child(_sons)                                     # (1.75.0) écran « Sons », caché
+	_sons.ferme.connect(_fermer_sons)
 	ajouter_bouton("Quitter le jeu", func() -> void: get_tree().quit())
 
 
@@ -74,11 +79,29 @@ func _fermer_touches() -> void:
 	(_boutons.get_child(2) as Button).grab_focus()       # « Touches » reste choisi
 
 
+# (1.75.0) Montre l'écran « Sons » à la place des boutons.
+func _ouvrir_sons() -> void:
+	var sons := get_node_or_null("../../Sons")
+	if sons == null:
+		return
+	_cadre.visible = false
+	_sons.call("ouvrir", sons)
+
+
+# Retour de l'écran « Sons » : les boutons reviennent.
+func _fermer_sons() -> void:
+	_cadre.visible = true
+	(_boutons.get_child(3) as Button).grab_focus()       # « Sons » reste choisi
+
+
 ## Ouvre ou ferme le menu.
 func basculer() -> void:
 	visible = not visible
 	if not visible and _touches.visible:
 		_touches.fermer()                                # fermer le menu ferme aussi l'écran « Touches »
+	if not visible and _sons.visible:
+		_sons.visible = false                            # (1.75.0) et l'écran « Sons »
+		_cadre.visible = true
 	get_tree().paused = visible                          # pause pendant le menu
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if visible else Input.MOUSE_MODE_CAPTURED
 	if visible:

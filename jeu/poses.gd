@@ -298,7 +298,7 @@ func _construire(k: int) -> void:
 	var corps := StaticBody3D.new()
 	corps.collision_layer = 1
 	corps.collision_mask = 0
-		gond.add_child(corps)
+	gond.add_child(corps)
 	var decalage := Vector3(l * 0.5, 0.0, 0.0) if bool(def.get("ouvrable", false)) else Vector3.ZERO
 	if avec_modele:
 		pass                                              # le modèle est déjà là (origine : milieu du bas ; porte : gond à gauche)

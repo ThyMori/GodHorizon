@@ -5,12 +5,17 @@ extends SubViewportContainer
 
 const MODELE := "res://modeles/personnage/personnage.gltf"   # le même modèle que le personnage du monde
 const PEAU := preload("res://joueur/personnage.gdshader")    # peau du modèle + habits peints par-dessus
+const CORPS := preload("res://joueur/corps.gd")              # emplacements d'habits peints
+const APPARENCE := preload("res://joueur/apparence.gd")      # (1.79.0) cheveux, barbe, yeux, teint
+const VISAGE := preload("res://noyau/visage.gd")             # (1.79.0) visage par défaut
 const ACCESSOIRES := preload("res://joueur/accessoires.gd")   # bonnet, gants, manteau (comme dans le jeu)
-const CORPS := preload("res://joueur/corps.gd")              # emplacements d'habits peints, couleur des cheveux
 
 var _vue: SubViewport                                     # le petit monde
 var _pivot: Node3D                                        # tourne avec la souris
 var _peau: Array[ShaderMaterial] = []                     # matières de la peau et des habits
+var _apparence                                            # (1.79.0) cheveux, barbe, yeux, teint (joueur/apparence.gd)
+var _camera: Camera3D                                     # sa position change pour le gros plan du visage
+var _de_face := false                                     # gros plan du visage (écran du miroir)
 var _squelette: Skeleton3D                                # squelette du modèle (accessoires)
 
 
@@ -35,10 +40,10 @@ func _ready() -> void:
 	soleil.rotation_degrees = Vector3(-30.0, 25.0, 0.0)
 	soleil.light_energy = 1.1
 	_vue.add_child(soleil)
-	var camera := Camera3D.new()
-	camera.fov = 30.0
-	camera.position = Vector3(0.0, 0.95, 4.6)
-	_vue.add_child(camera)
+	_camera = Camera3D.new()
+	_camera.fov = 30.0
+	_camera.position = Vector3(0.0, 0.95, 4.6)
+	_vue.add_child(_camera)
 	_pivot = Node3D.new()
 	_vue.add_child(_pivot)
 	var scene := load(MODELE) as PackedScene
@@ -48,6 +53,8 @@ func _ready() -> void:
 	_pivot.add_child(modele)
 	for n: Node in modele.find_children("*", "MeshInstance3D", true, false):
 		_habiller(n as MeshInstance3D)
+	_apparence = APPARENCE.new(modele, _peau)             # (1.79.0) visage du personnage
+	_apparence.appliquer(VISAGE.defaut())
 	var squelettes := modele.find_children("*", "Skeleton3D", true, false)
 	if not squelettes.is_empty():
 		_squelette = squelettes[0] as Skeleton3D
@@ -60,15 +67,31 @@ func _ready() -> void:
 				break
 
 
-## Montre l'aperçu avec ces habits (emplacement peint → couleur, comme `corps.habits`).
-func afficher(habits: Dictionary, portes: Dictionary = {}) -> void:
+## Montre l'aperçu avec ces habits (emplacement peint → couleur, comme `corps.habits`) et ce visage (rangs de noyau/visage.gd).
+func afficher(habits: Dictionary, portes: Dictionary = {}, visage: Dictionary = {}) -> void:
+	if not visage.is_empty() and _apparence != null:
+		_apparence.appliquer(visage)
 	for m: ShaderMaterial in _peau:
 		for e: String in CORPS.EMPLACEMENTS:
 			m.set_shader_parameter("porte_" + e, habits.has(e))
 			if habits.has(e):
 				m.set_shader_parameter("couleur_" + e, habits[e])
 	ACCESSOIRES.mettre(_squelette, portes)                # (1.71.0) bonnet, gants, manteau
+	if _apparence != null:
+		_apparence.couvrir(portes.has("tete"))            # (1.79.0) bonnet : pas de cheveux qui dépassent
 	_vue.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+
+
+## (1.79.0) Gros plan du visage (écran du miroir) ou personnage en pied (sac).
+func gros_plan(oui: bool) -> void:
+	_de_face = oui
+	if oui:
+		_camera.fov = 15.0
+		_camera.look_at_from_position(Vector3(0.0, 1.66, 2.0), Vector3(0.0, 1.66, 0.0))   # un peu plus bas : la barbe longue tient dans le cadre
+	else:
+		_camera.fov = 30.0
+		_camera.position = Vector3(0.0, 0.95, 4.6)
+		_camera.rotation = Vector3.ZERO
 
 
 ## Arrête de dessiner (fenêtre fermée).
@@ -97,9 +120,3 @@ func _habiller(mi: MeshInstance3D) -> void:
 			matiere.set_shader_parameter("rugosite", importee.roughness_texture)
 			mi.set_surface_override_material(s, matiere)
 			_peau.append(matiere)
-		else:
-			var copie := importee.duplicate() as StandardMaterial3D
-			copie.vertex_color_use_as_albedo = false
-			if importee.resource_name.contains("Hair"):
-				copie.albedo_color = CORPS.CHEVEUX
-			mi.set_surface_override_material(s, copie)

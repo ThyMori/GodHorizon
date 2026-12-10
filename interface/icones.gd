@@ -82,9 +82,23 @@ static func dessiner(c: CanvasItem, objet_nom: String, r: Rect2) -> void:
 		"chiffon":                                        # tissu déchiré
 			c.draw_colored_polygon(_pts(r, [0.16, 0.30, 0.46, 0.22, 0.84, 0.30, 0.78, 0.60, 0.86, 0.80, 0.50, 0.72, 0.20, 0.82, 0.26, 0.55]), col)
 			c.draw_polyline(_pts(r, [0.16, 0.30, 0.46, 0.22, 0.84, 0.30, 0.78, 0.60, 0.86, 0.80, 0.50, 0.72, 0.20, 0.82, 0.26, 0.55, 0.16, 0.30]), contour, 1.5)
+		"bandage":                                        # (1.78.0) rouleau de bande et son bout qui pend
+			_boite_ronde(c, r, Rect2(0.18, 0.30, 0.64, 0.40), col, contour)
+			c.draw_line(_p(r, 0.18, 0.50), _p(r, 0.82, 0.50), sombre, 2.0)
+			c.draw_colored_polygon(_pts(r, [0.60, 0.70, 0.78, 0.70, 0.84, 0.88, 0.66, 0.88]), clair)
 		"corde":                                          # corde enroulée
 			for k in 3:
 				c.draw_arc(_p(r, 0.5, 0.5), r.size.x * (0.14 + 0.09 * k), 0.0, TAU, 20, col if k % 2 == 0 else sombre, 4.0)
+		"eclat":                                          # éclat de verre : triangle clair aux arêtes vives
+			c.draw_colored_polygon(_pts(r, [0.20, 0.78, 0.46, 0.16, 0.82, 0.62, 0.52, 0.84]), col)
+			c.draw_colored_polygon(_pts(r, [0.46, 0.16, 0.82, 0.62, 0.52, 0.52]), clair)
+			c.draw_polyline(_pts(r, [0.20, 0.78, 0.46, 0.16, 0.82, 0.62, 0.52, 0.84, 0.20, 0.78]), contour, 1.5)
+		"miroir":                                         # miroir de poche : glace ronde, poignée
+			c.draw_line(_p(r, 0.50, 0.62), _p(r, 0.50, 0.92), contour, 8.0)
+			c.draw_line(_p(r, 0.50, 0.62), _p(r, 0.50, 0.92), CHARTE.MIROIR_CADRE, 6.0)
+			_disque(c, r, Vector2(0.5, 0.38), 0.30, CHARTE.MIROIR_CADRE, contour)
+			_disque(c, r, Vector2(0.5, 0.38), 0.24, col, contour)
+			c.draw_line(_p(r, 0.38, 0.28), _p(r, 0.50, 0.22), clair, 2.5)
 		"torche":                                         # manche, chiffon et flamme
 			c.draw_line(_p(r, 0.5, 0.92), _p(r, 0.5, 0.40), contour, 8.0)
 			c.draw_line(_p(r, 0.5, 0.92), _p(r, 0.5, 0.40), col, 6.0)

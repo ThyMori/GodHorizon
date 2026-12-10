@@ -55,6 +55,28 @@ const MEUBLE_PEINT := Color(0.52, 0.50, 0.44)        # meuble peint, écaillé :
 const MEUBLE_COFFRE := Color(0.29, 0.21, 0.14)       # coffre médiéval : chêne sombre
 const MEUBLE_FER := Color(0.30, 0.28, 0.27)          # ferrures du coffre, casier de métal
 const MEUBLE_ROUILLE := Color(0.40, 0.25, 0.16)      # caisse post-apo : métal rouillé
+const MIROIR := Color(0.62, 0.72, 0.78)               # (1.79.0) glace d'un miroir mural : bleu-gris pâle
+const MIROIR_CADRE := Color(0.20, 0.17, 0.14)         # cadre du miroir : bois sombre
+
+# (1.79.0) Visage du personnage (noyau/visage.gd) : palettes proposées à l'écran du miroir. [nom, couleur sRGB].
+const CHEVEUX_TEINTES := [
+	["Noir", Color(0.05, 0.045, 0.045)], ["Brun foncé", Color(0.13, 0.08, 0.06)], ["Châtain", Color(0.25, 0.15, 0.09)],
+	["Châtain clair", Color(0.38, 0.26, 0.15)], ["Blond foncé", Color(0.52, 0.39, 0.20)], ["Blond", Color(0.76, 0.62, 0.36)],
+	["Roux", Color(0.50, 0.19, 0.08)], ["Gris", Color(0.50, 0.50, 0.50)], ["Blanc", Color(0.86, 0.86, 0.84)],
+	["Bleu nuit", Color(0.10, 0.16, 0.42)], ["Vert mousse", Color(0.20, 0.42, 0.22)], ["Rose", Color(0.80, 0.36, 0.55)],
+]
+# Couleur de l'iris (le blanc et les cils de l'œil ne changent pas).
+const YEUX_TEINTES := [
+	["Marron", Color(0.33, 0.18, 0.07)], ["Noisette", Color(0.46, 0.32, 0.12)], ["Vert", Color(0.20, 0.42, 0.22)],
+	["Bleu", Color(0.17, 0.35, 0.62)], ["Bleu clair", Color(0.42, 0.62, 0.80)], ["Gris", Color(0.42, 0.46, 0.48)],
+	["Ambre", Color(0.65, 0.40, 0.08)], ["Noir", Color(0.04, 0.03, 0.03)],
+]
+# Teint : facteur appliqué à la couleur de la peau du modèle (rouge, vert, bleu ; 1 = couleur d'origine).
+const PEAU_TEINTES := [
+	["Très clair", Color(1.30, 1.22, 1.18)], ["Clair", Color(1.14, 1.08, 1.04)], ["Neutre", Color(1.0, 1.0, 1.0)],
+	["Hâlé", Color(0.88, 0.80, 0.72)], ["Brun", Color(0.70, 0.58, 0.50)], ["Foncé", Color(0.50, 0.40, 0.35)],
+	["Très foncé", Color(0.36, 0.29, 0.26)],
+]
 const PAQUET_NOURRITURE := Color(0.70, 0.55, 0.30)   # paquet de nourriture : carton, toile écrue
 const PAQUET_HABIT := Color(0.38, 0.33, 0.40)        # habit plié : laine prune passée
 const PAQUET_BOIS := Color(0.45, 0.33, 0.21)         # fagot de bois
@@ -77,11 +99,13 @@ const ICONES := {
 	"chataignes": ["chataigne", Color(0.45, 0.28, 0.14)], "chataignes_grillees": ["chataigne", Color(0.30, 0.17, 0.09)],
 	"branche": ["branche", Color(0.42, 0.31, 0.20)], "baton": ["baton", Color(0.52, 0.40, 0.24)],
 	"chiffon": ["chiffon", Color(0.62, 0.58, 0.48)], "cordage": ["corde", Color(0.66, 0.56, 0.36)],
+	"eclat_verre": ["eclat", Color(0.62, 0.78, 0.84)], "miroir_poche": ["miroir", Color(0.66, 0.74, 0.80)],
 	"torche": ["torche", Color(0.48, 0.34, 0.20)], "torche_entamee": ["torche", Color(0.38, 0.28, 0.18)], "sac_couchage": ["rouleau", Color(0.24, 0.36, 0.27)],
 	"paillasse": ["paillasse", Color(0.60, 0.50, 0.30)], "abri": ["abri", Color(0.35, 0.40, 0.24)], "barricade": ["barricade", Color(0.40, 0.30, 0.20)],
 	"conserve": ["conserve", Color(0.62, 0.62, 0.58)], "biscuits": ["paquet", Color(0.72, 0.56, 0.30)],
 	"pain_dur": ["pain", Color(0.62, 0.45, 0.24)], "miel": ["pot", Color(0.80, 0.55, 0.12)],
 	"fruits_secs": ["sachet", Color(0.55, 0.38, 0.20)], "bouteille_eau": ["bouteille", Color(0.40, 0.62, 0.78)],
+	"bandage": ["bandage", Color(0.86, 0.82, 0.72)],
 	"gourde": ["gourde", Color(0.45, 0.38, 0.26)],
 	"veste_toile": ["veste", Color(0.30, 0.38, 0.27)], "pantalon_toile": ["pantalon", Color(0.24, 0.27, 0.34)],
 	"chaussures_marche": ["chaussure", Color(0.36, 0.26, 0.18)], "pull_laine": ["pull", Color(0.66, 0.60, 0.50)],
@@ -250,6 +274,11 @@ const FEU_CHARBON := Color(0.07, 0.065, 0.06)       # (1.48.2) bûches carbonis�
 const FEU_CENDRES := Color(0.58, 0.57, 0.55)        # (1.48.2) tas de cendres grises
 const FEU_NOIRCI := Color(0.10, 0.095, 0.09)        # (1.48.2) sol noirci du foyer
 const FEU_LUMIERE := Color(1.00, 0.62, 0.30)        # lumière du feu
+const FEU_COEUR := Color(1.00, 0.92, 0.55)          # (1.79.0) cœur jaune clair de la flamme
+const FEU_ROUGE := Color(0.85, 0.20, 0.05)          # (1.79.0) pointe rouge de la flamme, lumière qui rougit
+const FEU_BRAISES := Color(1.00, 0.30, 0.06)        # (1.79.0) braises rougeoyantes sous les flammes
+const FEU_FUMEE := Color(0.32, 0.31, 0.30)          # (1.79.0) fumée grise
+const FEU_ETINCELLE := Color(1.00, 0.78, 0.35)      # (1.79.0) étincelles
 const RODEUR_CORPS := Color(0.07, 0.075, 0.09)       # (1.70.0) rôdeur de la nuit : silhouette sombre
 const RODEUR_YEUX := Color(0.78, 0.86, 0.95)        # (1.70.0) yeux pâles (émissifs)
 const BARRICADE_TOLE := Color(0.46, 0.48, 0.50)        # (1.72.0) barricade de tôle

@@ -1,4 +1,4 @@
-[gd_scene load_steps=66 format=3]
+[gd_scene load_steps=72 format=3]
 
 [ext_resource type="Script" path="res://monde/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://noyau/temps.gd" id="2_temps"]
@@ -59,7 +59,11 @@
 [ext_resource type="Script" path="res://jeu/troncs.gd" id="67_troncs"]
 [ext_resource type="Script" path="res://jeu/abattage.gd" id="68_abattage"]
 [ext_resource type="Script" path="res://jeu/poses.gd" id="69_poses"]
+[ext_resource type="Script" path="res://jeu/sons.gd" id="68_sons"]
 [ext_resource type="Script" path="res://jeu/barricades.gd" id="65_barricades"]
+[ext_resource type="Script" path="res://jeu/miroirs.gd" id="66_miroirs"]
+[ext_resource type="Script" path="res://interface/ecran_visage.gd" id="67_ecran_visage"]
+[ext_resource type="Script" path="res://jeu/soins.gd" id="70_soins"]
 [ext_resource type="Script" path="res://interface/fenetre_contenant.gd" id="66_fenetre_contenant"]
 
 [sub_resource type="ShaderMaterial" id="Ciel_materiau"]
@@ -284,6 +288,15 @@ script = ExtResource("69_poses")
 [node name="Barricades" type="Node3D" parent="."]
 script = ExtResource("65_barricades")
 
+[node name="Miroirs" type="Node" parent="."]
+script = ExtResource("66_miroirs")
+
+[node name="Sons" type="Node3D" parent="."]
+script = ExtResource("68_sons")
+
+[node name="Soins" type="Node" parent="."]
+script = ExtResource("70_soins")
+
 [node name="Interface" type="CanvasLayer" parent="."]
 process_mode = 3
 
@@ -307,3 +320,6 @@ script = ExtResource("66_fenetre_contenant")
 
 [node name="FenetreRepere" type="Control" parent="Interface"]
 script = ExtResource("41_fenetre_repere")
+
+[node name="FenetreVisage" type="Control" parent="Interface"]
+script = ExtResource("67_ecran_visage")

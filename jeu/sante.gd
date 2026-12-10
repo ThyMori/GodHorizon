@@ -22,7 +22,8 @@ const JAUGE_APRES := 0.55
 const SEUILS_SANTE: Array[float] = [0.5, 0.25]
 const MESSAGES_SANTE: Array[String] = ["Ta santé baisse : occupe-toi de toi.", "Ta santé est au plus bas : tu vas mourir."]
 ## Causes de la mort, selon la jauge qui a pesé le plus.
-const CAUSES := {"froid": "de froid", "soif": "de soif", "faim": "de faim", "fatigue": "d'épuisement", "rodeur": "sous les coups d'une créature de la nuit"}
+const CAUSES := {"froid": "de froid", "soif": "de soif", "faim": "de faim", "fatigue": "d'épuisement", "rodeur": "sous les coups d'une créature de la nuit",
+	"brulure": "brûlé dans un feu", "plaie": "d'une plaie infectée", "rhume": "d'une maladie"}   # (1.78.0)
 ## Distance (m) au-delà de laquelle le retour au refuge passe par une téléportation (monde refait).
 const LOIN := 1500.0
 ## (1.70.0) Secondes après un coup reçu pendant lesquelles la santé ne remonte pas.
@@ -70,6 +71,11 @@ func _process(delta: float) -> void:
 		return                                         # jauges figées (commande « survie non »)
 	var heures := delta * float(_temps.vitesse) * float(_survie.get("vitesse")) / 3600.0
 	var v := variation(_survie.get("valeurs"), _joueur.allure == "sommeil")
+	var soins := _monde.get_node_or_null("Soins")      # (1.78.0) maux : plaie, brûlure, rhume
+	if soins != null:
+		if v > 0.0 and bool(soins.call("bloque")):
+			v = 0.0                                    # un mal un peu fort : la santé ne remonte pas
+		v -= float(soins.call("perte"))                # et il ronge la santé
 	if v > 0.0 and _secondes() - _dernier_coup < REPIT_SOIN:
 		v = 0.0                                        # blessé à l'instant : pas de soin tout de suite
 	sante = clampf(sante + v * heures, 0.0, 1.0)
@@ -83,6 +89,9 @@ func blesser(montant: float, agresseur: String) -> void:
 	sante = clampf(sante - montant, 0.0, 1.0)
 	_dernier_coup = _secondes()
 	_causee_par = agresseur
+	var soins := _monde.get_node_or_null("Soins")
+	if soins != null and agresseur != "brulure":
+		soins.call("ouvrir_plaie", maxf(0.25, montant * 4.0))   # (1.78.0) un coup ouvre une plaie (à soigner)
 	_prevenir()
 	if sante <= 0.0:
 		mourir()
@@ -146,6 +155,11 @@ func _prevenir() -> void:
 func mourir() -> void:
 	var valeurs: Dictionary = _survie.get("valeurs")
 	var c := _causee_par if (_causee_par != "" and _secondes() - _dernier_coup < 5.0) else cause(valeurs)
+	var soins := _monde.get_node_or_null("Soins")
+	if c == "" and soins != null:
+		c = str(soins.call("cause"))                   # (1.78.0) mort des suites d'un mal
+	if soins != null:
+		soins.call("apres_mort")                       # on repart sans mal
 	_causee_par = ""
 	var neuves := {}
 	for b: String in SURVIE.BESOINS:
@@ -176,6 +190,11 @@ func _ramener() -> void:
 		_monde.call("teleporter", refuge.x, refuge.y)  # le joueur est posé au sol du refuge
 		return
 	_joueur.global_position = Vector3(ici.x, refuge.z + 0.3, ici.y)
+
+
+## (1.78.0) Rend de la santé (remède) : part de 1.
+func soigner(montant: float) -> void:
+	sante = clampf(sante + montant, 0.0, 1.0)
 
 
 ## Valeurs à sauvegarder (persistance/sauvegarde.gd).

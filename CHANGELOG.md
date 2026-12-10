@@ -1,5 +1,25 @@
 # Journal des versions
 
+## [1.81.0] - 2026-12-10
+
+- brûlures dans le feu, plaies et rhume : maux qui rongent la santé, premier remède (bandage)
+
+## [1.80.0] - 2026-12-10
+
+- Sons réalistes enregistrés (ambiances, pas, feu, outils, tonnerre, cris de nuit) et musique lointaine selon la météo, l'heure et l'état ; volumes dans le menu
+
+## [1.79.0] - 2026-12-10
+
+- Visage et miroirs : cheveux, barbe, yeux, teint et carrure au miroir (bâtiments et miroir de poche fabriqué)
+
+## [1.78.0] - 2026-12-10
+
+- Pluie et neige plus belles : gouttes en traits, flocons doux, anneaux d'impact, gouttes et flocons sur l'écran
+
+## [1.77.0] - 2026-12-10
+
+- feu réaliste : flammes, braises, fumée penchée par le vent, étincelles, lumière qui vacille
+
 ## [1.76.0] - 2026-12-10
 
 - recyclage et métal

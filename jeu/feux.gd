@@ -39,6 +39,17 @@ const HEURES_SUIE := 2.0
 const RAYON_SUIE := 1.5
 const SUIE_MAX := 64
 const SUIE_SHADER := 8
+## (1.74.0) Feu réaliste : durée (s) de la fin du feu où les flammes meurent et où il ne reste que des braises ;
+## temps (s) que les braises mettent à refroidir après l'extinction, et que la fumée mince persiste.
+const BRAISES_FIN := 8.0 * 60.0
+const REFROIDIT := 30.0 * 60.0
+const FUMEE_RESTE := 10.0 * 60.0
+## (1.74.0) Distance (m) au-delà de laquelle flammes, fumée et étincelles ne sont plus dessinées ni calculées.
+const PORTEE_PARTICULES := 70.0
+## (1.78.0) Rayon (m) du foyer où l'on se brûle en marchant dedans.
+const RAYON_FOYER := 0.42
+## (1.74.0) Vitesse du vent (m/s) au-delà de laquelle il ne penche plus la fumée.
+const VENT_MAX := 12.0
 
 ## Texte de l'indice à l'écran (vide : pas de feu ici).
 var indice := ""
@@ -85,6 +96,50 @@ static func usure_pluie(pluie: float) -> float:
 	if pluie >= PLUIE_FORTE:
 		return USURE_FORTE                                # averse : 4 h de bois parties en 6 min
 	return pluie / 1.5                                    # 1,5 mm/h : le feu brûle deux fois plus vite
+
+
+## (1.74.0) Logique pure : taille des flammes (0 à 1) selon les secondes de bois restantes. Pleines jusqu'à 40 min de bois,
+## puis elles baissent, et dans les BRAISES_FIN dernières secondes elles meurent : il ne reste que des braises.
+static func intensite_flamme(r: float) -> float:
+	if r <= 0.0:
+		return 0.0
+	if r >= 2.0 * DUREE_BRANCHE:
+		return 1.0
+	if r > BRAISES_FIN:
+		return lerpf(0.5, 1.0, (r - BRAISES_FIN) / (2.0 * DUREE_BRANCHE - BRAISES_FIN))
+	return 0.5 * r / BRAISES_FIN
+
+
+## (1.74.0) Logique pure : éclat des braises (0 à 1). Un feu allumé a des braises dessous, d'autant plus visibles que les
+## flammes baissent ; après l'extinction elles refroidissent en REFROIDIT secondes.
+static func lueur_braises(r: float, age: float) -> float:
+	if r > 0.0:
+		return lerpf(0.55, 1.0, 1.0 - intensite_flamme(r))
+	return clampf(1.0 - age / REFROIDIT, 0.0, 1.0) * 0.55
+
+
+## (1.74.0) Logique pure : quantité de fumée (0 à 1). Un feu en produit plus quand il est vif ; après l'extinction, un filet
+## de fumée mince persiste FUMEE_RESTE secondes.
+static func quantite_fumee(r: float, age: float) -> float:
+	if r > 0.0:
+		return 0.35 + 0.65 * intensite_flamme(r)
+	return clampf(1.0 - age / FUMEE_RESTE, 0.0, 1.0) * 0.3
+
+
+## (1.74.0) Logique pure : vacillement de la lumière et de la flamme (autour de 1). Trois ondes qui ne retombent jamais
+## ensemble, et de temps en temps un creux plus marqué (un courant d'air) ; la graine décale un feu par rapport à un autre.
+static func vacillement(t: float, graine: float) -> float:
+	var v := 1.0 + 0.10 * sin(t * 9.0 + graine) + 0.07 * sin(t * 14.7 + 2.0 * graine) + 0.05 * sin(t * 23.1 + 0.7 * graine)
+	var rafale := maxf(0.0, sin(t * 2.3 + graine * 1.7) * sin(t * 3.1 + graine))
+	return v - 0.22 * rafale * rafale
+
+
+## (1.74.0) Logique pure : poussée du vent sur la fumée (m/s², x et z du monde) d'après sa vitesse et la direction d'où il vient
+## (degrés, 0 = nord, 90 = est ; +x est, +z sud) : la fumée part du côté opposé.
+static func poussee_vent(vitesse: float, provenance: float) -> Vector2:
+	var vers := deg_to_rad(provenance + 180.0)
+	var force := minf(vitesse, VENT_MAX) * 0.22
+	return Vector2(sin(vers), -cos(vers)) * force
 
 
 ## Logique pure : texte d'une durée (« 1 h 20 », « 35 min »).
@@ -247,6 +302,26 @@ func suie_reprendre(a: Array) -> void:
 			suie.append((s as Array).duplicate())
 
 
+## (1.78.0) Contact avec le feu en un point p : 0 s'il n'est pas dans le foyer, jusqu'à 1 en pleines flammes ; des braises
+## vives (feu qui tombe ou vient de s'éteindre) brûlent encore, moins (jeu/soins.gd). Le foyer fait RAYON_FOYER m de rayon
+## (le cercle de pierres est à 0,45 m : on peut le longer) et 1,1 m de haut.
+func contact(p: Vector3) -> float:
+	var instant := _maintenant()
+	var pire := 0.0
+	for f: Array in feux:
+		var q := _position(f)
+		if Vector2(q.x - p.x, q.z - p.z).length() > RAYON_FOYER or p.y - q.y > 1.1 or p.y - q.y < -0.6:
+			continue
+		var r := reste(float(f[3]), instant)
+		var c := intensite_flamme(r)
+		if c <= 0.0:
+			c = lueur_braises(r, maxf(0.0, instant - float(f[3]))) * 0.5   # braises : jusqu'à la moitié, qui baisse en refroidissant
+		else:
+			c = maxf(c, 0.6)                              # flammes : toujours une vraie brûlure
+		pire = maxf(pire, minf(c, 1.0))
+	return pire
+
+
 ## (1.48.2) Numéro du foyer (allumé ou éteint) le plus proche à moins de PORTEE m de p, ou -1 ; un feu
 ## allumé passe avant un foyer éteint.
 func foyer_proche(p: Vector3) -> int:
@@ -355,7 +430,9 @@ func _oublier_cendres(instant: float) -> void:
 				_noeuds.remove_at(k)
 
 
-# Met à jour le dessin d'un feu : place, flamme qui vacille, lumière ; cendres une fois éteint.
+# Met à jour le dessin d'un feu : place, flammes qui dansent, braises, fumée, étincelles, lumière ; cendres une fois éteint.
+# (1.74.0) Les flammes, la fumée et les étincelles sont des particules (un seul nuage par feu) ; seul le feu près du joueur
+# les émet. Les valeurs viennent des fonctions pures plus haut (intensite_flamme, lueur_braises, quantite_fumee).
 func _dessiner(k: int, instant: float, delta: float) -> void:
 	while _noeuds.size() <= k:
 		_noeuds.append(_nouveau_dessin())
@@ -363,26 +440,61 @@ func _dessiner(k: int, instant: float, delta: float) -> void:
 	var f: Array = feux[k]
 	n.position = _position(f)
 	var r := reste(float(f[3]), instant)
+	var age := maxf(0.0, instant - float(f[3]))           # secondes depuis l'extinction
 	var flamme := n.get_node("Flamme") as MeshInstance3D
 	var lumiere := n.get_node("Lumiere") as OmniLight3D
 	var buches := n.get_node("Buches") as MeshInstance3D
-	var force := clampf(r / (DUREE_BRANCHE * 2.0), 0.0, 1.0)   # le feu baisse pendant ses 40 dernières minutes
-	flamme.visible = r > 0.0
-	lumiere.visible = r > 0.0
+	var braises := n.get_node("Braises") as MeshInstance3D
+	var flammes := n.get_node("Flammes") as GPUParticles3D
+	var fumee := n.get_node("Fumee") as GPUParticles3D
+	var etincelles := n.get_node("Etincelles") as GPUParticles3D
+	var proche := Vector2(n.position.x - _joueur.global_position.x, n.position.z - _joueur.global_position.z).length() < PORTEE_PARTICULES
+	var vif := intensite_flamme(r)
+	var lueur := lueur_braises(r, age)
+	var t := Time.get_ticks_msec() / 1000.0
+	var vac := vacillement(t, float(k) * 1.37)
+	var pluie := 0.0 if bool(_abrites.get(k, false)) else clampf(float(_monde.get_node("Meteo").get("pluie")) / PLUIE_FORTE, 0.0, 1.0)
+	vif *= 1.0 - 0.3 * pluie                              # sous la pluie, à découvert : flammes plus basses
 	(buches.material_override as StandardMaterial3D).albedo_color = CHARTE.FEU_BUCHE if r > 0.0 else CHARTE.FEU_CHARBON
 	buches.scale = Vector3(1.0, 1.0, 1.0) if r > 0.0 else Vector3(0.75, 0.6, 0.75)   # (1.48.2) éteint : bûches carbonisées, rétrécies
 	var cendres := n.get_node("Cendres") as MeshInstance3D
 	if r <= 0.0:                                          # (1.48.2) le tas de cendres se tasse au fil des trois jours
-		var age := clampf((instant - float(f[3])) / CENDRES, 0.0, 1.0)
-		cendres.scale = Vector3(lerpf(1.0, 0.6, age), lerpf(1.0, 0.3, age), lerpf(1.0, 0.6, age))
-		return
-	cendres.scale = Vector3(0.7, 0.5, 0.7)                 # sous un feu allumé : un peu de cendre déjà
-	var t := Time.get_ticks_msec() / 1000.0
-	var vacille := 1.0 + 0.12 * sin(t * 11.0 + k) + 0.08 * sin(t * 17.3 + 2.0 * k)   # flamme qui danse
-	var taille := lerpf(0.35, 1.0, force) * vacille
-	flamme.scale = Vector3(taille, taille * lerpf(0.8, 1.15, 0.5 + 0.5 * sin(t * 7.0)), taille)
-	(flamme.material_override as StandardMaterial3D).emission = CHARTE.FEU_BRAISE.lerp(CHARTE.FEU_FLAMME, force)
-	lumiere.light_energy = lerpf(0.6, 2.2, force) * vacille
+		var vieux := clampf(age / CENDRES, 0.0, 1.0)
+		cendres.scale = Vector3(lerpf(1.0, 0.6, vieux), lerpf(1.0, 0.3, vieux), lerpf(1.0, 0.6, vieux))
+	else:
+		cendres.scale = Vector3(0.7, 0.5, 0.7)             # sous un feu allumé : un peu de cendre déjà
+	# Braises : tas rougeoyant sous les bûches, qui pulse doucement (plus vite quand le vent souffle dessus).
+	braises.visible = lueur > 0.02 and proche
+	if braises.visible:
+		var pulse := 0.75 + 0.25 * sin(t * 2.6 + k) * sin(t * 4.1 + 0.5 * k) + 0.1 * (vac - 1.0)
+		(braises.material_override as StandardMaterial3D).emission_energy_multiplier = 3.0 * lueur * pulse
+	# Cœur de la flamme (cône transparent) : un volume discret sous les particules.
+	flamme.visible = vif > 0.04 and proche
+	if flamme.visible:
+		var taille := lerpf(0.35, 1.0, vif) * vac
+		flamme.scale = Vector3(taille, taille * lerpf(0.8, 1.15, 0.5 + 0.5 * sin(t * 7.0 + k)), taille)
+		(flamme.material_override as StandardMaterial3D).albedo_color = Color(CHARTE.FEU_FLAMME, 0.55)
+	# Particules : flammes, fumée (penchée par le vent), étincelles.
+	var vent := poussee_vent(float(_monde.get_node("Meteo").get("vent_vitesse")), float(_monde.get_node("Meteo").get("vent_provenance")))
+	flammes.emitting = vif > 0.04 and proche
+	flammes.amount_ratio = clampf(vif, 0.15, 1.0)
+	(flammes.process_material as ParticleProcessMaterial).gravity = Vector3(vent.x * 0.4, 1.4, vent.y * 0.4)   # la flamme se couche un peu
+	var q := quantite_fumee(r, age)
+	fumee.emitting = q > 0.03 and proche
+	fumee.amount_ratio = clampf(q, 0.1, 1.0)
+	(fumee.process_material as ParticleProcessMaterial).gravity = Vector3(vent.x, 0.7, vent.y)
+	etincelles.emitting = r > 0.0 and vif > 0.3 and proche
+	etincelles.amount_ratio = clampf(vif, 0.2, 1.0)
+	(etincelles.process_material as ParticleProcessMaterial).gravity = Vector3(vent.x * 1.5, -1.2, vent.y * 1.5)
+	# Lumière : orange vif quand le feu est haut, plus rouge et plus faible quand il tombe en braises.
+	var visible_lumiere := r > 0.0 or lueur > 0.08
+	lumiere.visible = visible_lumiere
+	if visible_lumiere:
+		var rouge := 1.0 - clampf(vif * 1.4, 0.0, 1.0)
+		lumiere.light_color = CHARTE.FEU_LUMIERE.lerp(CHARTE.FEU_ROUGE.lightened(0.25), rouge * 0.8)
+		lumiere.light_energy = (lerpf(0.6, 2.4, vif) + 0.5 * lueur) * vac if r > 0.0 else 0.5 * lueur * (0.9 + 0.1 * vac)
+		lumiere.omni_range = lerpf(5.0, 9.0, vif) if r > 0.0 else 4.0
+		lumiere.shadow_enabled = r > 0.0                 # ombre en cube seulement pour un vrai feu, pas pour des braises mourantes
 
 
 # (1.48.3) Allumer le premier feu figeait l'image (≈ 0,3 s) : Godot compilait les shaders de la flamme, des cendres
@@ -442,18 +554,44 @@ func _construire() -> Node3D:
 	cendres.position = Vector3(0.0, 0.04, 0.0)
 	cendres.material_override = _matiere(CHARTE.FEU_CENDRES, false)
 	n.add_child(cendres)
-	var flamme := MeshInstance3D.new()
+	var braises := MeshInstance3D.new()                   # (1.74.0) tas de braises sous les bûches
+	braises.name = "Braises"
+	braises.mesh = _tas_de_braises()
+	var mb := StandardMaterial3D.new()
+	mb.albedo_color = Color(0.12, 0.04, 0.02)
+	mb.emission_enabled = true
+	mb.emission = CHARTE.FEU_BRAISES
+	mb.emission_energy_multiplier = 3.0
+	braises.material_override = mb
+	braises.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(braises)
+	var flamme := MeshInstance3D.new()                    # cœur de la flamme : cône transparent, les particules font le reste
 	flamme.name = "Flamme"
-	var cone := CylinderMesh.new()                        # flamme : cône pointu
+	var cone := CylinderMesh.new()
 	cone.top_radius = 0.0
-	cone.bottom_radius = 0.28
-	cone.height = 0.7
+	cone.bottom_radius = 0.16
+	cone.height = 0.5
 	cone.radial_segments = 6
 	flamme.mesh = cone
-	flamme.position = Vector3(0.0, 0.45, 0.0)
-	flamme.material_override = _matiere(CHARTE.FEU_FLAMME, true)
+	flamme.position = Vector3(0.0, 0.35, 0.0)
+	var mf := _matiere(CHARTE.FEU_FLAMME, true)
+	mf.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mf.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	flamme.material_override = mf
 	flamme.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.add_child(flamme)
+	# (1.74.0) Flammes : quelques dizaines de taches lumineuses qui montent, rétrécissent et passent du jaune au rouge.
+	n.add_child(_particules("Flammes", 36, 0.8, Vector2(0.36, 0.58), _degrade([0.0, 0.2, 0.65, 1.0],
+		[Color(CHARTE.FEU_COEUR, 0.85), Color(CHARTE.FEU_FLAMME, 0.75), Color(CHARTE.FEU_ROUGE, 0.45), Color(CHARTE.FEU_ROUGE, 0.0)]),
+		true, 0.16, Vector2(0.55, 1.1), Vector3(0.0, 1.4, 0.0), 12.0, 0.35, [1.0, 0.9, 0.5, 0.0], 0.12))
+	# Fumée : volutes grises qui grossissent en montant, poussées par le vent.
+	n.add_child(_particules("Fumee", 18, 4.5, Vector2(0.25, 0.5), _degrade([0.0, 0.15, 0.6, 1.0],
+		[Color(CHARTE.FEU_FUMEE, 0.0), Color(CHARTE.FEU_FUMEE, 0.22), Color(CHARTE.FEU_FUMEE, 0.10), Color(CHARTE.FEU_FUMEE, 0.0)]),
+		false, 0.2, Vector2(0.5, 0.9), Vector3(0.0, 0.7, 0.0), 14.0, 0.5, [0.4, 0.7, 1.2, 1.8], 0.7))
+	# Étincelles : petits points vifs projetés vers le haut qui retombent.
+	n.add_child(_particules("Etincelles", 10, 1.7, Vector2(0.025, 0.05), _degrade([0.0, 0.5, 1.0],
+		[Color(CHARTE.FEU_ETINCELLE, 1.0), Color(CHARTE.FEU_FLAMME, 0.9), Color(CHARTE.FEU_ROUGE, 0.0)]),
+		true, 0.12, Vector2(1.2, 2.6), Vector3(0.0, -1.2, 0.0), 40.0, 0.8, [1.0, 1.0, 0.6, 0.2], 0.2))
 	var lumiere := OmniLight3D.new()
 	lumiere.name = "Lumiere"
 	lumiere.light_color = CHARTE.FEU_LUMIERE
@@ -467,6 +605,107 @@ func _construire() -> Node3D:
 	lumiere.distance_fade_shadow = PORTEE_LUMIERE * 0.6   # l'ombre (6 vues, la partie chère) s'arrête avant la lumière
 	n.add_child(lumiere)
 	return n
+
+
+# (1.74.0) Un nuage de particules d'un feu. `courbe` : taille relative au fil de la vie ; `ajout` : lumière qui s'additionne
+# (flammes, étincelles) ou fumée opaque. Le nuage est en repère du monde (la fumée reste derrière quand le vent la pousse).
+func _particules(nom: String, nombre: int, duree: float, taille: Vector2, couleurs: Gradient, ajout: bool, rayon: float,
+		vitesse: Vector2, gravite: Vector3, ecart: float, turbulence: float, courbe: Array, depart: float) -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.name = nom
+	p.amount = nombre
+	p.lifetime = duree
+	p.local_coords = false                                # la fumée ne suit pas le feu si on le déplace
+	p.visibility_aabb = AABB(Vector3(-4.0, -1.0, -4.0), Vector3(8.0, 10.0, 8.0))
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.visibility_range_end = PORTEE_PARTICULES
+	p.position = Vector3(0.0, depart, 0.0)
+	var m := ParticleProcessMaterial.new()
+	m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	m.emission_sphere_radius = rayon
+	m.direction = Vector3.UP
+	m.spread = ecart
+	m.initial_velocity_min = vitesse.x
+	m.initial_velocity_max = vitesse.y
+	m.gravity = gravite
+	m.scale_min = taille.x
+	m.scale_max = taille.y
+	m.angle_min = -180.0
+	m.angle_max = 180.0
+	m.turbulence_enabled = turbulence > 0.0
+	m.turbulence_noise_strength = turbulence
+	m.turbulence_noise_scale = 2.0
+	var c := Curve.new()                                  # taille relative : points répartis sur la vie de la particule
+	for i: int in courbe.size():
+		c.add_point(Vector2(float(i) / float(courbe.size() - 1), float(courbe[i])))
+	var ct := CurveTexture.new()
+	ct.curve = c
+	m.scale_curve = ct
+	var gt := GradientTexture1D.new()
+	gt.gradient = couleurs
+	m.color_ramp = gt
+	p.process_material = m
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1.0, 1.0)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD if ajout else BaseMaterial3D.BLEND_MODE_MIX
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.billboard_keep_scale = true
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_texture = _disque()
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	quad.material = mat
+	p.draw_pass_1 = quad
+	return p
+
+
+# (1.74.0) Dégradé de couleurs d'une particule : positions (0 à 1) et couleurs.
+func _degrade(positions: Array, couleurs: Array) -> Gradient:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array(positions)
+	var cs := PackedColorArray()
+	for c: Variant in couleurs:
+		cs.append(c as Color)
+	g.colors = cs
+	return g
+
+
+static var _disque_commun: GradientTexture2D              # (1.74.0) tache ronde et douce, partagée par tous les feux
+
+
+# (1.74.0) Tache lumineuse ronde à bord flou (blanche, transparente au bord) : le dessin d'une particule.
+func _disque() -> GradientTexture2D:
+	if _disque_commun == null:
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+		g.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.45), Color(1, 1, 1, 0)])
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(0.5, 0.0)
+		t.width = 64
+		t.height = 64
+		_disque_commun = t
+	return _disque_commun
+
+
+# (1.74.0) Tas de braises : sept petits blocs sous les bûches (la matière les fait rougeoyer).
+func _tas_de_braises() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var boite := BoxMesh.new()
+	boite.size = Vector3(0.11, 0.06, 0.09)
+	var a := boite.get_mesh_arrays()
+	for k: int in 7:
+		var angle := TAU * k / 7.0 + 0.4
+		var rayon := 0.0 if k == 0 else 0.17
+		var t := Transform3D(Basis(Vector3.UP, angle * 2.3), Vector3(rayon * cos(angle), 0.06, rayon * sin(angle)))
+		st.append_from(_maillage(a), 0, t)
+	st.generate_normals()
+	return st.commit()
 
 
 # Matière simple (émissive pour la flamme).

@@ -54,8 +54,20 @@ func _appliquer() -> void:
 	if v != float(foret.get("vitesse")):
 		foret.set("vitesse", v)
 		foret.call("refaire_tout")                       # (arbres déjà plantés à l'autre vitesse : replantés)
+	var gouttes := _monde.get_node_or_null("Interface/Ecran/GouttesEcran")   # (1.74.0) gouttes et flocons sur l'écran : réglage gardé
+	if gouttes != null:
+		gouttes.set("actif", bool(_lu.get_value("reglages", "effets_ecran", true)))
+		var precip := _monde.get_node_or_null("Precipitations")
+		if precip != null:
+			precip.set("impacts_actifs", bool(_lu.get_value("reglages", "impacts_pluie", true)))
 	_joueur.rotation.y = float(_lu.get_value("joueur", "lacet", 0.0))          # direction du regard
 	(_joueur.get_node("Tete") as Node3D).rotation.x = float(_lu.get_value("joueur", "tangage", 0.0))
+	var corps := _monde.get_node_or_null("Joueur/Personnage")
+	if corps != null and _lu.has_section("visage"):   # (1.79.0) visage choisi devant un miroir (noyau/visage.gd)
+		var choix := {}
+		for cle: String in _lu.get_section_keys("visage"):
+			choix[cle] = int(_lu.get_value("visage", cle))
+		corps.call("regler_visage", choix)
 	var objectifs := _monde.get_node_or_null("Objectifs")
 	var atteints: Variant = _lu.get_value("jeu", "objectifs", [])   # (1.47.0) avant le sommeil : il peut cocher « dormir »
 	if objectifs != null and atteints is Array:
@@ -79,6 +91,9 @@ func _appliquer() -> void:
 	var sante := _monde.get_node_or_null("Sante")
 	if sante != null and _lu.has_section("sante"):    # (1.53.0) santé, refuge, nombre de morts
 		sante.call("reprendre", {"sante": _lu.get_value("sante", "sante", 1.0), "refuge": _lu.get_value("sante", "refuge", null), "morts": _lu.get_value("sante", "morts", 0)})
+	var soins := _monde.get_node_or_null("Soins")
+	if soins != null and _lu.has_section("soins"):    # (1.78.0) maux : brûlure, plaie, rhume
+		soins.call("reprendre", {"maux": _lu.get_value("soins", "maux", {}), "proteges": _lu.get_value("soins", "proteges", {}), "exposition": _lu.get_value("soins", "exposition", 0.0)})
 	var perdus := _monde.get_node_or_null("SacsPerdus")
 	var sacs_lus: Variant = _lu.get_value("monde", "sacs_perdus", [])   # (1.53.0) sacs laissés à la mort
 	if perdus != null and sacs_lus is Array:
@@ -166,6 +181,10 @@ func enregistrer() -> void:
 	f.set_value("joueur", "vol", _joueur.vol)
 	f.set_value("reglages", "vue_km", _monde.get_node("Horizon").distance / 1000.0)
 	f.set_value("reglages", "foret_vitesse", float(_monde.get_node("Foret").get("vitesse")))   # vitesse du vieillissement des arbres
+	var gouttes := _monde.get_node_or_null("Interface/Ecran/GouttesEcran")   # (1.74.0) effets d'écran de la pluie et de la neige
+	if gouttes != null:
+		f.set_value("reglages", "effets_ecran", bool(gouttes.get("actif")))
+		f.set_value("reglages", "impacts_pluie", bool(_monde.get_node("Precipitations").get("impacts_actifs")))
 	var survie := _monde.get_node_or_null("Survie")
 	if survie != null:                                # faim, soif, fatigue (jeu/survie.gd)
 		var besoins: Dictionary = survie.call("pour_sauvegarde")
@@ -173,6 +192,11 @@ func enregistrer() -> void:
 			f.set_value("corps", cle, float(besoins[cle]))
 		var sommeil := _monde.get_node_or_null("Sommeil")
 		f.set_value("corps", "couche", sommeil != null and bool(sommeil.get("couche")))   # (1.45.0) quitté endormi ?
+	var corps := _monde.get_node_or_null("Joueur/Personnage")
+	if corps != null:                                 # (1.79.0) visage : un entier par réglage
+		var visage: Dictionary = corps.get("visage")
+		for cle: String in visage:
+			f.set_value("visage", cle, int(visage[cle]))
 	f.set_value("monde", "format", FORMAT)            # place réservée aux changements du monde
 	var objectifs := _monde.get_node_or_null("Objectifs")
 	if objectifs != null:                             # (1.47.0) objectifs atteints, liste affichée ou non
@@ -203,6 +227,11 @@ func enregistrer() -> void:
 	var humidite := _monde.get_node_or_null("Humidite")
 	if humidite != null:                              # (1.55.0) mouillé, rangé avec la santé
 		f.set_value("sante", "mouille", float(humidite.get("mouille")))
+	var soins := _monde.get_node_or_null("Soins")
+	if soins != null:                                 # (1.78.0) maux
+		var ds: Dictionary = soins.call("pour_sauvegarde")
+		for cle: String in ds:
+			f.set_value("soins", cle, ds[cle])
 	var perdus := _monde.get_node_or_null("SacsPerdus")
 	if perdus != null:                                # (1.53.0) sacs laissés à la mort
 		f.set_value("monde", "sacs_perdus", perdus.call("pour_sauvegarde"))

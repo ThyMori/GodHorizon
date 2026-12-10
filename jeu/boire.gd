@@ -97,6 +97,9 @@ func boire_ici() -> void:
 	var survie := _monde.get_node("Survie")
 	var sac := _monde.get_node("Sac")
 	var avait_soif: bool = float(survie.valeurs["soif"]) > 0.02
+	var sons := _monde.get_node_or_null("Sons")             # (1.75.0) bruit : on boit à la source
+	if sons != null:
+		sons.call("jouer", "boire")
 	survie.soulager("soif", SOIF_PAR_APPUI)
 	var remplie: bool = int(sac.gourde) < int(sac.GOURDE_MAX)
 	sac.gourde = sac.GOURDE_MAX                           # la gourde est pleine

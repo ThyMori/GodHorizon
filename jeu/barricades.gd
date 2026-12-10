@@ -142,6 +142,9 @@ func poser(type: String) -> String:
 	posees.append([type, ll.x, ll.y, c.y, float(place[1]), _maintenant(), pv_max(type), float(place[2]), float(place[3])])
 	_noeuds.append(_dessiner(posees.size() - 1))
 	_placer(posees.size() - 1)
+	var sons := _monde.get_node_or_null("Sons")             # (1.75.0) bruit : coups de marteau
+	if sons != null:
+		sons.call("jouer", "marteau", 2.0)
 	var nom := str((MATERIAUX[type] as Dictionary)["nom"])
 	return "Tu poses une %s sur %s (E pour la renforcer ou la défaire)." % [nom, "la porte" if bool(place[4]) else "l'ouverture"]
 

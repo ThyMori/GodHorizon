@@ -43,11 +43,14 @@ static var OBJETS := {
 	"cordage": {"nom": "Corde tressée", "faim": 0.0, "soif": 0.0},
 	"torche": {"nom": "Torche", "faim": 0.0, "soif": 0.0},
 	"torche_entamee": {"nom": "Torche entamée", "faim": 0.0, "soif": 0.0},          # (1.71.0) éteinte avant d'être consumée
+	"eclat_verre": {"nom": "Éclat de verre", "faim": 0.0, "soif": 0.0},            # (1.79.0) trouvé dans les maisons : sert au miroir de poche
+	"miroir_poche": {"nom": "Miroir de poche", "faim": 0.0, "soif": 0.0},          # (1.79.0) « Se regarder » : change de visage (jeu/miroirs.gd)
 	# (1.75.0) Métal et recyclage (jeu/fabrication.gd : RECYCLAGE).
 	"ferraille": {"nom": "Pièces de métal", "faim": 0.0, "soif": 0.0},            # trouvées en fouillant, à recycler
 	"metal_brut": {"nom": "Métal brut", "faim": 0.0, "soif": 0.0},               # matière première
 	"clous": {"nom": "Poignée de clous", "faim": 0.0, "soif": 0.0},
 	"couteau": {"nom": "Couteau", "faim": 0.0, "soif": 0.0},
+	"bandage": {"nom": "Bandage de fortune", "faim": 0.0, "soif": 0.0},            # (1.78.0) soigne une plaie (jeu/soins.gd)
 	"sac_couchage": {"nom": "Sac de couchage", "faim": 0.0, "soif": 0.0},         # (1.66.0) se pose au sol (jeu/couchages.gd)
 }
 ## Ce que donne une cueillette, par espèce : [objet, nombre].
@@ -151,6 +154,9 @@ func manger(objet: String) -> String:
 	if survie != null:
 		survie.soulager("faim", float(o["faim"]))
 		survie.soulager("soif", float(o["soif"]))
+	var sons := _monde.get_node_or_null("Sons")             # (1.75.0) bruit : manger ou boire
+	if sons != null:
+		sons.call("jouer", "boire" if boisson else "manger")
 	if boisson:
 		_monde.get_node("Objectifs").marquer("boire")                  # (1.56.0) boire une bouteille compte aussi
 		return "Tu bois : %s." % str(o["nom"]).to_lower()
@@ -166,6 +172,9 @@ func boire() -> String:
 	if survie != null and float(survie.valeurs["soif"]) < SOIF_GORGEE * 0.5:
 		return "Tu n'as plus soif."                        # (rien de perdu)
 	gourde -= 1
+	var sons := _monde.get_node_or_null("Sons")             # (1.75.0) bruit : une gorgée
+	if sons != null:
+		sons.call("jouer", "boire")
 	if survie != null:
 		survie.soulager("soif", SOIF_GORGEE)
 	_monde.get_node("Objectifs").marquer("boire")                      # (1.47.0) objectif atteint

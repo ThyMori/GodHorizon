@@ -14,6 +14,7 @@ const SAC := preload("res://jeu/sac.gd")                # objets connus (noms, f
 const VETEMENTS := preload("res://jeu/vetements.gd")    # (1.54.0) habits : emplacements, isolation
 const FABRICATION := preload("res://jeu/fabrication.gd")   # (1.57.0) recettes
 const ICONES := preload("res://interface/icones.gd")    # (1.68.0) dessin des objets
+const SOINS := preload("res://jeu/soins.gd")             # (1.78.0) remèdes et maux
 const APERCU := preload("res://interface/apercu_personnage.gd")   # (1.68.0) personnage en 3D
 
 ## Envoyé quand la fenêtre s'ouvre ou se ferme (le joueur ne bouge plus pendant qu'elle est ouverte).
@@ -32,6 +33,8 @@ const DESCRIPTIONS := {
 	"cordage": "Une corde tressée. Sert à l'abri et au sac de couchage.",
 	"baton": "Un bâton de marche : la marche fatigue 15 % moins tant qu'il est dans le sac. Sert aussi de manche de torche.",
 	"torche": "Une torche : 45 minutes de lumière une fois allumée. On peut l'éteindre (L) et la rallumer : la durée restante se garde.",
+	"eclat_verre": "Un éclat de verre. Avec un chiffon, il devient un miroir de poche.",
+	"miroir_poche": "Un petit miroir : on peut s'y regarder et changer de visage (cheveux, barbe, yeux…).",
 	"sac_couchage": "Un sac de couchage. Posé au sol, on peut y dormir (E) ; Maj + E le replie.",
 }
 
@@ -231,9 +234,12 @@ func _remplir_habits() -> void:
 	main.set_drag_forwarding(_glisser.bind("main", "torche" if allumee else "", ""), _peut_deposer.bind("main", ""), _deposer.bind("main", ""))
 	_habits.add_child(main)
 	_isolation.text = "Isolation %s clo, protection contre la pluie %d %%" % [("%.2f" % VETEMENTS.isolation(portes)).replace(".", ","), roundi(VETEMENTS.protection(portes) * 100.0)]
+	var soins := _monde.get_node_or_null("Soins")
+	if soins != null:                                    # (1.78.0) maux en cours
+		_isolation.text += "\nMaux : " + str(soins.call("texte"))
 	var corps := _monde.get_node_or_null("Joueur/Personnage")
 	if corps != null:
-		_apercu.call("afficher", corps.get("habits"), portes)
+		_apercu.call("afficher", corps.get("habits"), portes, corps.get("visage"))
 
 
 # La grille : gourde, puis une case par objet du sac, puis des cases vides jusqu'à 24 au moins.
@@ -369,6 +375,9 @@ func _remplir_detail(contenu: Dictionary) -> void:
 	if _choix == "gourde":
 		_detail.add_child(_texte("Gourde : %d / %d gorgées (soif −%d %% chacune). Se remplit au bord d'un lac ou d'une rivière (E)." % [int(sac.gourde), SAC.GOURDE_MAX, roundi(SAC.SOIF_GORGEE * 100.0)], 15, CHARTE.TEXTE))
 		boutons.add_child(_bouton("Boire", _boire))
+		var soins_g := _monde.get_node_or_null("Soins")
+		if soins_g != null and float(soins_g.maux.get("brulure", 0.0)) > 0.0:   # (1.78.0) eau fraîche sur une brûlure
+			boutons.add_child(_bouton("Rafraîchir la brûlure", _soigner_eau))
 		_detail.add_child(boutons)
 		return
 	var o: Dictionary = SAC.OBJETS[_choix]
@@ -380,6 +389,9 @@ func _remplir_detail(contenu: Dictionary) -> void:
 		var h: Dictionary = VETEMENTS.HABITS[_choix]
 		texte = "%s. Isolation %s clo, protection contre la pluie %d %%." % [str(VETEMENTS.NOMS_EMPLACEMENTS[str(h["place"])]), ("%.2f" % float(h["clo"])).replace(".", ","), roundi(float(h["pluie"]) * 100.0)]
 		boutons.add_child(_bouton("Porter", _porter.bind(_choix)))
+	elif SOINS.REMEDES.has(_choix):                      # (1.78.0) remède : s'applique ou se boit
+		texte = str(SOINS.REMEDES[_choix].get("texte", ""))
+		boutons.add_child(_bouton(str(SOINS.REMEDES[_choix].get("verbe", "Utiliser")), _soigner.bind(_choix)))
 	elif SAC.buvable(_choix):                            # (1.56.0) bouteille d'eau : se boit
 		texte = "Soif −%d %%." % roundi(float(o["soif"]) * 100.0)
 		boutons.add_child(_bouton("Boire", _manger.bind(_choix)))
@@ -394,6 +406,8 @@ func _remplir_detail(contenu: Dictionary) -> void:
 		if _choix == "torche_entamee":
 			texte = "Une torche éteinte en route : encore %d min de lumière. Rien ne se consume éteinte." % int(ceil(float(_monde.get_node("Torche").reserve) / 60.0))
 		boutons.add_child(_bouton("Allumer" if _choix == "torche" else "Rallumer", _allumer))
+	if _choix == "miroir_poche":                         # (1.79.0) miroir de poche : on se regarde
+		boutons.add_child(_bouton("Se regarder", _se_regarder))
 	if _choix == "sac_couchage":                         # (1.66.0) sac de couchage : se pose au sol
 		boutons.add_child(_bouton("Poser", _poser_couchage))
 	if FABRICATION.recyclable(_choix):                   # (1.75.0) recyclage : rend une part de la matière
@@ -527,6 +541,12 @@ func _bouton(action: String, quoi: Callable) -> Button:
 	return b
 
 
+# (1.79.0) Sort le miroir de poche : le sac se ferme, l'écran du visage s'ouvre.
+func _se_regarder() -> void:
+	fermer()
+	_monde.get_node("Miroirs").call("ouvrir_poche")
+
+
 # (1.43.0) Allume un feu devant le personnage et ferme le sac (pour le voir).
 func _faire_feu() -> void:
 	var message := str(_monde.get_node("Feux").allumer())
@@ -543,6 +563,18 @@ func _cuire(objet: String) -> void:
 # (1.42.0) Boit une gorgée de la gourde et remet la liste à jour.
 func _boire() -> void:
 	_message.text = str(_monde.get_node("Sac").boire())
+	_remplir()
+
+
+# (1.78.0) Utilise un remède et remet la liste à jour.
+func _soigner(objet: String) -> void:
+	_message.text = str(_monde.get_node("Soins").utiliser(objet))
+	_remplir()
+
+
+# (1.78.0) Verse de l'eau de la gourde sur une brûlure.
+func _soigner_eau() -> void:
+	_message.text = str(_monde.get_node("Soins").rafraichir())
 	_remplir()
 
 
