@@ -32,6 +32,8 @@ const DESCRIPTIONS := {
 	"cordage": "Une corde tressée. Sert à l'abri et au sac de couchage.",
 	"baton": "Un bâton de marche : la marche fatigue 15 % moins tant qu'il est dans le sac. Sert aussi de manche de torche.",
 	"torche": "Une torche : 45 minutes de lumière une fois allumée. On peut l'éteindre (L) et la rallumer : la durée restante se garde.",
+	"eclat_verre": "Un éclat de verre. Avec un chiffon, il devient un miroir de poche.",
+	"miroir_poche": "Un petit miroir : on peut s'y regarder et changer de visage (cheveux, barbe, yeux…).",
 	"sac_couchage": "Un sac de couchage. Posé au sol, on peut y dormir (E) ; Maj + E le replie.",
 }
 
@@ -394,6 +396,8 @@ func _remplir_detail(contenu: Dictionary) -> void:
 		if _choix == "torche_entamee":
 			texte = "Une torche éteinte en route : encore %d min de lumière. Rien ne se consume éteinte." % int(ceil(float(_monde.get_node("Torche").reserve) / 60.0))
 		boutons.add_child(_bouton("Allumer" if _choix == "torche" else "Rallumer", _allumer))
+	if _choix == "miroir_poche":                         # (1.74.0) miroir de poche : on se regarde
+		boutons.add_child(_bouton("Se regarder", _se_regarder))
 	if _choix == "sac_couchage":                         # (1.66.0) sac de couchage : se pose au sol
 		boutons.add_child(_bouton("Poser", _poser_couchage))
 	if texte != "":
@@ -497,6 +501,12 @@ func _bouton(action: String, quoi: Callable) -> Button:
 	b.add_theme_font_size_override("font_size", 16)
 	b.pressed.connect(quoi)
 	return b
+
+
+# (1.74.0) Sort le miroir de poche : le sac se ferme, l'écran du visage s'ouvre.
+func _se_regarder() -> void:
+	fermer()
+	_monde.get_node("Miroirs").call("ouvrir_poche")
 
 
 # (1.43.0) Allume un feu devant le personnage et ferme le sac (pour le voir).

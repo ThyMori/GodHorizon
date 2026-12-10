@@ -54,6 +54,8 @@
 [ext_resource type="Script" path="res://jeu/travail.gd" id="63_travail"]
 [ext_resource type="Script" path="res://jeu/rodeurs.gd" id="64_rodeurs"]
 [ext_resource type="Script" path="res://jeu/barricades.gd" id="65_barricades"]
+[ext_resource type="Script" path="res://jeu/miroirs.gd" id="66_miroirs"]
+[ext_resource type="Script" path="res://interface/ecran_visage.gd" id="67_ecran_visage"]
 
 [sub_resource type="ShaderMaterial" id="Ciel_materiau"]
 shader = ExtResource("14_ciel")
@@ -260,6 +262,9 @@ script = ExtResource("64_rodeurs")
 [node name="Barricades" type="Node3D" parent="."]
 script = ExtResource("65_barricades")
 
+[node name="Miroirs" type="Node" parent="."]
+script = ExtResource("66_miroirs")
+
 [node name="Interface" type="CanvasLayer" parent="."]
 process_mode = 3
 
@@ -280,3 +285,6 @@ script = ExtResource("32_ecran_sac")
 
 [node name="FenetreRepere" type="Control" parent="Interface"]
 script = ExtResource("41_fenetre_repere")
+
+[node name="FenetreVisage" type="Control" parent="Interface"]
+script = ExtResource("67_ecran_visage")

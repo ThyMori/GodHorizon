@@ -55,10 +55,10 @@ const MEUBLE_PEINT := Color(0.52, 0.50, 0.44)        # meuble peint, écaillé :
 const MEUBLE_COFFRE := Color(0.29, 0.21, 0.14)       # coffre médiéval : chêne sombre
 const MEUBLE_FER := Color(0.30, 0.28, 0.27)          # ferrures du coffre, casier de métal
 const MEUBLE_ROUILLE := Color(0.40, 0.25, 0.16)      # caisse post-apo : métal rouillé
-const MIROIR := Color(0.62, 0.72, 0.78)               # (1.73.0) glace d'un miroir mural : bleu-gris pâle
+const MIROIR := Color(0.62, 0.72, 0.78)               # (1.74.0) glace d'un miroir mural : bleu-gris pâle
 const MIROIR_CADRE := Color(0.20, 0.17, 0.14)         # cadre du miroir : bois sombre
 
-# (1.73.0) Visage du personnage (noyau/visage.gd) : palettes proposées à l'écran du miroir. [nom, couleur sRGB].
+# (1.74.0) Visage du personnage (noyau/visage.gd) : palettes proposées à l'écran du miroir. [nom, couleur sRGB].
 const CHEVEUX_TEINTES := [
 	["Noir", Color(0.05, 0.045, 0.045)], ["Brun foncé", Color(0.13, 0.08, 0.06)], ["Châtain", Color(0.25, 0.15, 0.09)],
 	["Châtain clair", Color(0.38, 0.26, 0.15)], ["Blond foncé", Color(0.52, 0.39, 0.20)], ["Blond", Color(0.76, 0.62, 0.36)],
@@ -99,6 +99,7 @@ const ICONES := {
 	"chataignes": ["chataigne", Color(0.45, 0.28, 0.14)], "chataignes_grillees": ["chataigne", Color(0.30, 0.17, 0.09)],
 	"branche": ["branche", Color(0.42, 0.31, 0.20)], "baton": ["baton", Color(0.52, 0.40, 0.24)],
 	"chiffon": ["chiffon", Color(0.62, 0.58, 0.48)], "cordage": ["corde", Color(0.66, 0.56, 0.36)],
+	"eclat_verre": ["eclat", Color(0.62, 0.78, 0.84)], "miroir_poche": ["miroir", Color(0.66, 0.74, 0.80)],
 	"torche": ["torche", Color(0.48, 0.34, 0.20)], "torche_entamee": ["torche", Color(0.38, 0.28, 0.18)], "sac_couchage": ["rouleau", Color(0.24, 0.36, 0.27)],
 	"paillasse": ["paillasse", Color(0.60, 0.50, 0.30)], "abri": ["abri", Color(0.35, 0.40, 0.24)], "barricade": ["barricade", Color(0.40, 0.30, 0.20)],
 	"conserve": ["conserve", Color(0.62, 0.62, 0.58)], "biscuits": ["paquet", Color(0.72, 0.56, 0.30)],

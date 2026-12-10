@@ -59,7 +59,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return                                            # Maj + E : replier le sac de couchage (jeu/couchages.gd)
 	if not indice.begins_with("E :"):
 		return
-	for nom: String in ["Cueillette", "Feux", "Boire", "Camps", "Barricades"]:   # ordre de E : ce qui est plus près de la main d'abord
+	for nom: String in ["Cueillette", "Feux", "Boire", "Camps", "Barricades", "Miroirs"]:   # ordre de E : ce qui est plus près de la main d'abord
 		if str(_monde.get_node(nom).get("indice")).begins_with("E :"):
 			return
 	coucher()

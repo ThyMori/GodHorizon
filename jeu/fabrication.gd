@@ -21,6 +21,8 @@ const RECETTES := {
 		"aide": "la marche fatigue 15 % moins tant qu'il est dans le sac"},
 	"cordage": {"duree": 12.0, "nom": "Corde tressée", "faut": {"chiffon": 3}, "donne": "cordage", "verbe": "Fabriquer",
 		"aide": "pour l'abri"},
+	"miroir_poche": {"duree": 15.0, "nom": "Miroir de poche", "faut": {"eclat_verre": 1, "chiffon": 1}, "donne": "miroir_poche", "verbe": "Fabriquer",
+		"aide": "un éclat de verre poli dans un chiffon : on peut se regarder et changer de visage"},
 	"torche": {"duree": 10.0, "nom": "Torche", "faut": {"baton": 1, "chiffon": 1}, "donne": "torche", "verbe": "Fabriquer",
 		"aide": "éclaire 45 min"},
 	"sac_couchage": {"duree": 25.0, "nom": "Sac de couchage", "faut": {"chiffon": 5, "cordage": 1}, "donne": "sac_couchage", "verbe": "Fabriquer",

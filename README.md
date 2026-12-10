@@ -181,6 +181,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `jeu/torche.gd` | torche allumée tenue à droite : flamme, lumière sans ombre, 45 min, éteinte par l'eau ou une averse ; commande `torche` |
 | `jeu/camps.gd` | camps (nuits dormies) et terroir qui s'épuise (bois, vivres, meubles) autour de ce qu'on prélève ; commande `camp` (1.64.0) |
 | `interface/icones.gd`, `interface/apercu_personnage.gd` | dessin des objets (cases du sac) ; personnage 3D de la fenêtre du sac (1.68.0) |
+| `noyau/visage.gd`, `joueur/coiffure.gd`, `joueur/apparence.gd`, `joueur/oeil.gdshader`, `jeu/miroirs.gd`, `interface/ecran_visage.gd` | visage du personnage (1.74.0) : choix (rangs), cheveux et barbe dessinés par le code sur la tête du modèle, iris recoloré, teint et carrure ; miroirs et écran du miroir |
 | `jeu/barricades.gd` | barricades (1.72.0) : panneaux de planches ou de tôle sur une porte ou une ouverture, abîmés par les rôdeurs ; commande `barricade` |
 | `jeu/rodeurs.gd` | danger de la nuit (1.71.0) : silhouettes qui apparaissent la nuit, poursuivent, frappent ; feu et torche les repoussent ; commande `rodeurs` |
 | `jeu/travail.gd` | travail chronométré (barre, animation d'ouvrage, interruption) : la fabrication passe par lui ; commande `travail` |
@@ -220,6 +221,14 @@ Le code est rangé en couches qui ne se mélangent pas.
 On ne dort plus n'importe où sous un toit : il faut un **couchage** à moins de 1,5 m, E dessus te couche (même dehors). Trois sources : la **paillasse de chambre** (certaines chambres de bâtiments en ont une le long du mur, posée par `fouilles.gd`) ; la **paillasse** que tu construis devant toi (4 branches + 2 chiffons, 14 jours, ne se reprend pas) ; le **sac de couchage** (5 chiffons + 1 corde, objet du sac : « Poser » dans I, 30 jours, **Maj + E** le replie). L'**abri de fortune** contient maintenant sa paillasse au fond (le camp naît toujours quand on dort : `camps.nuit`). Dehors, la pluie et le froid s'occupent du reste (humidité, chaleur). Sauvegardé dans `[monde] couchages`. Commande `couchage`.
 
 ## Fonctions
+
+### Se regarder dans un miroir et changer de visage (1.74.0)
+Demande de Thierry (références Fallout 3, Skyrim, GTA). Le personnage garde son corps Quaternius ; le **visage** se règle devant un miroir : **coiffure** (chauve, rasée, courte, mi-longue, longue, queue de cheval, crête, frisée), **couleur des cheveux** (12 teintes, sourcils assortis), **barbe** (rasé, trois jours, moustache, bouc, bouc et moustache, courte, pleine, longue), **yeux** (8 couleurs d'iris), **teint** (7 nuances) et **carrure** (largeur et épaisseur du corps, pas la taille). Départ : cheveux courts châtain, pas de barbe.
+- **Miroir de bâtiment** : salles de bains et sanitaires (toujours), chambres (6 fois sur 10). Un meuble bas a son miroir accroché au mur au-dessus ; une armoire ou un casier a sa glace sur la porte. Regarde-le de près (moins de 1,6 m, de face) : « **E : te regarder dans le miroir** » (le regard sur le miroir passe avant la fouille du meuble dessous).
+- **Miroir de poche** (objet du sac) : bouton **Se regarder** dans I. Il se **fabrique** (1 éclat de verre + 1 chiffon, 15 s) ; l'**éclat de verre** se trouve en fouillant (salles de bains, chambres, séjours, cuisines ; plus souvent dans les ruines post-apo) et un miroir de poche tout fait s'y trouve parfois.
+- **L'écran** : le visage en gros plan à gauche (glisser pour le tourner), ‹ › par réglage, « Au hasard », **Valider** (Entrée) ou **Annuler** (Échap). Le choix se voit en 3e personne, dans l'aperçu du sac, et est **sauvegardé** (`[visage]`). Un **bonnet** cache la calotte de cheveux (la barbe, la queue et les cheveux longs restent).
+- Pas de vrai reflet : une seconde caméra coûterait cher sur Iris Xe ; la « vue de face » est le gros plan de l'écran.
+- Commandes : `visage` (ton visage), `visage ouvrir`, `visage hasard`, `visage <coiffure|cheveux|barbe|yeux|peau|carrure> <rang>`, `miroir` (donne un miroir de poche).
 
 ### Habits visibles et torche qu'on éteint (1.73.0)
 - **Le personnage de base est en sous-vêtements** (slip gris, peau nue). Chaque habit porté se voit dans l'aperçu du sac **et** à la 3e personne : haut peint (pull, veste, manteau : le plus extérieur), pantalon et chaussures peints, et maintenant **bonnet** (avec pompon), **gants** et **jupe du manteau** (ciré, manteau, cape) posés sur le squelette (`joueur/accessoires.gd`, formes simples).

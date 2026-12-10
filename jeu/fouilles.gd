@@ -75,10 +75,10 @@ const MEUBLES_USAGES := {
 }
 ## Ce qu'on trouve, par usage de pièce : [objet, poids, nombre au plus]. Usage absent : « piece ».
 const TROUVAILLES := {
-	"cuisine": [["conserve", 3.0, 2], ["biscuits", 2.0, 1], ["pain_dur", 2.0, 1], ["miel", 1.0, 1], ["fruits_secs", 2.0, 2], ["bouteille_eau", 3.0, 2], ["chiffon", 1.0, 2]],
-	"sejour": [["branche", 4.0, 4], ["chiffon", 2.0, 2], ["biscuits", 1.0, 1], ["bouteille_eau", 1.0, 1], ["pull_laine", 0.5, 1]],
-	"chambre": [["pull_laine", 2.0, 1], ["bonnet", 1.5, 1], ["gants", 1.5, 1], ["manteau_laine", 1.0, 1], ["cape_laine", 1.0, 1], ["veste_toile", 1.0, 1], ["pantalon_toile", 1.0, 1], ["chiffon", 2.0, 2]],
-	"sdb": [["chiffon", 4.0, 3], ["bouteille_eau", 1.0, 1]],
+	"cuisine": [["eclat_verre", 0.6, 1], ["conserve", 3.0, 2], ["biscuits", 2.0, 1], ["pain_dur", 2.0, 1], ["miel", 1.0, 1], ["fruits_secs", 2.0, 2], ["bouteille_eau", 3.0, 2], ["chiffon", 1.0, 2]],
+	"sejour": [["eclat_verre", 0.6, 1], ["branche", 4.0, 4], ["chiffon", 2.0, 2], ["biscuits", 1.0, 1], ["bouteille_eau", 1.0, 1], ["pull_laine", 0.5, 1]],
+	"chambre": [["eclat_verre", 0.8, 1], ["miroir_poche", 0.3, 1], ["pull_laine", 2.0, 1], ["bonnet", 1.5, 1], ["gants", 1.5, 1], ["manteau_laine", 1.0, 1], ["cape_laine", 1.0, 1], ["veste_toile", 1.0, 1], ["pantalon_toile", 1.0, 1], ["chiffon", 2.0, 2]],
+	"sdb": [["chiffon", 4.0, 3], ["bouteille_eau", 1.0, 1], ["eclat_verre", 1.5, 1], ["miroir_poche", 0.5, 1]],
 	"wc": [["chiffon", 3.0, 2]],
 	"placard": [["chiffon", 2.0, 2], ["pull_laine", 1.0, 1], ["gants", 1.0, 1], ["cire", 1.0, 1], ["chaussures_marche", 0.7, 1], ["conserve", 1.0, 1]],
 	"logement": [["conserve", 2.0, 2], ["biscuits", 1.0, 1], ["bouteille_eau", 2.0, 1], ["pull_laine", 1.0, 1], ["manteau_laine", 0.6, 1], ["chiffon", 2.0, 2], ["branche", 1.0, 3]],
@@ -93,16 +93,16 @@ const TROUVAILLES := {
 	"choeur": [["cire", 2.0, 1], ["chiffon", 2.0, 2], ["cape_laine", 1.5, 1], ["pain_dur", 1.0, 1]],   # (1.58.0) linge et cierges de la sacristie
 	"grande_salle": [["branche", 3.0, 4], ["pain_dur", 2.0, 1], ["miel", 1.0, 1], ["chiffon", 1.0, 2], ["bouteille_eau", 1.0, 1]],
 	"cantine": [["conserve", 3.0, 3], ["biscuits", 3.0, 2], ["bouteille_eau", 2.0, 2], ["fruits_secs", 1.0, 1]],
-	"sanitaires": [["chiffon", 4.0, 3], ["bouteille_eau", 1.0, 1]],
+	"sanitaires": [["chiffon", 4.0, 3], ["bouteille_eau", 1.0, 1], ["eclat_verre", 1.5, 1]],
 	"salle_conseil": [["bouteille_eau", 2.0, 1], ["biscuits", 1.0, 1], ["chiffon", 1.0, 1], ["cire", 0.5, 1]],
 	"halle": [["conserve", 2.0, 2], ["branche", 3.0, 4], ["chiffon", 2.0, 2], ["bouteille_eau", 1.0, 1]],
 	"piece": [["chiffon", 2.0, 2], ["branche", 2.0, 3], ["conserve", 1.0, 1], ["biscuits", 1.0, 1], ["bouteille_eau", 1.0, 1], ["pull_laine", 0.5, 1]],
 }
 ## Poids multipliés selon l'époque du bâtiment (objet → facteur ; absent : 1).
 const EPOQUES := {
-	"reel": {"pain_dur": 0.4, "miel": 0.6, "cape_laine": 0.2},
-	"postapo": {"conserve": 2.0, "bouteille_eau": 1.3, "biscuits": 1.5, "pain_dur": 0.2, "miel": 0.3, "cape_laine": 0.2, "manteau_laine": 0.6},
-	"medieval": {"conserve": 0.1, "biscuits": 0.2, "bouteille_eau": 0.1, "fruits_secs": 1.5, "pain_dur": 3.0, "miel": 3.0, "cape_laine": 4.0, "manteau_laine": 0.3, "cire": 0.1, "veste_toile": 0.5, "branche": 1.5},
+	"reel": {"eclat_verre": 0.8, "pain_dur": 0.4, "miel": 0.6, "cape_laine": 0.2},
+	"postapo": {"eclat_verre": 2.0, "miroir_poche": 0.5, "conserve": 2.0, "bouteille_eau": 1.3, "biscuits": 1.5, "pain_dur": 0.2, "miel": 0.3, "cape_laine": 0.2, "manteau_laine": 0.6},
+	"medieval": {"eclat_verre": 0.1, "miroir_poche": 0.1, "conserve": 0.1, "biscuits": 0.2, "bouteille_eau": 0.1, "fruits_secs": 1.5, "pain_dur": 3.0, "miel": 3.0, "cape_laine": 4.0, "manteau_laine": 0.3, "cire": 0.1, "veste_toile": 0.5, "branche": 1.5},
 }
 ## Usages sans meuble (couloirs).
 const SANS_MEUBLE: Array[String] = ["circulation"]
@@ -293,7 +293,7 @@ static func meubles(b: Dictionary, plan: Dictionary) -> Array:
 				pris.append(c)
 				var fiche := {"cle": "%d:%d:%d:%d" % [ident, k, i, pris.size() - 1], "usage": usage, "meuble": m,
 					"p": Vector3(c.x, plancher + k * etage, c.y), "dir": dir, "dedans": vers, "epoque": ep}
-				var miroir := _miroir(m, usage, c, vers, d, graine + k * 131 + i)   # (1.73.0) miroir mural ou armoire à glace
+				var miroir := _miroir(m, usage, c, vers, d, graine + k * 131 + i)   # (1.74.0) miroir mural ou armoire à glace
 				if not miroir.is_empty():
 					fiche["miroir"] = miroir
 				if usage == "chambre":                    # (1.66.0) une paillasse le long du mur, à côté du meuble, si elle tient
@@ -315,7 +315,7 @@ static func meubles(b: Dictionary, plan: Dictionary) -> Array:
 	return r
 
 
-# Logique pure (1.73.0) : miroir d'un meuble, {} s'il n'y en a pas. Salles de bains et sanitaires : toujours ;
+# Logique pure (1.74.0) : miroir d'un meuble, {} s'il n'y en a pas. Salles de bains et sanitaires : toujours ;
 # chambres : 6 fois sur 10. Un meuble haut (armoire, casier) porte sa glace sur la porte ; un meuble bas a son
 # miroir accroché au mur, au-dessus. Rend {c (centre en 2D, le plan donnera la hauteur), y0, y1 (m au-dessus du
 # plancher), l (largeur), vers (vers la pièce), p (profondeur du cadre au mur)}.
@@ -511,8 +511,7 @@ func _suivre(instant: float) -> void:
 		return                                            # un bâtiment par revue : pas de pic
 
 
-# Maillage de tous les meubles d'un bâtiment (une boîte chacun, un coffre a un couvercle de fer).
-## (1.73.0) Miroirs des bâtiments posés : [clé, centre (Vector3, au milieu de la glace), vers la pièce (Vector2)].
+## (1.74.0) Miroirs des bâtiments posés : [clé, centre (Vector3, au milieu de la glace), vers la pièce (Vector2)].
 func miroirs() -> Array:
 	var r: Array = []
 	for cle: String in _poses:
@@ -525,6 +524,7 @@ func miroirs() -> Array:
 	return r
 
 
+# Maillage de tous les meubles d'un bâtiment (une boîte chacun, un coffre a un couvercle de fer, un miroir a son cadre).
 func _maillage_meubles(liste: Array) -> ArrayMesh:
 	var s := PackedVector3Array()
 	var n := PackedVector3Array()
@@ -537,7 +537,7 @@ func _maillage_meubles(liste: Array) -> ArrayMesh:
 		_boite(s, n, c, p, m["dir"], m["dedans"], float(dims[0]), float(dims[1]), 0.0, h, couleur)
 		if str(m["meuble"]) == "coffre":                  # bande de fer sur le couvercle
 			_boite(s, n, c, p, m["dir"], m["dedans"], float(dims[0]) + 0.02, 0.08, h - 0.04, h + 0.01, CHARTE.MEUBLE_FER)
-		if m.has("miroir"):                               # (1.73.0) cadre sombre, glace claire un peu en avant
+		if m.has("miroir"):                               # (1.74.0) cadre sombre, glace claire un peu en avant
 			var mi: Dictionary = m["miroir"]
 			var cm: Vector2 = mi["c"]
 			var pied := Vector3(cm.x, p.y, cm.y)
@@ -603,7 +603,7 @@ func _chercher(instant: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	var miroirs := _monde.get_node_or_null("Miroirs")      # (1.73.0) le regard sur un miroir passe avant le meuble dessous
+	var miroirs := _monde.get_node_or_null("Miroirs")      # (1.74.0) le regard sur un miroir passe avant le meuble dessous
 	if miroirs != null and bool(miroirs.get("vise")):
 		return
 	if _proche.is_empty() or not event.is_action_pressed("activer") or event.is_echo() or not _joueur.commandes_actives:

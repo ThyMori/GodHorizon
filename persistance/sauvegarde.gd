@@ -52,6 +52,12 @@ func _appliquer() -> void:
 		foret.call("refaire_tout")                       # (arbres déjà plantés à l'autre vitesse : replantés)
 	_joueur.rotation.y = float(_lu.get_value("joueur", "lacet", 0.0))          # direction du regard
 	(_joueur.get_node("Tete") as Node3D).rotation.x = float(_lu.get_value("joueur", "tangage", 0.0))
+	var corps := _monde.get_node_or_null("Joueur/Personnage")
+	if corps != null and _lu.has_section("visage"):   # (1.74.0) visage choisi devant un miroir (noyau/visage.gd)
+		var choix := {}
+		for cle: String in _lu.get_section_keys("visage"):
+			choix[cle] = int(_lu.get_value("visage", cle))
+		corps.call("regler_visage", choix)
 	var objectifs := _monde.get_node_or_null("Objectifs")
 	var atteints: Variant = _lu.get_value("jeu", "objectifs", [])   # (1.47.0) avant le sommeil : il peut cocher « dormir »
 	if objectifs != null and atteints is Array:
@@ -156,6 +162,11 @@ func enregistrer() -> void:
 			f.set_value("corps", cle, float(besoins[cle]))
 		var sommeil := _monde.get_node_or_null("Sommeil")
 		f.set_value("corps", "couche", sommeil != null and bool(sommeil.get("couche")))   # (1.45.0) quitté endormi ?
+	var corps := _monde.get_node_or_null("Joueur/Personnage")
+	if corps != null:                                 # (1.74.0) visage : un entier par réglage
+		var visage: Dictionary = corps.get("visage")
+		for cle: String in visage:
+			f.set_value("visage", cle, int(visage[cle]))
 	f.set_value("monde", "format", FORMAT)            # place réservée aux changements du monde
 	var objectifs := _monde.get_node_or_null("Objectifs")
 	if objectifs != null:                             # (1.47.0) objectifs atteints, liste affichée ou non

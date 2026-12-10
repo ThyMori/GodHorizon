@@ -1,4 +1,4 @@
-# Visage du personnage (1.73.0) : les choix qu'on fait devant un miroir (cheveux, barbe, yeux, teint, carrure).
+# Visage du personnage (1.74.0) : les choix qu'on fait devant un miroir (cheveux, barbe, yeux, teint, carrure).
 # Un visage est un dictionnaire de nombres entiers (rang dans chaque liste), sauvegardé tel quel ([visage]).
 # Ici : logique pure, sans accès au jeu. Les palettes de couleurs sont dans interface/charte.gd ;
 # le dessin est dans joueur/apparence.gd ; l'écran de choix dans interface/ecran_visage.gd.

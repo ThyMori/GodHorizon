@@ -10,8 +10,8 @@ extends Node3D
 const MODELE := "res://modeles/personnage/personnage.gltf"   # corps + 42 animations (outils/preparer_personnage.py)
 const BRAS_VUE := preload("res://joueur/bras_vue.gd")        # mains devant soi en 1re personne
 const PEAU := preload("res://joueur/personnage.gdshader")    # peau du modèle + habits peints par-dessus
-const APPARENCE := preload("res://joueur/apparence.gd")      # (1.73.0) cheveux, barbe, yeux, teint, carrure
-const VISAGE := preload("res://noyau/visage.gd")             # (1.73.0) choix du visage
+const APPARENCE := preload("res://joueur/apparence.gd")      # (1.74.0) cheveux, barbe, yeux, teint, carrure
+const VISAGE := preload("res://noyau/visage.gd")             # (1.74.0) choix du visage
 const ACCESSOIRES := preload("res://joueur/accessoires.gd")  # (1.71.0) bonnet, gants, manteau en formes simples
 
 ## Emplacements d'habits dessinés sur le corps (une zone de la couleur des points chacun).
@@ -41,7 +41,7 @@ const RECUL_CAMERA := 4.0
 var troisieme := false
 ## Habits portés : emplacement → couleur sRGB. Un emplacement absent = on voit la peau.
 var habits := {}
-## (1.73.0) Visage du personnage (rangs, voir noyau/visage.gd) : sauvegardé, changé devant un miroir.
+## (1.74.0) Visage du personnage (rangs, voir noyau/visage.gd) : sauvegardé, changé devant un miroir.
 var visage := VISAGE.defaut()
 
 var _modele: Node3D                            # le modèle importé (tourné face à -z)
@@ -51,7 +51,7 @@ var _pas := 0.0                                # avancement du balancement des m
 var _squelette: Skeleton3D                     # squelette du modèle
 var _os_tete := -1                             # numéro de l'os de la tête
 var _peau: Array[ShaderMaterial] = []          # matières de la peau et des habits
-var _apparence                                 # (1.73.0) pose cheveux, barbe, yeux, teint (joueur/apparence.gd)
+var _apparence                                 # (1.74.0) pose cheveux, barbe, yeux, teint (joueur/apparence.gd)
 var _visage: Array[GeometryInstance3D] = []    # yeux, cheveux, barbe : cachés en 1re personne (ombre gardée)
 var _actuelle := ""                            # animation en cours
 var _distance_camera := 0.0                    # recul actuel de la caméra en 3e personne (part de CAMERA_DERRIERE)
@@ -85,13 +85,13 @@ func _ready() -> void:
 		_squelette.add_child(_bras)                        # mains devant soi, après l'animation
 	for n: Node in _modele.find_children("*", "MeshInstance3D", true, false):
 		_habiller(n as MeshInstance3D)                     # peau texturée, habits peints
-	_apparence = APPARENCE.new(_modele, _peau)             # (1.73.0) visage choisi : cheveux, barbe, yeux, teint
+	_apparence = APPARENCE.new(_modele, _peau)             # (1.74.0) visage choisi : cheveux, barbe, yeux, teint
 	regler_visage(visage)
 	_regler_habits()
 	_appliquer_vue()
 
 
-## (1.73.0) Change le visage du personnage (rangs de noyau/visage.gd) : cheveux, barbe, yeux, teint, carrure.
+## (1.74.0) Change le visage du personnage (rangs de noyau/visage.gd) : cheveux, barbe, yeux, teint, carrure.
 func regler_visage(v: Dictionary) -> void:
 	visage = VISAGE.nettoyer(v)
 	if _apparence == null:

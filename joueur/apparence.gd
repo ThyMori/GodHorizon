@@ -1,4 +1,4 @@
-# Apparence du personnage (1.73.0) : applique un visage (noyau/visage.gd) sur le modèle importé, dans le monde
+# Apparence du personnage (1.74.0) : applique un visage (noyau/visage.gd) sur le modèle importé, dans le monde
 # (joueur/corps.gd) comme dans l'aperçu du sac et du miroir (interface/apercu_personnage.gd) :
 # teint et carrure (matière de la peau), iris, sourcils, cheveux et barbe (géométrie de joueur/coiffure.gd,
 # accrochée à l'os de la tête pour suivre les animations).

@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.74.0] - 2026-12-10
+
+- Visage et miroirs : cheveux, barbe, yeux, teint et carrure au miroir (bâtiments et miroir de poche fabriqué)
+
 ## [1.73.0] - 2026-12-10
 
 - Bonnet, gants et manteau visibles sur le personnage ; la torche s'éteint (L) et se rallume avec sa durée restante
