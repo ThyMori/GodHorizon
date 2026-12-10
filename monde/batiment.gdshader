@@ -65,16 +65,26 @@ void fragment() {
 	vec3 nd = normalize(normale_monde);
 	bool paroi = abs(nd.y) <= 0.6;
 	vec2 hori = normalize(nd.xz + vec2(1e-4));                       // sens de la pente d'un toit
-	vec2 uv = paroi ? vec2(dot(pos_monde.xz, normalize(vec2(-nd.z, nd.x) + vec2(1e-4))), pos_monde.y) / 2.0
-		: (nd.y < 0.97 && nd.y > 0.0 && !interieur) ? vec2(dot(pos_monde.xz, vec2(-hori.y, hori.x)), dot(pos_monde.xz, hori) / max(nd.y, 0.5)) / 2.5
-		: pos_monde.xz / (nd.y > 0.0 && interieur ? 0.9 : 2.0);
-	float couche = paroi ? (interieur ? 0.0 : 1.0) : (nd.y < 0.0 ? 0.0 : (interieur ? 3.0 : (nd.y < 0.97 ? 2.0 : 1.0)));
+	bool pente = !paroi && nd.y < 0.97 && nd.y > 0.0 && !interieur;  // toit en pente
+	bool rouge = COLOR.r > COLOR.b + 0.12;                           // (1.62.2) toit rouge ou brun : tuiles canal ; sinon ardoise ou tôle
+	float echelle = paroi ? 3.2 : (pente ? (rouge ? 1.7 : 1.6) : (nd.y > 0.0 && interieur ? 0.9 : 3.0));   // mètres par texture
+	vec2 uv = paroi ? vec2(dot(pos_monde.xz, normalize(vec2(-nd.z, nd.x) + vec2(1e-4))), pos_monde.y) / echelle
+		: pente ? vec2(dot(pos_monde.xz, vec2(-hori.y, hori.x)), dot(pos_monde.xz, hori) / max(nd.y, 0.5)) / echelle
+		: pos_monde.xz / echelle;
+	float couche = paroi ? (interieur ? 0.0 : 1.0) : (nd.y < 0.0 ? 0.0 : (interieur ? 3.0 : (pente ? (rouge ? 2.0 : 4.0) : 1.0)));
 	vec2 duv_x = dFdx(uv);
 	vec2 duv_y = dFdy(uv);
+	vec2 uv2 = uv.yx * 0.37 + vec2(0.31, 0.57);                      // (1.62.2) 2e lecture : autre échelle, tournée, pour casser la répétition
 	if (genre > 0.95 && distance_vue < detail_fin && detail_force > 0.0) {
 		float fondu = (1.0 - smoothstep(0.55 * detail_fin, detail_fin, distance_vue)) * detail_force;
 		vec3 t = textureGrad(detail, vec3(uv, couche), duv_x, duv_y).rgb;
-		c *= mix(vec3(1.0), t * 1.5, fondu);
+		if (!pente) {                                                // murs, sols, plafonds : deux échelles multipliées (moyenne gardée)
+			vec3 t2 = textureGrad(detail, vec3(uv2, couche), duv_y * 0.37, duv_x * 0.37).rgb;
+			t *= t2 * 1.5;
+		}
+		// teinte qui varie sur quelques mètres (un bâtiment à l'autre, un pan à l'autre) : ni deux murs ni deux toits identiques
+		float teinte = mix(0.82, 1.18, taches(pos_monde.xz * 0.11 + couche * 7.0));
+		c *= mix(vec3(1.0), t * 1.5 * teinte, fondu);
 	}
 	if (genre < 0.95) {
 		vec3 n = normalize(normale_monde);

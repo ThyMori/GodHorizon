@@ -121,7 +121,7 @@ static func textures_detail() -> Texture2DArray:
 	if _detail != null:
 		return _detail
 	var images: Array[Image] = []
-	for nom: String in ["platre", "facade", "tuiles", "plancher"]:
+	for nom: String in ["platre", "facade", "tuiles", "plancher", "ardoise"]:   # (1.62.2) 5e couche : ardoise
 		var octets := FileAccess.get_file_as_bytes("res://monde/textures/%s.png" % nom)   # lu tel quel (pas d'import à attendre)
 		var image := Image.new()
 		if octets.is_empty() or image.load_png_from_buffer(octets) != OK:

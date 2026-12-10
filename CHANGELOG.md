@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.62.2] - 2026-12-10
+
+- Textures des bâtiments : moins répétitives (2 échelles, teinte variable), tuiles canal (Poly Haven roof_09), ardoise pour les toits sombres
+
 ## [1.62.1] - 2026-12-10
 
 - Textures de détail des bâtiments : vraies textures CC0 ambientCG (Plaster/PaintedPlaster, RoofingTiles006, WoodFloor043) à la place des textures fabriquées
