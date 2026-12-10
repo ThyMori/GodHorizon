@@ -119,6 +119,19 @@ func feu_proche(p: Vector3, eteints := false) -> int:
 	return meilleur
 
 
+## (1.53.0) Distance (m, à plat) du feu ALLUMÉ le plus proche de p, INF s'il n'y en a pas (chaleur).
+func distance_feu(p: Vector3) -> float:
+	var instant := _maintenant()
+	var meilleure_d := INF
+	for f: Array in feux:
+		if reste(float(f[3]), instant) <= 0.0:
+			continue                                      # éteint : ne chauffe pas
+		var q := _position(f)
+		if absf(q.y - p.y) < 3.0:                         # même étage
+			meilleure_d = minf(meilleure_d, Vector2(q.x - p.x, q.z - p.z).length())
+	return meilleure_d
+
+
 ## Vrai si un feu allumé est à portée du personnage (cuisson dans le sac).
 func pres_d_un_feu() -> bool:
 	return feu_proche(_joueur.global_position) >= 0

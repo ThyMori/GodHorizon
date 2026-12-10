@@ -66,6 +66,13 @@ func _appliquer() -> void:
 		if sommeil != null and bool(_lu.get_value("corps", "couche", false)):
 			var absence := Time.get_unix_time_from_system() - float(_lu.get_value("partie", "enregistree_utc", Time.get_unix_time_from_system()))
 			sommeil.call("reprendre_absence", true, absence)
+	var sante := _monde.get_node_or_null("Sante")
+	if sante != null and _lu.has_section("sante"):    # (1.53.0) santé, refuge, nombre de morts
+		sante.call("reprendre", {"sante": _lu.get_value("sante", "sante", 1.0), "refuge": _lu.get_value("sante", "refuge", null), "morts": _lu.get_value("sante", "morts", 0)})
+	var perdus := _monde.get_node_or_null("SacsPerdus")
+	var sacs_lus: Variant = _lu.get_value("monde", "sacs_perdus", [])   # (1.53.0) sacs laissés à la mort
+	if perdus != null and sacs_lus is Array:
+		perdus.call("reprendre", sacs_lus)
 	var feux := _monde.get_node_or_null("Feux")
 	var lus: Variant = _lu.get_value("monde", "feux", [])   # (1.43.0) feux de camp
 	if feux != null and lus is Array:
@@ -122,6 +129,14 @@ func enregistrer() -> void:
 		f.set_value("jeu", "objectifs", objectifs.call("pour_sauvegarde"))
 		f.set_value("jeu", "objectifs_visibles", bool(objectifs.get("visible")))
 	f.set_value("monde", "cueillies", CUEILLIES.places)   # (1.41.0) fruits cueillis, pas encore repoussés
+	var sante := _monde.get_node_or_null("Sante")
+	if sante != null:                                 # (1.53.0) santé, refuge, nombre de morts
+		var d: Dictionary = sante.call("pour_sauvegarde")
+		for cle: String in d:
+			f.set_value("sante", cle, d[cle])
+	var perdus := _monde.get_node_or_null("SacsPerdus")
+	if perdus != null:                                # (1.53.0) sacs laissés à la mort
+		f.set_value("monde", "sacs_perdus", perdus.call("pour_sauvegarde"))
 	var feux := _monde.get_node_or_null("Feux")
 	if feux != null:
 		f.set_value("monde", "feux", feux.call("pour_sauvegarde"))   # (1.43.0) feux de camp (lieu, fin)

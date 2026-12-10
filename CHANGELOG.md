@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.53.0] - 2026-12-10
+
+- Froid, santé et mort : température ressentie d'après la vraie météo, jauge du froid, le feu réchauffe, santé rongée par les jauges à bout, mort au dernier refuge, sac laissé sur place
+
 ## [1.52.1] - 2026-12-10
 
 - plus jamais sous la carte après une téléportation (sol refait sous le joueur : il reste dessus ; filet de sécurité à 20 m) ; bâtiments construits dans un fil (saccade de 27 ms)

@@ -34,6 +34,8 @@ const JAUGE_FOND := Color(0.078, 0.086, 0.078, 0.55) # fond de la barre : presqu
 const JAUGE_CALME := Color(0.604, 0.616, 0.584)     # besoin faible : gris-vert (comme le texte secondaire)
 const JAUGE_ALERTE := Color(0.820, 0.647, 0.290)    # besoin fort (dès 75 %) : ambre
 const JAUGE_DANGER := Color(0.82, 0.27, 0.22)       # à bout (dès 90 %) : rouge
+const JAUGE_SANTE := Color(0.56, 0.70, 0.52)        # (1.53.0) santé qui va : vert doux
+const SAC_PERDU := Color(0.36, 0.25, 0.15)          # (1.53.0) sac laissé à terre après une mort : toile brune
 # Couleurs du sol réel en greybox (aplats, 1.17.0), les mêmes partout : terrain proche, horizon, plus tard la carte.
 # Même ordre que les classes de noyau/sol_reel.gd. Désaturées, façon Road to Vostok.
 const SOL_RIEN := Color(0.46, 0.46, 0.44)           # rien de connu : le gris d'avant

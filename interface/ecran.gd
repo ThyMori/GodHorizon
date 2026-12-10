@@ -79,6 +79,7 @@ func _process(_delta: float) -> void:
 	var p := joueur.position
 	_voyant.monde = monde
 	_jauges.survie = monde.get_node_or_null("Survie")      # besoins du corps (jeu/survie.gd)
+	_jauges.sante = monde.get_node_or_null("Sante")        # (1.53.0) santé (jeu/sante.gd)
 	_jauges.visible = not joueur.get("gele")              # pas pendant le chargement
 	var objectifs := monde.get_node_or_null("Objectifs")   # (1.47.0)
 	_objectifs.objectifs = objectifs
@@ -91,7 +92,8 @@ func _process(_delta: float) -> void:
 	if not temps.est_reel():                             # temps avancé ou accéléré : on le dit EN TÊTE de ligne
 		heure = "TEMPS DE TEST%s (« reel » pour revenir)   %s" % ["" if temps.vitesse == 1.0 else " ×" + _nombre(temps.vitesse), heure]
 	lignes.append(heure)
-	lignes.append(monde.get_node("Meteo").texte())     # temps qu'il fait (réel, gardé, simulé ou de test)
+	var chaleur := monde.get_node_or_null("Chaleur")     # (1.53.0) température ressentie au lieu du personnage
+	lignes.append(monde.get_node("Meteo").texte() + ("" if chaleur == null else " · " + str(chaleur.texte())))   # temps qu'il fait
 	var adresses := monde.get_node_or_null("Adresses")
 	var adresse := "" if adresses == null else str(adresses.get("ici"))   # (1.48.0) « 12, rue Victor-Hugo »
 	lignes.append("%s%s   altitude %d m   %s" % [adresse + "   " if adresse != "" else "", GEO.texte(GEO.lat_lon(p.x, p.z)), roundi(p.y), _allure(joueur)])
@@ -114,6 +116,9 @@ func _process(_delta: float) -> void:
 	var cueillette := monde.get_node_or_null("Cueillette")
 	var boire := monde.get_node_or_null("Boire")
 	var indice := "" if cueillette == null else str(cueillette.get("indice"))   # (1.41.0) fruit à cueillir ici
+	var perdus := monde.get_node_or_null("SacsPerdus")
+	if perdus != null and str(perdus.get("indice")) != "":
+		indice = str(perdus.get("indice"))               # (1.53.0) son sac laissé à la mort passe avant tout
 	var feux := monde.get_node_or_null("Feux")
 	if indice == "" and feux != null:
 		indice = str(feux.get("indice"))                 # (1.43.0) feu à entretenir

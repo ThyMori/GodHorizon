@@ -72,7 +72,9 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `climat` | climat réel ici (Köppen) et ce qu'il change : conifères, palmiers, densité des arbres, limite des arbres, calendrier, sous-bois (1.49.0) |
 | `saison` | où en est la végétation ici (feuillus, herbe) ; `saison octobre` ou `saison 290` : aperçu d'un autre moment de l'année (végétation seulement) ; `saison reel` : retour (1.46.0) |
 | `cueillir` | fruits mûrs à cueillir à moins de 30 m, places cueillies en attente ; `cueillir oublier` : tout repousse (1.41.0) |
-| `survie` | faim, soif, fatigue et ce que le corps permet ; `survie manger` / `boire` / `dormir` : remettre une jauge à zéro (en attendant les vraies actions) ; `survie soif 80` : régler une jauge en % ; `survie vitesse 60` : rythme ×60 ; `survie non` / `oui` : figer / reprendre (1.40.0) |
+| `survie` | faim, soif, fatigue, froid et ce que le corps permet ; `survie manger` / `boire` / `dormir` / `rechauffer` : remettre une jauge à zéro ; `survie froid 80` : régler une jauge en % ; `survie vitesse 60` : rythme ×60 ; `survie non` / `oui` : figer / reprendre (1.40.0, froid 1.53.0) |
+| `ressenti` | température ressentie et ce qui la fait (air, vent, soleil, feu, abri), isolation des habits, rythme du froid et de la soif (1.53.0) |
+| `sante` | santé, ce qui la fait baisser, dernier refuge, nombre de morts ; `sante 30` : régler ; `sante refuge` : le refuge est ici ; `sante mourir` : essai de la mort (1.53.0) |
 | `camera` | passe de la 1re à la 3e personne et inversement (comme F) (1.39.0) |
 | `habits` | ce que porte le personnage ; `habits retirer veste` / `habits porter veste` (aussi `pantalon`, `chaussures`) : essai des emplacements d'habits (1.39.0) |
 | `foret` | où en est la forêt (blocs, arbres) ; `foret non` / `foret oui` : la cacher / la montrer (comparer les i/s) ; `foret distance <m>` ou `foret distance profil` : jusqu'où planter ; `foret vitesse <n>` : vitesse du vieillissement (52 = un an d'arbre par semaine, défaut ; gardée) ; le texte donne les arbres par stade et les collisions (1.30.0) |
@@ -160,7 +162,10 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `joueur/joueur.gd` | déplacements, regard, mode vol, nage et plongée |
 | `joueur/corps.gd`, `bras_vue.gd`, `personnage.gdshader` | corps visible et animé, mains en 1re personne, vue à la 3e personne (F), habits par emplacement |
 | `jeu/` | **les systèmes de jeu** |
-| `jeu/survie.gd` | besoins du corps : faim, soif, fatigue (rythmes, seuils, effets sur l'allure, commande `survie`) |
+| `jeu/survie.gd` | besoins du corps : faim, soif, fatigue, froid (rythmes, seuils, effets sur l'allure, commande `survie`) |
+| `jeu/chaleur.gd` | température ressentie (météo réelle, vent, soleil, abri, feu), isolation des habits, rythme du froid, soif quand il fait chaud, commande `ressenti` |
+| `jeu/sante.gd` | santé rongée par les jauges à bout, mort, retour au dernier refuge (abri ou feu), commande `sante` |
+| `jeu/sacs_perdus.gd` | sac laissé là où l'on est mort, repère « Mon sac », E pour le reprendre |
 | `jeu/sac.gd` | le sac : objets (nourriture), 40 places, manger, commande `sac` |
 | `jeu/objectifs.gd` | objectifs « Survivre une nuit », cochés par les autres systèmes, commande `objectifs` |
 | `interface/objectifs.gd` | la liste des objectifs en haut à gauche (J) |
@@ -188,6 +193,13 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `docs/notes-versions.md`, `docs/ancien-jeu.md`, `docs/batiments.md` | notes techniques détaillées par version, description de l'ancien jeu, résumé des bâtiments |
 
 ## Fonctions
+
+### Froid, santé et mort (1.53.0, vêtements-froid-humidité, étape 1 sur 3)
+- **Température ressentie** : d'après la vraie météo du lieu (air, vent qui refroidit sous 10 °C, soleil franc qui réchauffe), affichée dans la 2e ligne du bas (« ressenti 4 °C »). À l'abri sous un toit, plus de vent ni de soleil. Près d'un feu allumé : jusqu'à +20 °C à 1,5 m, plus rien à 5 m. Dans l'eau, on perd sa chaleur bien plus vite.
+- **Jauge du froid** : elle monte quand le ressenti est sous ce que tes habits supportent (veste, pantalon, chaussures : jusqu'à 13 °C au repos), d'autant plus vite qu'il fait froid. Marcher réchauffe (+3 °C), courir plus (+7), sprinter (+10), dormir refroidit (−2). Elle redescend dès qu'on a assez chaud, vite près d'un feu (vide en une vingtaine de minutes). Grelotter (75 %) : plus de sprint, faim et fatigue 1,5 fois plus vite ; transi (90 %) : marche seule. Trop chaud (été, plein soleil, en courant) : la soif vient plus vite.
+- **Santé** (choix de Thierry : santé et mort, pour toutes les jauges) : barre verte au-dessus des jauges. Elle baisse quand une jauge est à bout (90 %) : toute la santé part en 2 h de froid, 6 h de soif, 12 h de faim ou de fatigue (elles s'additionnent). Elle remonte toute seule en 12 h (6 h en dormant) quand aucune jauge n'est forte. Messages à 50 % et 25 %.
+- **Mort** : tu reviens au dernier refuge (dernier endroit où tu étais à l'abri sous un toit ou près d'un feu allumé ; la base au tout début), la santé à moitié, les jauges à bout ramenées à 55 %. Ton sac (et la gourde) reste là où tu es mort (choix de Thierry), avec un repère « Mon sac » visible de loin ; E tout près le reprend. Les habits portés restent sur toi.
+- Comme les autres jauges, rien ne bouge quand le jeu est fermé.
 
 ### Plus jamais sous la carte après une téléportation (1.52.1)
 Retour de Thierry : téléporté en Laponie (`tp 66,5 25,7`), il s'est retrouvé sous le sol.
@@ -285,7 +297,7 @@ Trois jauges en bas à droite. Chaque barre se remplit quand le besoin monte : g
 - **Effets** : à 50 % un message (« Tu as soif. ») ; dès 75 % de soif ou de fatigue, plus de sprint ; dès 75 % de faim ou de soif, la fatigue vient 1,5 fois plus vite ; à 90 % (« à bout »), tu ne peux plus que marcher. Un message au centre de l'écran prévient à chaque seuil franchi.
 - **Temps compté** : le temps qui passe en jouant, accéléré si tu changes la vitesse du temps (`vitesse 60`). Un saut d'heure (`temps +2`) ne compte pas, et rien ne bouge quand le jeu est fermé.
 - **Sauvegarde** : les trois valeurs sont gardées (section `[corps]` de `sauvegarde.cfg`).
-- Manger, boire et dormir arrivent aux étapes suivantes ; en attendant, `survie manger`, `survie boire`, `survie dormir` remettent une jauge à zéro. Pas encore de santé ni de mort.
+- Manger, boire et dormir arrivent aux étapes suivantes ; en attendant, `survie manger`, `survie boire`, `survie dormir` remettent une jauge à zéro. Santé et mort : 1.53.0.
 
 ### Personnage visible, vue à la 3e personne (1.39.0, jalon J3, étape 1)
 Le personnage de l'ancien jeu revient : corps humain texturé de Quaternius (CC0), habillé (veste olive, pantalon sombre, chaussures de marche) et animé selon ce que tu fais : immobile, marche, course, sprint, accroupi (discrétion), saut, nage. En reculant, l'animation passe à l'envers.

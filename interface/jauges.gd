@@ -1,4 +1,4 @@
-# Jauges des besoins du corps (faim, soif, fatigue) en bas à droite de l'écran : une barre
+# Jauges des besoins du corps (santé, puis faim, soif, fatigue, froid) en bas à droite de l'écran : une barre
 # par besoin qui se remplit quand il monte, grise tant que ça va, ambre quand il est fort
 # (plus de sprint), rouge à bout (marche seule). Créées par ecran.gd, lues dans le nœud Survie.
 extends Control
@@ -14,6 +14,8 @@ const COLONNE := 62.0                                  # place du nom à gauche 
 
 ## Le nœud Survie (réglé par ecran.gd) ; rien n'est dessiné sans lui.
 var survie: Node = null
+## (1.53.0) Le nœud Sante (réglé par ecran.gd) : une barre de plus, en haut, pleine quand tout va.
+var sante: Node = null
 
 
 func _ready() -> void:
@@ -21,7 +23,7 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	var n := SURVIE.BESOINS.size()
+	var n := SURVIE.BESOINS.size() + (1 if sante != null else 0)
 	size = Vector2(COLONNE + LARGEUR, ECART * n)
 	position = get_parent().size - size - Vector2(MARGE, MARGE)   # coin bas droit, recalé à chaque image
 	queue_redraw()                                     # les valeurs bougent un peu à chaque image
@@ -33,15 +35,24 @@ func _draw() -> void:
 	var police := CHARTE.texte()
 	var valeurs: Dictionary = survie.get("valeurs")
 	var y := 0.0
+	if sante != null:                                  # (1.53.0) santé en premier
+		var s := clampf(float(sante.get("sante")), 0.0, 1.0)
+		var c := CHARTE.JAUGE_DANGER if s <= 0.25 else (CHARTE.JAUGE_ALERTE if s <= 0.5 else CHARTE.JAUGE_SANTE)
+		_barre(police, y, "Santé", s, c)
+		y += ECART
 	for b: String in SURVIE.BESOINS:
 		var x := clampf(float(valeurs.get(b, 0.0)), 0.0, 1.0)
-		var nom: String = SURVIE.NOMS[b]
-		draw_string(police, Vector2(1, y + 13), nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0, 0, 0, 0.7))   # ombre
-		draw_string(police, Vector2(0, y + 12), nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, CHARTE.TEXTE)
-		var cadre := Rect2(COLONNE, y + 6, LARGEUR, HAUTEUR)
-		draw_rect(cadre, CHARTE.JAUGE_FOND)            # fond de la barre
-		draw_rect(Rect2(cadre.position, Vector2(LARGEUR * x, HAUTEUR)), _couleur(x))   # part remplie
+		_barre(police, y, str(SURVIE.NOMS[b]), x, _couleur(x))
 		y += ECART
+
+
+# Dessine une ligne : nom à gauche, barre remplie à la part x dans la couleur c.
+func _barre(police: Font, y: float, nom: String, x: float, c: Color) -> void:
+	draw_string(police, Vector2(1, y + 13), nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0, 0, 0, 0.7))   # ombre
+	draw_string(police, Vector2(0, y + 12), nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, CHARTE.TEXTE)
+	var cadre := Rect2(COLONNE, y + 6, LARGEUR, HAUTEUR)
+	draw_rect(cadre, CHARTE.JAUGE_FOND)                # fond de la barre
+	draw_rect(Rect2(cadre.position, Vector2(LARGEUR * x, HAUTEUR)), c)   # part remplie
 
 
 # Couleur de la barre selon le niveau du besoin (mêmes seuils que les effets).
