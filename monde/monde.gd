@@ -62,19 +62,22 @@ func _ready() -> void:
 		_sol.refaire_tout()                              # des lacs arrivent : morceaux refaits avec leur eau
 		_foret.refaire_tout()                            # et arbres replantés
 		_herbe.refaire_tout()                            # et herbe
-		_batiments.refaire_tout())                       # et bâtiments reposés sur le relief
+		_batiments.refaire_tout()                        # et bâtiments reposés sur le relief
+		$Ponts.refaire_tout())                           # et ponts (le relief passe sous eux ?)
 	_joueur.lacs = _lacs                                 # le joueur nage aussi dans les lacs
 	_rivieres.case_prete.connect(func(_k: Vector2i) -> void:
 		_sol.refaire_tout()                              # des rivières arrivent : lit creusé et eau
 		_foret.refaire_tout()                            # et arbres replantés
 		_herbe.refaire_tout()                            # et herbe
-		_batiments.refaire_tout())                       # et bâtiments reposés sur le relief
+		_batiments.refaire_tout()                        # et bâtiments reposés sur le relief
+		$Ponts.refaire_tout())                           # et ponts (le relief passe sous eux ?)
 	_joueur.rivieres = _rivieres                         # et dans les rivières
 	_cotes.case_prete.connect(func(_k: Vector2i) -> void:
 		_sol.refaire_tout()                              # une carte terre / mer arrive : le sol en tient compte
 		_foret.refaire_tout()                            # (et les arbres replantés à la bonne hauteur)
 		_herbe.refaire_tout()                            # (et l'herbe)
 		_batiments.refaire_tout()                        # (et les bâtiments)
+		$Ponts.refaire_tout()                            # (et les ponts)
 		$Horizon.refaire())
 	_horizon.sol = _sol                                  # l'horizon lit l'altitude et la zone du sol proche
 	_foret.sol = _sol                                    # les arbres : altitude du relief,
@@ -88,6 +91,9 @@ func _ready() -> void:
 	_batiments.sol = _sol                                # bâtiments : relief sous les murs,
 	_batiments.tuiles_osm = $TuilesOsm                   # tuiles OSM (contours, hauteurs),
 	_batiments.cible = _joueur                           # autour du joueur
+	$Ponts.sol = _sol                                    # ponts : relief sous les tabliers,
+	$Ponts.tuiles_osm = $TuilesOsm                       # tuiles OSM (ponts « bridge »),
+	$Ponts.cible = _joueur                               # autour du joueur
 	_interieurs.batiments = _batiments                   # intérieurs : bâtiments à porte proches
 	_interieurs.cible = _joueur                          # du joueur
 	_sol_reel.carte_changee.connect(_regler_sol_reel)    # nouvelle carte : coin et image réglés dans la même image (sinon saute)

@@ -40,6 +40,7 @@
 [ext_resource type="Script" path="res://jeu/objectifs.gd" id="43_objectifs"]
 [ext_resource type="Script" path="res://noyau/adresses.gd" id="50_adresses"]
 [ext_resource type="Script" path="res://monde/plaques.gd" id="51_plaques"]
+[ext_resource type="Script" path="res://monde/ponts.gd" id="99_ponts"]
 [ext_resource type="Script" path="res://jeu/chaleur.gd" id="52_chaleur"]
 [ext_resource type="Script" path="res://jeu/sante.gd" id="53_sante"]
 [ext_resource type="Script" path="res://jeu/sacs_perdus.gd" id="54_sacs_perdus"]
@@ -149,6 +150,9 @@ script = ExtResource("27_interieurs")
 
 [node name="Plaques" type="Node3D" parent="."]
 script = ExtResource("51_plaques")
+
+[node name="Ponts" type="Node3D" parent="."]
+script = ExtResource("99_ponts")
 
 [node name="Soleil" type="DirectionalLight3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 0.5, 0.866025, 0, -0.866025, 0.5, 0, 0, 0)

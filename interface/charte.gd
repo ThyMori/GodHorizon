@@ -160,6 +160,13 @@ const RUINE_MOUSSE := Color(0.30, 0.36, 0.20)        # mousse verte
 const RUINE_LIERRE := Color(0.17, 0.27, 0.13)        # lierre sombre
 const RUINE_SUIE := Color(0.10, 0.09, 0.09)          # traces d'un vieil incendie
 const RUINE_BOIS := Color(0.27, 0.20, 0.14)          # poutres brisées, planches
+const PONT_TABLIER := Color(0.30, 0.30, 0.29)        # (1.73.0) dessus d'un pont de route : bitume vieilli
+const PONT_BALLAST := Color(0.33, 0.31, 0.28)        # pont de voie ferrée : ballast
+const PONT_PLANCHES := Color(0.38, 0.30, 0.22)       # passerelle : planches
+const PONT_RAIL := Color(0.36, 0.25, 0.20)           # rails rouillés
+const PONT_PIERRE := Color(0.50, 0.47, 0.42)         # flancs et dessous du tablier : béton, pierre
+const PONT_GARDE := Color(0.54, 0.51, 0.46)          # garde-corps (muret)
+const PONT_PILE := Color(0.46, 0.43, 0.39)           # piles
 ## (1.52.0) Styles des bâtiments par région (noyau/styles_batiments.gd) : [couleurs des murs, couleurs des toits en
 ## pente, couleur des toits plats]. Une couleur de mur et une de toit tirées par bâtiment (doublons = plus fréquentes).
 const STYLES_BATI := {
