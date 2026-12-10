@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.72.0] - 2026-12-10
+
+- Barricades : panneaux de planches ou de tôle sur une porte ou une ouverture, abîmés par les rôdeurs
+
 ## [1.71.0] - 2026-12-10
 
 - Rôdeurs de la nuit : apparition, poursuite, coups sur la santé, feu et torche qui repoussent

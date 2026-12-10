@@ -82,6 +82,11 @@ static func dessiner(c: CanvasItem, objet_nom: String, r: Rect2) -> void:
 			c.draw_colored_polygon(_pts(r, [0.10, 0.34, 0.90, 0.58, 0.90, 0.68, 0.10, 0.44]), col)
 			c.draw_line(_p(r, 0.16, 0.40), _p(r, 0.16, 0.88), CHARTE.ICONES["branche"][1], 4.0)
 			c.draw_line(_p(r, 0.82, 0.62), _p(r, 0.82, 0.88), CHARTE.ICONES["branche"][1], 4.0)
+		"barricade":                                      # panneau de planches cloué sur deux liteaux
+			for k in 4:
+				c.draw_rect(Rect2(_p(r, 0.14, 0.18 + 0.17 * k), r.size * Vector2(0.72, 0.13)), col)
+			c.draw_line(_p(r, 0.28, 0.12), _p(r, 0.28, 0.88), CHARTE.ICONES["branche"][1], 4.0)
+			c.draw_line(_p(r, 0.72, 0.12), _p(r, 0.72, 0.88), CHARTE.ICONES["branche"][1], 4.0)
 		"conserve":                                       # boîte cylindrique
 			_boite_ronde(c, r, Rect2(0.26, 0.24, 0.48, 0.58), col, contour)
 			c.draw_rect(Rect2(_p(r, 0.26, 0.42), r.size * Vector2(0.48, 0.18)), CHARTE.ICONES["abri"][1])

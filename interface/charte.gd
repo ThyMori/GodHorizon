@@ -78,7 +78,7 @@ const ICONES := {
 	"branche": ["branche", Color(0.42, 0.31, 0.20)], "baton": ["baton", Color(0.52, 0.40, 0.24)],
 	"chiffon": ["chiffon", Color(0.62, 0.58, 0.48)], "cordage": ["corde", Color(0.66, 0.56, 0.36)],
 	"torche": ["torche", Color(0.48, 0.34, 0.20)], "sac_couchage": ["rouleau", Color(0.24, 0.36, 0.27)],
-	"paillasse": ["paillasse", Color(0.60, 0.50, 0.30)], "abri": ["abri", Color(0.35, 0.40, 0.24)],
+	"paillasse": ["paillasse", Color(0.60, 0.50, 0.30)], "abri": ["abri", Color(0.35, 0.40, 0.24)], "barricade": ["barricade", Color(0.40, 0.30, 0.20)],
 	"conserve": ["conserve", Color(0.62, 0.62, 0.58)], "biscuits": ["paquet", Color(0.72, 0.56, 0.30)],
 	"pain_dur": ["pain", Color(0.62, 0.45, 0.24)], "miel": ["pot", Color(0.80, 0.55, 0.12)],
 	"fruits_secs": ["sachet", Color(0.55, 0.38, 0.20)], "bouteille_eau": ["bouteille", Color(0.40, 0.62, 0.78)],
@@ -243,6 +243,8 @@ const FEU_NOIRCI := Color(0.10, 0.095, 0.09)        # (1.48.2) sol noirci du foy
 const FEU_LUMIERE := Color(1.00, 0.62, 0.30)        # lumière du feu
 const RODEUR_CORPS := Color(0.07, 0.075, 0.09)       # (1.70.0) rôdeur de la nuit : silhouette sombre
 const RODEUR_YEUX := Color(0.78, 0.86, 0.95)        # (1.70.0) yeux pâles (émissifs)
+const BARRICADE_TOLE := Color(0.46, 0.48, 0.50)        # (1.72.0) barricade de tôle
+const BARRICADE_ABIMEE := Color(0.12, 0.09, 0.07)     # (1.72.0) barricade abîmée : teinte vers laquelle elle s'assombrit
 const FRUITS_COULEURS := {
 	"pommier": [Color(0.96, 0.86, 0.88), Color(0.66, 0.55, 0.18), Color(0.72, 0.20, 0.12)],     # fleurs rosées, pommes rouges
 	"poirier": [Color(0.95, 0.94, 0.90), Color(0.60, 0.62, 0.22), Color(0.76, 0.66, 0.28)],     # fleurs blanches, poires jaunes

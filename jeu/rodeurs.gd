@@ -370,8 +370,10 @@ func _agir(delta: float) -> void:
 			if float(e["coup"]) <= 0.0 and absf(pos.y - joueur.y) < 2.2 and _atteignable(pos, joueur):
 				e["coup"] = ENTRE_COUPS
 				_frapper(float(t["degats"]), str(t["nom"]))
-		elif libre or float(e["bloque"]) > 0.0:
-			pass
+		elif etat == "chasse" and float(e["bloque"]) > 0.0:
+			var bar := _monde.get_node_or_null("Barricades")   # (1.72.0) coincé contre un panneau : il s'acharne dessus
+			if bar != null:
+				bar.call("frapper_pres", pos + devant * 1.1, float(t["casse"]) * delta)
 		if vitesse > 0.0 and (libre or float(e["bloque"]) > 0.0):
 			devant = Vector3(sin(cap), 0.0, cos(cap))
 			pos.x += devant.x * vitesse * delta

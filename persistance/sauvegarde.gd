@@ -95,6 +95,10 @@ func _appliquer() -> void:
 	var couchages_lus: Variant = _lu.get_value("monde", "couchages", [])   # (1.66.0) paillasses et sacs de couchage posés
 	if couchages != null and couchages_lus is Array:
 		couchages.call("reprendre", couchages_lus)
+	var barricades := _monde.get_node_or_null("Barricades")
+	var barricades_lues: Variant = _lu.get_value("monde", "barricades", [])   # (1.72.0) barricades posées
+	if barricades != null and barricades_lues is Array:
+		barricades.call("reprendre", barricades_lues)
 	var torche := _monde.get_node_or_null("Torche")
 	if torche != null:                                # (1.57.0) torche allumée : heure de fin (elle brûle aussi jeu fermé)
 		torche.set("fin", float(_lu.get_value("corps", "torche", 0.0)))
@@ -185,6 +189,9 @@ func enregistrer() -> void:
 	var couchages := _monde.get_node_or_null("Couchages")
 	if couchages != null:                             # (1.66.0) couchages posés
 		f.set_value("monde", "couchages", couchages.call("pour_sauvegarde"))
+	var barricades := _monde.get_node_or_null("Barricades")
+	if barricades != null:                            # (1.72.0) barricades posées
+		f.set_value("monde", "barricades", barricades.call("pour_sauvegarde"))
 	var torche := _monde.get_node_or_null("Torche")
 	if torche != null:                                # (1.57.0) fin de la torche allumée (0 : aucune)
 		f.set_value("corps", "torche", float(torche.get("fin")))

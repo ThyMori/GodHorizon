@@ -27,6 +27,8 @@ const RECETTES := {
 		"aide": "se pose au sol pour dormir, se reprend"},
 	"paillasse": {"duree": 30.0, "nom": "Paillasse", "faut": {"branche": 4, "chiffon": 2}, "donne": "paillasse", "verbe": "Construire",
 		"aide": "posée devant toi : on peut y dormir (elle ne se reprend pas)"},
+	"barricade": {"duree": 40.0, "nom": "Barricade de planches", "faut": {"branche": 6, "cordage": 2}, "donne": "barricade", "verbe": "Construire",
+		"aide": "se cale sur la porte la plus proche, sinon devant toi : ni toi ni les créatures ne passent ; E la renforce ou la défait"},
 	"abri": {"duree": 60.0, "nom": "Abri de fortune", "faut": {"branche": 8, "cordage": 2}, "donne": "abri", "verbe": "Construire",
 		"aide": "devant toi : à l'abri de la pluie, on peut y dormir"},
 }
@@ -80,6 +82,10 @@ func fabriquer(recette: String) -> String:
 		var refus := str(_monde.get_node("Couchages").peut_poser())
 		if refus != "":
 			return refus
+	if donne == "barricade":
+		var refus := str(_monde.get_node("Barricades").peut_poser())
+		if refus != "":
+			return refus
 	return str(_monde.get_node("Travail").commencer("Fabrication : %s" % str(r["nom"]), float(r.get("duree", DUREE_DEFAUT)),
 		_terminer.bind(recette)))
 
@@ -99,6 +105,10 @@ func _terminer(recette: String) -> String:
 		var refus := str(_monde.get_node("Couchages").peut_poser())
 		if refus != "":
 			return refus
+	if donne == "barricade":
+		var refus := str(_monde.get_node("Barricades").peut_poser())
+		if refus != "":
+			return refus
 	var faut: Dictionary = r["faut"]
 	for o: String in faut:
 		_sac.retirer(o, int(faut[o]))
@@ -106,6 +116,8 @@ func _terminer(recette: String) -> String:
 		return str(_monde.get_node("Abris").construire())
 	if donne == "paillasse":
 		return str(_monde.get_node("Couchages").poser("paillasse"))
+	if donne == "barricade":
+		return str(_monde.get_node("Barricades").poser("planches"))
 	_sac.ajouter(donne, 1)                                # (les objets retirés ont libéré au moins une place)
 	return "Tu fabriques : %s." % str(r["nom"]).to_lower()
 
