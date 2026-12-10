@@ -387,9 +387,9 @@ func _remplir_fabrication(contenu: Dictionary) -> void:
 # (1.57.0) Fabrique une recette ; l'abri et la paillasse ferment le sac (pour les voir), le reste remet la liste à jour.
 func _fabriquer(nom: String) -> void:
 	var message := str(_monde.get_node("Fabrication").fabriquer(nom))
-	if (nom == "abri" or nom == "paillasse") and message.begins_with("Tu construis"):
+	if message.begins_with("Tu te mets au travail"):     # (1.69.0) le travail commence : on ferme le sac pour le voir
 		fermer()
-		_monde.avertir(message, 3.5)
+		_monde.avertir(message, 2.5)
 		return
 	_message.text = message
 	_remplir()

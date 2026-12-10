@@ -33,6 +33,8 @@ const TOUCHES := preload("res://joueur/touches.gd")    # liste des commandes et 
 var commandes_actives := true
 ## (1.45.0) Vrai pendant le sommeil (jeu/sommeil.gd) : le personnage reste assis, immobile.
 var endormi := false
+## (1.69.0) Vrai pendant un travail chronométré (jeu/travail.gd) : le personnage reste sur place, accroupi à l'ouvrage.
+var occupe := false
 ## Vrai = figé en l'air (en attendant que le sol soit construit).
 var gele := true
 ## Vrai = mode vol (pas de pesanteur, pas de collision).
@@ -97,6 +99,10 @@ func _physics_process(delta: float) -> void:
 	if endormi:
 		velocity = Vector3.ZERO                             # (1.45.0) on dort : on ne bouge pas
 		allure = "sommeil"
+		return
+	if occupe:
+		velocity = Vector3.ZERO                             # (1.69.0) à l'ouvrage : sur place
+		allure = ""
 		return
 	var actif := commandes_actives
 	# Flèches : regarder.

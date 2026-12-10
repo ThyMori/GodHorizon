@@ -6,25 +6,28 @@
 # - sac de couchage (5 chiffons + 1 corde) : objet du sac, « Poser » au sol pour dormir, E + Maj le reprend ;
 # - paillasse (4 branches + 2 chiffons) : construite devant toi, on y dort (jeu/couchages.gd) ;
 # - abri de fortune (8 branches + 2 cordes) : construit devant toi, il protège de la pluie (jeu/abris.gd).
-# Tout est instantané. Les règles (ce qu'il faut, ce qui manque) sont des fonctions pures.
+# (1.69.0) Chaque recette prend du temps (jeu/travail.gd). Les règles (ce qu'il faut, ce qui manque) sont des fonctions pures.
 extends Node
 
 const SAC := preload("res://jeu/sac.gd")                  # noms des objets
 
+## (1.69.0) Durée (s, temps réel) d'une fabrication quand la recette n'a pas sa « duree ».
+const DUREE_DEFAUT := 10.0
+
 ## Recettes, dans l'ordre d'affichage : nom affiché, ce qu'il faut (objet → nombre), ce qu'on obtient
 ## (objet du sac ; « abri » : construit dans le monde), verbe du bouton.
 const RECETTES := {
-	"baton": {"nom": "Bâton de marche", "faut": {"branche": 1}, "donne": "baton", "verbe": "Fabriquer",
+	"baton": {"duree": 8.0, "nom": "Bâton de marche", "faut": {"branche": 1}, "donne": "baton", "verbe": "Fabriquer",
 		"aide": "la marche fatigue 15 % moins tant qu'il est dans le sac"},
-	"cordage": {"nom": "Corde tressée", "faut": {"chiffon": 3}, "donne": "cordage", "verbe": "Fabriquer",
+	"cordage": {"duree": 12.0, "nom": "Corde tressée", "faut": {"chiffon": 3}, "donne": "cordage", "verbe": "Fabriquer",
 		"aide": "pour l'abri"},
-	"torche": {"nom": "Torche", "faut": {"baton": 1, "chiffon": 1}, "donne": "torche", "verbe": "Fabriquer",
+	"torche": {"duree": 10.0, "nom": "Torche", "faut": {"baton": 1, "chiffon": 1}, "donne": "torche", "verbe": "Fabriquer",
 		"aide": "éclaire 45 min"},
-	"sac_couchage": {"nom": "Sac de couchage", "faut": {"chiffon": 5, "cordage": 1}, "donne": "sac_couchage", "verbe": "Fabriquer",
+	"sac_couchage": {"duree": 25.0, "nom": "Sac de couchage", "faut": {"chiffon": 5, "cordage": 1}, "donne": "sac_couchage", "verbe": "Fabriquer",
 		"aide": "se pose au sol pour dormir, se reprend"},
-	"paillasse": {"nom": "Paillasse", "faut": {"branche": 4, "chiffon": 2}, "donne": "paillasse", "verbe": "Construire",
+	"paillasse": {"duree": 30.0, "nom": "Paillasse", "faut": {"branche": 4, "chiffon": 2}, "donne": "paillasse", "verbe": "Construire",
 		"aide": "posée devant toi : on peut y dormir (elle ne se reprend pas)"},
-	"abri": {"nom": "Abri de fortune", "faut": {"branche": 8, "cordage": 2}, "donne": "abri", "verbe": "Construire",
+	"abri": {"duree": 60.0, "nom": "Abri de fortune", "faut": {"branche": 8, "cordage": 2}, "donne": "abri", "verbe": "Construire",
 		"aide": "devant toi : à l'abri de la pluie, on peut y dormir"},
 }
 
@@ -58,10 +61,31 @@ static func texte_faut(faut: Dictionary) -> String:
 	return ", ".join(morceaux)
 
 
-## Fabrique une recette avec le contenu du sac ; rend le message à afficher.
+## (1.69.0) Commence à fabriquer une recette : le personnage s'accroupit et travaille `duree` secondes
+## (jeu/travail.gd : barre de progression, animation, un pas ou Échap interrompt sans rien perdre) ; les matériaux
+## ne sont pris qu'à la fin. Rend le message (« Tu te mets au travail… » ou le refus).
 func fabriquer(recette: String) -> String:
 	if not RECETTES.has(recette):
 		return "Recette inconnue."
+	var r: Dictionary = RECETTES[recette]
+	var il_manque := manque(_sac.contenu, recette)
+	if not il_manque.is_empty():
+		return "Il te manque : %s." % texte_faut(il_manque)
+	var donne: String = r["donne"]
+	if donne == "abri":
+		var refus := str(_monde.get_node("Abris").peut_construire())
+		if refus != "":
+			return refus
+	if donne == "paillasse":
+		var refus := str(_monde.get_node("Couchages").peut_poser())
+		if refus != "":
+			return refus
+	return str(_monde.get_node("Travail").commencer("Fabrication : %s" % str(r["nom"]), float(r.get("duree", DUREE_DEFAUT)),
+		_terminer.bind(recette)))
+
+
+## Fabrique tout de suite (sans attente) : la fin d'un travail, ou la commande d'essai `fabriquer <recette> vite`.
+func _terminer(recette: String) -> String:
 	var r: Dictionary = RECETTES[recette]
 	var il_manque := manque(_sac.contenu, recette)
 	if not il_manque.is_empty():
@@ -90,6 +114,8 @@ func fabriquer(recette: String) -> String:
 func _cmd_fabriquer(m: PackedStringArray) -> String:
 	if m.size() == 1:
 		return fabriquer(m[0])
+	if m.size() == 2 and m[1] == "vite" and RECETTES.has(m[0]):
+		return _terminer(m[0])                            # (1.69.0) essai : sans attendre
 	var lignes: Array[String] = []
 	for nom: String in RECETTES:
 		var il_manque := manque(_sac.contenu, nom)

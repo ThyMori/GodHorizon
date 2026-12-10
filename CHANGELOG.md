@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.69.0] - 2026-12-10
+
+- Fabriquer prend du temps : le personnage s'accroupit et travaille, barre de progression, un pas l'interrompt
+
 ## [1.68.0] - 2026-12-10
 
 - Sac à la Skyrim : personnage en 3D avec ses habits, grille d'objets avec un dessin par objet, onglet Fabriquer

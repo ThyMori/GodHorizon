@@ -174,6 +174,8 @@ func _choisir_animation(delta: float) -> void:
 	var cadence := 1.0
 	if _joueur.endormi:
 		nom = "Sitting_Idle_Loop"                          # (1.45.0) endormi : assis (greybox, pas d'animation couchée)
+	elif _joueur.occupe:
+		nom = "Fixing_Kneeling"                            # (1.69.0) à l'ouvrage (fabrication) : accroupi, les mains au travail
 	elif _joueur.vol:
 		nom = "Idle_Loop"                                  # mode vol : debout, immobile
 	elif _joueur.nage:

@@ -181,6 +181,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `jeu/torche.gd` | torche allumée tenue à droite : flamme, lumière sans ombre, 45 min, éteinte par l'eau ou une averse ; commande `torche` |
 | `jeu/camps.gd` | camps (nuits dormies) et terroir qui s'épuise (bois, vivres, meubles) autour de ce qu'on prélève ; commande `camp` (1.64.0) |
 | `interface/icones.gd`, `interface/apercu_personnage.gd` | dessin des objets (cases du sac) ; personnage 3D de la fenêtre du sac (1.68.0) |
+| `jeu/travail.gd` | travail chronométré (barre, animation d'ouvrage, interruption) : la fabrication passe par lui ; commande `travail` |
 | `jeu/couchages.gd` | paillasses (chambres des bâtiments, ou construites) et sacs de couchage posés : on ne dort que dessus ; commande `couchage` |
 | `jeu/abris.gd` | abris de fortune construits devant soi (appentis de branches, toit avec collision), tiennent 14 jours ; commande `abris` |
 | `jeu/vetements.gd` | habits portés par emplacement, isolation (clo) et protection contre la pluie, porter / retirer, habits du départ, commande `habits` |
@@ -216,6 +217,9 @@ Le code est rangé en couches qui ne se mélangent pas.
 On ne dort plus n'importe où sous un toit : il faut un **couchage** à moins de 1,5 m, E dessus te couche (même dehors). Trois sources : la **paillasse de chambre** (certaines chambres de bâtiments en ont une le long du mur, posée par `fouilles.gd`) ; la **paillasse** que tu construis devant toi (4 branches + 2 chiffons, 14 jours, ne se reprend pas) ; le **sac de couchage** (5 chiffons + 1 corde, objet du sac : « Poser » dans I, 30 jours, **Maj + E** le replie). L'**abri de fortune** contient maintenant sa paillasse au fond (le camp naît toujours quand on dort : `camps.nuit`). Dehors, la pluie et le froid s'occupent du reste (humidité, chaleur). Sauvegardé dans `[monde] couchages`. Commande `couchage`.
 
 ## Fonctions
+
+### Fabriquer prend du temps (1.69.0)
+Fabriquer n'est plus instantané : le personnage **s'accroupit et travaille** (animation d'ouvrage, la vue passe derrière lui), une **barre de progression** se remplit (bâton 8 s, torche 10 s, corde 12 s, sac de couchage 25 s, paillasse 30 s, abri 60 s, temps réel). **Un pas, un saut, Ctrl ou Échap interrompt** sans rien perdre : les matériaux ne sont pris qu'à la fin. Nager, voler ou dormir interrompent aussi ; une fenêtre ouverte met le travail en pause. Commandes : `travail` (avancement), `travail stop`, `fabriquer <recette> vite` (essai sans attendre).
 
 ### Sac à la Skyrim / Wurm (1.68.0)
 La fenêtre **I** change de forme. À gauche, **ton personnage en 3D** (même modèle que dans le monde, on le tourne en glissant la souris) avec ses 7 emplacements d'habits autour : un clic sur une case retire l'habit, l'isolation est dessous. À droite, une **grille de cases** avec **un dessin par objet** (formes simples dessinées en code, `interface/icones.gd`, couleurs dans la charte) et le nombre en bas à droite ; la gourde est la première case. Un clic sur une case montre son nom, ce qu'elle fait et ses boutons (Manger, Boire, Porter, Cuire, Allumer, Poser). Sous la grille : « Faire un feu » et la torche allumée. L'onglet **Fabriquer** garde les recettes, avec leur icône. I ou Échap ferment comme avant.
