@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.68.0] - 2026-12-10
+
+- Sac à la Skyrim : personnage en 3D avec ses habits, grille d'objets avec un dessin par objet, onglet Fabriquer
+
 ## [1.67.0] - 2026-12-10
 
 - Textures de feuillage sur l'herbe, les fougères, les ronces et la vigne (de près) ; les arbres l'étaient déjà

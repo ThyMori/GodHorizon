@@ -66,6 +66,29 @@ const ABRI_TOIT := Color(0.27, 0.30, 0.19)           # toit de branchages : vert
 const COUCHAGE_PAILLASSE := Color(0.50, 0.42, 0.26)  # paillasse : toile de jute bourrée de paille
 const COUCHAGE_SAC := Color(0.20, 0.29, 0.22)        # sac de couchage : toile verte
 const COUCHAGE_OREILLER := Color(0.60, 0.56, 0.46)   # roulé de chiffons sous la tête
+# (1.68.0) Icônes des objets (interface/icones.gd) : objet → [forme, couleur]. Formes simples dessinées en code.
+const ICONE_CONTOUR := Color(0.07, 0.075, 0.07)      # trait sombre autour des formes
+const ICONE_CASE := Color(0.11, 0.12, 0.11, 0.9)     # fond d'une case d'objet
+const ICONE_CASE_VIDE := Color(0.09, 0.10, 0.09, 0.6)   # fond d'un emplacement vide
+const ICONES := {
+	"mures": ["baies", Color(0.30, 0.14, 0.38)], "cerises": ["cerises", Color(0.70, 0.12, 0.14)],
+	"raisin": ["grappe", Color(0.42, 0.50, 0.20)], "pomme": ["fruit", Color(0.72, 0.18, 0.15)],
+	"pomme_cuite": ["fruit", Color(0.52, 0.28, 0.14)], "poire": ["fruit", Color(0.66, 0.68, 0.22)],
+	"chataignes": ["chataigne", Color(0.45, 0.28, 0.14)], "chataignes_grillees": ["chataigne", Color(0.30, 0.17, 0.09)],
+	"branche": ["branche", Color(0.42, 0.31, 0.20)], "baton": ["baton", Color(0.52, 0.40, 0.24)],
+	"chiffon": ["chiffon", Color(0.62, 0.58, 0.48)], "cordage": ["corde", Color(0.66, 0.56, 0.36)],
+	"torche": ["torche", Color(0.48, 0.34, 0.20)], "sac_couchage": ["rouleau", Color(0.24, 0.36, 0.27)],
+	"paillasse": ["paillasse", Color(0.60, 0.50, 0.30)], "abri": ["abri", Color(0.35, 0.40, 0.24)],
+	"conserve": ["conserve", Color(0.62, 0.62, 0.58)], "biscuits": ["paquet", Color(0.72, 0.56, 0.30)],
+	"pain_dur": ["pain", Color(0.62, 0.45, 0.24)], "miel": ["pot", Color(0.80, 0.55, 0.12)],
+	"fruits_secs": ["sachet", Color(0.55, 0.38, 0.20)], "bouteille_eau": ["bouteille", Color(0.40, 0.62, 0.78)],
+	"gourde": ["gourde", Color(0.45, 0.38, 0.26)],
+	"veste_toile": ["veste", Color(0.30, 0.38, 0.27)], "pantalon_toile": ["pantalon", Color(0.24, 0.27, 0.34)],
+	"chaussures_marche": ["chaussure", Color(0.36, 0.26, 0.18)], "pull_laine": ["pull", Color(0.66, 0.60, 0.50)],
+	"cire": ["manteau", Color(0.80, 0.68, 0.18)], "bonnet": ["bonnet", Color(0.60, 0.22, 0.20)],
+	"gants": ["gant", Color(0.40, 0.30, 0.22)], "manteau_laine": ["manteau", Color(0.34, 0.30, 0.28)],
+	"cape_laine": ["cape", Color(0.40, 0.18, 0.20)],
+}
 # Couleurs du sol réel en greybox (aplats, 1.17.0), les mêmes partout : terrain proche, horizon, plus tard la carte.
 # Même ordre que les classes de noyau/sol_reel.gd. Désaturées, façon Road to Vostok.
 const SOL_RIEN := Color(0.46, 0.46, 0.44)           # rien de connu : le gris d'avant

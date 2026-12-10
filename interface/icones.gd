@@ -1,0 +1,165 @@
+# Icônes des objets (1.68.0) : un petit dessin en formes simples (cercles, polygones) pour chaque objet du
+# sac, dessiné en code (greybox : pas d'image). La forme et la couleur de chaque objet sont dans
+# interface/charte.gd (ICONES). `Icone` est un Control qui se dessine ; `dessiner` sert à tout autre élément.
+extends Control
+
+const CHARTE := preload("res://interface/charte.gd")    # formes et couleurs des icônes
+
+## Objet à dessiner (clé de CHARTE.ICONES) ; vide : rien. Si on le change, l'icône se redessine.
+var objet := "":
+	set(v):
+		objet = v
+		queue_redraw()
+
+
+func _init() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE            # le clic passe au bouton dessous
+
+
+func _draw() -> void:
+	var cote := minf(size.x, size.y)
+	dessiner(self, objet, Rect2((size - Vector2(cote, cote)) * 0.5, Vector2(cote, cote)))
+
+
+## Dessine l'objet dans le carré r de l'élément c.
+static func dessiner(c: CanvasItem, objet_nom: String, r: Rect2) -> void:
+	if objet_nom == "" or not CHARTE.ICONES.has(objet_nom):
+		return
+	var def: Array = CHARTE.ICONES[objet_nom]
+	var forme: String = def[0]
+	var col: Color = def[1]
+	var sombre := col.darkened(0.4)
+	var clair := col.lightened(0.35)
+	var contour: Color = CHARTE.ICONE_CONTOUR
+	match forme:
+		"baies":                                          # trois mûres
+			for q: Vector3 in [Vector3(0.35, 0.60, 0.17), Vector3(0.62, 0.62, 0.17), Vector3(0.48, 0.36, 0.17)]:
+				_disque(c, r, Vector2(q.x, q.y), q.z, col, contour)
+		"cerises":                                        # deux cerises et leur queue
+			c.draw_line(_p(r, 0.36, 0.55), _p(r, 0.52, 0.15), CHARTE.ICONES["branche"][1], 2.0)
+			c.draw_line(_p(r, 0.66, 0.55), _p(r, 0.52, 0.15), CHARTE.ICONES["branche"][1], 2.0)
+			_disque(c, r, Vector2(0.34, 0.66), 0.18, col, contour)
+			_disque(c, r, Vector2(0.66, 0.66), 0.18, col, contour)
+		"grappe":                                         # pyramide de grains
+			for i in 3:
+				for j in 3 - i:
+					_disque(c, r, Vector2(0.28 + 0.22 * j + 0.11 * i, 0.30 + 0.20 * i), 0.11, col, contour)
+		"fruit":                                          # pomme ou poire : corps, queue, feuille
+			_disque(c, r, Vector2(0.5, 0.58), 0.30, col, contour)
+			c.draw_line(_p(r, 0.5, 0.30), _p(r, 0.52, 0.14), CHARTE.ICONES["branche"][1], 2.0)
+			c.draw_colored_polygon(_pts(r, [0.54, 0.18, 0.74, 0.12, 0.64, 0.28]), Color(0.30, 0.45, 0.20))
+		"chataigne":                                      # bogue piquante
+			_disque(c, r, Vector2(0.5, 0.52), 0.26, col, contour)
+			for k in 10:
+				var a := TAU * k / 10.0
+				c.draw_line(_p(r, 0.5 + cos(a) * 0.26, 0.52 + sin(a) * 0.26), _p(r, 0.5 + cos(a) * 0.38, 0.52 + sin(a) * 0.38), sombre, 2.0)
+		"branche", "baton":                               # bout de bois, avec une brindille
+			var l := 4.0 if forme == "baton" else 6.0
+			c.draw_line(_p(r, 0.15, 0.82), _p(r, 0.85, 0.18), contour, l + 2.0)
+			c.draw_line(_p(r, 0.15, 0.82), _p(r, 0.85, 0.18), col, l)
+			if forme == "branche":
+				c.draw_line(_p(r, 0.48, 0.52), _p(r, 0.66, 0.66), col, 3.0)
+				c.draw_line(_p(r, 0.60, 0.40), _p(r, 0.40, 0.28), col, 3.0)
+		"chiffon":                                        # tissu déchiré
+			c.draw_colored_polygon(_pts(r, [0.16, 0.30, 0.46, 0.22, 0.84, 0.30, 0.78, 0.60, 0.86, 0.80, 0.50, 0.72, 0.20, 0.82, 0.26, 0.55]), col)
+			c.draw_polyline(_pts(r, [0.16, 0.30, 0.46, 0.22, 0.84, 0.30, 0.78, 0.60, 0.86, 0.80, 0.50, 0.72, 0.20, 0.82, 0.26, 0.55, 0.16, 0.30]), contour, 1.5)
+		"corde":                                          # corde enroulée
+			for k in 3:
+				c.draw_arc(_p(r, 0.5, 0.5), r.size.x * (0.14 + 0.09 * k), 0.0, TAU, 20, col if k % 2 == 0 else sombre, 4.0)
+		"torche":                                         # manche, chiffon et flamme
+			c.draw_line(_p(r, 0.5, 0.92), _p(r, 0.5, 0.40), contour, 8.0)
+			c.draw_line(_p(r, 0.5, 0.92), _p(r, 0.5, 0.40), col, 6.0)
+			c.draw_colored_polygon(_pts(r, [0.38, 0.40, 0.62, 0.40, 0.58, 0.26, 0.42, 0.26]), CHARTE.ICONES["chiffon"][1])
+			c.draw_colored_polygon(_pts(r, [0.40, 0.28, 0.60, 0.28, 0.54, 0.12, 0.50, 0.02, 0.44, 0.14]), CHARTE.FEU_FLAMME)
+		"rouleau":                                        # sac de couchage roulé
+			_boite_ronde(c, r, Rect2(0.14, 0.30, 0.72, 0.42), col, contour)
+			c.draw_line(_p(r, 0.34, 0.30), _p(r, 0.34, 0.72), CHARTE.ICONES["cordage"][1], 3.0)
+			c.draw_line(_p(r, 0.66, 0.30), _p(r, 0.66, 0.72), CHARTE.ICONES["cordage"][1], 3.0)
+		"paillasse":                                      # matelas vu de dessus avec son oreiller
+			_boite_ronde(c, r, Rect2(0.12, 0.28, 0.76, 0.44), col, contour)
+			_boite_ronde(c, r, Rect2(0.16, 0.34, 0.20, 0.32), clair, contour)
+		"abri":                                           # appentis : toit incliné et poteaux
+			c.draw_colored_polygon(_pts(r, [0.10, 0.34, 0.90, 0.58, 0.90, 0.68, 0.10, 0.44]), col)
+			c.draw_line(_p(r, 0.16, 0.40), _p(r, 0.16, 0.88), CHARTE.ICONES["branche"][1], 4.0)
+			c.draw_line(_p(r, 0.82, 0.62), _p(r, 0.82, 0.88), CHARTE.ICONES["branche"][1], 4.0)
+		"conserve":                                       # boîte cylindrique
+			_boite_ronde(c, r, Rect2(0.26, 0.24, 0.48, 0.58), col, contour)
+			c.draw_rect(Rect2(_p(r, 0.26, 0.42), r.size * Vector2(0.48, 0.18)), CHARTE.ICONES["abri"][1])
+			c.draw_line(_p(r, 0.26, 0.28), _p(r, 0.74, 0.28), clair, 2.0)
+		"paquet", "sachet":                               # paquet ou sachet fermé en haut
+			_boite_ronde(c, r, Rect2(0.24, 0.20, 0.52, 0.64), col, contour)
+			c.draw_rect(Rect2(_p(r, 0.30, 0.38), r.size * Vector2(0.40, 0.22)), clair)
+			if forme == "sachet":
+				c.draw_line(_p(r, 0.24, 0.22), _p(r, 0.76, 0.22), sombre, 3.0)
+		"pain":                                           # miche
+			c.draw_colored_polygon(_ellipse(r, Vector2(0.5, 0.58), Vector2(0.36, 0.26)), col)
+			for k in 3:
+				c.draw_line(_p(r, 0.34 + 0.15 * k, 0.40), _p(r, 0.42 + 0.15 * k, 0.56), sombre, 2.0)
+		"pot":                                            # pot de miel et son couvercle
+			_boite_ronde(c, r, Rect2(0.26, 0.34, 0.48, 0.48), col, contour)
+			c.draw_rect(Rect2(_p(r, 0.22, 0.22), r.size * Vector2(0.56, 0.14)), CHARTE.ICONES["conserve"][1])
+		"bouteille":                                      # goulot et corps
+			c.draw_colored_polygon(_pts(r, [0.42, 0.10, 0.58, 0.10, 0.58, 0.30, 0.72, 0.42, 0.72, 0.88, 0.28, 0.88, 0.28, 0.42, 0.42, 0.30]), col)
+			c.draw_rect(Rect2(_p(r, 0.28, 0.58), r.size * Vector2(0.44, 0.14)), clair)
+		"gourde":                                         # gourde ronde et bouchon
+			_disque(c, r, Vector2(0.5, 0.60), 0.30, col, contour)
+			c.draw_rect(Rect2(_p(r, 0.42, 0.12), r.size * Vector2(0.16, 0.18)), sombre)
+		"veste", "pull":                                  # haut avec manches
+			c.draw_colored_polygon(_pts(r, [0.34, 0.14, 0.66, 0.14, 0.92, 0.34, 0.80, 0.52, 0.70, 0.42, 0.70, 0.88, 0.30, 0.88, 0.30, 0.42, 0.20, 0.52, 0.08, 0.34]), col)
+			if forme == "veste":
+				c.draw_line(_p(r, 0.5, 0.14), _p(r, 0.5, 0.88), sombre, 2.0)
+		"manteau", "cape":                                # long manteau, cape évasée
+			if forme == "cape":
+				c.draw_colored_polygon(_pts(r, [0.38, 0.12, 0.62, 0.12, 0.92, 0.88, 0.08, 0.88]), col)
+			else:
+				c.draw_colored_polygon(_pts(r, [0.34, 0.10, 0.66, 0.10, 0.92, 0.36, 0.80, 0.52, 0.70, 0.42, 0.72, 0.92, 0.28, 0.92, 0.30, 0.42, 0.20, 0.52, 0.08, 0.36]), col)
+			c.draw_line(_p(r, 0.5, 0.10), _p(r, 0.5, 0.90), sombre, 2.0)
+		"pantalon":                                       # deux jambes
+			c.draw_colored_polygon(_pts(r, [0.28, 0.10, 0.72, 0.10, 0.78, 0.90, 0.56, 0.90, 0.50, 0.38, 0.44, 0.90, 0.22, 0.90]), col)
+		"chaussure":                                      # botte
+			c.draw_colored_polygon(_pts(r, [0.30, 0.14, 0.58, 0.14, 0.58, 0.58, 0.88, 0.70, 0.88, 0.84, 0.26, 0.84]), col)
+			c.draw_rect(Rect2(_p(r, 0.26, 0.80), r.size * Vector2(0.62, 0.07)), sombre)
+		"bonnet":                                         # bonnet et pompon
+			c.draw_colored_polygon(_ellipse(r, Vector2(0.5, 0.56), Vector2(0.32, 0.30)), col)
+			c.draw_rect(Rect2(_p(r, 0.18, 0.66), r.size * Vector2(0.64, 0.14)), sombre)
+			_disque(c, r, Vector2(0.5, 0.18), 0.09, clair, contour)
+		"gant":                                           # moufle
+			c.draw_colored_polygon(_pts(r, [0.30, 0.90, 0.30, 0.40, 0.34, 0.16, 0.58, 0.16, 0.66, 0.40, 0.84, 0.46, 0.70, 0.60, 0.70, 0.90]), col)
+		_:
+			_disque(c, r, Vector2(0.5, 0.5), 0.25, col, contour)
+
+
+# Point du carré r (x, y de 0 à 1).
+static func _p(r: Rect2, x: float, y: float) -> Vector2:
+	return r.position + Vector2(x, y) * r.size
+
+
+# Points d'un polygone à partir d'une liste x, y, x, y… de 0 à 1.
+static func _pts(r: Rect2, xy: Array) -> PackedVector2Array:
+	var v := PackedVector2Array()
+	for i in range(0, xy.size(), 2):
+		v.append(_p(r, float(xy[i]), float(xy[i + 1])))
+	return v
+
+
+# Disque plein avec un contour sombre ; rayon en part du carré.
+static func _disque(c: CanvasItem, r: Rect2, centre: Vector2, rayon: float, col: Color, contour: Color) -> void:
+	var q := _p(r, centre.x, centre.y)
+	c.draw_circle(q, rayon * r.size.x + 1.5, contour)
+	c.draw_circle(q, rayon * r.size.x, col)
+
+
+# Ellipse pleine (polygone de 20 points).
+static func _ellipse(r: Rect2, centre: Vector2, rayons: Vector2) -> PackedVector2Array:
+	var v := PackedVector2Array()
+	for k in 20:
+		var a := TAU * k / 20.0
+		v.append(_p(r, centre.x + cos(a) * rayons.x, centre.y + sin(a) * rayons.y))
+	return v
+
+
+# Rectangle plein avec un contour sombre (x, y, largeur, hauteur en part du carré).
+static func _boite_ronde(c: CanvasItem, r: Rect2, q: Rect2, col: Color, contour: Color) -> void:
+	var rect := Rect2(_p(r, q.position.x, q.position.y), q.size * r.size)
+	c.draw_rect(rect.grow(1.5), contour)
+	c.draw_rect(rect, col)
