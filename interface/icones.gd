@@ -60,6 +60,11 @@ static func dessiner(c: CanvasItem, objet_nom: String, r: Rect2) -> void:
 			if forme == "branche":
 				c.draw_line(_p(r, 0.48, 0.52), _p(r, 0.66, 0.66), col, 3.0)
 				c.draw_line(_p(r, 0.60, 0.40), _p(r, 0.40, 0.28), col, 3.0)
+		"lingot":                                         # (1.75.0) barre de métal et reflet
+			c.draw_colored_polygon(_pts(r, [0.14, 0.62, 0.30, 0.34, 0.86, 0.34, 0.70, 0.62]), col)
+			c.draw_colored_polygon(_pts(r, [0.14, 0.62, 0.70, 0.62, 0.70, 0.76, 0.14, 0.76]), col.darkened(0.3))
+			c.draw_polyline(_pts(r, [0.14, 0.62, 0.30, 0.34, 0.86, 0.34, 0.70, 0.62, 0.14, 0.62]), contour, 1.5)
+			c.draw_line(_p(r, 0.34, 0.42), _p(r, 0.74, 0.42), col.lightened(0.35), 2.0)
 		"chiffon":                                        # tissu déchiré
 			c.draw_colored_polygon(_pts(r, [0.16, 0.30, 0.46, 0.22, 0.84, 0.30, 0.78, 0.60, 0.86, 0.80, 0.50, 0.72, 0.20, 0.82, 0.26, 0.55]), col)
 			c.draw_polyline(_pts(r, [0.16, 0.30, 0.46, 0.22, 0.84, 0.30, 0.78, 0.60, 0.86, 0.80, 0.50, 0.72, 0.20, 0.82, 0.26, 0.55, 0.16, 0.30]), contour, 1.5)

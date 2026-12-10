@@ -185,6 +185,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `jeu/barricades.gd` | barricades (1.72.0) : panneaux de planches ou de tôle sur une porte ou une ouverture, abîmés par les rôdeurs ; commande `barricade` |
 | `jeu/rodeurs.gd` | danger de la nuit (1.71.0) : silhouettes qui apparaissent la nuit, poursuivent, frappent ; feu et torche les repoussent ; commande `rodeurs` |
 | `jeu/travail.gd` | travail chronométré (barre, animation d'ouvrage, interruption) : la fabrication passe par lui ; commande `travail` |
+| `interface/fenetre_contenant.gd` | fenêtre de contenu d'un meuble (1.74.0) |
 | `joueur/accessoires.gd` | bonnet, gants, jupe du manteau posés sur le squelette (jeu et aperçu du sac, 1.73.0) |
 | `jeu/couchages.gd` | paillasses (chambres des bâtiments, ou construites) et sacs de couchage posés : on ne dort que dessus ; commande `couchage` |
 | `jeu/abris.gd` | abris de fortune construits devant soi (appentis de branches, toit avec collision), tiennent 14 jours ; commande `abris` |
@@ -224,6 +225,12 @@ On ne dort plus n'importe où sous un toit : il faut un **couchage** à moins de
 
 ### Ponts (1.75.0, ponts et souterrains, étape 1 sur 3)
 Les **vrais ponts d'OpenStreetMap** (routes, voies ferrées, chemins et passerelles marqués « pont » dans les tuiles) sont posés au-dessus du relief : **tablier** qui rejoint le sol aux deux bouts (rampe cachée sous terre : pas de marche), **garde-corps** (muret) des deux côtés, **piles** tous les 14 m quand le tablier est à plus de 2,5 m du sol, rails sur les ponts de voie ferrée. On **marche dessus** (collision comme les bâtiments, à moins de 150 m). **Là où c'est logique** : un pont n'est construit que si le relief passe au moins 1,2 m sous lui (rivière, vallon) ; sinon la route reste sur le sol. **Certains sont ruinés**, selon le quartier comme les bâtiments (≈ 7 % des ponts, 30 % ou 60 % dans les quartiers abîmés, plus pour les voies ferrées) : tablier cassé au milieu ou à moitié emporté (tranches visibles, on tombe dans le vide), blocs de garde-corps tombés, piles réduites à des moignons. Commandes : `ponts` (état), `ponts aller [n]` (au premier bout du n-ième pont le plus proche), `ponts non|oui`, `ponts ruine oui|non|auto` (essai : tous / aucun / selon le quartier).
+
+### Recyclage et métal (1.76.0)
+Dans le sac, « Recycler » rend une part de la matière (travail chronométré et interruptible, comme la fabrication) : habits → chiffons, corde → chiffons, bâton → branche, pièces de métal (« ferraille », trouvée en fouillant ateliers, réserves, halles, cuisines) → métal brut. Nouvelles recettes : clous, couteau, barricade de tôle (4 métal brut + 2 cordes). Table `RECYCLAGE` dans `jeu/fabrication.gd`. Console : `recycler`, `recycler <objet> vite`.
+
+### Contenants à la Fallout 3 (1.74.0)
+E devant un meuble ouvre une fenêtre (`interface/fenetre_contenant.gd`) : on prend objet par objet ou « Tout prendre ». Ce qu'on laisse reste (`fouilles.partiel`). Ravitaillement seulement après plusieurs jours d'absence, sans délai affiché.
 
 ### Habits visibles et torche qu'on éteint (1.73.0)
 - **Le personnage de base est en sous-vêtements** (slip gris, peau nue). Chaque habit porté se voit dans l'aperçu du sac **et** à la 3e personne : haut peint (pull, veste, manteau : le plus extérieur), pantalon et chaussures peints, et maintenant **bonnet** (avec pompon), **gants** et **jupe du manteau** (ciré, manteau, cape) posés sur le squelette (`joueur/accessoires.gd`, formes simples).

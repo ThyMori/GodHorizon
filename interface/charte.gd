@@ -88,6 +88,8 @@ const ICONES := {
 	"cire": ["manteau", Color(0.80, 0.68, 0.18)], "bonnet": ["bonnet", Color(0.60, 0.22, 0.20)],
 	"gants": ["gant", Color(0.40, 0.30, 0.22)], "manteau_laine": ["manteau", Color(0.34, 0.30, 0.28)],
 	"cape_laine": ["cape", Color(0.40, 0.18, 0.20)],
+	"ferraille": ["lingot", Color(0.42, 0.34, 0.28)], "metal_brut": ["lingot", Color(0.58, 0.60, 0.64)],   # (1.75.0)
+	"clous": ["lingot", Color(0.34, 0.34, 0.36)], "couteau": ["baton", Color(0.62, 0.64, 0.68)],
 }
 # Couleurs du sol réel en greybox (aplats, 1.17.0), les mêmes partout : terrain proche, horizon, plus tard la carte.
 # Même ordre que les classes de noyau/sol_reel.gd. Désaturées, façon Road to Vostok.

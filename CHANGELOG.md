@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.76.0] - 2026-12-10
+
+- recyclage et métal
+
 ## [1.75.0] - 2026-12-10
 
 - Ponts : les vrais ponts d'OpenStreetMap (tablier, garde-corps, piles), certains ruinés

@@ -41,6 +41,11 @@ const OBJETS := {
 	"cordage": {"nom": "Corde tressée", "faim": 0.0, "soif": 0.0},
 	"torche": {"nom": "Torche", "faim": 0.0, "soif": 0.0},
 	"torche_entamee": {"nom": "Torche entamée", "faim": 0.0, "soif": 0.0},          # (1.71.0) éteinte avant d'être consumée
+	# (1.75.0) Métal et recyclage (jeu/fabrication.gd : RECYCLAGE).
+	"ferraille": {"nom": "Pièces de métal", "faim": 0.0, "soif": 0.0},            # trouvées en fouillant, à recycler
+	"metal_brut": {"nom": "Métal brut", "faim": 0.0, "soif": 0.0},               # matière première
+	"clous": {"nom": "Poignée de clous", "faim": 0.0, "soif": 0.0},
+	"couteau": {"nom": "Couteau", "faim": 0.0, "soif": 0.0},
 	"sac_couchage": {"nom": "Sac de couchage", "faim": 0.0, "soif": 0.0},         # (1.66.0) se pose au sol (jeu/couchages.gd)
 }
 ## Ce que donne une cueillette, par espèce : [objet, nombre].

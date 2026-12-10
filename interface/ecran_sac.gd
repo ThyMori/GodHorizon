@@ -396,6 +396,8 @@ func _remplir_detail(contenu: Dictionary) -> void:
 		boutons.add_child(_bouton("Allumer" if _choix == "torche" else "Rallumer", _allumer))
 	if _choix == "sac_couchage":                         # (1.66.0) sac de couchage : se pose au sol
 		boutons.add_child(_bouton("Poser", _poser_couchage))
+	if FABRICATION.recyclable(_choix):                   # (1.75.0) recyclage : rend une part de la matière
+		boutons.add_child(_bouton("Recycler (%s)" % FABRICATION.texte_rend(_choix), _recycler.bind(_choix)))
 	if texte != "":
 		var l := _texte(texte, 15, CHARTE.TEXTE)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -458,6 +460,17 @@ func _poser_couchage() -> void:
 	if message.begins_with("Tu poses"):
 		fermer()
 		_monde.avertir(message + " E pour y dormir, Maj + E pour le replier.", 4.0)
+		return
+	_message.text = message
+	_remplir()
+
+
+# (1.75.0) Recycle un objet : ferme le sac, le personnage se met au travail.
+func _recycler(objet: String) -> void:
+	var message := str(_monde.get_node("Fabrication").recycler(objet))
+	if message.begins_with("Tu te mets"):
+		fermer()
+		_monde.avertir(message, 3.0)
 		return
 	_message.text = message
 	_remplir()

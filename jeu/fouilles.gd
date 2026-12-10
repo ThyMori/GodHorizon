@@ -75,7 +75,7 @@ const MEUBLES_USAGES := {
 }
 ## Ce qu'on trouve, par usage de pièce : [objet, poids, nombre au plus]. Usage absent : « piece ».
 const TROUVAILLES := {
-	"cuisine": [["conserve", 3.0, 2], ["biscuits", 2.0, 1], ["pain_dur", 2.0, 1], ["miel", 1.0, 1], ["fruits_secs", 2.0, 2], ["bouteille_eau", 3.0, 2], ["chiffon", 1.0, 2]],
+	"cuisine": [["ferraille", 1.0, 2], ["conserve", 3.0, 2], ["biscuits", 2.0, 1], ["pain_dur", 2.0, 1], ["miel", 1.0, 1], ["fruits_secs", 2.0, 2], ["bouteille_eau", 3.0, 2], ["chiffon", 1.0, 2]],
 	"sejour": [["branche", 4.0, 4], ["chiffon", 2.0, 2], ["biscuits", 1.0, 1], ["bouteille_eau", 1.0, 1], ["pull_laine", 0.5, 1]],
 	"chambre": [["pull_laine", 2.0, 1], ["bonnet", 1.5, 1], ["gants", 1.5, 1], ["manteau_laine", 1.0, 1], ["cape_laine", 1.0, 1], ["veste_toile", 1.0, 1], ["pantalon_toile", 1.0, 1], ["chiffon", 2.0, 2]],
 	"sdb": [["chiffon", 4.0, 3], ["bouteille_eau", 1.0, 1]],
@@ -85,24 +85,24 @@ const TROUVAILLES := {
 	"chambre_hotel": [["chiffon", 3.0, 2], ["bouteille_eau", 2.0, 1], ["biscuits", 1.0, 1], ["bonnet", 0.7, 1], ["cape_laine", 0.5, 1]],
 	"chambre_hopital": [["chiffon", 4.0, 3], ["bouteille_eau", 2.0, 2], ["biscuits", 1.0, 1]],
 	"bureau": [["biscuits", 2.0, 1], ["bouteille_eau", 2.0, 1], ["chiffon", 1.0, 1], ["gants", 0.5, 1]],
-	"bureau_atelier": [["chiffon", 3.0, 3], ["branche", 3.0, 4], ["gants", 1.0, 1], ["cire", 1.0, 1], ["bouteille_eau", 1.0, 1]],
+	"bureau_atelier": [["ferraille", 3.0, 3], ["chiffon", 3.0, 3], ["branche", 3.0, 4], ["gants", 1.0, 1], ["cire", 1.0, 1], ["bouteille_eau", 1.0, 1]],
 	"classe": [["biscuits", 2.0, 1], ["chiffon", 2.0, 2], ["bouteille_eau", 1.0, 1], ["bonnet", 0.5, 1]],
 	"salle": [["branche", 3.0, 4], ["pain_dur", 2.0, 1], ["miel", 1.5, 1], ["cape_laine", 1.0, 1], ["chiffon", 1.0, 2]],
-	"reserve": [["conserve", 4.0, 3], ["biscuits", 3.0, 2], ["bouteille_eau", 3.0, 2], ["fruits_secs", 2.0, 2], ["cire", 1.0, 1], ["gants", 1.0, 1]],
+	"reserve": [["ferraille", 2.0, 3], ["conserve", 4.0, 3], ["biscuits", 3.0, 2], ["bouteille_eau", 3.0, 2], ["fruits_secs", 2.0, 2], ["cire", 1.0, 1], ["gants", 1.0, 1]],
 	"nef": [["chiffon", 2.0, 2], ["pain_dur", 2.0, 1], ["miel", 1.0, 1], ["cape_laine", 1.0, 1], ["branche", 1.0, 2]],
 	"choeur": [["cire", 2.0, 1], ["chiffon", 2.0, 2], ["cape_laine", 1.5, 1], ["pain_dur", 1.0, 1]],   # (1.58.0) linge et cierges de la sacristie
 	"grande_salle": [["branche", 3.0, 4], ["pain_dur", 2.0, 1], ["miel", 1.0, 1], ["chiffon", 1.0, 2], ["bouteille_eau", 1.0, 1]],
 	"cantine": [["conserve", 3.0, 3], ["biscuits", 3.0, 2], ["bouteille_eau", 2.0, 2], ["fruits_secs", 1.0, 1]],
 	"sanitaires": [["chiffon", 4.0, 3], ["bouteille_eau", 1.0, 1]],
 	"salle_conseil": [["bouteille_eau", 2.0, 1], ["biscuits", 1.0, 1], ["chiffon", 1.0, 1], ["cire", 0.5, 1]],
-	"halle": [["conserve", 2.0, 2], ["branche", 3.0, 4], ["chiffon", 2.0, 2], ["bouteille_eau", 1.0, 1]],
-	"piece": [["chiffon", 2.0, 2], ["branche", 2.0, 3], ["conserve", 1.0, 1], ["biscuits", 1.0, 1], ["bouteille_eau", 1.0, 1], ["pull_laine", 0.5, 1]],
+	"halle": [["ferraille", 2.0, 3], ["conserve", 2.0, 2], ["branche", 3.0, 4], ["chiffon", 2.0, 2], ["bouteille_eau", 1.0, 1]],
+	"piece": [["ferraille", 1.0, 2], ["chiffon", 2.0, 2], ["branche", 2.0, 3], ["conserve", 1.0, 1], ["biscuits", 1.0, 1], ["bouteille_eau", 1.0, 1], ["pull_laine", 0.5, 1]],
 }
 ## Poids multipliés selon l'époque du bâtiment (objet → facteur ; absent : 1).
 const EPOQUES := {
 	"reel": {"pain_dur": 0.4, "miel": 0.6, "cape_laine": 0.2},
-	"postapo": {"conserve": 2.0, "bouteille_eau": 1.3, "biscuits": 1.5, "pain_dur": 0.2, "miel": 0.3, "cape_laine": 0.2, "manteau_laine": 0.6},
-	"medieval": {"conserve": 0.1, "biscuits": 0.2, "bouteille_eau": 0.1, "fruits_secs": 1.5, "pain_dur": 3.0, "miel": 3.0, "cape_laine": 4.0, "manteau_laine": 0.3, "cire": 0.1, "veste_toile": 0.5, "branche": 1.5},
+	"postapo": {"ferraille": 2.0, "conserve": 2.0, "bouteille_eau": 1.3, "biscuits": 1.5, "pain_dur": 0.2, "miel": 0.3, "cape_laine": 0.2, "manteau_laine": 0.6},
+	"medieval": {"ferraille": 0.3, "conserve": 0.1, "biscuits": 0.2, "bouteille_eau": 0.1, "fruits_secs": 1.5, "pain_dur": 3.0, "miel": 3.0, "cape_laine": 4.0, "manteau_laine": 0.3, "cire": 0.1, "veste_toile": 0.5, "branche": 1.5},
 }
 ## Usages sans meuble (couloirs).
 const SANS_MEUBLE: Array[String] = ["circulation"]
