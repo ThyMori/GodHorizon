@@ -28,6 +28,7 @@ const CHRONO := preload("res://monde/chrono.gd")          # (1.48.3) étapes len
 const STYLES := preload("res://noyau/styles_batiments.gd")  # (1.52.0) style des bâtiments selon la région du monde
 const CLIMAT := preload("res://noyau/climat.gd")          # (1.52.0) climat du carreau (choix du style)
 const MONUMENTS := preload("res://monde/monuments.gd")    # (1.58.0) clochers, tours et créneaux
+const RUINES := preload("res://monde/ruines.gd")          # (1.59.0) bâtiments en ruine (brèches, toits percés)
 
 const CARREAU := 256.0                                    # côté d'un carreau de bâtiments (m)
 const BUDGET_MS := 2                                      # temps de construction par image (ms)
@@ -607,6 +608,16 @@ static func _boite(b: Array, mz: Dictionary, centre: Vector3, sommets: PackedVec
 		var terrasse: Color = palette[2]
 		dessus = terrasse * lerpf(0.9, 1.1, FORET.alea(graine, 0, 72))
 	var mur := Color(base_mur.r * nuance, base_mur.g * nuance, base_mur.b * nuance)
+	# (1.59.0) Ruine : brèches dans les murs, bandes de toit manquantes, murs salis (selon l'époque et le quartier).
+	var ruine := {}
+	var centre_ll: Vector2 = b[3]                         # centre (longitude, latitude)
+	var d_ruine := RUINES.degre(graine, type, centre_ll.x, centre_ll.y)
+	if d_ruine > 0.0:
+		var coupes_r: PackedByteArray = b[7] if b.size() > 7 else PackedByteArray()
+		var mitoyens_r: Array = b[8] if b.size() > 8 else []
+		ruine = RUINES.ruine(points, normales_murs, coupes_r, mitoyens_r, porte, bords, plancher, toit, graine, d_ruine, rectangle_serre(points))
+		mur = mur.lerp(CHARTE.RUINE_SALISSURE, 0.35 * d_ruine)
+		mur.a = 1.0
 	dessus.a = 1.0
 	couleur_pente.a = 1.0
 	# Fenêtres et balcons (1.36.0) : seulement sur les bâtiments à porte (ceux qui ont un intérieur), calculés
@@ -621,6 +632,8 @@ static func _boite(b: Array, mz: Dictionary, centre: Vector3, sommets: PackedVec
 			fenetres = mz["fenetres"]
 		else:                                             # de loin : réparties régulièrement d'après le contour
 			fenetres = PLAN.fenetres(points, coupes, porte, bords, plancher, toit - PLAN.SOUS_TOIT, graine, mitoyens, type)
+		if not ruine.is_empty():                          # (1.59.0) fenêtres tombées avec le haut du mur
+			fenetres = fenetres.filter(func(f: Array) -> bool: return not RUINES.fenetre_tombee(ruine, int(f[0]), f[1] as Rect2))
 		for f: Array in fenetres:
 			var i_mur: int = f[0]
 			if not par_mur.has(i_mur):
@@ -640,6 +653,7 @@ static func _boite(b: Array, mz: Dictionary, centre: Vector3, sommets: PackedVec
 		if i == porte and not bords.is_empty():
 			ouvertures.append(Rect2(a.distance_to(bords[0]), plancher, bords[0].distance_to(bords[1]), PLAN.HAUTEUR_PORTE))
 		var du_mur: Array = par_mur.get(i, [])
+		ouvertures.append_array(RUINES.ouvertures(ruine, i))   # (1.59.0) brèches (de près comme de loin)
 		if fines:
 			for f: Array in du_mur:
 				ouvertures.append(f[0])                   # de près : les fenêtres sont des trous
@@ -659,7 +673,7 @@ static func _boite(b: Array, mz: Dictionary, centre: Vector3, sommets: PackedVec
 				_mur(sommets, normales, couleurs, q1, i1, y0, y1, Vector3(-dir.x, 0.0, -dir.y), mur)   # tableau côté q1
 				_quad_plat(sommets, normales, couleurs, q0, q1, i1, i0, y1, Vector3.DOWN, mur)        # dessous du linteau
 				_quad_plat(sommets, normales, couleurs, q0, q1, i1, i0, y0, Vector3.UP, mur)          # appui (seuil d'un balcon)
-				if not balcon:                            # vitre en retrait du nu du mur (porte-fenêtre de balcon : ouverte)
+				if not balcon and ruine.is_empty():       # vitre en retrait du nu du mur (porte-fenêtre de balcon : ouverte ; ruine : cassée)
 					var v0 := q0 - n2 * PLAN.VITRE_RETRAIT
 					var v1 := q1 - n2 * PLAN.VITRE_RETRAIT
 					_mur(vitres_s, vitres_n, vitres_c, v0, v1, y0, y1, nm, CHARTE.BATI_VITRE)
@@ -667,23 +681,28 @@ static func _boite(b: Array, mz: Dictionary, centre: Vector3, sommets: PackedVec
 				_mur(sommets, normales, couleurs, q0 + n2 * 0.02, q1 + n2 * 0.02, y0, y1, nm, CHARTE.BATI_VITRE_LOIN)   # aplat sombre
 			if balcon:
 				_balcon(sommets, normales, couleurs, q0, q1, n2, y0)
+	if not ruine.is_empty():
+		_bords_ruine(ruine, points, normales_murs, toit, sommets, normales, couleurs, mur)   # (1.59.0) cassures et dessus des murs
 	if not bords.is_empty():
 		var monde_pts := PackedVector2Array()             # contour en mètres du monde (x, z)
 		for q: Vector2 in points:
 			monde_pts.append(q + Vector2(centre.x, centre.z))
 		interieurs.append({"points": monde_pts, "plancher": plancher, "toit": toit, "porte": porte,
 			"bords": PackedVector2Array([bords[0] + Vector2(centre.x, centre.z), bords[1] + Vector2(centre.x, centre.z)]),
-			"id": b[6], "graine": graine, "fenetres": fenetres, "type": type, "plan": mz.get("plan", {})})
-	# Toit plat.
+			"id": b[6], "graine": graine, "fenetres": fenetres, "type": type, "plan": mz.get("plan", {}),
+			"ruine": RUINES.decalee(ruine, Vector2(centre.x, centre.z))})   # (1.59.0) mêmes brèches et trous dedans
+	# Toit plat (1.59.0 : ruine, seulement les bandes qui restent).
 	var tris := Geometry2D.triangulate_polygon(points)
-	for i in range(0, tris.size(), 3):
-		var p0 := points[tris[i]]
-		var p1 := points[tris[i + 1]]
-		var p2 := points[tris[i + 2]]
-		_triangle(sommets, normales, couleurs, Vector3(p0.x, toit, p0.y), Vector3(p1.x, toit, p1.y), Vector3(p2.x, toit, p2.y), Vector3.UP, dessus)
+	for morceau: PackedVector2Array in RUINES.morceaux_toit(points, ruine, true):
+		var tm: PackedInt32Array = tris if ruine.is_empty() else Geometry2D.triangulate_polygon(morceau)
+		for i in range(0, tm.size(), 3):
+			var p0 := morceau[tm[i]]
+			var p1 := morceau[tm[i + 1]]
+			var p2 := morceau[tm[i + 2]]
+			_triangle(sommets, normales, couleurs, Vector3(p0.x, toit, p0.y), Vector3(p1.x, toit, p1.y), Vector3(p2.x, toit, p2.y), Vector3.UP, dessus)
 	if not style.is_empty():                              # (1.52.0) toit en pente posé sur le toit plat, selon la région
-		_toit_style(b, points, normales_murs, toit, type, style, sommets, normales, couleurs, couleur_pente, mur)
-	_monument(b, mz, type, sommets, normales, couleurs, mur)   # (1.58.0) clocher, clocheton, tours et créneaux
+		_toit_style(b, points, normales_murs, toit, type, style, sommets, normales, couleurs, couleur_pente, mur, ruine)
+	_monument(b, mz, type, sommets, normales, couleurs, mur, ruine)   # (1.58.0) clocher, clocheton, tours et créneaux
 	if bas_osm > 0.0:                                     # dessous visible (bâtiment sur pilotis)
 		for i in range(0, tris.size(), 3):
 			var p0 := points[tris[i]]
@@ -694,7 +713,7 @@ static func _boite(b: Array, mz: Dictionary, centre: Vector3, sommets: PackedVec
 
 # (1.58.0) Ce qui fait reconnaître de loin une église (clocher), une mairie (clocheton) ou un château (tours d'angle,
 # créneaux) : de près comme de loin (repères dans le paysage).
-static func _monument(b: Array, mz: Dictionary, type: int, sommets: PackedVector3Array, normales: PackedVector3Array, couleurs: PackedColorArray, mur: Color) -> void:
+static func _monument(b: Array, mz: Dictionary, type: int, sommets: PackedVector3Array, normales: PackedVector3Array, couleurs: PackedColorArray, mur: Color, ruine: Dictionary = {}) -> void:
 	if type != TYPES.EGLISE and type != TYPES.MAIRIE and type != TYPES.CHATEAU:
 		return
 	var points: PackedVector2Array = mz["points"]
@@ -709,7 +728,60 @@ static func _monument(b: Array, mz: Dictionary, type: int, sommets: PackedVector
 	else:
 		var places := MONUMENTS.places_tours(points, mz["normales_murs"], r, bords)
 		MONUMENTS.tours(places, float(mz["pied"]), toit, sommets, normales, couleurs, mur)
-		MONUMENTS.creneaux(points, mz["normales_murs"], b[8] if b.size() > 8 else [], toit, sommets, normales, couleurs, mur)
+		var sans: Array = (b[8] as Array).duplicate() if b.size() > 8 else []   # murs sans créneaux : mitoyens…
+		for br: Dictionary in ruine.get("breches", []):   # (1.59.0) … et murs éventrés (ruine)
+			var i_mur: int = br["mur"]
+			while sans.size() <= i_mur:
+				sans.append(PackedFloat32Array())
+			sans[i_mur] = PackedFloat32Array([0.0])
+		MONUMENTS.creneaux(points, mz["normales_murs"], sans, toit, sommets, normales, couleurs, mur)
+
+
+# (1.59.0) Ruine : bords des brèches (tableaux, appui, palier de la cassure en escalier) et dessus des murs
+# (chaperon, visible là où le toit manque), dans l'épaisseur du mur (PLAN.EPAISSEUR).
+static func _bords_ruine(ruine: Dictionary, points: PackedVector2Array, normales_murs: PackedVector2Array, toit: float,
+		sommets: PackedVector3Array, normales: PackedVector3Array, couleurs: PackedColorArray, mur: Color) -> void:
+	var m := points.size()
+	var e := PLAN.EPAISSEUR
+	for i in m:
+		var n2 := normales_murs[i]
+		if n2 == Vector2.ZERO:
+			continue
+		var a := points[i]
+		var longueur := a.distance_to(points[(i + 1) % m])
+		if longueur < 0.01:
+			continue
+		var dir := (points[(i + 1) % m] - a) / longueur
+		var cd := Vector3(dir.x, 0.0, dir.y)
+		var ouv := RUINES.ouvertures(ruine, i)
+		var hauts: Array[Vector2] = []                    # parties du haut du mur ouvertes (début, fin)
+		for k in range(0, ouv.size() - 1, 2):             # brèche = [étroite en bas, large en haut]
+			var bas: Rect2 = ouv[k]
+			var haut: Rect2 = ouv[k + 1]
+			for o: Rect2 in [bas, haut]:
+				var y1 := minf(o.end.y, toit)
+				var p0 := a + dir * clampf(o.position.x, 0.0, longueur)
+				var p1 := a + dir * clampf(o.end.x, 0.0, longueur)
+				_mur(sommets, normales, couleurs, p0, p0 - n2 * e, o.position.y, y1, cd, mur)    # tableau côté début
+				_mur(sommets, normales, couleurs, p1, p1 - n2 * e, o.position.y, y1, -cd, mur)   # tableau côté fin
+			var b0 := a + dir * bas.position.x
+			var b1 := a + dir * bas.end.x
+			_quad_plat(sommets, normales, couleurs, b0, b1, b1 - n2 * e, b0 - n2 * e, bas.position.y, Vector3.UP, mur)   # appui
+			var h0 := a + dir * clampf(haut.position.x, 0.0, longueur)
+			var h1 := a + dir * clampf(haut.end.x, 0.0, longueur)
+			_quad_plat(sommets, normales, couleurs, h0, b0, b0 - n2 * e, h0 - n2 * e, haut.position.y, Vector3.UP, mur)   # paliers
+			_quad_plat(sommets, normales, couleurs, b1, h1, h1 - n2 * e, b1 - n2 * e, haut.position.y, Vector3.UP, mur)
+			hauts.append(Vector2(haut.position.x, haut.end.x))
+		hauts.sort_custom(func(p: Vector2, q: Vector2) -> bool: return p.x < q.x)
+		var x := 0.0
+		hauts.append(Vector2(longueur, longueur))         # (borne de fin)
+		for h: Vector2 in hauts:                          # chaperon entre les brèches, un peu au-dessus du toit plat
+			var x1 := clampf(h.x, 0.0, longueur)
+			if x1 > x + 0.01:
+				var q0 := a + dir * x
+				var q1 := a + dir * x1
+				_quad_plat(sommets, normales, couleurs, q0, q1, q1 - n2 * e, q0 - n2 * e, toit + 0.02, Vector3.UP, mur)
+			x = maxf(x, clampf(h.y, 0.0, longueur))
 
 
 # (1.52.0) Toit en pente d'un bâtiment, selon le style de la région : deux pans (pignons) ou quatre (croupe), sur
@@ -717,7 +789,7 @@ static func _monument(b: Array, mz: Dictionary, type: int, sommets: PackedVector
 # va d'un mur mitoyen à l'autre (faîte parallèle à la rue). Le toit est découpé selon le contour réel (pans coupés
 # par le contour) et les murs sont montés jusqu'au toit (pignons). Le toit plat reste dessous (plafond du grenier).
 static func _toit_style(b: Array, points: PackedVector2Array, normales_murs: PackedVector2Array, toit: float, type: int, style: String,
-		sommets: PackedVector3Array, normales: PackedVector3Array, couleurs: PackedColorArray, couleur_toit: Color, couleur_mur: Color) -> void:
+		sommets: PackedVector3Array, normales: PackedVector3Array, couleurs: PackedColorArray, couleur_toit: Color, couleur_mur: Color, ruine: Dictionary = {}) -> void:
 	var m := points.size()
 	if m < 3:
 		return
@@ -774,9 +846,12 @@ static func _toit_style(b: Array, points: PackedVector2Array, normales_murs: Pac
 			monde_zone.append(c + u * q.x + v * q.y)
 		var bas := u * sens.x + v * sens.y                # direction où le pan descend (x, z)
 		var n := Vector3(bas.x * s, 1.0, bas.y * s).normalized()   # normale du pan (vers le haut et l'extérieur)
-		for morceau: PackedVector2Array in Geometry2D.intersect_polygons(points, monde_zone):
-			if Geometry2D.is_polygon_clockwise(morceau) != Geometry2D.is_polygon_clockwise(points):
+		var gardes: Array = []                            # (1.59.0) pans sous les bandes de toit qui restent (ruine)
+		for brut: PackedVector2Array in Geometry2D.intersect_polygons(points, monde_zone):
+			if Geometry2D.is_polygon_clockwise(brut) != Geometry2D.is_polygon_clockwise(points):
 				continue                                  # (trou : impossible avec une zone convexe, par prudence)
+			gardes.append_array(RUINES.morceaux_toit(brut, ruine, true))
+		for morceau: PackedVector2Array in gardes:
 			var tris := Geometry2D.triangulate_polygon(morceau)
 			for k in range(0, tris.size(), 3):
 				var trois: Array[Vector3] = []
@@ -788,8 +863,8 @@ static func _toit_style(b: Array, points: PackedVector2Array, normales_murs: Pac
 	# Pignons : chaque mur monte jusqu'au toit, découpé là où la hauteur du toit change de pente.
 	for i in m:
 		var n2 := normales_murs[i] if i < normales_murs.size() else Vector2.ZERO
-		if n2 == Vector2.ZERO:
-			continue
+		if n2 == Vector2.ZERO or not RUINES.ouvertures(ruine, i).is_empty():
+			continue                                      # (1.59.0 : pignon tombé avec le mur éventré)
 		var a := points[i]
 		var f := points[(i + 1) % m]
 		var da := Vector2((a - c).dot(u), (a - c).dot(v))   # bouts du mur dans le repère du rectangle
@@ -1089,6 +1164,37 @@ static func _distance_contour(p: Vector2, pts: PackedVector2Array) -> float:
 		var q := Geometry2D.get_closest_point_to_segment(p, pts[i], pts[(i + 1) % pts.size()])
 		d = minf(d, p.distance_to(q))
 	return d
+
+
+## (1.59.0) Texte de la commande « ruines » : les bâtiments à porte en ruine les plus proches de p, et le compte.
+func detail_ruines(p: Vector2) -> String:
+	var total := 0
+	var en_ruine: Array = []                              # [distance, texte]
+	for cle: Vector2i in _carreaux:
+		for d: Dictionary in _carreaux[cle].get("interieurs", []):
+			total += 1
+			var r: Dictionary = d.get("ruine", {})
+			if r.is_empty():
+				continue
+			var dist := _distance_contour(p, d["points"] as PackedVector2Array)
+			en_ruine.append([dist, "%s à %.0f m : %s" % [TYPES.nom(int(d.get("type", 0))), dist, RUINES.texte(r)]])
+	en_ruine.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0]) < float(y[0]))
+	var lignes := PackedStringArray(["Ruines : %d bâtiments à porte sur %d chargés (quartier ici : %s)." % [en_ruine.size(), total,
+		_nom_quartier(p)]])
+	for k in mini(8, en_ruine.size()):
+		lignes.append(str(en_ruine[k][1]))
+	return "\n".join(lignes)
+
+
+# État du quartier au point p du monde (commande « ruines »).
+static func _nom_quartier(p: Vector2) -> String:
+	var ll := GEO.lat_lon(p.x, p.y)
+	var q := RUINES.quartier(ll.y, ll.x)
+	if q < RUINES.QUARTIER_TRES:
+		return "dévasté"
+	if q < RUINES.QUARTIER_ABIME:
+		return "abîmé"
+	return "épargné"
 
 
 ## Texte de la commande « batiments ».

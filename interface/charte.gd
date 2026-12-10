@@ -125,6 +125,8 @@ const DECOR_PIERRE := Color(0.66, 0.63, 0.57)        # autel : pierre claire
 const DECOR_TABLEAU := Color(0.14, 0.22, 0.18)       # tableau noir des classes : vert ardoise
 const BATI_CLOCHER_TOIT := Color(0.26, 0.28, 0.31)   # flèches des clochers, toits des tours : ardoise
 const BATI_ABAT_SON := Color(0.12, 0.12, 0.13)       # baies du clocher : ombre
+const RUINE_SALISSURE := Color(0.36, 0.38, 0.31)     # (1.59.0) murs des ruines : salis, verdis par la mousse
+const RUINE_GRAVATS := Color(0.44, 0.41, 0.37)       # tas de gravats sous les trous du toit
 ## (1.52.0) Styles des bâtiments par région (noyau/styles_batiments.gd) : [couleurs des murs, couleurs des toits en
 ## pente, couleur des toits plats]. Une couleur de mur et une de toit tirées par bâtiment (doublons = plus fréquentes).
 const STYLES_BATI := {

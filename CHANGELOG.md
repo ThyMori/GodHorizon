@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.59.0] - 2026-12-10
+
+- ruines : brèches dans les murs, bandes de toit manquantes, gravats, selon l'époque du bâtiment et le quartier ; parties numérotées pour une réparation future
+
 ## [1.58.0] - 2026-12-10
 
 - église (nef, chœur, bancs, clocher), château (grandes salles, tours d'angle, créneaux), école (classes à pupitres, cantine), mairie (salle du conseil, clocheton)

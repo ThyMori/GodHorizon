@@ -340,6 +340,8 @@ func _declarer_commandes() -> void:
 		if m.size() >= 1 and (m[0] == "non" or m[0] == "oui"):
 			_interieurs.active = m[0] == "oui"
 		return _interieurs.detail())
+	_console.ajouter("ruines", "ruines : bâtiments en ruine autour de toi (brèches, bandes de toit manquantes) et part des ruines chargées", func(_m: PackedStringArray) -> String:
+		return _batiments.detail_ruines(Vector2(_joueur.position.x, _joueur.position.z)))   # (1.59.0)
 	_console.ajouter("fruits", "fruits : fleurs et fruits de chaque espèce aujourd'hui, ici (vrai calendrier, hémisphère du lieu)", func(_m: PackedStringArray) -> String:
 		var j := FRUITS.jour_du_lieu(_temps.maintenant(), _temps.lieu.x)   # jour de l'année qui vaut ici
 		var lignes := PackedStringArray()

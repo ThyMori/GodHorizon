@@ -15,6 +15,7 @@ const PLAN := preload("res://monde/plan_interieur.gd")    # décalage des murs, 
 const CHARTE := preload("res://interface/charte.gd")      # couleurs du dedans
 const FORET := preload("res://monde/foret.gd")            # hasard fixe (nuance de chaque bâtiment)
 const CHRONO := preload("res://monde/chrono.gd")          # (1.48.3) étapes lentes notées pour « saccades »
+const RUINES := preload("res://monde/ruines.gd")          # (1.59.0) brèches et trous du toit des ruines
 
 const PAR_IMAGE := 1                                      # intérieurs construits au plus par image
 const CALCULS_MAX := 4                                    # plans calculés en même temps dans des fils (1.35.0)
@@ -184,6 +185,13 @@ static func _geometrie(b: Dictionary, calcul: Dictionary) -> void:
 		if not ouvertures_par_mur.has(i_mur):
 			ouvertures_par_mur[i_mur] = []
 		(ouvertures_par_mur[i_mur] as Array).append(f[1])
+	var ruine: Dictionary = b.get("ruine", {})            # (1.59.0) mêmes brèches que dehors
+	for br: Dictionary in ruine.get("breches", []):
+		var i_mur: int = br["mur"]
+		if not ouvertures_par_mur.has(i_mur):
+			ouvertures_par_mur[i_mur] = []
+		(ouvertures_par_mur[i_mur] as Array).append_array(br["rects"])
+	var haut_murs := float(b["toit"]) if not ruine.is_empty() else plafond   # ruine : murs jusqu'au chaperon (pas de jour au-dessus)
 	if porte >= 0 and bords.size() == 2:
 		if not ouvertures_par_mur.has(porte):
 			ouvertures_par_mur[porte] = []
@@ -204,7 +212,7 @@ static func _geometrie(b: Dictionary, calcul: Dictionary) -> void:
 		if dir.dot(points[(i + 1) % m] - points[i]) > 0.0:   # (mur retourné par un angle très aigu : plein)
 			for o: Rect2 in ouvertures_par_mur.get(i, []):
 				ouvertures.append(Rect2(o.position.x + decalage, o.position.y, o.size.x, o.size.y))
-		for r: Rect2 in PLAN.pans(longueur, plancher, plafond, ouvertures):
+		for r: Rect2 in PLAN.pans(longueur, plancher, haut_murs, ouvertures):
 			_mur(sommets, normales, couleurs, a + dir * r.position.x, a + dir * r.end.x, r.position.y, r.end.y, nm, c_mur)
 	# Embrasure de la porte : deux tableaux, le dessous du linteau et le seuil (entre le mur extérieur et le dedans).
 	if porte >= 0 and bords.size() == 2:
@@ -248,7 +256,8 @@ static func _geometrie(b: Dictionary, calcul: Dictionary) -> void:
 	# si le décalage l'a emmêlé : alors ni étages ni cloisons).
 	var forme: PackedVector2Array = calcul["forme"]
 	_aplat(sommets, normales, couleurs, forme, origine, plancher, Vector3.UP, CHARTE.BATI_PLANCHER)
-	_aplat(sommets, normales, couleurs, forme, origine, plafond, Vector3.DOWN, CHARTE.BATI_PLAFOND)
+	for morceau: PackedVector2Array in RUINES.morceaux_toit(forme, ruine, true):   # (1.59.0) ruine : plafond percé comme le toit
+		_aplat(sommets, normales, couleurs, morceau, origine, plafond, Vector3.DOWN, CHARTE.BATI_PLAFOND)
 	# Plan (1.35.0) : étages, escalier et pièces inventés d'après la forme.
 	var plan: Dictionary = calcul["plan"]                 # calculé dans un fil (_calculer)
 	var niveaux: int = plan.get("niveaux", 1)
@@ -281,6 +290,8 @@ static func _geometrie(b: Dictionary, calcul: Dictionary) -> void:
 	if not esc.is_empty():
 		for k in range(niveaux - 1):
 			_volee(sommets, normales, couleurs, physique, PLAN.volee(esc, k), origine, plancher + k * etage, etage)
+	if not ruine.is_empty():                              # (1.59.0) gravats sous les trous du toit, à l'œil seulement
+		_gravats(sommets, normales, couleurs, ruine, forme, origine, plancher, int(b["graine"]), bords, esc, niveaux)
 	calcul["sommets"] = sommets                           # rangés pour _construire (fil principal)
 	calcul["normales"] = normales
 	calcul["couleurs"] = couleurs
@@ -468,6 +479,42 @@ static func _plein(sommets: PackedVector3Array, normales: PackedVector3Array, co
 	var p1 := a + dir * d1
 	_mur(sommets, normales, couleurs, p0 + n * e, p1 + n * e, y0, y1, Vector3(n.x, 0.0, n.y), couleur)       # face d'un côté
 	_mur(sommets, normales, couleurs, p0 - n * e, p1 - n * e, y0, y1, Vector3(-n.x, 0.0, -n.y), couleur)     # et de l'autre
+
+
+# (1.59.0) Tas de gravats (pyramides basses) au rez-de-chaussée d'une ruine, sous les bandes de toit manquantes
+# (bâtiment sans étage : sinon le plancher du dessus les retient), loin de la porte et de l'escalier.
+static func _gravats(sommets: PackedVector3Array, normales: PackedVector3Array, couleurs: PackedColorArray, ruine: Dictionary, forme: PackedVector2Array,
+		origine: Vector2, plancher: float, graine: int, bords: PackedVector2Array, esc: Dictionary, niveaux: int) -> void:
+	if niveaux > 1:
+		return
+	var porte := (bords[0] + bords[1]) * 0.5 if bords.size() == 2 else Vector2.INF
+	var k := 0
+	for trou: PackedVector2Array in RUINES.morceaux_toit(forme, ruine, false):
+		var boite := Rect2(trou[0], Vector2.ZERO)
+		for q: Vector2 in trou:
+			boite = boite.expand(q)
+		for essai in 3:
+			k += 1
+			var p := boite.position + boite.size * Vector2(RUINES.hasard(graine, 960 + k), RUINES.hasard(graine, 980 + k))
+			var rayon := lerpf(0.5, 1.0, RUINES.hasard(graine, 1000 + k))
+			var haut := lerpf(0.25, 0.6, RUINES.hasard(graine, 1020 + k))
+			if not Geometry2D.is_point_in_polygon(p, trou) or p.distance_to(porte) < 2.0:
+				continue
+			if not esc.is_empty() and p.distance_to(esc["pied"] as Vector2) < 4.0:
+				continue
+			var c := p - origine
+			var sommet := Vector3(c.x, plancher + haut, c.y)
+			for j in 4:                                   # pyramide à base carrée tournée au hasard
+				var a0 := TAU * (j + RUINES.hasard(graine, 1040 + k)) / 4.0
+				var a1 := a0 + TAU / 4.0
+				var q0 := c + Vector2(cos(a0), sin(a0)) * rayon
+				var q1 := c + Vector2(cos(a1), sin(a1)) * rayon
+				var bas0 := Vector3(q0.x, plancher, q0.y)
+				var bas1 := Vector3(q1.x, plancher, q1.y)
+				var n := (bas1 - bas0).cross(sommet - bas0).normalized()
+				if n.y < 0.0:
+					n = -n
+				_triangle(sommets, normales, couleurs, bas0, bas1, sommet, n, CHARTE.RUINE_GRAVATS)
 
 
 # (1.58.0) Un meuble fixe du plan (voir PLAN._decor) posé sur le plancher y. Banc : assise et dossier.

@@ -84,6 +84,7 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `habits` | habits portés, isolation, protection contre la pluie ; `habits porter cire` (objet du sac) ; `habits retirer manteau` (emplacement : tete, pull, veste, manteau, mains, pantalon, chaussures) ; `habits donner` : un exemplaire de chaque habit dans le sac (1.39.0, objets 1.54.0) |
 | `foret` | où en est la forêt (blocs, arbres) ; `foret non` / `foret oui` : la cacher / la montrer (comparer les i/s) ; `foret distance <m>` ou `foret distance profil` : jusqu'où planter ; `foret vitesse <n>` : vitesse du vieillissement (52 = un an d'arbre par semaine, défaut ; gardée) ; le texte donne les arbres par stade et les collisions (1.30.0) |
 | `herbe` | où en est l'herbe et le sous-bois (blocs, plantes) ; `herbe non` / `herbe oui` : les cacher / les montrer ; `herbe distance <m>` ou `herbe distance profil` |
+| `ruines` | bâtiments en ruine autour de toi (brèches, bandes de toit manquantes) et état du quartier (1.59.0) |
 | `batiments` | où en sont les bâtiments (carreaux, nombre, collisions, fenêtres percées en 1.36.0, types en 1.37.0, hauteurs inventées en 1.38.1) ; `batiments non` / `batiments oui` : les cacher / les montrer ; `batiments distance <m>` ou `batiments distance profil` : jusqu'où les construire (1.32.0) |
 | `interieurs` | intérieurs construits autour de toi (bâtiments à porte, à étages, triangles, temps ; pièces par usage en 1.38.0) ; `interieurs non` / `interieurs oui` : les couper / les remettre (1.33.0) |
 | `fruits` | fleurs et fruits de chaque espèce aujourd'hui, au lieu du personnage (vrai calendrier, hémisphère du lieu), et feuilles de la vigne |
@@ -183,6 +184,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `jeu/sommeil.gd` | dormir à l'abri : se coucher (E), fatigue qui s'en va en temps réel, sommeil pendant l'absence, commande `dormir` |
 | `jeu/feux.gd` | feux de camp : allumer, entretenir, s'éteindre en temps réel, dessin greybox, commande `feu` |
 | `noyau/adresses.gd` | noms des rues et numéros des maisons lus dans les tuiles OSM, adresse la plus proche, commande `adresse` |
+| `monde/ruines.gd` | (1.59.0) ruines : qui est en ruine (époque, quartier), brèches des murs, bandes de toit manquantes (logique pure, parties numérotées pour une réparation future) |
 | `monde/monuments.gd` | (1.58.0) clocher des églises, clocheton des mairies, tours d'angle et créneaux des châteaux (logique pure, triangles ajoutés au maillage des bâtiments) |
 | `monde/plaques.gd` | plaques bleues de numéro à côté des portes, commande `plaques` |
 | `jeu/reperes.gd` | repères personnels : liste, fichier `user://reperes.cfg`, piquets et noms dans le monde, commandes `repere` et `reperes` |
@@ -205,6 +207,12 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `docs/notes-versions.md`, `docs/ancien-jeu.md`, `docs/batiments.md` | notes techniques détaillées par version, description de l'ancien jeu, résumé des bâtiments |
 
 ## Fonctions
+
+### Ruines (1.59.0, bâtiments remarquables et ruines, étape 2 sur 2)
+- **Certains bâtiments sont en ruine** : des brèches dans les murs (le haut du mur s'est effondré en escalier, étroit en bas, large en haut, jamais à moins de 0,8 m du plancher ni à côté de la porte d'entrée), des bandes de toit de 3 m manquantes (le ciel se voit d'en dessous, la pluie entre, on n'y est plus à l'abri pour dormir), des murs salis et verdis, plus de vitres (cassées), des tas de gravats par terre sous les trous du toit (bâtiments de plain-pied). Le pignon d'un mur éventré est tombé avec lui ; un château en ruine perd ses créneaux au-dessus des brèches. Au-delà de 90 %, il ne reste que les murs (plus de toit du tout).
+- **Qui est en ruine** (toujours le même pour un même bâtiment) : selon son époque (1.56.0 : post-apo souvent, médiéval parfois, château médiéval souvent, réel rarement) et le **quartier** (cases d'environ 450 m) : environ 4 bâtiments sur 10 dans un quartier dévasté (12 % des quartiers), 2 sur 10 dans un quartier abîmé (23 %), moins d'1 sur 10 ailleurs.
+- **Réparer plus tard** (ton idée façon 7 Days to Die, pas encore codée) : chaque brèche (« m0 », « m1 »…) et chaque bande de toit (« t0 »…) est numérotée et décrite (mur, rectangles du trou ; bande en travers du bâtiment) : il suffira de garder la liste des parties réparées et de les dessiner en planches ou en tôle.
+- Console : `ruines` (bâtiments en ruine autour de toi, état du quartier).
 
 ### Église, château, école, mairie (1.58.0, bâtiments remarquables et ruines, étape 1 sur 2)
 - **Église** (lieu de culte OSM) : une nef dans la longueur et un chœur au bout opposé à la porte, séparés par un mur percé d'un grand arc ; des rangées de bancs de part et d'autre d'une allée centrale, tournés vers le chœur ; un autel de pierre au fond du chœur. Dehors : toujours un toit à deux pans, et un **clocher carré** au bout de la nef côté porte, avec des baies sombres en haut et une flèche d'ardoise (de 9 à 24 m au-dessus du toit selon l'église) : on le voit de loin. Une petite chapelle (moins de 11 m) reste un seul volume, sans clocher si elle est trop étroite.

@@ -1,4 +1,4 @@
-# Bâtiments et intérieurs : résumé (état au 1.58.0)
+# Bâtiments et intérieurs : résumé (état au 1.59.0)
 
 À lire avant de toucher aux bâtiments ; détails dans `docs/notes-versions.md`, lignes 1.32.0 à 1.38.1.
 
@@ -10,4 +10,5 @@
 - Pièges : toute hauteur posée d'après `altitude.hauteur` qu'on doit franchir à pied demande une rampe (écart relief/collision jusqu'à 0,29 m) ; un plan doit rester déterministe (même graine = même plan : extérieur et intérieur doivent coïncider) ; le plan calculé par `batiments` est repris tel quel par `interieurs` (description « plan ») ; tester avec l'inondation sur grille 0,5 m (toutes les pièces reliées à chaque niveau) et « aucune fin de cloison à < 0,3 m d'une fenêtre » ; pas de tuiles OSM dans le conteneur : injecter des éléments dans `batiments._tuiles` ou appeler `lire_batiments` avec des couches fabriquées.
 - (1.58.0) Église (nef + chœur, bancs, autel, clocher), château (grandes salles, tours d'angle, créneaux), école (classes à pupitres, cantine), mairie (salle du conseil, clocheton). Mobilier fixe dans `plan["decor"]` (avec collision : garder des allées ≥ 0,8 m, rien à < 1 m d'un passage) ; formes extérieures dans `monde/monuments.gd`, calculées d'après le contour seul (visibles de loin, sans plan).
 - Toits en pente par région : 1.52.0 (`noyau/styles_batiments.gd`).
-- Prochaine étape : ruines (murs et toits manquants, repérables pour une réparation future).
+- (1.59.0) Ruines : `monde/ruines.gd` décide (époque × quartier) et décrit brèches (« m<n> », mur + 2 Rect2) et bandes de toit manquantes (« t<j> », bandes de ~3 m le long du rectangle serré). `batiments._boite` et `interieurs._geometrie` lisent la même description (dehors : repère du carreau ; dedans : `RUINES.decalee`, en monde). Pour réparer plus tard : garder les ids réparés ([monde]) et les dessiner en bois / tôle au lieu du trou ; la carte des toits de la pluie suit d'elle-même.
+- Pistes : plaques de bois sur les fenêtres des post-apo, mobilier renversé, ruines sans porte visitables par une brèche au sol.
