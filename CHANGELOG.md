@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.78.0] - 2026-12-10
+
+- Pluie et neige plus belles : gouttes en traits, flocons doux, anneaux d'impact, gouttes et flocons sur l'écran
+
 ## [1.77.0] - 2026-12-10
 
 - feu réaliste : flammes, braises, fumée penchée par le vent, étincelles, lumière qui vacille
