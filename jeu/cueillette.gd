@@ -80,18 +80,29 @@ func cueillir() -> void:
 	var espece: String = _proche[1]
 	var recolte: Array = SAC.RECOLTES[espece]
 	var objet: String = recolte[0]
-	var n := int(_sac.ajouter(objet, int(recolte[1])))
+	var q: Vector3 = _proche[2]
+	var camps := _monde.get_node_or_null("Camps")         # (1.64.0) le terrain s'épuise autour des camps
+	var ressource := "bois" if espece == "bois_mort" else "vivres"
+	var voulu := int(recolte[1])
+	if camps != null:
+		voulu = int(camps.call("quantite", voulu, float(camps.call("facteur_ici", ressource, _joueur.global_position))))
+		if voulu <= 0:
+			_monde.avertir(str(camps.call("rarete_texte", ressource, _joueur.global_position)) + " Il faut aller plus loin.", 4.0)
+			return
+	var n := int(_sac.ajouter(objet, voulu))
 	if n == 0:
 		_monde.avertir("Ton sac est plein.", 3.0)
 		return
-	var q: Vector3 = _proche[2]
+	if camps != null:
+		camps.call("prelever", ressource, _joueur.global_position, float(n))
 	var ll := GEO.lat_lon(q.x, q.z)
 	CUEILLIES.noter(str(_proche[0]), espece, _maintenant(), ll.x, ll.y)
 	_replanter(q)
 	if espece == "bois_mort":
 		_monde.get_node("Objectifs").marquer("bois")                   # (1.47.0) objectif atteint
 	var nom := str(SAC.OBJETS[objet]["nom"]).to_lower()
-	_monde.avertir("Tu %s : %s × %d." % ["ramasses" if RAMASSES.has(espece) else "cueilles", nom, n], 2.5)
+	var rare := "" if camps == null else str(camps.call("rarete_texte", ressource, _joueur.global_position))
+	_monde.avertir(("Tu %s : %s × %d. %s" % ["ramasses" if RAMASSES.has(espece) else "cueilles", nom, n, rare]).strip_edges(), 3.0 if rare != "" else 2.5)
 	_proche = []
 	indice = ""
 	_recherche = 0.0                                      # cherche tout de suite le suivant

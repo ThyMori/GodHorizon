@@ -83,6 +83,10 @@ func _appliquer() -> void:
 	var vides_lus: Variant = _lu.get_value("monde", "fouilles", {})   # (1.56.0) meubles vidés, pas encore remplis
 	if fouilles != null and vides_lus is Dictionary:
 		fouilles.call("reprendre", vides_lus)
+	var camps := _monde.get_node_or_null("Camps")
+	var camps_lus: Variant = _lu.get_value("monde", "camps", {})   # (1.64.0) terroir épuisé et camps
+	if camps != null and camps_lus is Dictionary:
+		camps.call("reprendre", camps_lus)
 	var abris := _monde.get_node_or_null("Abris")
 	var abris_lus: Variant = _lu.get_value("monde", "abris", [])   # (1.57.0) abris de fortune
 	if abris != null and abris_lus is Array:
@@ -168,6 +172,9 @@ func enregistrer() -> void:
 	var fouilles := _monde.get_node_or_null("Fouilles")
 	if fouilles != null:                              # (1.56.0) meubles vidés dans les bâtiments
 		f.set_value("monde", "fouilles", fouilles.call("pour_sauvegarde"))
+	var camps := _monde.get_node_or_null("Camps")
+	if camps != null:                                 # (1.64.0) terroir épuisé et camps
+		f.set_value("monde", "camps", camps.call("pour_sauvegarde"))
 	var abris := _monde.get_node_or_null("Abris")
 	if abris != null:                                 # (1.57.0) abris de fortune
 		f.set_value("monde", "abris", abris.call("pour_sauvegarde"))

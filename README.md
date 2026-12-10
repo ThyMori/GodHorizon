@@ -79,6 +79,7 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `fabriquer` | recettes (bâton, cordage, torche, abri) et ce qui manque ; `fabriquer torche` : fabrique (1.57.0) |
 | `torche` | torche allumée et temps restant ; `torche allumer`, `torche eteindre` (1.57.0) |
 | `abris` | abris de fortune et leur âge ; `abris construire` : un abri devant toi sans matériaux (essai) ; `abris oublier` (1.57.0) |
+| `camp` | état du terrain autour de toi (bois, vivres, meubles : abondant / se raréfie / rare / épuisé) et camps où tu as dormi ; `camp prelever <bois\|vivres\|fouilles> <n>` : essai, pèse sur le terrain ; `camp oublier` (1.64.0) |
 | `sante` | santé, ce qui la fait baisser, dernier refuge, nombre de morts ; `sante 30` : régler ; `sante refuge` : le refuge est ici ; `sante mourir` : essai de la mort (1.53.0) |
 | `camera` | passe de la 1re à la 3e personne et inversement (comme F) (1.39.0) |
 | `habits` | habits portés, isolation, protection contre la pluie ; `habits porter cire` (objet du sac) ; `habits retirer manteau` (emplacement : tete, pull, veste, manteau, mains, pantalon, chaussures) ; `habits donner` : un exemplaire de chaque habit dans le sac (1.39.0, objets 1.54.0) |
@@ -177,6 +178,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `jeu/fouilles.gd` | meubles à fouiller dans les intérieurs (un ou deux par pièce, selon la pièce et l'époque du bâtiment), contenu déterministe, E pour tout prendre, remplissage 3 jours plus tard ; commande `fouilles` |
 | `jeu/fabrication.gd` | recettes du sac (bâton, corde, torche, abri), ce qui manque ; commande `fabriquer` |
 | `jeu/torche.gd` | torche allumée tenue à droite : flamme, lumière sans ombre, 45 min, éteinte par l'eau ou une averse ; commande `torche` |
+| `jeu/camps.gd` | camps (nuits dormies) et terroir qui s'épuise (bois, vivres, meubles) autour de ce qu'on prélève ; commande `camp` (1.64.0) |
 | `jeu/abris.gd` | abris de fortune construits devant soi (appentis de branches, toit avec collision), tiennent 14 jours ; commande `abris` |
 | `jeu/vetements.gd` | habits portés par emplacement, isolation (clo) et protection contre la pluie, porter / retirer, habits du départ, commande `habits` |
 | `jeu/objectifs.gd` | objectifs « Survivre une nuit », cochés par les autres systèmes, commande `objectifs` |
@@ -208,6 +210,9 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `docs/notes-versions.md`, `docs/ancien-jeu.md`, `docs/batiments.md` | notes techniques détaillées par version, description de l'ancien jeu, résumé des bâtiments |
 
 ## Fonctions
+
+### Camps et terrain qui s'épuise (1.64.0, camps de base et nomadisme, étape 1)
+Idée de Thierry : un dilemme permanent entre rester dans un camp devenu sûr et douillet, ou repartir plus loin. Premier ressort : **rester coûte de plus en plus**. Chaque fois qu'on ramasse du bois mort, cueille des fruits ou fouille un meuble, on pèse sur la case de terrain autour (400 m, les 8 voisines comptent pour moitié). Plus la pression monte, moins on trouve : le bois et les fruits donnent de moins en moins (3 branches, puis 2, puis 1, puis « il n'y a plus de bois mort par ici, il faut aller plus loin »), et un meuble fouillé met jusqu'à 6 fois plus longtemps à se remplir (3 jours normalement). La pression retombe en temps réel, même jeu fermé (bois 3 par jour, fruits 4, meubles 1) : s'éloigner d'un kilomètre redonne du neuf, revenir plus tard aussi. Un **camp** est un lieu où on a dormi (E sous un toit) : il garde le nombre de nuits et la date (`camp`). Pas de gibier encore (pas de faune dans le jeu). `jeu/camps.gd`, sauvegarde `[monde] camps`.
 
 ### Textures de près sur les bâtiments (1.62.0)
 Demande de Thierry : plus de couleurs unies de près. Quatre textures de détail 512 × 512 (plâtre, façade en crépi, tuiles, plancher en lames), rangées dans UNE texture à couches compressée (BC1, ≈ 700 Ko de mémoire graphique), multipliées sur la couleur de chaque face : la charte et les styles de bâtiments gardent la teinte. Murs de dehors : crépi ; toits en pente : tuiles, rangées dans le sens de la pente ; toits plats : crépi ; dedans : plâtre aux murs et plafonds, plancher en lames. Seulement à moins de 45 m (profil « textures »), fondue dès 25 m, aucune lecture de texture au-delà : couleur unie comme avant. Les ruines gardent leur aspect dessiné (1.60.0). Deux matières partagées (dehors, dedans) pour tous les bâtiments. Commande `textures non` / `oui` / `distance <m>` pour comparer avec `saccades`. **(1.62.1) Les textures sont de vraies photos CC0 d'ambientCG**, passées par `outils/importer_textures.py` (512 × 512, niveaux de gris centrés sur 67 %) : plâtre = PaintedPlaster017, façade = Plaster007, tuiles = roof_09 de Poly Haven (tuiles canal, CC0), ardoise = RoofingTiles003, plancher = WoodFloor043 (1K, cartes de couleur). Pour en changer : télécharger une autre carte CC0 et relancer le script (voir son en-tête). `outils/fabriquer_textures.py` reste comme secours.

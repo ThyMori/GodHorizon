@@ -101,6 +101,8 @@ const SANS_MEUBLE: Array[String] = ["circulation"]
 
 ## Meubles vidés : clé → instant (s, UTC) où on les a vidés. Sauvegardé ([monde] fouilles).
 var vides := {}
+## (1.64.0) Durée de remplissage (s) des meubles vidés dans un terrain épuisé (jeu/camps.gd) : clé → secondes. Absent : REMPLISSAGE.
+var delais := {}
 ## Texte de l'indice à l'écran (vide : aucun meuble à portée).
 var indice := ""
 
@@ -377,10 +379,15 @@ static func graine_contenu(cle: String, per: int) -> int:
 	return (cle.hash() ^ (per * 2654435761)) & 0x7FFFFFFF
 
 
+## (1.64.0) Durée (s) avant qu'un meuble vidé se remplisse de nouveau (plus longue sur un terrain épuisé).
+func remplissage_de(cle: String) -> float:
+	return float(delais.get(cle, REMPLISSAGE))
+
+
 ## Contenu actuel d'un meuble (vide s'il a été vidé et pas encore rempli).
 func contenu_actuel(m: Dictionary, instant: float) -> Dictionary:
 	var cle: String = m["cle"]
-	if vides.has(cle) and instant - float(vides[cle]) < REMPLISSAGE and instant >= float(vides[cle]):
+	if vides.has(cle) and instant - float(vides[cle]) < remplissage_de(cle) and instant >= float(vides[cle]):
 		return {}
 	return contenu(str(m["usage"]), str(m["epoque"]), graine_contenu(cle, periode(instant)))
 
@@ -405,8 +412,9 @@ func _process(delta: float) -> void:
 # Suit les intérieurs posés : meubles posés avec eux, retirés quand ils partent.
 func _suivre(instant: float) -> void:
 	for c: String in vides.keys():                        # meubles remplis : oubliés
-		if instant - float(vides[c]) >= REMPLISSAGE or instant < float(vides[c]):
+		if instant - float(vides[c]) >= remplissage_de(c) or instant < float(vides[c]):
 			vides.erase(c)
+			delais.erase(c)
 	var voulus := {}
 	for e: Array in _interieurs.poses():
 		voulus[e[0]] = e
@@ -503,7 +511,7 @@ func _chercher(instant: float) -> void:
 	if contenu_actuel(m, instant).is_empty():
 		var reste := REMPLISSAGE
 		if vides.has(str(m["cle"])):
-			reste = REMPLISSAGE - (instant - float(vides[str(m["cle"])]))
+			reste = remplissage_de(str(m["cle"])) - (instant - float(vides[str(m["cle"])]))
 		indice = "%s : vide (rien de neuf avant %s)" % [_majuscule(nom), _duree(reste)]
 	else:
 		indice = "E : fouiller %s" % nom
@@ -539,8 +547,17 @@ func fouiller() -> void:
 		_sac.ajouter(o, int(dedans[o]))
 		lignes.append("%s × %d" % [str(SAC.OBJETS[o]["nom"]).to_lower(), int(dedans[o])])
 	vides[str(m["cle"])] = instant
+	var camps := _monde.get_node_or_null("Camps")         # (1.64.0) fouiller pèse sur le terrain : le meuble met plus longtemps à se remplir
+	if camps != null:
+		var multiple := float(camps.call("multiple_fouille_ici", _joueur.global_position))
+		camps.call("prelever", "fouilles", _joueur.global_position, 1.0)
+		if multiple > 1.01:
+			delais[str(m["cle"])] = REMPLISSAGE * multiple
+		else:
+			delais.erase(str(m["cle"]))
 	_dessiner_paquets(cle_bati, instant)
-	_monde.avertir("Tu trouves : %s." % ", ".join(lignes), 3.5)
+	var rare := "" if camps == null else str(camps.call("rarete_texte", "fouilles", _joueur.global_position))
+	_monde.avertir(("Tu trouves : %s. %s" % [", ".join(lignes), rare]).strip_edges(), 3.5)
 	_recherche = 0.0
 
 
@@ -602,14 +619,21 @@ static func _maillage(s: PackedVector3Array, n: PackedVector3Array, c: PackedCol
 
 ## Meubles vidés à sauvegarder.
 func pour_sauvegarde() -> Dictionary:
-	return vides.duplicate()
+	var d := vides.duplicate()
+	for c: String in delais:
+		d["d:" + c] = float(delais[c])                    # (1.64.0) durées de remplissage allongées, repérées par « d: »
+	return d
 
 
 ## Meubles vidés relus à la sauvegarde.
 func reprendre(d: Dictionary) -> void:
 	vides = {}
+	delais = {}
 	for c: Variant in d:
-		vides[str(c)] = float(d[c])
+		if str(c).begins_with("d:"):
+			delais[str(c).substr(2)] = float(d[c])
+		else:
+			vides[str(c)] = float(d[c])
 	for cle: String in _poses:
 		_dessiner_paquets(cle, _maintenant())
 
@@ -624,6 +648,7 @@ func _cmd_fouilles(m: PackedStringArray) -> String:
 	var instant := _maintenant()
 	if m.size() == 1 and m[0] == "oublier":
 		vides.clear()
+		delais.clear()
 		for cle: String in _poses:
 			_dessiner_paquets(cle, instant)
 		return "Tous les meubles se remplissent."

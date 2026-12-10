@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.64.0] - 2026-12-10
+
+- Camps et terrain qui s'épuise : bois, fruits et meubles se raréfient là où on prélève, un camp se fonde en dormant
+
 ## [1.63.0] - 2026-12-10
 
 - Textures de détail du sol (herbe, terre, gravier, roche, sable) et des arbres (écorce, feuillage), CC0 ambientCG

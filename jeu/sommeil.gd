@@ -62,6 +62,9 @@ func coucher() -> void:
 	couche = true
 	_joueur.endormi = true
 	_couche_depuis = float(_monde.get_node("Temps").maintenant())
+	var camps := _monde.get_node_or_null("Camps")         # (1.64.0) la nuit compte pour le camp d'ici (ou en fonde un)
+	if camps != null:
+		camps.call("nuit", _joueur.global_position)
 	_monde.avertir("Tu te couches. Bonne nuit.", 3.0)
 
 
