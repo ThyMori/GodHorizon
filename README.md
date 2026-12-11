@@ -239,6 +239,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `interface/jauges.gd` | jauges faim, soif, fatigue en bas à droite |
 | `interface/voyant.gd` | voyant de connexion en bas à gauche (vert, orange, rouge ; bleu = mer simulée, blanc = météo simulée) et commande `reseau` |
 | `interface/console.gd` | console ² ; chaque partie du jeu y ajoute ses commandes (`ajouter`) |
+| `jeu/rendu.gd`, `noyau/affichage.gd`, `interface/ecran_affichage.gd` | réglages d'affichage (1.87.0), F11, écran « Affichage » du menu Échap |
 | `interface/menu.gd` | menu Échap (pause) ; les étapes suivantes y ajoutent leurs boutons (`ajouter_bouton`) |
 | `interface/carte.gd`, `carte.gdshader`, `carte_nuit.gdshader` | carte du monde (commande `carte`), zone de nuit et téléportation |
 | `interface/charte.gd` | charte « Brume » : couleurs et polices |
@@ -250,6 +251,12 @@ Le code est rangé en couches qui ne se mélangent pas.
 On ne dort plus n'importe où sous un toit : il faut un **couchage** à moins de 1,5 m, E dessus te couche (même dehors). Trois sources : la **paillasse de chambre** (certaines chambres de bâtiments en ont une le long du mur, posée par `fouilles.gd`) ; la **paillasse** que tu construis devant toi (4 branches + 2 chiffons, 14 jours, ne se reprend pas) ; le **sac de couchage** (5 chiffons + 1 corde, objet du sac : « Poser » dans I, 30 jours, **Maj + E** le replie). L'**abri de fortune** contient maintenant sa paillasse au fond (le camp naît toujours quand on dort : `camps.nuit`). Dehors, la pluie et le froid s'occupent du reste (humidité, chaleur). Sauvegardé dans `[monde] couchages`. Commande `couchage`.
 
 ## Fonctions
+
+### Affichage, version et plein écran (1.87.0)
+- **Version** : le menu Échap affiche « Version x.y.z » en bas (pour les rapports par version).
+- **Plein écran** : touche **F11** (marche aussi dans le menu, réservée aux commandes) ou bouton « Plein écran (F11) » du menu ; revient en fenêtre agrandie.
+- **Menu Échap › Affichage** : préréglages (« Iris Xe (défaut) » = le jeu d'avant, « Économe », « Élevé », « Ultra ») et un menu déroulant par détail : ombres du soleil (taille, distance, douceur), MSAA, FXAA, résolution du rendu (50 à 150 %), SSAO, halo, distance des arbres / de l'herbe / des bâtiments et intérieurs / des textures (× 0,5 à × 3 : multiplie les distances du profil, la forêt, l'herbe et les bâtiments sont replantés), part de particules, synchro verticale, limite d'images, plein écran. Appliqué tout de suite, gardé dans `user://affichage.cfg`.
+- Code : `noyau/affichage.gd` (liste des réglages, préréglages, lecture/écriture ; pur), `jeu/rendu.gd` (nœud Rendu : applique au moteur, F11), `interface/ecran_affichage.gd`. `noyau/profil.gd` multiplie ses distances par le réglage.
 
 ### Outils, abattage, planches, menuiserie (1.82.0, phase 1 « bois » de l'artisanat à la Wurm)
 **Chaîne** : pierres → outils de pierre → abattre → élaguer → rondins → planches → établi → porte, volet, barricade.

@@ -5,6 +5,8 @@
 # changer de profil (commande « profil ») les fait suivre tout seuls. Logique pure, sans nœud.
 extends RefCounted
 
+const AFFICHAGE := preload("res://noyau/affichage.gd")   # (1.87.0) réglages d'affichage de Thierry
+
 ## Les profils. rayon_fin : morceaux de 256 m fins (4 m, collision) autour du joueur ; rayon : morceaux
 ## affichés (12 au plus, à cause du masque de l'horizon) ; avance : secondes de trajet préchargées devant ;
 ## mer : côté de la mer à vagues (m, 300 points par côté) ; vagues_fin : distance où les vagues sont effacées (m) ;
@@ -36,7 +38,7 @@ static var actuel := "a_pied"
 ## Valeur d'un réglage du profil en cours.
 static func valeur(nom: String) -> float:
 	var p: Dictionary = PROFILS[actuel]                # réglages du profil en cours
-	return float(p[nom])
+	return float(p[nom]) * AFFICHAGE.echelle_profil(nom)   # (1.87.0) × le réglage « Affichage » du joueur
 
 
 ## Change de profil ; faux si le nom est inconnu.

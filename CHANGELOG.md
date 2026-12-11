@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.87.0] - 2026-12-11
+
+- Menu Affichage (détails graphiques), plein écran F11, version dans le menu
+
 ## [1.86.0] - 2026-12-11
 
 - tunnels OSM : plancher, tube sous le relief, tranchées et trappes aux entrées

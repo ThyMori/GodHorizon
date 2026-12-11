@@ -10,6 +10,7 @@
 # aussi quand les bâtiments changent (batiments.version), et monte à 120 m au-dessus de la caméra (tours).
 extends Node3D
 
+const AFFICHAGE := preload("res://noyau/affichage.gd")   # (1.87.0) part de particules choisie dans Affichage
 const MAX_PLUIE := 6000                                # gouttes au plus (averse très forte)
 const MAX_NEIGE := 5000                                # flocons au plus
 
@@ -225,7 +226,7 @@ func _process(_delta: float) -> void:
 # Allume ou éteint un nuage de particules et règle la part visible.
 func _regler(p: GPUParticles3D, part: float) -> void:
 	p.emitting = part > 0.0
-	p.amount_ratio = maxf(part, 0.01)
+	p.amount_ratio = maxf(part * AFFICHAGE.particules(), 0.01)
 
 
 # (1.74.0) Aspect des gouttes et des flocons : sens du trait (vent compris), opacité selon l'averse, clarté du ciel.
@@ -248,5 +249,5 @@ func _regler_aspect(part: float, neige: bool) -> void:
 	_matiere_impact.set_shader_parameter("lumiere", _clarte)
 	var avec_impacts := impacts_actifs and not neige and part > 0.0
 	_fantomes.emitting = avec_impacts
-	_fantomes.amount_ratio = maxf(part, 0.01)
+	_fantomes.amount_ratio = maxf(part * AFFICHAGE.particules(), 0.01)
 	_impacts.emitting = false                          # piloté par les fantômes

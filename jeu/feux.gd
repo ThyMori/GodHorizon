@@ -8,6 +8,7 @@
 # Greybox : pierres, bûches, une flamme qui vacille et une lumière orangée.
 extends Node
 
+const AFFICHAGE := preload("res://noyau/affichage.gd")   # (1.87.0) part de particules choisie dans Affichage
 const GEO := preload("res://noyau/geo.gd")                # mètres ↔ latitude / longitude
 const CHARTE := preload("res://interface/charte.gd")      # couleurs du feu
 ## Branches pour allumer un feu.
@@ -477,14 +478,14 @@ func _dessiner(k: int, instant: float, delta: float) -> void:
 	# Particules : flammes, fumée (penchée par le vent), étincelles.
 	var vent := poussee_vent(float(_monde.get_node("Meteo").get("vent_vitesse")), float(_monde.get_node("Meteo").get("vent_provenance")))
 	flammes.emitting = vif > 0.04 and proche
-	flammes.amount_ratio = clampf(vif, 0.15, 1.0)
+	flammes.amount_ratio = clampf(vif, 0.15, 1.0) * AFFICHAGE.particules()
 	(flammes.process_material as ParticleProcessMaterial).gravity = Vector3(vent.x * 0.4, 1.4, vent.y * 0.4)   # la flamme se couche un peu
 	var q := quantite_fumee(r, age)
 	fumee.emitting = q > 0.03 and proche
-	fumee.amount_ratio = clampf(q, 0.1, 1.0)
+	fumee.amount_ratio = clampf(q, 0.1, 1.0) * AFFICHAGE.particules()
 	(fumee.process_material as ParticleProcessMaterial).gravity = Vector3(vent.x, 0.7, vent.y)
 	etincelles.emitting = r > 0.0 and vif > 0.3 and proche
-	etincelles.amount_ratio = clampf(vif, 0.2, 1.0)
+	etincelles.amount_ratio = clampf(vif, 0.2, 1.0) * AFFICHAGE.particules()
 	(etincelles.process_material as ParticleProcessMaterial).gravity = Vector3(vent.x * 1.5, -1.2, vent.y * 1.5)
 	# Lumière : orange vif quand le feu est haut, plus rouge et plus faible quand il tombe en braises.
 	var visible_lumiere := r > 0.0 or lueur > 0.08

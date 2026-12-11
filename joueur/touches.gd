@@ -36,7 +36,7 @@ const ACTIONS := [
 ]
 
 ## Touches réservées au jeu lui-même : jamais données à une commande (² console, Échap menu, F3 mesures).
-const RESERVEES := [KEY_QUOTELEFT, KEY_ESCAPE, KEY_F3]
+const RESERVEES := [KEY_QUOTELEFT, KEY_ESCAPE, KEY_F3, KEY_F11]
 
 ## Noms français des touches spéciales (les lettres prennent le nom du clavier de Thierry).
 const NOMS := {

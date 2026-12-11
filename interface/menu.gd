@@ -5,6 +5,7 @@ extends Control
 const CHARTE := preload("res://interface/charte.gd")   # couleurs et polices de l'interface
 const ECRAN_TOUCHES := preload("res://interface/ecran_touches.gd")   # écran « Touches »
 const ECRAN_SONS := preload("res://interface/ecran_sons.gd")         # (1.75.0) écran « Sons » (volumes par catégorie)
+const ECRAN_AFFICHAGE := preload("res://interface/ecran_affichage.gd")   # (1.87.0) écran « Affichage » (détails graphiques)
 
 ## Envoyé à l'ouverture (vrai) et à la fermeture (faux).
 signal ouvert_change(ouvert: bool)
@@ -13,6 +14,7 @@ var _boutons: VBoxContainer                              # colonne de boutons
 var _cadre: PanelContainer                               # panneau des boutons (caché pendant l'écran « Touches »)
 var _touches: ECRAN_TOUCHES                              # écran « Touches »
 var _sons: Control = ECRAN_SONS.new()                    # (1.75.0) écran « Sons »
+var _affichage: Control = ECRAN_AFFICHAGE.new()          # (1.87.0) écran « Affichage »
 
 
 func _ready() -> void:
@@ -53,7 +55,21 @@ func _ready() -> void:
 	ajouter_bouton("Sons", _ouvrir_sons)
 	add_child(_sons)                                     # (1.75.0) écran « Sons », caché
 	_sons.ferme.connect(_fermer_sons)
+	ajouter_bouton("Affichage", _ouvrir_affichage)       # (1.87.0) détails graphiques
+	add_child(_affichage)                                # écran « Affichage », caché
+	_affichage.ferme.connect(_fermer_affichage)
+	ajouter_bouton("Plein écran (F11)", func() -> void:
+		var rendu := get_node_or_null("../../Rendu")
+		if rendu != null:
+			rendu.call("basculer_plein_ecran"))
 	ajouter_bouton("Quitter le jeu", func() -> void: get_tree().quit())
+	var version := Label.new()                           # (1.87.0) numéro de version, pour les rapports
+	version.text = "Version " + str(ProjectSettings.get_setting("application/config/version", "?"))
+	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	version.add_theme_font_override("font", CHARTE.texte())
+	version.add_theme_font_size_override("font_size", 14)
+	version.add_theme_color_override("font_color", CHARTE.DOUX)
+	_boutons.add_child(version)
 
 
 ## Ajoute un bouton au menu (les étapes suivantes en ajouteront d'autres).
@@ -94,6 +110,21 @@ func _fermer_sons() -> void:
 	(_boutons.get_child(3) as Button).grab_focus()       # « Sons » reste choisi
 
 
+# (1.87.0) Montre l'écran « Affichage » à la place des boutons.
+func _ouvrir_affichage() -> void:
+	var rendu := get_node_or_null("../../Rendu")
+	if rendu == null:
+		return
+	_cadre.visible = false
+	_affichage.call("ouvrir", rendu)
+
+
+# Retour de l'écran « Affichage » : les boutons reviennent.
+func _fermer_affichage() -> void:
+	_cadre.visible = true
+	(_boutons.get_child(4) as Button).grab_focus()       # « Affichage » reste choisi
+
+
 ## Ouvre ou ferme le menu.
 func basculer() -> void:
 	visible = not visible
@@ -101,6 +132,9 @@ func basculer() -> void:
 		_touches.fermer()                                # fermer le menu ferme aussi l'écran « Touches »
 	if not visible and _sons.visible:
 		_sons.visible = false                            # (1.75.0) et l'écran « Sons »
+		_cadre.visible = true
+	if not visible and _affichage.visible:
+		_affichage.visible = false                       # (1.87.0) et l'écran « Affichage »
 		_cadre.visible = true
 	get_tree().paused = visible                          # pause pendant le menu
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if visible else Input.MOUSE_MODE_CAPTURED

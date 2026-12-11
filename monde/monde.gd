@@ -7,6 +7,7 @@ const GEO := preload("res://noyau/geo.gd")             # latitude / longitude �
 const PROFIL := preload("res://noyau/profil.gd")       # tailles des zones selon le déplacement
 const RIVIERES := preload("res://noyau/rivieres.gd")     # courant de marée des estuaires
 const CHARTE := preload("res://interface/charte.gd")     # couleurs du sol réel (déclarées une seule fois, dans la charte)
+const RENDU := preload("res://jeu/rendu.gd")             # (1.87.0) réglages d'affichage et F11
 const CHRONO := preload("res://monde/chrono.gd")         # mesure des saccades
 const FRUITS := preload("res://noyau/fruits.gd")         # calendrier des fleurs et des fruits (commande fruits)
 const CORPS := preload("res://joueur/corps.gd")          # emplacements des habits du personnage (commande habits)
@@ -126,6 +127,9 @@ func _ready() -> void:
 	_saisons.herbe = _herbe                              # herbe, fougères
 	_saisons.materiaux = [_sol.materiau(), _horizon.material_override as ShaderMaterial]   # sol de loin
 	add_child(_saisons)
+	var rendu := RENDU.new()                             # (1.87.0) menu Affichage, plein écran F11
+	rendu.name = "Rendu"
+	add_child(rendu)
 	_declarer_commandes()
 	_poser_joueur()                                      # attend le sol, puis pose le joueur
 
