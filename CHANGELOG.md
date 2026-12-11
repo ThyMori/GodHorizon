@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.89.0] - 2026-12-11
+
+- Vrai reflet sur les miroirs muraux (caméra miroir, réglage Affichage)
+
 ## [1.88.0] - 2026-12-11
 
 - pluie et neige plus discrètes : impacts, gouttes et flocons d'écran ; neige qui s'accumule et fond peu à peu

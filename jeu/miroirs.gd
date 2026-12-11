@@ -4,7 +4,7 @@
 #   mur ou sur la porte d'une armoire) : on le regarde de près, « E : te regarder dans le miroir » ;
 # - un miroir de poche (objet « miroir_poche » du sac, trouvé dans les maisons ou fabriqué : jeu/fabrication.gd),
 #   bouton « Se regarder » du sac : on le tire où l'on veut.
-# La « vue de face » est l'aperçu 3D en gros plan de l'écran. Depuis 1.88.0 la glace des miroirs muraux montre aussi
+# La « vue de face » est l'aperçu 3D en gros plan de l'écran. Depuis 1.89.0 la glace des miroirs muraux montre aussi
 # un vrai reflet (jeu/reflet.gd, réglable ou coupé dans Affichage). Le visage choisi est gardé dans la sauvegarde ([visage]).
 extends Node
 
