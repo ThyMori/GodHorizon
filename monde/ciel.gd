@@ -68,6 +68,7 @@ func _etoiles_pretes(texture: ImageTexture) -> void:
 
 
 func _process(delta: float) -> void:
+	_env.ambient_light_energy = _energie_ambiante()      # (1.88.0) chaque image : on s'enfonce progressivement dans le noir
 	_attente += delta
 	_scintillement += delta
 	# Nuages poussés par le vent (il va à l'opposé d'où il vient ; nord = -z).
@@ -86,6 +87,12 @@ func _process(delta: float) -> void:
 		return
 	_attente = 0.0
 	regler()
+
+
+# (1.88.0) Lumière ambiante : 1 dehors, presque rien sous terre (jeu/refuges.gd, aussi dans les tunnels).
+func _energie_ambiante() -> float:
+	var refuges := get_node_or_null("../Refuges")
+	return 1.0 if refuges == null else float(refuges.call("lumiere", float(refuges.get("sous_terre"))))
 
 
 ## Recalcule tout de suite le soleil, la Lune, les étoiles et les couleurs.
@@ -152,7 +159,7 @@ func regler() -> void:
 	var plancher := NUIT_NOIRE + NUIT_LUNE * part * levee
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_env.ambient_light_color = Color(maxf(ambiance.r, plancher.r), maxf(ambiance.g, plancher.g), maxf(ambiance.b, plancher.b))
-	_env.ambient_light_energy = 1.0
+	_env.ambient_light_energy = _energie_ambiante()      # (1.88.0) sous terre : presque noir
 
 
 # Orientation d'une lumière qui vient de la direction « vers » (elle éclaire dans l'autre sens).

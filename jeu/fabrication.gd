@@ -44,6 +44,9 @@ static var RECETTES := {
 		"aide": "comme la barricade de planches, mais bien plus solide"},
 	"abri": {"duree": 60.0, "nom": "Abri de fortune", "faut": {"branche": 8, "cordage": 2}, "donne": "abri", "verbe": "Construire",
 		"aide": "devant toi : à l'abri de la pluie, on peut y dormir"},
+	# (1.88.0) Pièce creusée sous le sol : trappe, échelle, paillasse, obscurité (jeu/refuges.gd).
+	"refuge": {"duree": 180.0, "nom": "Refuge souterrain", "faut": {"branche": 10, "cordage": 3, "chiffon": 2}, "donne": "refuge", "verbe": "Creuser",
+		"outils": ["pelle"], "aide": "une pièce sous le sol devant toi, avec trappe et échelle : à l'abri de tout, mais il y fait noir (prends une torche)"},
 }
 
 ## (1.75.0) Recyclage : objet → {rend: ce qu'on récupère (une part seulement de ce qu'il a coûté), duree: secondes}.
@@ -124,6 +127,10 @@ func fabriquer(recette: String) -> String:
 	var donne: String = r["donne"]
 	if donne == "abri":
 		var refus := str(_monde.get_node("Abris").peut_construire())
+		if refus != "":
+			return refus
+	if donne == "refuge":
+		var refus := str(_monde.get_node("Refuges").peut_creuser())
 		if refus != "":
 			return refus
 	if donne == "paillasse":
@@ -224,7 +231,7 @@ static func _sorties(r: Dictionary) -> Dictionary:
 # (1.72.0) Message de refus si le sac n'aurait pas la place de ce que la recette donne (vide : ça tient).
 func _refus_place(r: Dictionary) -> String:
 	var donne: String = r["donne"]
-	if donne in ["abri", "paillasse", "barricade", "barricade_tole"]:
+	if donne in ["abri", "refuge", "paillasse", "barricade", "barricade_tole"]:
 		return ""
 	var apres: Dictionary = _sac.contenu.duplicate()
 	var faut: Dictionary = r["faut"]
@@ -248,6 +255,10 @@ func _terminer(recette: String) -> String:
 	var donne: String = r["donne"]
 	if donne == "abri":
 		var refus := str(_monde.get_node("Abris").peut_construire())
+		if refus != "":
+			return refus
+	if donne == "refuge":
+		var refus := str(_monde.get_node("Refuges").peut_creuser())
 		if refus != "":
 			return refus
 	if donne == "paillasse":
@@ -277,6 +288,8 @@ func _terminer(recette: String) -> String:
 		suite += (" " + m) if m != "" else ""
 	if donne == "abri":
 		return str(_monde.get_node("Abris").construire())
+	if donne == "refuge":
+		return str(_monde.get_node("Refuges").creuser()) + suite
 	if donne == "paillasse":
 		return str(_monde.get_node("Couchages").poser("paillasse"))
 	if donne == "barricade" or donne == "barricade_tole":

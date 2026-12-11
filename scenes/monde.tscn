@@ -1,4 +1,4 @@
-[gd_scene load_steps=73 format=3]
+[gd_scene load_steps=74 format=3]
 
 [ext_resource type="Script" path="res://monde/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://noyau/temps.gd" id="2_temps"]
@@ -52,6 +52,7 @@
 [ext_resource type="Script" path="res://jeu/abris.gd" id="60_abris"]
 [ext_resource type="Script" path="res://jeu/camps.gd" id="61_camps"]
 [ext_resource type="Script" path="res://jeu/couchages.gd" id="62_couchages"]
+[ext_resource type="Script" path="res://jeu/refuges.gd" id="72_refuges"]
 [ext_resource type="Script" path="res://jeu/travail.gd" id="63_travail"]
 [ext_resource type="Script" path="res://jeu/rodeurs.gd" id="64_rodeurs"]
 [ext_resource type="Script" path="res://jeu/competences.gd" id="65_competences"]
@@ -266,6 +267,9 @@ script = ExtResource("61_camps")
 
 [node name="Couchages" type="Node3D" parent="."]
 script = ExtResource("62_couchages")
+
+[node name="Refuges" type="Node3D" parent="."]
+script = ExtResource("72_refuges")
 
 [node name="Travail" type="Node" parent="."]
 script = ExtResource("63_travail")

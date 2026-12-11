@@ -200,6 +200,9 @@ func _process(_delta: float) -> void:
 	var neige: bool = _meteo.neige
 	# Part des particules allumées : 0,1 mm/h = quelques gouttes, 8 mm/h et plus = averse pleine.
 	var part := clampf(sqrt(mm_h / 8.0), 0.0, 1.0) if mm_h > 0.02 else 0.0
+	var refuges := get_node_or_null("../Refuges")      # (1.88.0) sous terre (refuge, tunnel) : ni pluie ni neige
+	if refuges != null and float(refuges.get("sous_terre")) > 0.4:
+		part = 0.0
 	var c := camera.global_position
 	var cale := Vector3(snappedf(c.x, PAS_TOITS), snappedf(c.y, PAS_TOITS), snappedf(c.z, PAS_TOITS))   # (1.49.1) position calée sur la grille de 4 m
 	cale.y += (SUR_TOITS - SOUS_TOITS) * 0.5           # (1.53.1) centre de la boîte : 40 m dessous, 120 m dessus

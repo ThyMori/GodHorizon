@@ -118,6 +118,10 @@ func _appliquer() -> void:
 	var terrassement_lu: Variant = _lu.get_value("monde", "terrassement", PackedInt32Array())   # (1.76.0) relief creusé, remblayé, nivelé
 	if terrassement != null and terrassement_lu is PackedInt32Array:
 		terrassement.call("reprendre", terrassement_lu)
+	var refuges := _monde.get_node_or_null("Refuges")
+	var refuges_lus: Variant = _lu.get_value("monde", "refuges", [])   # (1.88.0) refuges souterrains
+	if refuges != null and refuges_lus is Array:
+		refuges.call("reprendre", refuges_lus)
 	var couchages := _monde.get_node_or_null("Couchages")
 	var couchages_lus: Variant = _lu.get_value("monde", "couchages", [])   # (1.66.0) paillasses et sacs de couchage posés
 	if couchages != null and couchages_lus is Array:
@@ -258,6 +262,9 @@ func enregistrer() -> void:
 	var terrassement := _monde.get_node_or_null("Terrassement")
 	if terrassement != null:                          # (1.76.0) relief travaillé à la pelle
 		f.set_value("monde", "terrassement", terrassement.call("pour_sauvegarde"))
+	var refuges := _monde.get_node_or_null("Refuges")
+	if refuges != null:                               # (1.88.0) refuges souterrains
+		f.set_value("monde", "refuges", refuges.call("pour_sauvegarde"))
 	var couchages := _monde.get_node_or_null("Couchages")
 	if couchages != null:                             # (1.66.0) couchages posés
 		f.set_value("monde", "couchages", couchages.call("pour_sauvegarde"))

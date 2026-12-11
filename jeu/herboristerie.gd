@@ -22,7 +22,7 @@ const REPOUSSE := 3.0 * 86400.0
 ## Nombre de places gardées au plus (les plus anciennes s'effacent).
 const GARDEES := 400
 ## Les autres systèmes dont l'indice « E : … » passe avant la fouille.
-const PRIORITAIRES: Array[String] = ["SacsPerdus", "Miroirs", "Fouilles", "Cueillette", "Feux", "Boire", "Barricades", "Camps", "Sommeil"]
+const PRIORITAIRES: Array[String] = ["SacsPerdus", "Miroirs", "Fouilles", "Cueillette", "Feux", "Boire", "Barricades", "Camps", "Refuges", "Sommeil"]
 
 ## Texte de l'indice à l'écran (vide : rien à fouiller ici).
 var indice := ""

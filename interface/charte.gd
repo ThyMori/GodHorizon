@@ -101,7 +101,7 @@ const ICONES := {
 	"chiffon": ["chiffon", Color(0.62, 0.58, 0.48)], "cordage": ["corde", Color(0.66, 0.56, 0.36)],
 	"eclat_verre": ["eclat", Color(0.62, 0.78, 0.84)], "miroir_poche": ["miroir", Color(0.66, 0.74, 0.80)],
 	"torche": ["torche", Color(0.48, 0.34, 0.20)], "torche_entamee": ["torche", Color(0.38, 0.28, 0.18)], "sac_couchage": ["rouleau", Color(0.24, 0.36, 0.27)],
-	"paillasse": ["paillasse", Color(0.60, 0.50, 0.30)], "abri": ["abri", Color(0.35, 0.40, 0.24)], "barricade": ["barricade", Color(0.40, 0.30, 0.20)],
+	"paillasse": ["paillasse", Color(0.60, 0.50, 0.30)], "abri": ["abri", Color(0.35, 0.40, 0.24)], "refuge": ["abri", Color(0.34, 0.27, 0.19)], "barricade": ["barricade", Color(0.40, 0.30, 0.20)],
 	"conserve": ["conserve", Color(0.62, 0.62, 0.58)], "biscuits": ["paquet", Color(0.72, 0.56, 0.30)],
 	"pain_dur": ["pain", Color(0.62, 0.45, 0.24)], "miel": ["pot", Color(0.80, 0.55, 0.12)],
 	"fruits_secs": ["sachet", Color(0.55, 0.38, 0.20)], "bouteille_eau": ["bouteille", Color(0.40, 0.62, 0.78)],
