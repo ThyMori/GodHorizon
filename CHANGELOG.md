@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.93.0] - 2026-12-11
+
+- Outil en main et clic d'attaque, établi à utiliser, pierres de la nature, objets lâchés au sol
+
 ## [1.92.0] - 2026-12-11
 
 - Refuges souterrains : pièce sous le sol, trappe, échelle, obscurité par la profondeur
