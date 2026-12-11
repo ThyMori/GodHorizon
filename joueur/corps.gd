@@ -130,18 +130,35 @@ func retirer(emplacement: String) -> void:
 	_regler_habits()
 
 
+## (1.89.0) Vrai quand un miroir montre le personnage (la tête reste visible à la caméra du reflet).
+var _reflet := false
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if _joueur.commandes_actives and event.is_action_pressed("vue") and not event.is_echo():
 		basculer()                                         # 1re ↔ 3e personne
 
 
+## (1.89.0) Devant un miroir en 1re personne : la tête et le visage doivent se voir dans le reflet.
+func regler_reflet(actif: bool) -> void:
+	if actif == _reflet:
+		return
+	_reflet = actif
+	_tete_visible()
+
+
+# Tête effacée et visage sans ombre pour la caméra du joueur, sauf en 3e personne ou devant un miroir.
+func _tete_visible() -> void:
+	for m: ShaderMaterial in _peau:
+		m.set_shader_parameter("cacher_tete", not troisieme and not _reflet)   # tête effacée pour la caméra seule (sauf devant un miroir)
+	for v: GeometryInstance3D in _visage:
+		v.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if (troisieme or _reflet) \
+				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # 1re personne : (1.87.1) plus d'ombre, elle tombait en taches noires sur les mains
+
+
 # Règle ce qui change avec la vue : tête effacée, visage caché, caméra dans les yeux.
 func _appliquer_vue() -> void:
-	for m: ShaderMaterial in _peau:
-		m.set_shader_parameter("cacher_tete", not troisieme)   # tête effacée pour la caméra seule
-	for v: GeometryInstance3D in _visage:
-		v.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if troisieme \
-				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # 1re personne : (1.87.1) plus d'ombre, elle tombait en taches noires sur les mains
+	_tete_visible()
 	if _modele == null:
 		_silhouette.layers = 1 if troisieme else 2        # sans modèle : capsule vue en 3e personne seulement
 	if not troisieme:

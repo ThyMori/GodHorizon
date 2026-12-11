@@ -4,11 +4,12 @@
 #   mur ou sur la porte d'une armoire) : on le regarde de près, « E : te regarder dans le miroir » ;
 # - un miroir de poche (objet « miroir_poche » du sac, trouvé dans les maisons ou fabriqué : jeu/fabrication.gd),
 #   bouton « Se regarder » du sac : on le tire où l'on veut.
-# La « vue de face » est l'aperçu 3D en gros plan de l'écran (pas de vrai reflet : une seconde caméra coûterait trop
-# cher sur Iris Xe). Le visage choisi est gardé dans la sauvegarde ([visage]).
+# La « vue de face » est l'aperçu 3D en gros plan de l'écran. Depuis 1.88.0 la glace des miroirs muraux montre aussi
+# un vrai reflet (jeu/reflet.gd, réglable ou coupé dans Affichage). Le visage choisi est gardé dans la sauvegarde ([visage]).
 extends Node
 
 const VISAGE := preload("res://noyau/visage.gd")           # choix du visage
+const REFLET := preload("res://jeu/reflet.gd")             # (1.89.0) vrai reflet sur la glace
 
 ## Distance (m) à partir de laquelle on peut se regarder dans un miroir mural.
 const PORTEE := 1.6
@@ -32,6 +33,9 @@ func _ready() -> void:
 	_joueur = _monde.get_node("Joueur")
 	_camera = _joueur.get_node("Tete/Camera3D")
 	_fouilles = _monde.get_node("Fouilles")
+	var reflet := REFLET.new()                            # (1.89.0) le reflet vit sous ce nœud
+	reflet.name = "Reflet"
+	add_child(reflet)
 	_monde.get_node("Interface/Console").ajouter("visage",
 		"visage : ton visage ; visage ouvrir : l'écran du miroir ; visage hasard ; visage <coiffure|cheveux|barbe|yeux|peau|carrure> <rang> (essai)", _cmd_visage)
 	_monde.get_node("Interface/Console").ajouter("miroir",

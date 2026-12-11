@@ -23,6 +23,7 @@ const REGLAGES := [
 	["batiments", "Distance des bâtiments et intérieurs", ["× 0,5", "× 0,75", "× 1", "× 1,5", "× 2"], [0.5, 0.75, 1.0, 1.5, 2.0], 2],
 	["textures", "Distance des textures de détail", ["× 0,5", "× 1", "× 2", "× 3"], [0.5, 1.0, 2.0, 3.0], 1],
 	["particules", "Particules (pluie, feu, fumée)", ["25 %", "50 %", "75 %", "100 %"], [0.25, 0.5, 0.75, 1.0], 3],
+	["miroir", "Reflet des miroirs (largeur de l'image)", ["Non", "Basse (320)", "Moyenne (480)", "Haute (640)", "Très haute (960)"], [0, 320, 480, 640, 960], 1],
 	["vsync", "Synchronisation verticale", ["Non", "Oui"], [0, 1], 1],
 	["limite", "Limite d'images par seconde", ["Aucune", "30", "60", "120", "144", "240"], [0, 30, 60, 120, 144, 240], 0],
 	["plein_ecran", "Plein écran (F11)", ["Non", "Oui"], [0, 1], 0],
@@ -31,9 +32,9 @@ const REGLAGES := [
 ## Préréglages : indices imposés ; ce qui n'est pas cité reste au défaut. Le plein écran n'est jamais touché.
 const PREREGLAGES := {
 	"Iris Xe (défaut)": {},
-	"Économe": {"ombres": 1, "ombres_distance": 0, "ombres_douces": 0, "resolution": 2, "arbres": 1, "herbe": 1, "batiments": 1, "textures": 0, "particules": 1},
-	"Élevé": {"ombres": 3, "ombres_distance": 2, "ombres_douces": 2, "msaa": 1, "fxaa": 1, "arbres": 3, "herbe": 3, "batiments": 3, "textures": 2},
-	"Ultra": {"ombres": 4, "ombres_distance": 3, "ombres_douces": 3, "msaa": 2, "ssao": 1, "lueur": 1, "arbres": 4, "herbe": 5, "batiments": 4, "textures": 3},
+	"Économe": {"ombres": 1, "ombres_distance": 0, "ombres_douces": 0, "resolution": 2, "arbres": 1, "herbe": 1, "batiments": 1, "textures": 0, "particules": 1, "miroir": 0},
+	"Élevé": {"ombres": 3, "ombres_distance": 2, "ombres_douces": 2, "msaa": 1, "fxaa": 1, "arbres": 3, "herbe": 3, "batiments": 3, "textures": 2, "miroir": 3},
+	"Ultra": {"ombres": 4, "ombres_distance": 3, "ombres_douces": 3, "msaa": 2, "ssao": 1, "lueur": 1, "arbres": 4, "herbe": 5, "batiments": 4, "textures": 3, "miroir": 4},
 }
 
 ## Groupe de réglage qui allonge ou raccourcit chaque distance du profil (noyau/profil.gd).

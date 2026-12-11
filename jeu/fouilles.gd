@@ -523,7 +523,8 @@ func _suivre(instant: float) -> void:
 		return                                            # un bâtiment par revue : pas de pic
 
 
-## (1.79.0) Miroirs des bâtiments posés : [clé, centre (Vector3, au milieu de la glace), vers la pièce (Vector2)].
+## (1.79.0) Miroirs des bâtiments posés : [clé, centre (Vector3, au milieu de la glace), vers la pièce (Vector2),
+## largeur (m), hauteur (m) de la glace (1.89.0)].
 func miroirs() -> Array:
 	var r: Array = []
 	for cle: String in _poses:
@@ -532,7 +533,8 @@ func miroirs() -> Array:
 				var mi: Dictionary = m["miroir"]
 				var c: Vector2 = mi["c"]
 				var p: Vector3 = m["p"]
-				r.append(["%s/miroir" % str(m["cle"]), Vector3(c.x, p.y + (float(mi["y0"]) + float(mi["y1"])) * 0.5, c.y), mi["vers"]])
+				r.append(["%s/miroir" % str(m["cle"]), Vector3(c.x, p.y + (float(mi["y0"]) + float(mi["y1"])) * 0.5, c.y), mi["vers"],
+						float(mi["l"]), float(mi["y1"]) - float(mi["y0"])])
 	return r
 
 
