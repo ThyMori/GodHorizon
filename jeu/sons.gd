@@ -171,9 +171,9 @@ func _creer_bus() -> void:
 			AudioServer.add_bus_effect(i, passe_bas)
 		elif nom == "Pas" or nom == "Actions":
 			var echo := AudioEffectReverb.new()                 # résonance d'une pièce fermée (coupée dehors)
-			echo.room_size = 0.3
-			echo.damping = 0.6
-			echo.wet = 0.22
+			echo.room_size = 0.12                               # (1.87.1) écho beaucoup plus discret : petite pièce
+			echo.damping = 0.8
+			echo.wet = 0.05
 			echo.dry = 1.0
 			AudioServer.add_bus_effect(i, echo)
 			AudioServer.set_bus_effect_enabled(i, 0, false)
@@ -308,8 +308,7 @@ func _mesurer() -> void:
 	var batiment := abrite and not (_monde.get_node("Batiments").call("avec_porte_pres", Vector2(p.x, p.z), 0.2) as Array).is_empty()
 	_dedans_cible = 1.0 if batiment else (0.35 if abrite else 0.0)
 	if batiment != _batiment_avant:
-		if _position_avant != Vector3.INF and p.distance_to(_position_avant) < 6.0:
-			jouer("porte", -2.0)                              # on a franchi une porte (pas une téléportation)
+		# (1.87.1) plus de grincement de porte à l'entrée (inutile, demande de Thierry)
 		_batiment_avant = batiment
 	_position_avant = p
 	var sol_reel: Node = _monde.get_node("SolReel")

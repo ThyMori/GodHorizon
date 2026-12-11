@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.87.1] - 2026-12-11
+
+- Caméra (balancement, champ de vision, plus de taches noires aux mains), écho des bâtiments réduit, plus de grincement de porte, sac prêt dès le départ
+
 ## [1.87.0] - 2026-12-11
 
 - Menu Affichage (détails graphiques), plein écran F11, version dans le menu

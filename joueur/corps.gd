@@ -47,6 +47,8 @@ var visage := VISAGE.defaut()
 var _modele: Node3D                            # le modèle importé (tourné face à -z)
 var _anim: AnimationPlayer                     # lecteur des animations du modèle
 var _bras                                      # modificateur qui montre les mains devant soi (1re personne)
+var _bob := 0.0                               # (1.87.1) force du balancement de la tête (0 à 1)
+var _fov_base := 0.0                          # (1.87.1) champ de vision de la caméra au repos
 var _pas := 0.0                                # avancement du balancement des mains en marchant
 var _squelette: Skeleton3D                     # squelette du modèle
 var _os_tete := -1                             # numéro de l'os de la tête
@@ -85,6 +87,7 @@ func _ready() -> void:
 		_squelette.add_child(_bras)                        # mains devant soi, après l'animation
 	for n: Node in _modele.find_children("*", "MeshInstance3D", true, false):
 		_habiller(n as MeshInstance3D)                     # peau texturée, habits peints
+		(n as MeshInstance3D).extra_cull_margin = 2.0      # (1.87.1) les mains ramenées devant l'œil sortent de la boîte du modèle au repos : jamais écartées
 	_apparence = APPARENCE.new(_modele, _peau)             # (1.79.0) visage choisi : cheveux, barbe, yeux, teint
 	regler_visage(visage)
 	_regler_habits()
@@ -138,7 +141,7 @@ func _appliquer_vue() -> void:
 		m.set_shader_parameter("cacher_tete", not troisieme)   # tête effacée pour la caméra seule
 	for v: GeometryInstance3D in _visage:
 		v.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if troisieme \
-				else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY   # 1re personne : ombre seule
+				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # 1re personne : (1.87.1) plus d'ombre, elle tombait en taches noires sur les mains
 	if _modele == null:
 		_silhouette.layers = 1 if troisieme else 2        # sans modèle : capsule vue en 3e personne seulement
 	if not troisieme:
@@ -154,6 +157,7 @@ func _process(delta: float) -> void:
 	_choisir_animation(delta)
 	_regler_bras(delta)
 	_placer_sous_camera(delta)
+	_regler_vue(delta)
 
 
 # 1re personne : le corps est déplacé pour que sa tête reste juste derrière la caméra, même quand
@@ -169,6 +173,22 @@ func _placer_sous_camera(delta: float) -> void:
 	var ici := _joueur.to_local(tete)                      # tête dans le repère du joueur (caméra en x = z = 0)
 	position.x -= ici.x * part                             # tête dans l'axe de la caméra
 	position.z += (RECUL_TETE - ici.z) * part              # et un peu derrière elle
+
+
+# (1.87.1) Immersion à la 1re personne : léger balancement de la tête en marchant (haut-bas à chaque pas, un
+# soupçon de côté) et champ de vision qui s'élargit un peu quand on va vite. Tout est doux et proportionnel à la
+# vitesse ; rien à l'arrêt, en nageant, en vol, en l'air ou en 3e personne.
+func _regler_vue(delta: float) -> void:
+	if _fov_base <= 0.0:
+		_fov_base = _camera.fov                            # champ de vision de départ de la caméra
+	var v := Vector2(_joueur.velocity.x, _joueur.velocity.z).length()   # vitesse au sol (m/s)
+	var marche: bool = not troisieme and not _joueur.nage and not _joueur.vol and _joueur.is_on_floor()
+	var cible_bob := clampf(v / 4.5, 0.0, 1.0) if marche else 0.0
+	_bob = move_toward(_bob, cible_bob, delta * 3.0)        # entre et sort du balancement en douceur
+	if not troisieme:
+		_camera.position = Vector3(cos(_pas) * 0.007, sin(_pas * 2.0) * 0.011, 0.0) * _bob   # 1 cm : à peine perceptible
+	var elargi := clampf((v - 3.5) / 5.5, 0.0, 1.0) * 7.0 if not troisieme and not _joueur.vol else 0.0   # jusqu'à +7° au sprint
+	_camera.fov = lerpf(_camera.fov, _fov_base + elargi, minf(1.0, delta * 4.0))
 
 
 # Mains devant soi : seulement à pied en 1re personne (pas en nageant ni en vol, où l'animation

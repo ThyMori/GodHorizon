@@ -54,6 +54,7 @@ var _page_fabrication: Control                            # onglet « Fabriquer 
 var _onglets: Array[Button] = []                          # boutons des deux onglets
 var _message: Label                                       # dernier message (« Tu manges… »)
 var _choix := ""                                          # objet choisi dans la grille (« » : aucun ; « gourde » : la gourde)
+var _prechauffe := 0                                      # (1.87.1) images d'essai de l'aperçu faites derrière l'écran d'attente
 var _onglet := 0                                          # 0 : Sac, 1 : Fabriquer
 
 
@@ -160,6 +161,24 @@ func _texte(t: String, taille: int, couleur: Color) -> Label:
 	l.add_theme_font_size_override("font_size", taille)
 	l.add_theme_color_override("font_color", couleur)
 	return l
+
+
+# (1.87.1) La 1re ouverture du sac prenait plusieurs secondes : Godot compilait les shaders du personnage 3D et
+# dessinait son petit monde pour la 1re fois. Pendant l'écran d'attente (joueur gelé), l'aperçu est dessiné
+# quelques images, fenêtre cachée, puis arrêté : à l'ouverture tout est déjà compilé.
+func _process(_delta: float) -> void:
+	if _prechauffe >= 4 or visible:
+		return
+	var joueur: Node = _monde.get_node_or_null("Joueur")
+	var corps: Node = _monde.get_node_or_null("Joueur/Personnage")
+	if joueur == null or corps == null:
+		return
+	if bool(joueur.get("gele")):
+		_apercu.call("afficher", corps.get("habits"), {}, corps.get("visage"))   # dessiné même fenêtre cachée
+		return
+	_prechauffe += 1                                      # le jeu a démarré : encore quelques images, puis on arrête
+	if _prechauffe >= 4:
+		_apercu.call("arreter")
 
 
 ## Ouvre la fenêtre.
