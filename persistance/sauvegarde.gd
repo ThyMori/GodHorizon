@@ -95,6 +95,14 @@ func _appliquer() -> void:
 	var herbes_lues: Variant = _lu.get_value("monde", "herbes", {})   # (1.82.0) places fouillées
 	if herboristerie != null and herbes_lues is Dictionary:
 		herboristerie.call("reprendre", herbes_lues)
+	var pierres := _monde.get_node_or_null("Pierres")
+	var pierres_lues: Variant = _lu.get_value("monde", "pierres", {})   # (1.89.0) tuiles où l'on a ramassé des pierres
+	if pierres != null and pierres_lues is Dictionary:
+		pierres.call("reprendre", pierres_lues)
+	var au_sol := _monde.get_node_or_null("AuSol")
+	var au_sol_lu: Variant = _lu.get_value("monde", "au_sol", [])   # (1.90.0) objets lâchés par terre
+	if au_sol != null and au_sol_lu is Array:
+		au_sol.call("reprendre", au_sol_lu)
 	var soins := _monde.get_node_or_null("Soins")
 	if soins != null and _lu.has_section("soins"):    # (1.78.0) maux : brûlure, plaie, rhume
 		soins.call("reprendre", {"maux": _lu.get_value("soins", "maux", {}), "proteges": _lu.get_value("soins", "proteges", {}), "exposition": _lu.get_value("soins", "exposition", 0.0)})
@@ -138,7 +146,7 @@ func _appliquer() -> void:
 	var outils := _monde.get_node_or_null("Outils")
 	var usure_lue: Variant = _lu.get_value("metiers", "outils", {})          # (1.72.0) usure des outils entamés
 	if outils != null and usure_lue is Dictionary:
-		outils.call("reprendre", usure_lue)
+		outils.call("reprendre", usure_lue, str(_lu.get_value("metiers", "main", "")))   # (1.88.0) outil en main
 	var barricades := _monde.get_node_or_null("Barricades")
 	var barricades_lues: Variant = _lu.get_value("monde", "barricades", [])   # (1.72.0) barricades posées
 	if barricades != null and barricades_lues is Array:
@@ -226,6 +234,7 @@ func enregistrer() -> void:
 	var outils := _monde.get_node_or_null("Outils")
 	if outils != null:                                # (1.72.0) usure des outils entamés
 		f.set_value("metiers", "outils", outils.call("pour_sauvegarde"))
+		f.set_value("metiers", "main", str(outils.get("main")))   # (1.88.0) outil en main
 	var vetements := _monde.get_node_or_null("Vetements")
 	if vetements != null:                             # (1.54.0) habits portés, habits du départ déjà donnés
 		var v: Dictionary = vetements.call("pour_sauvegarde")
@@ -242,6 +251,12 @@ func enregistrer() -> void:
 	var herboristerie := _monde.get_node_or_null("Herboristerie")
 	if herboristerie != null:                         # (1.82.0) places d'herbes fouillées
 		f.set_value("monde", "herbes", herboristerie.call("pour_sauvegarde"))
+	var pierres := _monde.get_node_or_null("Pierres")
+	if pierres != null:                               # (1.89.0) pierres ramassées
+		f.set_value("monde", "pierres", pierres.call("pour_sauvegarde"))
+	var au_sol := _monde.get_node_or_null("AuSol")
+	if au_sol != null:                                # (1.90.0) objets lâchés
+		f.set_value("monde", "au_sol", au_sol.call("pour_sauvegarde"))
 	var soins := _monde.get_node_or_null("Soins")
 	if soins != null:                                 # (1.78.0) maux
 		var ds: Dictionary = soins.call("pour_sauvegarde")

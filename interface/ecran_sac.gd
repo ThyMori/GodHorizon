@@ -14,6 +14,7 @@ const SAC := preload("res://jeu/sac.gd")                # objets connus (noms, f
 const VETEMENTS := preload("res://jeu/vetements.gd")    # (1.54.0) habits : emplacements, isolation
 const FABRICATION := preload("res://jeu/fabrication.gd")   # (1.57.0) recettes
 const ICONES := preload("res://interface/icones.gd")    # (1.68.0) dessin des objets
+const ARTISANAT := preload("res://noyau/artisanat.gd")   # (1.88.0) type des outils
 const HERBES := preload("res://noyau/herbes_medicinales.gd")   # (1.82.0) plantes médicinales
 const SOINS := preload("res://jeu/soins.gd")             # (1.78.0) remèdes et maux
 const APERCU := preload("res://interface/apercu_personnage.gd")   # (1.68.0) personnage en 3D
@@ -190,6 +191,14 @@ func ouvrir() -> void:
 	ouvert_change.emit(true)
 
 
+## (1.88.0) Ouvre la fenêtre sur l'onglet « Fabriquer » : on travaille à l'établi (E dessus, jeu/poses.gd).
+func ouvrir_atelier() -> void:
+	_onglet = 1
+	ouvrir()
+	_choisir_onglet(1)
+	_message.text = "À l'établi : les grosses fabrications (portes, volets, barricades) se font ici."
+
+
 ## Ferme la fenêtre et rend la main au joueur.
 func fermer() -> void:
 	visible = false
@@ -246,12 +255,17 @@ func _remplir_habits() -> void:
 		_habits.add_child(b)
 	var torche := _monde.get_node_or_null("Torche")      # (1.70.0) « En main » : la torche allumée
 	var allumee := torche != null and bool(torche.allumee())
-	var main := _case("torche" if allumee else "", -1, "En main")
+	var tenu := str(_monde.get_node("Outils").main)       # (1.88.0) ou l'outil tenu (hache, pelle…)
+	var en_main := tenu if tenu != "" else ("torche" if allumee else "")
+	var main := _case(en_main, -1, "En main")
 	main.position = Vector2(2.0 + 254.0, 40.0)
 	main.size = Vector2(CASE, CASE)
 	main.disabled = false
-	main.tooltip_text = "En main : torche allumée (glisser vers le sac pour l'éteindre)" if allumee else "En main : glisse une torche ici pour l'allumer"
-	main.set_drag_forwarding(_glisser.bind("main", "torche" if allumee else "", ""), _peut_deposer.bind("main", ""), _deposer.bind("main", ""))
+	if tenu != "":
+		main.tooltip_text = "En main : %s (glisser vers le sac pour le ranger)" % str(SAC.OBJETS[tenu]["nom"]).to_lower()
+	else:
+		main.tooltip_text = "En main : torche allumée (glisser vers le sac pour l'éteindre)" if allumee else "En main : glisse un outil ou une torche ici"
+	main.set_drag_forwarding(_glisser.bind("main", en_main, ""), _peut_deposer.bind("main", ""), _deposer.bind("main", ""))
 	_habits.add_child(main)
 	_isolation.text = "Isolation %s clo, protection contre la pluie %d %%" % [("%.2f" % VETEMENTS.isolation(portes)).replace(".", ","), roundi(VETEMENTS.protection(portes) * 100.0)]
 	var soins := _monde.get_node_or_null("Soins")
@@ -354,7 +368,7 @@ func _peut_deposer(_pos: Vector2, data: Variant, cible: String, place: String) -
 	if str(d.get("source", "")) == "sac":
 		if cible == "habit":
 			return VETEMENTS.HABITS.has(objet) and str(VETEMENTS.HABITS[objet]["place"]) == place
-		return cible == "main" and (objet == "torche" or objet == "torche_entamee")
+		return cible == "main" and (objet == "torche" or objet == "torche_entamee" or ARTISANAT.type_outil(objet, SAC.OBJETS) != "")
 	return cible == "sac"                                 # habit porté ou torche en main : on le lâche dans le sac
 
 
@@ -367,11 +381,17 @@ func _deposer(_pos: Vector2, data: Variant, cible: String, _place: String) -> vo
 			if cible == "habit":
 				_porter(objet)
 			elif cible == "main":
-				_allumer()
+				if ARTISANAT.type_outil(objet, SAC.OBJETS) != "":
+					_tenir(objet)                         # (1.88.0) un outil : en main
+				else:
+					_allumer()
 		"habit":
 			_retirer(str(d.get("place", "")))
 		"main":
-			_eteindre()
+			if ARTISANAT.type_outil(objet, SAC.OBJETS) != "":
+				_ranger_main()                            # (1.88.0)
+			else:
+				_eteindre()
 
 
 # Choisit un objet de la grille (un second clic sur le même le désélectionne).
@@ -438,8 +458,16 @@ func _remplir_detail(contenu: Dictionary) -> void:
 		boutons.add_child(_bouton("Recycler (%s)" % FABRICATION.texte_rend(_choix), _recycler.bind(_choix)))
 	if o.get("outil") is Dictionary:                    # (1.72.0) outil : usure du premier exemplaire
 		texte += "\nUsure : il reste %d %% à l'exemplaire entamé." % roundi(float(_monde.get_node("Outils").etat(_choix)) * 100.0)
+		if str(_monde.get_node("Outils").main) == _choix:   # (1.88.0) en main : on travaille au clic gauche
+			boutons.add_child(_bouton("Ranger", _ranger_main))
+		else:
+			boutons.add_child(_bouton("Prendre en main", _tenir.bind(_choix)))
 	if o.has("pose"):                                   # (1.72.0) établi, porte, volet : se posent
 		boutons.add_child(_bouton("Poser", _poser_objet.bind(_choix)))
+	if _lachable(_choix):                               # (1.90.0) lâcher par terre
+		boutons.add_child(_bouton("Lâcher", _lacher.bind(_choix, 1)))
+		if int(contenu[_choix]) > 1:
+			boutons.add_child(_bouton("Lâcher tout", _lacher.bind(_choix, int(contenu[_choix]))))
 	if texte != "":
 		var l := _texte(texte, 15, CHARTE.TEXTE)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -526,6 +554,29 @@ func _recycler(objet: String) -> void:
 		_monde.avertir(message, 3.0)
 		return
 	_message.text = message
+	_remplir()
+
+
+# (1.90.0) Vrai si l'objet choisi peut être posé par terre.
+func _lachable(objet: String) -> bool:
+	return _monde.get_node("AuSol").lachable(objet)
+
+
+# (1.90.0) Lâche n exemplaires de l'objet devant soi.
+func _lacher(objet: String, n: int) -> void:
+	_message.text = str(_monde.get_node("AuSol").lacher(objet, n))
+	_remplir()
+
+
+# (1.88.0) Prend un outil en main (hache, pelle…) et remet la liste à jour.
+func _tenir(objet: String) -> void:
+	_message.text = str(_monde.get_node("Outils").tenir(objet))
+	_remplir()
+
+
+# (1.88.0) Range l'outil en main.
+func _ranger_main() -> void:
+	_message.text = str(_monde.get_node("Outils").ranger())
 	_remplir()
 
 

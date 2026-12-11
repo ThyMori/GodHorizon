@@ -1,4 +1,4 @@
-[gd_scene load_steps=74 format=3]
+[gd_scene load_steps=75 format=3]
 
 [ext_resource type="Script" path="res://monde/monde.gd" id="1_monde"]
 [ext_resource type="Script" path="res://noyau/temps.gd" id="2_temps"]
@@ -67,6 +67,7 @@
 [ext_resource type="Script" path="res://interface/ecran_visage.gd" id="67_ecran_visage"]
 [ext_resource type="Script" path="res://jeu/soins.gd" id="70_soins"]
 [ext_resource type="Script" path="res://jeu/herboristerie.gd" id="71_herboristerie"]
+[ext_resource type="Script" path="res://jeu/pierres.gd" id="72_pierres"]
 [ext_resource type="Script" path="res://interface/fenetre_contenant.gd" id="66_fenetre_contenant"]
 
 [sub_resource type="ShaderMaterial" id="Ciel_materiau"]
@@ -308,6 +309,9 @@ script = ExtResource("70_soins")
 
 [node name="Herboristerie" type="Node" parent="."]
 script = ExtResource("71_herboristerie")
+
+[node name="Pierres" type="Node" parent="."]
+script = ExtResource("72_pierres")
 
 [node name="Interface" type="CanvasLayer" parent="."]
 process_mode = 3

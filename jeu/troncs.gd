@@ -204,7 +204,7 @@ func _chercher() -> void:
 		indice = "E : élaguer (%d branches%s)" % [int(t[BRANCHES]), "" if hache else ", à mains nues"]
 	elif int(t[RONDINS]) > 0:
 		_action = "debiter"
-		indice = ("E : débiter un rondin (%d restants)" % int(t[RONDINS])) if hache else ("Il faut une hache pour débiter ce tronc (%d rondins)" % int(t[RONDINS]))
+		indice = ("E : débiter un rondin (%d restants)" % int(t[RONDINS])) if hache else ("Il faut une hache EN MAIN pour débiter ce tronc (%d rondins)" % int(t[RONDINS]))
 
 
 # Distance (m) du point p au tronc (sa partie qui reste, plus sa couronne) en retirant le rayon.
@@ -234,7 +234,7 @@ func _travailler() -> void:
 	var outils := _monde.get_node_or_null("Outils")
 	var hache := outils != null and bool(outils.call("a", "hache"))
 	if _action == "debiter" and not hache:
-		_monde.avertir("Il te faut une hache pour débiter un tronc.", 3.0)
+		_monde.avertir("Il te faut une hache en main pour débiter un tronc.", 3.0)
 		return
 	var niveau := 0.0
 	var competences := _monde.get_node_or_null("Competences")

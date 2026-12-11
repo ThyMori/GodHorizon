@@ -112,7 +112,7 @@ func terrasser() -> String:
 		return r
 	var outils := _monde.get_node("Outils")
 	if not bool(outils.call("a", "pelle")):
-		return "Il te faut une pelle dans le sac."
+		return "Il te faut une pelle en main (sac › Prendre en main)."
 	var p := _point()
 	var plan := _planifier(mode, p)
 	var rt := _refus_terre(mode, plan[1])

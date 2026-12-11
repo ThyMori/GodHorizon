@@ -40,8 +40,8 @@ static var RECETTES := {
 		"aide": "pour plus tard (menuiserie)"},
 	"couteau": {"duree": 20.0, "nom": "Couteau", "faut": {"metal_brut": 1, "baton": 1, "cordage": 1}, "donne": "couteau", "verbe": "Fabriquer",
 		"aide": "pour plus tard (dépecer, tailler)"},
-	"barricade_tole": {"duree": 50.0, "nom": "Barricade de tôle", "faut": {"metal_brut": 4, "cordage": 2}, "donne": "barricade_tole", "verbe": "Construire",
-		"aide": "comme la barricade de planches, mais bien plus solide"},
+	"barricade_tole": {"duree": 50.0, "nom": "Barricade de tôle", "faut": {"metal_brut": 4, "cordage": 2}, "donne": "barricade_tole", "verbe": "Construire", "atelier": "etabli",
+		"aide": "à l'établi ; comme la barricade de planches, mais bien plus solide"},
 	"abri": {"duree": 60.0, "nom": "Abri de fortune", "faut": {"branche": 8, "cordage": 2}, "donne": "abri", "verbe": "Construire",
 		"aide": "devant toi : à l'abri de la pluie, on peut y dormir"},
 	# (1.88.0) Pièce creusée sous le sol : trappe, échelle, paillasse, obscurité (jeu/refuges.gd).
@@ -155,7 +155,7 @@ func manque_complet(contenu: Dictionary, recette: String) -> Dictionary:
 	var def: Dictionary = RECETTES[recette]
 	var outils := _monde.get_node_or_null("Outils")
 	for type: String in def.get("outils", []):
-		if outils == null or not bool(outils.call("a", type)):
+		if outils == null or not bool(outils.call("a_sac", type)):
 			r["outil:" + type] = 1
 	if bool(def.get("feu", false)):                       # (1.84.0) tisanes, sirop : il faut un feu allumé à portée
 		var feux := _monde.get_node_or_null("Feux")
@@ -208,7 +208,7 @@ func duree_de(r: Dictionary) -> float:
 	var outils := _monde.get_node_or_null("Outils")
 	var types: Array = r.get("outils", [])
 	if outils != null and not types.is_empty():
-		eff = maxf(0.2, float(outils.call("efficacite", str(types[0]))))
+		eff = maxf(0.2, float(outils.call("efficacite_sac", str(types[0]))))
 	return ARTISANAT.duree(float(r.get("duree", DUREE_DEFAUT)), niveau, eff)
 
 
@@ -280,7 +280,7 @@ func _terminer(recette: String) -> String:
 	var outils := _monde.get_node_or_null("Outils")
 	if outils != null:
 		for type: String in r.get("outils", []):
-			var m := str(outils.call("user", type))
+			var m := str(outils.call("user_sac", type))
 			suite += (" " + m) if m != "" else ""
 	var competences := _monde.get_node_or_null("Competences")
 	if competences != null and str(r.get("competence", "")) != "":

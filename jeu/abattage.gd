@@ -1,5 +1,5 @@
 # Abattage (1.73.0) : avec une hache dans le sac (jeu/outils.gd), près du pied d'un arbre de la forêt (celui qu'on
-# regarde, à moins de PORTEE m), l'écran propose « E : abattre ». 1.88.0 (à la Wurm) : un arbre ne tombe plus après un seul long travail ; il faut
+# regarde, à moins de PORTEE m), l'écran propose « Clic : abattre ». 1.91.1 : la hache doit être EN MAIN et le clic gauche (jeu/outils.gd, signal `attaque`) remplace E. 1.88.0 (à la Wurm) : un arbre ne tombe plus après un seul long travail ; il faut
 # plusieurs SESSIONS de hache (SESSION_S s chacune, geste « Sword_Attack » et coups de hache sur le tronc), leur
 # nombre dépend de la grosseur et de la hauteur de l'arbre (`sessions`). On peut mettre jusqu'à FILE_MAX actions en file
 # d'attente (E pendant une session) ; un pas interrompt, les sessions déjà faites restent comptées. La durée d'une
@@ -7,7 +7,7 @@
 # une souche à la place, puis une pousse qui regrandit en trois semaines), le fût tombe en 2 s et reste
 # couché (jeu/troncs.gd : élaguer, débiter). Chaque arbre abattu pèse sur le bois du terroir (jeu/camps.gd) :
 # autour d'un camp, il y a de moins en moins de gros arbres à couper vite.
-# Maj + E abat aussi un arbre fruitier (E y cueille d'abord). Commande `abattre` (essai).
+# Le clic abat aussi un arbre fruitier (E y cueille). Commande `abattre` (essai).
 extends Node
 
 const GEO := preload("res://noyau/geo.gd")                # mètres ↔ latitude / longitude
@@ -45,6 +45,7 @@ var _menage := 0.0                                        # secondes avant le pr
 
 func _ready() -> void:
 	_monde = get_parent()
+	_monde.get_node("Outils").attaque.connect(_attaque)   # (1.91.1) clic gauche, hache en main
 	_joueur = _monde.get_node("Joueur")
 	_foret = _monde.get_node("Foret")
 	_monde.get_node("Interface/Console").ajouter("abattre",
@@ -100,7 +101,7 @@ func _process(delta: float) -> void:
 		_file = 0
 	if _en_session and occupe:
 		_cible = _cible_session                            # on garde l'arbre : E ajoute une session à la file
-		indice = ("E : une session de plus en file (%d/%d)" % [_file + 1, FILE_MAX]) if _file + 1 < FILE_MAX else ("File pleine (%d/%d)" % [FILE_MAX, FILE_MAX])
+		indice = ("Clic : une session de plus en file (%d/%d)" % [_file + 1, FILE_MAX]) if _file + 1 < FILE_MAX else ("File pleine (%d/%d)" % [FILE_MAX, FILE_MAX])
 		return
 	if _joueur.gele or _joueur.vol or _joueur.nage or not _joueur.commandes_actives or occupe:
 		return
@@ -119,28 +120,24 @@ func _process(delta: float) -> void:
 	if _cible.is_empty():
 		return
 	var cueillette := _monde.get_node_or_null("Cueillette")
-	var fruits := cueillette != null and str(cueillette.get("indice")) != ""   # E y cueille : l'abattage passe par Maj + E
+	var fruits := cueillette != null and str(cueillette.get("indice")) != ""   # E y cueille ; le clic abat
 	var faites := int(_faites.get(str(_cible[0]), 0))
 	var total := sessions(float(_cible[1]), float(_cible[2]))
 	var reste := "" if faites == 0 else " ; %d/%d faites" % [faites, total]
-	indice = ("Maj + E : abattre l'arbre (laisse les fruits)" if fruits else "E : abattre l'arbre") + " (%d sessions de hache%s)" % [total, reste]
+	indice = ("Clic : abattre l'arbre (E : cueillir)" if fruits else "Clic : abattre l'arbre") + " (%d sessions de hache%s)" % [total, reste]
 	_fruitier = fruits
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if not event.is_action_pressed("activer") or event.is_echo() or _cible.is_empty() or not _joueur.commandes_actives:
+# Le bouton d'attaque (clic gauche, hache en main : jeu/outils.gd) travaille l'arbre visé.
+func _attaque() -> void:
+	if _cible.is_empty() or not _joueur.commandes_actives:
 		return
 	if _en_session:                                       # (1.88.0) file d'attente à la Wurm : jusqu'à FILE_MAX actions
 		if _file + 1 < FILE_MAX:
 			_file += 1
 			_monde.avertir("File d'attente : %d session%s en plus." % [_file, "s" if _file > 1 else ""], 2.0)
-		get_viewport().set_input_as_handled()
 		return
-	var maj := Input.is_key_pressed(KEY_SHIFT)
-	if _fruitier and not maj:
-		return                                            # un fruitier : E cueille (jeu/cueillette.gd)
 	abattre()
-	get_viewport().set_input_as_handled()
 
 
 ## Commence à abattre l'arbre visé (une première session de hache) ; rend le message.

@@ -184,11 +184,12 @@
 	 "outils": [
 	  "marteau"
 	 ],
+	 "atelier": "etabli",
 	 "competence": "menuiserie",
 	 "difficulte": 10,
 	 "duree": 25,
 	 "verbe": "Construire",
-	 "aide": "plus solide que celle de branches ; se cale sur la porte la plus proche"
+	 "aide": "à l'établi ; plus solide que celle de branches ; se cale sur la porte la plus proche"
 	},
 	"marteau_fer": {
 	 "nom": "Marteau",

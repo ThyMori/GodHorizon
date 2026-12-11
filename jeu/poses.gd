@@ -197,7 +197,7 @@ func _chercher() -> void:
 	if bool(d.get("ouvrable", false)):
 		indice = "E : %s %s%s · Maj + E : démonter" % ["fermer" if int(t[OUVERT]) == 1 else "ouvrir", nom, etat]
 	else:
-		indice = "Maj + E : démonter %s%s" % [nom, etat] if str(t[TYPE]) != "etabli" else "Établi : menuiserie ici · Maj + E : démonter"
+		indice = "Maj + E : démonter %s%s" % [nom, etat] if str(t[TYPE]) != "etabli" else "E : travailler à l'établi · Maj + E : le démonter"   # (1.88.0)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -209,8 +209,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_monde.avertir(demonter(_proche), 3.0)
 	elif bool(d.get("ouvrable", false)):
 		basculer(_proche)
+	elif str(t[TYPE]) == "etabli":                        # (1.88.0) E à l'établi : la liste des fabrications, grosses choses comprises
+		_monde.get_node("Interface/FenetreSac").call("ouvrir_atelier")
 	else:
-		return                                            # (l'établi : rien à faire à E)
+		return
 	get_viewport().set_input_as_handled()
 
 
