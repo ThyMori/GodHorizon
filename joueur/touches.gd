@@ -33,6 +33,7 @@ const ACTIONS := [
 	["favoris", "Favoris (plus tard)", KEY_Q, false],     # A sur AZERTY
 	["attendre", "Attendre (plus tard)", KEY_T, false],
 	["journal", "Objectifs (journal)", KEY_J, true],
+	["personnage", "Feuille de personnage (compétences)", KEY_K, true],   # (1.88.0)
 ]
 
 ## Touches réservées au jeu lui-même : jamais données à une commande (² console, Échap menu, F3 mesures).

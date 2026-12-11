@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.94.0] - 2026-12-11
+
+- Feuille de personnage (K) et jets de dés d100 (BRP simplifié) : fouille des herbes
+
 ## [1.93.0] - 2026-12-11
 
 - Outil en main et clic d'attaque, établi à utiliser, pierres de la nature, objets lâchés au sol
@@ -20,13 +24,12 @@
 
 - Vrai reflet sur les miroirs muraux (caméra miroir, réglage Affichage)
 
-## [1.88.0] - 2026-12-11
-
-- pluie et neige plus discrètes : impacts, gouttes et flocons d'écran ; neige qui s'accumule et fond peu à peu
-
 ## [1.87.1] - 2026-12-11
 
 - Caméra (balancement, champ de vision, plus de taches noires aux mains), écho des bâtiments réduit, plus de grincement de porte, sac prêt dès le départ
+## [1.88.0] - 2026-12-11
+
+- Feuille de personnage (K) et jets de dés d100 (BRP simplifié) : fouille des herbes
 
 ## [1.87.0] - 2026-12-11
 

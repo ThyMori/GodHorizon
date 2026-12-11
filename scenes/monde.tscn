@@ -69,6 +69,8 @@
 [ext_resource type="Script" path="res://jeu/herboristerie.gd" id="71_herboristerie"]
 [ext_resource type="Script" path="res://jeu/pierres.gd" id="72_pierres"]
 [ext_resource type="Script" path="res://jeu/au_sol.gd" id="73_au_sol"]
+[ext_resource type="Script" path="res://jeu/jets.gd" id="74_jets"]
+[ext_resource type="Script" path="res://interface/fenetre_personnage.gd" id="75_fenetre_personnage"]
 [ext_resource type="Script" path="res://interface/fenetre_contenant.gd" id="66_fenetre_contenant"]
 
 [sub_resource type="ShaderMaterial" id="Ciel_materiau"]
@@ -282,6 +284,9 @@ script = ExtResource("64_rodeurs")
 [node name="Competences" type="Node" parent="."]
 script = ExtResource("65_competences")
 
+[node name="Jets" type="Node" parent="."]
+script = ExtResource("74_jets")
+
 [node name="Outils" type="Node" parent="."]
 script = ExtResource("66_outils")
 
@@ -340,6 +345,9 @@ script = ExtResource("66_fenetre_contenant")
 
 [node name="FenetreRepere" type="Control" parent="Interface"]
 script = ExtResource("41_fenetre_repere")
+
+[node name="FenetrePersonnage" type="Control" parent="Interface"]
+script = ExtResource("75_fenetre_personnage")
 
 [node name="FenetreVisage" type="Control" parent="Interface"]
 script = ExtResource("67_ecran_visage")

@@ -904,6 +904,9 @@ Le monde n'est calculé finement qu'autour de toi. À pied (profil par défaut) 
 - Heure locale estimée par la longitude (≈) : vrais fuseaux depuis la 1.2.0.
 - Sauvegarde : depuis la 1.2.0.
 
+### Feuille de personnage et jets de dés (1.94.0)
+Touche **K** : feuille de personnage (compétences avec barre, niveau, jets lancés et réussis, derniers jets) et case « Montrer les jets de dés ». Système choisi par Thierry : **BRP simplifié**, un d100 sous la chance d'agir (`noyau/jets.gd`, logique pure) : chance = base de l'action au niveau 0, 95 % au niveau 100 ; 1 à 5 réussit toujours, 96 à 100 rate ; critique = dé ≤ chance/5 ; maladresse = 96+ (sous 50 % de chance). `jeu/jets.gd` (nœud Jets) lance le dé, fait progresser la compétence (plein gain si réussi, moitié si raté), garde les stats ([metiers] jets) et l'option ([reglages] jets_visibles, cachés par défaut). Première action : la fouille des herbes (`herboristerie.gd`, 25 % de base) : raté = rien, la place n'est pas marquée et on réessaie ; maladresse = piqûre sans effet ; critique = récolte doublée. Console : `jets`. Étapes suivantes : cueillette, fouille des meubles, soins, abattage.
+
 ## Sources des données et des modèles
 - Personnage : Quaternius, Universal Base Characters et Universal Animation Library (CC0), voir `modeles/personnage/PROVENANCE.md`.
 - Textures de détail des bâtiments : Poly Haven roof_09 (https://polyhaven.com, CC0) ; ambientCG (https://ambientcg.com, CC0 1.0) : PaintedPlaster017, Plaster007, RoofingTiles003, WoodFloor043.

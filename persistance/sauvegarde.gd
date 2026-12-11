@@ -139,6 +139,12 @@ func _appliquer() -> void:
 		var noeud := _monde.get_node_or_null(nom_noeud)
 		if noeud != null and relu is Array:
 			noeud.call("reprendre", relu)
+	var jets := _monde.get_node_or_null("Jets")
+	if jets != null:                                  # (1.88.0) jets de dés : option et statistiques
+		jets.set("montrer", bool(_lu.get_value("reglages", "jets_visibles", false)))
+		var stats_lues: Variant = _lu.get_value("metiers", "jets", {})
+		if stats_lues is Dictionary:
+			jets.call("reprendre", stats_lues)
 	var competences := _monde.get_node_or_null("Competences")
 	var niveaux_lus: Variant = _lu.get_value("metiers", "competences", {})   # (1.72.0) niveaux des métiers
 	if competences != null and niveaux_lus is Dictionary:
@@ -228,6 +234,10 @@ func enregistrer() -> void:
 		var noeud := _monde.get_node_or_null(nom_noeud)
 		if noeud != null:
 			f.set_value("monde", nom_noeud.to_lower(), noeud.call("pour_sauvegarde"))
+	var jets := _monde.get_node_or_null("Jets")
+	if jets != null:                                  # (1.88.0)
+		f.set_value("reglages", "jets_visibles", bool(jets.get("montrer")))
+		f.set_value("metiers", "jets", jets.call("pour_sauvegarde"))
 	var competences := _monde.get_node_or_null("Competences")
 	if competences != null:                           # (1.72.0) niveaux des métiers
 		f.set_value("metiers", "competences", competences.call("pour_sauvegarde"))

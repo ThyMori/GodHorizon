@@ -19,6 +19,8 @@ const DUREE := 6.0
 const VITESSE_MAX := 1.0
 ## Secondes (temps réel) avant qu'une place fouillée ait repoussé : 3 jours.
 const REPOUSSE := 3.0 * 86400.0
+## Chance (%) de reconnaître les herbes au niveau 0 d'herboristerie (1.88.0).
+const CHANCE_BASE := 25.0
 ## Nombre de places gardées au plus (les plus anciennes s'effacent).
 const GARDEES := 400
 ## Les autres systèmes dont l'indice « E : … » passe avant la fouille.
@@ -110,10 +112,22 @@ func _terminer() -> String:
 	var ll := GEO.lat_lon(p.x, p.z)
 	var jour := int(jour_force) if jour_force >= 0.0 else int(FRUITS.jour_du_lieu(_maintenant(), ll.x))
 	var c := _case(p)
+	# (1.88.0) Jet de dé : 25 % de chance sans entraînement, 100 % au niveau 100 de l'herboristerie.
+	var jets := _monde.get_node_or_null("Jets")
+	var jet := {}
+	if jets != null:
+		jet = jets.call("tirer", "herboristerie", "Herboristerie", CHANCE_BASE)
+		if not bool(jet["reussi"]):                       # raté : la place n'est PAS marquée, on peut réessayer
+			if str(jet["issue"]) == "maladresse":
+				return str(jets.call("avec_des", "Tu te piques dans les ronces : rien de bon, et ça pique.", jet))
+			return str(jets.call("avec_des", "Tu cherches sans rien reconnaître. Réessaie.", jet))
 	var trouve := HERBES.trouver(_poids, c.x, c.y, jour)
 	_noter(p)
 	if trouve.is_empty():
-		return "Tu ne trouves rien d'utile ici."
+		return _des("Tu ne trouves rien d'utile ici.", jet)
+	if not jet.is_empty() and str(jet["issue"]) == "critique":
+		for t: Array in trouve:                           # réussite critique : récolte doublée
+			t[1] = int(t[1]) * 2
 	var morceaux: Array[String] = []
 	var plein := false
 	var sac := _monde.get_node("Sac")
@@ -125,8 +139,15 @@ func _terminer() -> String:
 		if n > 0:
 			morceaux.append("%s × %d" % [str(SAC.OBJETS[nom]["nom"]).to_lower(), n])
 	if morceaux.is_empty():
-		return "Tu trouves des herbes, mais ton sac est plein."
-	return "Tu trouves : %s.%s" % [", ".join(morceaux), " (Sac plein : le reste est perdu.)" if plein else ""]
+		return _des("Tu trouves des herbes, mais ton sac est plein.", jet)
+	return _des("Tu trouves : %s.%s" % [", ".join(morceaux), " (Sac plein : le reste est perdu.)" if plein else ""], jet)
+
+
+# (1.88.0) Message complété par les dés si le joueur a choisi de les voir.
+func _des(message: String, jet: Dictionary) -> String:
+	if jet.is_empty():
+		return message
+	return str(_monde.get_node("Jets").call("avec_des", message, jet))
 
 
 ## Vrai si la place d'un point n'a pas encore été fouillée (ou a repoussé).
