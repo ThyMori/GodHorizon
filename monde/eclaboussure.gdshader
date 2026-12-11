@@ -8,8 +8,8 @@ uniform float lumiere : hint_range(0.0, 1.5) = 1.0;
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float d = length(p);
-	float anneau = smoothstep(0.55, 0.85, d) * smoothstep(1.0, 0.85, d);   // fin anneau près du bord
-	float centre = smoothstep(0.25, 0.0, d) * 0.5;                          // petit point au milieu au début
+	float anneau = smoothstep(0.72, 0.9, d) * smoothstep(1.0, 0.9, d);   // (1.88.0) anneau très fin près du bord
+	float centre = smoothstep(0.15, 0.0, d) * 0.12;                         // à peine un point au milieu
 	ALBEDO = teinte * lumiere;
-	ALPHA = (anneau + centre) * COLOR.a;                                    // COLOR.a : s'éteint avec l'âge
+	ALPHA = (anneau * 0.45 + centre) * COLOR.a;                                    // COLOR.a : s'éteint avec l'âge
 }

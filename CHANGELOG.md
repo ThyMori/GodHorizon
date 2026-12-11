@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.88.0] - 2026-12-11
+
+- pluie et neige plus discrètes : impacts, gouttes et flocons d'écran ; neige qui s'accumule et fond peu à peu
+
 ## [1.87.1] - 2026-12-11
 
 - Caméra (balancement, champ de vision, plus de taches noires aux mains), écho des bâtiments réduit, plus de grincement de porte, sac prêt dès le départ

@@ -9,7 +9,7 @@ extends ColorRect
 const MONTEE := 0.12                                    # (par seconde) mouillage sous une averse pleine
 const SECHAGE_DEHORS := 1.0 / 40.0                      # (par seconde) séchage à l'air libre (≈ 40 s pour tout sécher)
 const SECHAGE_ABRI := 1.0 / 12.0                        # (par seconde) séchage à l'abri : on s'essuie, ≈ 12 s
-const FONTE_NEIGE := 1.0 / 25.0                         # (par seconde) les flocons fondent
+const FONTE_NEIGE := 1.0 / 45.0                         # (par seconde) les flocons fondent
 const VOILE_MAX := 0.6                                  # force du voile de buée à pleine mouillure
 
 ## Vrai : effets d'écran allumés (réglage « gouttes non » / « gouttes oui », gardé dans la sauvegarde).
@@ -51,7 +51,7 @@ func _process(delta: float) -> void:
 		var meteo := _monde.get_node("Meteo")
 		var mm: float = meteo.pluie
 		if mm > 0.02:
-			but = clampf(sqrt(mm / 8.0), 0.0, 1.0)      # même loi que la densité de gouttes (monde/precipitations.gd)
+			but = clampf(sqrt(mm / 8.0), 0.0, 1.0) * 0.8   # (1.88.0) un peu moins chargé      # même loi que la densité de gouttes (monde/precipitations.gd)
 			flocons = bool(meteo.neige)
 	if flocons != neige and (mouille < 0.05 or but > 0.0):
 		neige = flocons                                 # on ne change d'aspect que quand l'objectif est presque sec

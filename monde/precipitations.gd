@@ -139,7 +139,7 @@ func _preparer_fantomes() -> void:
 # (1.74.0) Impacts : chaque goutte qui touche le sol ou un toit fait naître un anneau plat qui s'élargit (sous-émetteur).
 func _preparer_impacts() -> void:
 	_impacts.amount = MAX_IMPACTS
-	_impacts.lifetime = 0.4
+	_impacts.lifetime = 0.3
 	_impacts.local_coords = false
 	_impacts.emitting = false
 	_impacts.one_shot = false
@@ -155,16 +155,16 @@ func _preparer_impacts() -> void:
 	calcul.gravity = Vector3.ZERO
 	calcul.initial_velocity_min = 0.0
 	calcul.initial_velocity_max = 0.0
-	calcul.scale_min = 0.25                             # (m) anneau de 12 à 50 cm
-	calcul.scale_max = 0.5
+	calcul.scale_min = 0.08                             # (1.88.0) (m) anneau de 4 à 15 cm : discret
+	calcul.scale_max = 0.18
 	var courbe := Curve.new()                           # s'élargit : 25 % puis 100 % de sa taille
-	courbe.add_point(Vector2(0.0, 0.25))
+	courbe.add_point(Vector2(0.0, 0.3))
 	courbe.add_point(Vector2(1.0, 1.0))
 	var tex_courbe := CurveTexture.new()
 	tex_courbe.curve = courbe
 	calcul.scale_curve = tex_courbe
 	var ramp := Gradient.new()                          # s'efface
-	ramp.set_color(0, Color(1, 1, 1, 0.9))
+	ramp.set_color(0, Color(1, 1, 1, 0.7))
 	ramp.set_color(1, Color(1, 1, 1, 0.0))
 	var tex := GradientTexture1D.new()
 	tex.gradient = ramp
@@ -249,5 +249,5 @@ func _regler_aspect(part: float, neige: bool) -> void:
 	_matiere_impact.set_shader_parameter("lumiere", _clarte)
 	var avec_impacts := impacts_actifs and not neige and part > 0.0
 	_fantomes.emitting = avec_impacts
-	_fantomes.amount_ratio = maxf(part * AFFICHAGE.particules(), 0.01)
+	_fantomes.amount_ratio = maxf(part * 0.45 * AFFICHAGE.particules(), 0.01)   # (1.88.0) moins d'impacts : plus discret
 	_impacts.emitting = false                          # piloté par les fantômes

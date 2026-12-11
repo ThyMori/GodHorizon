@@ -34,6 +34,8 @@ var erreur := ""
 var hors_ligne := false
 ## Météo de test (console) : "" = réelle, sinon « pluie », « neige », « orage », « brouillard », « clair ».
 var test := ""
+var _neige_test := 0.0          # (1.88.0) cm de neige d'essai (météo « neige » de la console)
+var _t_prec := -1.0            # instant du jeu à l'image précédente (s)
 
 var lieu := Vector2.ZERO       # lieu du personnage (latitude, longitude), réglé par le monde
 var _serie := {}               # série en cours : {lieu: Vector2, temps: PackedFloat64Array, <mesure>: PackedFloat32Array…}
@@ -45,10 +47,10 @@ var _lieu_demande := Vector2.ZERO
 
 
 ## (1.50.0) Épaisseur de neige au sol (cm) d'après la série des dernières heures (chutes et fonte,
-## noyau/neige_sol.gd) ; 10 cm en météo de test « neige » ; 0 sans série pour ce lieu.
+## noyau/neige_sol.gd) ; en météo de test « neige » : 0,8 cm/h de jeu qui s'entassent, 0,5 cm/h qui fondent ensuite ; 0 sans série pour ce lieu.
 func neige_au_sol() -> float:
-	if test == "neige":
-		return 10.0                                    # essai : sol blanc
+	if _neige_test > 0.0 or test == "neige":
+		return _neige_test                             # (1.88.0) essai : la neige s'entasse puis fond heure de jeu après heure de jeu
 	if _serie.is_empty() or lieu.distance_to(_serie["lieu"]) >= RAYON or not _serie.has("snowfall") or not _serie.has("temperature_2m"):
 		return 0.0                                     # pas de série pour ce lieu (simulée : seulement le climat)
 	return NEIGE_SOL.epaisseur(_serie["temps"], _serie["snowfall"], _serie["temperature_2m"], _maintenant())
@@ -159,6 +161,11 @@ func _valeur(nom: String, t: float) -> float:
 # Recalcule les valeurs actuelles : test, sinon série (réelle ou gardée), sinon simulation.
 func _mettre_a_jour() -> void:
 	var t := _maintenant()
+	if _t_prec >= 0.0:                                 # (1.88.0) neige d'essai : s'entasse sous « meteo neige », fond ensuite
+		var heures := clampf(t - _t_prec, 0.0, 3600.0) / 3600.0
+		if heures > 0.0 and (test == "neige" or _neige_test > 0.0):
+			_neige_test = NEIGE_SOL.neige_d_essai(_neige_test, test == "neige", heures)
+	_t_prec = t
 	if test != "":
 		_appliquer_test()
 		source = "test"

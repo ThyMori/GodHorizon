@@ -8,7 +8,7 @@
 extends RefCounted
 
 const FONTE := 0.12                                       # cm de neige fondue par heure et par degré au-dessus de 0 °C
-const PLEIN := 3.0                                        # cm à partir desquels le sol est tout blanc
+const PLEIN := 4.0                                        # cm à partir desquels le sol est tout blanc
 const FONDU := 150.0                                      # m de transition de part et d'autre de la limite
 
 
@@ -33,19 +33,28 @@ static func ligne_climat(j: float, b: Dictionary) -> float:
 static func epaisseur(temps: PackedFloat64Array, chutes: PackedFloat32Array, temperatures: PackedFloat32Array, t: float) -> float:
 	var cm := 0.0
 	for k: int in range(1, mini(temps.size(), mini(chutes.size(), temperatures.size()))):
-		if temps[k] > t:
+		if temps[k - 1] >= t:
 			break                                         # on s'arrête à l'instant du jeu
-		var heures := (temps[k] - temps[k - 1]) / 3600.0  # durée du pas (1 h en général)
+		var pas := temps[k] - temps[k - 1]                # durée du pas (1 h en général), en s
+		var part := clampf((t - temps[k - 1]) / maxf(pas, 1.0), 0.0, 1.0)   # (1.88.0) heure en cours : seulement la part écoulée (pas de saut)
 		var chute := chutes[k] if not is_nan(chutes[k]) else 0.0
 		var temperature := temperatures[k] if not is_nan(temperatures[k]) else 0.0
-		cm += chute                                       # la neige tombée s'entasse
-		cm = maxf(0.0, cm - maxf(temperature, 0.0) * FONTE * heures)   # et fond au-dessus de 0 °C
+		cm += chute * part                                # la neige tombée s'entasse peu à peu
+		cm = maxf(0.0, cm - maxf(temperature, 0.0) * FONTE * pas / 3600.0 * part)   # et fond au-dessus de 0 °C
 	return cm
 
 
-## Logique pure : part de sol blanc (0-1) pour une épaisseur de neige récente (cm).
+## Logique pure : part de sol blanc (0-1) pour une épaisseur de neige récente (cm) ; courbe douce (1.88.0).
 static func part_recente(cm: float) -> float:
-	return clampf(cm / PLEIN, 0.0, 1.0)
+	return smoothstep(0.0, 1.0, clampf(cm / PLEIN, 0.0, 1.0))
+
+
+## Logique pure (1.88.0) : neige d'essai (météo « neige » de la console) : s'entasse (CHUTE_TEST cm/h de jeu) ou
+## fond (FONTE_TEST cm/h) pendant `heures` heures de jeu ; plus lente que la réalité pour rester lisible.
+const CHUTE_TEST := 0.8
+const FONTE_TEST := 0.5
+static func neige_d_essai(cm: float, chute: bool, heures: float) -> float:
+	return maxf(0.0, cm + (CHUTE_TEST if chute else -FONTE_TEST) * heures)
 
 
 ## Logique pure : neige à une altitude h (m) : 0-1, d'après la ligne du climat et la neige récente.
