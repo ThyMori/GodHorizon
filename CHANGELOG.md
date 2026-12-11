@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.92.0] - 2026-12-11
+
+- Refuges souterrains : pièce sous le sol, trappe, échelle, obscurité par la profondeur
+
 ## [1.91.0] - 2026-12-11
 
 - abattage par sessions de hache (file de 3), geste et son de hache, son de chute, tronc couché sur la pente, feuilles de saison
