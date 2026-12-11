@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.91.0] - 2026-12-11
+
+- abattage par sessions de hache (file de 3), geste et son de hache, son de chute, tronc couché sur la pente, feuilles de saison
+
 ## [1.90.0] - 2026-12-11
 
 - sensations en mots (j'ai froid, je meurs de soif, je tousse…), toux avec bruit, mal de ventre (eau non traitée), casserole, eau bouillie, tisanes en cuisine
