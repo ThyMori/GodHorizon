@@ -11,6 +11,7 @@ extends Node3D
 const BATIMENTS := preload("res://monde/batiments.gd")   # (1.63.0) chargeur des textures de détail (tableau_textures)
 const ALTITUDE := preload("res://noyau/altitude.gd")      # calcul de l'altitude
 const GEO := preload("res://noyau/geo.gd")                # mètres ↔ latitude / longitude (rivières en mer)
+const TERRASSEMENT := preload("res://noyau/terrassement.gd")   # (1.86.0) trappes des tunnels
 const RELIEF := preload("res://noyau/relief.gd")          # relief de secours (ETOPO)
 const TAILLE := 256.0                                     # côté d'un morceau (m)
 const POINTS_FIN := 65                                    # points par côté, morceaux proches
@@ -375,7 +376,8 @@ func _avancer_chantier(debut: int, budget: int) -> void:
 		if not c.has("tache"):
 			var boite: Array = []                         # le fil y dépose le maillage
 			c["boite"] = boite
-			c["tache"] = WorkerThreadPool.add_task(_tache_maillage.bind(c["h"], n, m, pas, bool(c["fin"]), boite), false, "Maillage du relief")
+			c["trous"] = _trous_du_morceau(x0, z0, n, pas) if bool(c["fin"]) else PackedByteArray()   # (1.86.0) trappes des tunnels
+			c["tache"] = WorkerThreadPool.add_task(_tache_maillage.bind(c["h"], n, m, pas, bool(c["fin"]), boite, c["trous"]), false, "Maillage du relief")
 			return
 		if not WorkerThreadPool.is_task_completed(int(c["tache"])):
 			return                                        # pas encore fini : on revient à l'image d'après
@@ -412,9 +414,26 @@ func _avancer_chantier(debut: int, budget: int) -> void:
 		_chantier = {}
 
 
+# (1.86.0) Points du morceau (n × n) qui tombent dans une trappe d'entrée de tunnel : 1 = percé. Vide s'il n'y en a pas.
+func _trous_du_morceau(x0: float, z0: float, n: int, pas: float) -> PackedByteArray:
+	var t := PackedByteArray()
+	var a := GEO.lat_lon(x0, z0)
+	var b := GEO.lat_lon(x0 + (n - 1) * pas, z0 + (n - 1) * pas)
+	if not TERRASSEMENT.trappes_dans(a.x, b.x, a.y, b.y):
+		return t
+	t.resize(n * n)
+	var tout := 0
+	for k in n * n:
+		var ll := GEO.lat_lon(x0 + (k % n) * pas, z0 + (k / n) * pas)
+		if TERRASSEMENT.trappe(ll.x, ll.y):
+			t[k] = 1
+			tout += 1
+	return t if tout > 0 else PackedByteArray()
+
+
 # (Fil, 1.48.3) Maillage d'un morceau d'après ses altitudes (grille élargie m × m), avec sa jupe, déposé dans
 # boite. Ne touche à rien du jeu.
-static func _tache_maillage(h: PackedFloat32Array, n: int, m: int, pas: float, fin: bool, boite: Array) -> void:
+static func _tache_maillage(h: PackedFloat32Array, n: int, m: int, pas: float, fin: bool, boite: Array, trous: PackedByteArray = PackedByteArray()) -> void:
 	var sommets := PackedVector3Array()                   # positions des points (repère du morceau)
 	var normales := PackedVector3Array()                  # orientation du sol en chaque point
 	var indices := PackedInt32Array()                     # triangles (3 numéros de points chacun)
@@ -426,6 +445,8 @@ static func _tache_maillage(h: PackedFloat32Array, n: int, m: int, pas: float, f
 	for j in n - 1:
 		for i in n - 1:
 			var a := j * n + i                            # coin nord-ouest de la case
+			if not trous.is_empty() and (trous[a] != 0 or trous[a + 1] != 0 or trous[a + n] != 0 or trous[a + n + 1] != 0):
+				continue                                  # (1.86.0) case percée : entrée de tunnel
 			indices.append_array([a, a + 1, a + n, a + 1, a + n + 1, a + n])   # deux triangles (sens horaire vu du ciel)
 	# Jupe : chaque point du bord est recopié 10 m plus bas, et relié à sa copie.
 	var nord := PackedInt32Array()                        # numéros des points de chaque bord, dans l'ordre
@@ -480,6 +501,11 @@ func _poser(c: Dictionary, n: int, m: int, pas: float) -> void:
 		for j in n:
 			for i in n:
 				donnees[j * n + i] = h[(j + 1) * m + (i + 1)] / pas
+		if c.has("trous") and not (c["trous"] as PackedByteArray).is_empty():
+			var trous: PackedByteArray = c["trous"]
+			for k in n * n:
+				if trous[k] != 0:
+					donnees[k] = NAN                      # (1.86.0) point percé : Jolt retire la collision des cases voisines
 		var carte := HeightMapShape3D.new()
 		carte.map_width = n
 		carte.map_depth = n

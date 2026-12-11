@@ -12,6 +12,8 @@ const PROFIL := preload("res://noyau/profil.gd")          # distances (selon le 
 const MVT := preload("res://noyau/mvt.gd")                # lecture des tuiles vectorielles
 const TUILES_OSM := preload("res://noyau/tuiles_osm.gd")  # fichiers et bornes des tuiles
 const PLAN := preload("res://monde/ponts_plan.gd")        # logique pure des ponts
+const TUNNEL := preload("res://monde/tunnels_plan.gd")    # logique pure des tunnels (1.86.0)
+const TERRASSEMENT := preload("res://noyau/terrassement.gd")   # tranchées des entrées de tunnel
 const CHRONO := preload("res://monde/chrono.gd")          # étapes lentes notées pour « saccades »
 
 const ATTENTE_MAX := 15.0                                 # secondes d'attente du relief réel avant de construire quand même
@@ -164,7 +166,7 @@ func _ranger_lectures() -> void:
 		for p: Dictionary in liste:
 			var id := str(p["id"])
 			if not _ponts.has(id):
-				_ponts[id] = {"classe": p["classe"], "pts": p["pts"], "graine": hash(id) & 0x7fffffff, "etat": A_FAIRE, "attente": -1.0}
+				_ponts[id] = {"classe": p["classe"], "pts": p["pts"], "graine": hash(id) & 0x7fffffff, "etat": A_FAIRE, "attente": -1.0, "tunnel": bool(p.get("tunnel", false))}
 
 
 # (Fil) Ponts d'une tuile.
@@ -193,9 +195,12 @@ func _construire(id: String) -> void:
 	var xz: PackedVector2Array = a[0]
 	var s: PackedFloat32Array = a[1]
 	for point: Vector2 in [xz[0], xz[xz.size() / 2], xz[xz.size() - 1]]:
-		if int(sol.altitude.etat(point.x, point.y)) == 0 and maintenant - float(b["attente"]) < ATTENTE_MAX:
+		if int(sol.altitude.etat(point.x, point.y)) == 0 and (bool(b.get("tunnel", false)) or maintenant - float(b["attente"]) < ATTENTE_MAX):   # (un tunnel creuse le sol : il attend le vrai relief, sans limite)
 			_file.append(id)                              # relief pas encore là : on reviendra
 			return
+	if bool(b.get("tunnel", false)):
+		_construire_tunnel(b, pts_m[0], xz, s, longueur)
+		return
 	var h := PackedFloat32Array()
 	for q: Vector2 in xz:
 		h.append(sol.altitude.hauteur(q.x, q.y))
@@ -234,6 +239,83 @@ func _construire(id: String) -> void:
 	b["longueur"] = longueur
 	b["etat"] = CONSTRUIT
 	b["depart"] = pts_m[0]
+	version += 1
+
+
+# (1.86.0) Tunnel : plancher, tube sous le relief où le sol passe assez haut, tranchée creusée aux entrées.
+func _construire_tunnel(b: Dictionary, depart: Vector2, xz: PackedVector2Array, s: PackedFloat32Array, longueur: float) -> void:
+	var h := PackedFloat32Array()
+	for q: Vector2 in xz:
+		h.append(sol.altitude.hauteur_naturelle(q.x, q.y))   # le relief réel (la tranchée déjà creusée ne compte pas)
+	var y := TUNNEL.plancher(h, s)
+	if not TUNNEL.utile(h, y, longueur):
+		b["etat"] = INUTILE                               # relief plat ou trop épais : la route reste sur le sol
+		return
+	var t := TUNNEL.tube(h, y)
+	var demi: float = TUNNEL.demi_largeur(str(b["classe"])) + TUNNEL.MUR
+	var rayon := demi + TUNNEL.FONDU + 1.5
+	# Tranchée : chaque case proche de la voie où le sol est moins de COUVERT_CREUSE au-dessus du plancher.
+	var meilleures := {}                                  # case → [distance à l'axe, hauteur du plancher]
+	for i in xz.size():
+		if h[i] - y[i] >= TUNNEL.COUVERT_CREUSE:
+			continue
+		var ll := GEO.lat_lon(xz[i].x, xz[i].y)
+		for e: Array in TERRASSEMENT.autour(ll.x, ll.y, rayon):
+			var c: Vector2i = e[0]
+			var d: float = e[1]
+			if not meilleures.has(c) or float((meilleures[c] as Array)[0]) > d:
+				meilleures[c] = [d, y[i]]
+	var creuses := 0
+	for c: Vector2i in meilleures.keys():
+		var m: Array = meilleures[c]
+		var poids := TUNNEL.poids(float(m[0]), demi)
+		if poids <= 0.0:
+			continue
+		var cc := TERRASSEMENT.centre(c)
+		var p := GEO.xz(cc.x, cc.y)
+		var ecart := (float(m[1]) - TUNNEL.CREUSE_SOUS) - float(sol.altitude.hauteur_naturelle(p.x, p.y))
+		if ecart < 0.0 and TERRASSEMENT.creuser_jusqu_a(c, ecart * poids):
+			creuses += 1
+	# Trappes : le sol est percé là où il passerait à travers le tube (sinon la pente du sol barre l'entrée).
+	var perces := 0
+	for i in xz.size():
+		var couvert := h[i] - y[i]
+		if couvert < TUNNEL.COUVERT_TOIT or couvert >= TUNNEL.COUVERT_TRAPPE:
+			continue
+		var ll2 := GEO.lat_lon(xz[i].x, xz[i].y)
+		for e: Array in TERRASSEMENT.autour(ll2.x, ll2.y, TUNNEL.demi_largeur(str(b["classe"])) + 0.5):
+			if TERRASSEMENT.poser_trappe(e[0]):
+				perces += 1
+	if creuses > 0 or perces > 0:
+		var monde := get_parent()
+		for i in range(0, xz.size(), 3):
+			if h[i] - y[i] < TUNNEL.COUVERT_TRAPPE:
+				sol.refaire_en(xz[i].x, xz[i].y, rayon + 6.0)
+				monde.get_node("Foret").replanter_pres(Vector3(xz[i].x, 0.0, xz[i].y))
+				monde.get_node("Herbe").replanter_pres(Vector3(xz[i].x, 0.0, xz[i].y))
+	var xz_local := PackedVector2Array()
+	for q: Vector2 in xz:
+		xz_local.append(q - xz[0])
+	var g: Dictionary = TUNNEL.construire(xz_local, s, y, t, str(b["classe"]))
+	var positions: PackedVector3Array = g["pos"]
+	var tableaux := []
+	tableaux.resize(Mesh.ARRAY_MAX)
+	tableaux[Mesh.ARRAY_VERTEX] = positions
+	tableaux[Mesh.ARRAY_NORMAL] = g["nor"]
+	tableaux[Mesh.ARRAY_COLOR] = g["col"]
+	var maillage := ArrayMesh.new()
+	maillage.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tableaux)
+	var noeud := MeshInstance3D.new()
+	noeud.mesh = maillage
+	noeud.material_override = _materiau
+	noeud.position = Vector3(xz[0].x, 0.0, xz[0].y)
+	add_child(noeud)
+	b["noeud"] = noeud
+	b["faces"] = positions
+	b["longueur"] = longueur
+	b["ruine"] = {"degre": 0.0, "trous": [], "garde": 0.0}
+	b["etat"] = CONSTRUIT
+	b["depart"] = depart
 	version += 1
 
 
@@ -280,6 +362,7 @@ func detail() -> String:
 	var ruines := 0
 	var inutiles := 0
 	var collisions := 0
+	var tunnels := 0
 	for id: String in _ponts:
 		var b: Dictionary = _ponts[id]
 		match int(b["etat"]):
@@ -287,10 +370,11 @@ func detail() -> String:
 				construits += 1
 				ruines += 1 if float((b["ruine"] as Dictionary)["degre"]) > 0.0 else 0
 				collisions += 1 if b.has("corps") else 0
+				tunnels += 1 if bool(b.get("tunnel", false)) else 0
 			INUTILE:
 				inutiles += 1
-	return "Ponts : %d connus (OSM), %d construits dont %d ruinés (%d avec collision), %d laissés au sol (relief plat dessous), %d à faire, jusqu'à %d m%s" % [
-		_ponts.size(), construits, ruines, collisions, inutiles, _file.size(), roundi(distance()),
+	return "Ponts et tunnels : %d connus (OSM), %d construits dont %d tunnels et %d ruinés (%d avec collision), %d laissés au sol (relief plat dessous), %d à faire, jusqu'à %d m%s" % [
+		_ponts.size(), construits, tunnels, ruines, collisions, inutiles, _file.size(), roundi(distance()),
 		"" if active else " (cachés)"]
 
 

@@ -227,6 +227,9 @@ const PONT_RAIL := Color(0.36, 0.25, 0.20)           # rails rouillés
 const PONT_PIERRE := Color(0.50, 0.47, 0.42)         # flancs et dessous du tablier : béton, pierre
 const PONT_GARDE := Color(0.54, 0.51, 0.46)          # garde-corps (muret)
 const PONT_PILE := Color(0.46, 0.43, 0.39)           # piles
+const TUNNEL_SOL := Color(0.27, 0.27, 0.26)          # (1.86.0) plancher d'un tunnel : bitume sombre
+const TUNNEL_MUR := Color(0.43, 0.41, 0.38)          # murs et façades d'un tunnel : béton
+const TUNNEL_TOIT := Color(0.38, 0.36, 0.33)         # toit d'un tunnel
 ## (1.52.0) Styles des bâtiments par région (noyau/styles_batiments.gd) : [couleurs des murs, couleurs des toits en
 ## pente, couleur des toits plats]. Une couleur de mur et une de toit tirées par bâtiment (doublons = plus fréquentes).
 const STYLES_BATI := {

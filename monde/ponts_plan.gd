@@ -41,7 +41,8 @@ static func lire(couches: Dictionary, t: Vector2i) -> Array:
 			continue
 		var tags: Dictionary = o["tags"]
 		var classe := str(tags.get("class", ""))
-		if str(tags.get("brunnel", "")) != "bridge" or not SOL_REEL.VOIES.has(classe):
+		var genre_pont := str(tags.get("brunnel", ""))   # « bridge » ou « tunnel » (1.86.0)
+		if (genre_pont != "bridge" and genre_pont != "tunnel") or not SOL_REEL.VOIES.has(classe):
 			continue
 		for trace: PackedVector2Array in (o["geometrie"] as Array):
 			if trace.size() < 2:
@@ -50,7 +51,7 @@ static func lire(couches: Dictionary, t: Vector2i) -> Array:
 			for p: Vector2 in trace:
 				pts.append(TUILES_OSM.en_lon_lat(p, t, et))
 			var fin := pts[pts.size() - 1]
-			liste.append({"id": "%s_%d_%d_%d_%d" % [classe, roundi(pts[0].x * 20000.0), roundi(pts[0].y * 20000.0), roundi(fin.x * 20000.0), roundi(fin.y * 20000.0)], "classe": classe, "pts": pts})
+			liste.append({"tunnel": genre_pont == "tunnel", "id": ("t" if genre_pont == "tunnel" else "") + "%s_%d_%d_%d_%d" % [classe, roundi(pts[0].x * 20000.0), roundi(pts[0].y * 20000.0), roundi(fin.x * 20000.0), roundi(fin.y * 20000.0)], "classe": classe, "pts": pts})
 	return liste
 
 

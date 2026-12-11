@@ -24,6 +24,39 @@ static var _blocs := {}
 static var version := 0
 
 
+## (1.86.0) Trappes : cases où le sol est percé (collision et maillage retirés) devant et sur l'entrée d'un tunnel.
+## Rangées à part (pas sauvegardées : les tunnels les refont), repérées par blocs de 16 × 16 cases.
+static var trappes := {}
+static var _blocs_trappes := {}
+
+
+## Perce le sol dans cette case. Rend vrai si elle ne l'était pas.
+static func poser_trappe(c: Vector2i) -> bool:
+	if trappes.has(c):
+		return false
+	trappes[c] = true
+	_blocs_trappes[Vector2i(floori(float(c.x) / 16.0), floori(float(c.y) / 16.0))] = true
+	return true
+
+
+## Vrai si le point (latitude, longitude) est dans une case percée.
+static func trappe(lat: float, lon: float) -> bool:
+	return not trappes.is_empty() and trappes.has(cellule_de(lat, lon))
+
+
+## Vrai s'il y a une trappe quelque part dans ce rectangle (degrés) : évite de tout tester sur un morceau sans tunnel.
+static func trappes_dans(lat_a: float, lat_b: float, lon_a: float, lon_b: float) -> bool:
+	if trappes.is_empty():
+		return false
+	var c0 := cellule_de(minf(lat_a, lat_b), minf(lon_a, lon_b))
+	var c1 := cellule_de(maxf(lat_a, lat_b), maxf(lon_a, lon_b))
+	for bx in range(floori(float(c0.x) / 16.0), floori(float(c1.x) / 16.0) + 1):
+		for by in range(floori(float(minf(c0.y, c1.y)) / 16.0), floori(float(maxf(c0.y, c1.y)) / 16.0) + 1):
+			if _blocs_trappes.has(Vector2i(bx, by)):
+				return true
+	return false
+
+
 static func _dlat() -> float:
 	return CELLULE / GEO.METRES_PAR_DEGRE
 
@@ -80,7 +113,7 @@ static func valeur(c: Vector2i) -> float:
 ## Rend le changement réellement fait.
 static func ajouter(c: Vector2i, dd: float) -> float:
 	var avant := valeur(c)
-	var apres := clampf(avant + dd, -PROFONDEUR_MAX, HAUTEUR_MAX)
+	var apres := clampf(avant + dd, minf(-PROFONDEUR_MAX, avant), maxf(HAUTEUR_MAX, avant))   # (une tranchée de tunnel plus profonde reste telle quelle)
 	if absf(apres) < 0.005:
 		cellules.erase(c)
 	else:
@@ -88,6 +121,17 @@ static func ajouter(c: Vector2i, dd: float) -> float:
 		_marquer(c)
 	version += 1
 	return apres - avant
+
+
+## (1.86.0) Creuse une case jusqu'à « cible » m sous le relief réel (sans limite de profondeur : tranchées des tunnels).
+## Jamais moins profond que ce qui y est déjà. Rend vrai si la case a changé.
+static func creuser_jusqu_a(c: Vector2i, cible: float) -> bool:
+	if cible >= valeur(c) - 0.01:
+		return false
+	cellules[c] = cible
+	_marquer(c)
+	version += 1
+	return true
 
 
 ## Les cases dont le centre est à moins de « rayon » m du point : [[case, distance (m)]…].

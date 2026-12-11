@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.86.0] - 2026-12-11
+
+- tunnels OSM : plancher, tube sous le relief, tranchées et trappes aux entrées
+
 ## [1.85.1] - 2026-12-10
 
 - Rôdeurs : plus d'erreur d'index quand un coup fatal les retire en pleine boucle
