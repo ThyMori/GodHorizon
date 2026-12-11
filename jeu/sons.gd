@@ -572,7 +572,9 @@ func _cris(delta: float) -> void:
 ## Un travail commence (jeu/travail.gd) : les bruits d'outils suivent le titre (« Fabrication : Torche »).
 func travail_debut(titre: String) -> void:
 	var t := titre.to_lower()
-	if "barricade" in t or "abri" in t:
+	if "abattage" in t or "coup de hache" in t:
+		_travail = "coupe"                                    # (1.88.0) coups de hache au rythme du geste (1,53 s)
+	elif "barricade" in t or "abri" in t:
 		_travail = "marteau"
 	elif "bâton" in t:
 		_travail = "hache"                                    # on taille une branche à la hache
@@ -580,7 +582,7 @@ func travail_debut(titre: String) -> void:
 		_travail = "tissu"
 	else:
 		_travail = "scie"
-	_travail_dans = 0.2
+	_travail_dans = 0.65 if _travail == "coupe" else 0.2   # (la hache frappe aux 0,65 s du geste)
 
 
 ## Le travail est fini ou interrompu.
@@ -595,7 +597,10 @@ func _travaux(delta: float) -> void:
 	_travail_dans -= delta
 	if _travail_dans > 0.0:
 		return
-	if _travail == "marteau":
+	if _travail == "coupe":
+		jouer("hache", 1.0)                                   # (1.88.0) la hache mord le tronc
+		_travail_dans = 1.53                                  # un geste de « Sword_Attack » dure 1,53 s
+	elif _travail == "marteau":
 		jouer("marteau", -2.0)
 		_travail_dans = _rng.randf_range(0.7, 1.3)
 	elif _travail == "hache":
@@ -679,7 +684,7 @@ func _cmd_son(m: PackedStringArray) -> String:
 		for nom: String in AMBIANCES:
 			if _charger(nom) == null:
 				manque.append(nom)
-		for nom: String in ["feu", "scie", "tonnerre_1", "chouette_1", "loup_1", "porte_1", "fouille", "manger", "boire", "marteau_1", "hache_1",
+		for nom: String in ["feu", "scie", "tonnerre_1", "chouette_1", "loup_1", "porte_1", "fouille", "manger", "boire", "marteau_1", "hache_1", "arbre_chute",
 				"pas_herbe_1", "pas_gravier_1", "pas_dur_1", "pas_bois_1", "pas_neige_1", "pas_boue_1", "pas_sable_1", "pas_eau_1",
 				"musique_jour", "musique_calme", "musique_nuit", "musique_danger", "musique_froid", "musique_feu"]:
 			if _charger(nom) == null:

@@ -78,9 +78,10 @@ static func part(ecoule: float, duree: float) -> float:
 	return 1.0 if duree <= 0.0 else clampf(ecoule / duree, 0.0, 1.0)
 
 
-## Commence un travail de `duree` secondes ; `fin` (Callable sans argument) rend le message du résultat.
+## Commence un travail de `duree` secondes ; `fin` (Callable sans argument) rend le message du résultat ;
+## `geste` : animation du personnage (vide : accroupi ; 1.88.0 « Sword_Attack » pour couper à la hache).
 ## Rend le message de départ, ou le refus.
-func commencer(titre: String, duree: float, fin: Callable) -> String:
+func commencer(titre: String, duree: float, fin: Callable, geste := "") -> String:
 	if en_cours:
 		return "Tu es déjà à l'ouvrage."
 	if _joueur.nage or _joueur.vol or _joueur.endormi or _joueur.gele:
@@ -91,6 +92,7 @@ func commencer(titre: String, duree: float, fin: Callable) -> String:
 	_ecoule = 0.0
 	_fin = fin
 	_joueur.occupe = true
+	_joueur.geste = geste
 	var corps := _monde.get_node_or_null("Joueur/Personnage")
 	_etait_troisieme = corps != null and bool(corps.get("troisieme"))
 	if corps != null and not _etait_troisieme:
@@ -138,6 +140,7 @@ func _process(delta: float) -> void:
 func _arreter() -> void:
 	en_cours = false
 	_joueur.occupe = false
+	_joueur.geste = ""
 	_cadre.visible = false
 	var sons := _monde.get_node_or_null("Sons")             # (1.75.0) bruit : fin des outils
 	if sons != null:

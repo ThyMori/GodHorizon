@@ -236,7 +236,7 @@ func _choisir_animation(delta: float) -> void:
 	if _joueur.endormi:
 		nom = "Sitting_Idle_Loop"                          # (1.45.0) endormi : assis (greybox, pas d'animation couchée)
 	elif _joueur.occupe:
-		nom = "Fixing_Kneeling"                            # (1.69.0) à l'ouvrage (fabrication) : accroupi, les mains au travail
+		nom = _joueur.geste if _joueur.geste != "" else "Fixing_Kneeling"   # (1.69.0) à l'ouvrage : accroupi ; (1.88.0) ou le geste du travail (hache)
 	elif _joueur.vol:
 		nom = "Idle_Loop"                                  # mode vol : debout, immobile
 	elif _joueur.nage:

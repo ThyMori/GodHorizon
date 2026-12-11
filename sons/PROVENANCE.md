@@ -25,6 +25,7 @@ Tous enregistrés (non synthétisés), licence CC0 (domaine public), vérifiée 
 | `porte_1` | Heavy Door Creaking_05.wav | rambler52 | [freesound.org/s/455324](https://freesound.org/s/455324/) | CC0 |
 | `porte_2` | Opening a creaking door | Ryding | [freesound.org/s/125957](https://freesound.org/s/125957/) | CC0 |
 | `hache` | Axe chopping wood | xkeril | [freesound.org/s/753925](https://freesound.org/s/753925/) | CC0 |
+| `arbre_chute` | Big Tree Fall in Forest | Kinoton | [freesound.org/s/494071](https://freesound.org/s/494071/) | CC0 |
 | `marteau` | hammer v1.wav | blukotek | [freesound.org/s/337816](https://freesound.org/s/337816/) | CC0 |
 | `fouille` | Rummaging in a drawer.mp3 | Caitlin_100 | [freesound.org/s/365532](https://freesound.org/s/365532/) | CC0 |
 | `manger` | Eating an apple | Urkki69 | [freesound.org/s/628259](https://freesound.org/s/628259/) | CC0 |

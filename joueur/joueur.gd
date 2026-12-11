@@ -35,6 +35,8 @@ var commandes_actives := true
 var endormi := false
 ## (1.69.0) Vrai pendant un travail chronométré (jeu/travail.gd) : le personnage reste sur place, accroupi à l'ouvrage.
 var occupe := false
+## (1.88.0) Animation du travail en cours (vide : accroupi à l'ouvrage, « Fixing_Kneeling ») : « Sword_Attack » pour la hache.
+var geste := ""
 ## Vrai = figé en l'air (en attendant que le sol soit construit).
 var gele := true
 ## Vrai = mode vol (pas de pesanteur, pas de collision).

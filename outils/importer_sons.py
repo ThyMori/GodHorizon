@@ -34,6 +34,7 @@ SONS = [
     ("porte_1", 455324, "une", {"debut": 0, "duree": 3}),
     ("porte_2", 125957, "une", {"debut": 0, "duree": 3.5}),
     ("hache", 753925, "coups", {"n": 4, "fenetre": 1.0}),
+    ("arbre_chute", 494071, "une", {"debut": 0, "duree": 8}),
     ("marteau", 337816, "coups", {"n": 4, "fenetre": 0.5}),
     ("fouille", 365532, "une", {"debut": 0, "duree": 6}),
     ("manger", 628259, "une", {"debut": 0, "duree": 5}),

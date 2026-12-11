@@ -6,13 +6,17 @@
 #    le reste du tronc attend là (rien n'est perdu si le sac est plein).
 # Les rondins se scient en planches, se fendent en bois de chauffe (recettes, donnees/artisanat/recettes.json).
 # Un tronc laissé pourrit au bout de DUREE jours réels (même jeu fermé). Gardé dans la sauvegarde ([monde] troncs).
-# La chute est animée (`chuter`) : le fût tourne autour de son pied et tombe en 2 s.
+# La chute est animée (`chuter`) : le fût tourne autour de son pied et tombe en 2 s (avec le son « arbre_chute »).
+# 1.88.0 : la couronne suit la saison (feuilles, jaune-roux, ramure nue : même calendrier que les feuillus debout) ;
+# le tronc se couche le long de la pente du terrain (`pente`) au lieu de rester horizontal à hauteur du pied, et
+# se replace sur le sol tant qu'on est près (le relief se charge après coup).
 extends Node3D
 
 const GEO := preload("res://noyau/geo.gd")                # mètres ↔ latitude / longitude
 const CHARTE := preload("res://interface/charte.gd")      # couleurs du bois et des feuillages
 const ARTISANAT := preload("res://noyau/artisanat.gd")    # règles pures (rondins, branches, durées)
 const SAC := preload("res://jeu/sac.gd")                  # objets
+const SAISONS := preload("res://noyau/saisons.gd")        # (1.88.0) feuilles de la saison (couronne du tronc couché)
 
 ## Durée (s, temps réel) avant qu'un tronc pourrisse.
 const DUREE := 8.0 * 86400.0
@@ -42,6 +46,7 @@ var _origine := Vector2.INF                               # origine du monde lor
 var _recherche := 0.0                                     # secondes avant la prochaine recherche
 var _proche := -1                                         # tronc travaillable (indice dans troncs), -1 : aucun
 var _action := ""                                         # « elaguer » ou « debiter »
+var _saison_dans := 0.0                                   # (1.88.0) secondes avant la prochaine mise à jour de la couleur des feuilles
 var _revue := 0.0                                         # secondes avant la prochaine revue (pourriture)
 
 
@@ -55,6 +60,32 @@ func _ready() -> void:
 ## Logique pure : vrai si un tronc tombé à « debut » est encore là à cet instant.
 static func debout(debut: float, instant: float) -> bool:
 	return instant - debut < DUREE and instant >= debut - 60.0
+
+
+## (1.88.0) Logique pure : comment poser un tronc sur un terrain en pente. `hauteurs` : altitudes du sol (m) à
+## intervalles égaux le long du tronc, du pied au bout ; `longueur` : sa longueur (m). Rend Vector2(angle de montée en
+## radians, relèvement en m) : la droite du pied au bout, remontée juste assez pour ne rien traverser.
+static func pente(hauteurs: Array[float], longueur: float) -> Vector2:
+	var n := hauteurs.size()
+	if n < 2 or longueur < 0.1:
+		return Vector2.ZERO
+	var angle := atan2(hauteurs[n - 1] - hauteurs[0], longueur)
+	var releve := 0.0
+	for i: int in n:
+		var droite := hauteurs[0] + tan(angle) * longueur * float(i) / float(n - 1)
+		releve = maxf(releve, hauteurs[i] - droite)       # une bosse au milieu : on remonte tout le tronc
+	return Vector2(angle, releve)
+
+
+## (1.88.0) Logique pure : couleur (alpha = opacité) de la couronne d'un feuillu. `f` = SAISONS.feuillus : x part des
+## feuilles, y automne, z jeunes feuilles ; couleurs de la charte passées en paramètres.
+static func couleur_feuilles(f: Vector3, vert: Color, tendre: Color, jaune: Color, roux: Color, ramure: Color) -> Color:
+	var c := vert.lerp(tendre, f.z * 0.7)
+	c = c.lerp(jaune.lerp(roux, 0.5), f.y)
+	var nu := 1.0 - clampf(f.x, 0.0, 1.0)
+	c = c.lerp(ramure, nu)
+	c.a = lerpf(1.0, 0.35, nu)                            # nu : seule une ramure claire reste
+	return c
 
 
 ## Logique pure : distance (m) d'un point (plan) au segment [a, b].
@@ -76,7 +107,11 @@ func chuter(pied: Vector3, azimut: float, rondins: int, branches: int, rayon: fl
 	var accessoire := _chute_dessin(pied, azimut, rondins, rayon, hauteur, type, branches > 0)
 	var tween := accessoire.create_tween()
 	var axe := Vector3.UP.cross(Vector3(sin(azimut), 0.0, cos(azimut))).normalized()
-	tween.tween_method(func(t: float) -> void: accessoire.basis = Basis(axe, t * PI * 0.5), 0.0, 1.0, CHUTE_S).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	var angle_final := PI * 0.5 - _pente_de(k).x            # il finit couché le long de la pente
+	tween.tween_method(func(t: float) -> void: accessoire.basis = Basis(axe, t * angle_final), 0.0, 1.0, CHUTE_S).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	var sons := _monde.get_node_or_null("Sons")             # (1.88.0) le bruit de l'arbre qui tombe
+	if sons != null:
+		sons.call("jouer", "arbre_chute", 0.0)
 	var entree: Array = troncs[k]
 	tween.tween_callback(func() -> void:
 		accessoire.queue_free()
@@ -115,6 +150,15 @@ func _process(delta: float) -> void:
 		for k: int in range(troncs.size() - 1, -1, -1):
 			if not debout(float((troncs[k] as Array)[INSTANT]), instant):
 				_retirer(k)                               # le tronc a pourri
+	_saison_dans -= delta
+	if _saison_dans <= 0.0:
+		_saison_dans = 20.0
+		_maj_feuilles()                                   # (1.88.0) feuilles de la saison
+		var moi := Vector2(_joueur.global_position.x, _joueur.global_position.z)
+		for k: int in _noeuds.size():                     # (1.88.0) le relief se charge après coup : on repose les troncs proches sur le sol
+			var u: Array = troncs[k]
+			if GEO.xz(float(u[LAT]), float(u[LON])).distance_to(moi) < 150.0:
+				_placer(k)
 	while _noeuds.size() < troncs.size():                # troncs relus de la sauvegarde
 		_noeuds.append(_construire(_noeuds.size()))
 		_placer(_noeuds.size() - 1)
@@ -328,7 +372,7 @@ func _couronne(hauteur: float, type: String, centre: Vector3, base: Basis) -> Me
 		b.radial_segments = 8
 		b.rings = 4
 		mi.mesh = b
-		mi.material_override = _matiere("bois_sombre" if type == "mort" else "feuillu")
+		mi.material_override = _matiere("bois_sombre" if type == "mort" else ("palmier" if type == "palmier" else "feuillu"))   # (1.88.0) le palmier garde ses palmes
 		mi.transform = Transform3D(base, centre + base * Vector3(0.0, taille * 0.8, 0.0))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
@@ -343,20 +387,52 @@ func _matiere(nom: String) -> StandardMaterial3D:
 				m.albedo_color = CHARTE.ARBRE_CONIFERE
 			"feuillu":
 				m.albedo_color = CHARTE.ARBRE_FEUILLU
+				call_deferred("_maj_feuilles")                # (1.88.0) puis la couleur de la saison
 			"fut":
 				m.albedo_color = CHARTE.ARBRE_TRONC
+			"palmier":
+				m.albedo_color = CHARTE.ARBRE_FEUILLU
 			_:
 				m.albedo_color = CHARTE.COULEURS_METIERS.get(nom, CHARTE.ARBRE_MORT)
 		_matieres[nom] = m
 	return _matieres[nom]
 
 
-# Place le tronc k : au pied de l'arbre, sur le relief, tourné dans le sens de la chute.
+# Pente du sol sous le tronc k (voir `pente`) : Vector2(angle de montée, relèvement).
+func _pente_de(k: int) -> Vector2:
+	var e: Array = troncs[k]
+	var p := GEO.xz(float(e[LAT]), float(e[LON]))
+	var dir := Vector2(sin(float(e[AZIMUT])), cos(float(e[AZIMUT])))
+	var altitude: Object = _monde.get_node("Sol").altitude
+	var longueur := maxf(1.0, float(e[RONDINS0]) * RONDIN)
+	var n := maxi(2, ceili(longueur / 2.0) + 1)
+	var hs: Array[float] = []
+	for i: int in n:
+		var q := p + dir * (longueur * float(i) / float(n - 1))
+		hs.append(float(altitude.call("hauteur", q.x, q.y)))
+	return pente(hs, longueur)
+
+
+# Place le tronc k : au pied de l'arbre, sur le relief, tourné dans le sens de la chute et incliné comme la pente.
 func _placer(k: int) -> void:
 	var e: Array = troncs[k]
 	var p := GEO.xz(float(e[LAT]), float(e[LON]))
 	var h := float(_monde.get_node("Sol").altitude.hauteur(p.x, p.y))
-	_noeuds[k].global_transform = Transform3D(Basis(Vector3.UP, float(e[AZIMUT])), Vector3(p.x, h, p.y))   # (+z local = sens de la chute : azimut 0 = +z)
+	var inclinaison := _pente_de(k)
+	var base := Basis(Vector3.UP, float(e[AZIMUT])) * Basis(Vector3.RIGHT, -inclinaison.x)   # (+z local = sens de la chute ; monte si le sol monte)
+	_noeuds[k].global_transform = Transform3D(base, Vector3(p.x, h + inclinaison.y, p.y))
+
+
+# (1.88.0) Couleur des feuilles de la couronne des feuillus : la saison du lieu du personnage.
+func _maj_feuilles() -> void:
+	var saisons := _monde.get_node_or_null("Saisons")
+	if saisons == null:
+		return
+	var f := SAISONS.feuillus(float(saisons.get("jour")), saisons.get("biome") as Dictionary)
+	var c := couleur_feuilles(f, CHARTE.ARBRE_FEUILLU, CHARTE.FEUILLE_TENDRE, CHARTE.FEUILLE_JAUNE, CHARTE.FEUILLE_ROUSSE, CHARTE.ARBRE_RAMURE)
+	var m := _matiere("feuillu")
+	m.albedo_color = c
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if c.a < 0.99 else BaseMaterial3D.TRANSPARENCY_DISABLED
 
 
 # Instant du jeu (s, UTC).
