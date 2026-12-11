@@ -101,7 +101,12 @@ func boire_ici() -> void:
 	if sons != null:
 		sons.call("jouer", "boire")
 	survie.soulager("soif", SOIF_PAR_APPUI)
+	var soins := _monde.get_node_or_null("Soins")            # (1.88.0) eau non traitée : risque de mal de ventre
+	if soins != null:
+		soins.call("eau_suspecte")
 	var remplie: bool = int(sac.gourde) < int(sac.GOURDE_MAX)
+	if remplie:
+		sac.gourde_propre = false                         # (1.88.0) de l'eau fraîche se mêle à celle de la gourde
 	sac.gourde = sac.GOURDE_MAX                           # la gourde est pleine
 	_monde.get_node("Objectifs").marquer("boire")                      # (1.47.0) objectif atteint
 	if avait_soif:

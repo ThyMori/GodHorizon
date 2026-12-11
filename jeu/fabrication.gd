@@ -60,6 +60,7 @@ const RECYCLAGE := {
 	"cordage": {"rend": {"chiffon": 2}, "duree": 6.0}, "baton": {"rend": {"branche": 1}, "duree": 4.0},
 	"torche": {"rend": {"baton": 1}, "duree": 6.0}, "torche_entamee": {"rend": {"baton": 1}, "duree": 6.0},
 	"sac_couchage": {"rend": {"chiffon": 3, "cordage": 1}, "duree": 15.0},
+	"casserole": {"rend": {"metal_brut": 1}, "duree": 8.0},   # (1.88.0)
 }
 
 var _monde: Node                                          # le nœud Monde
@@ -99,6 +100,9 @@ static func texte_faut(faut: Dictionary) -> String:
 	for o: String in faut:
 		if o.begins_with("feu:") or o.begins_with("eau:"):   # (1.84.0) un feu allumé ou de l'eau qui manque
 			morceaux.append(o.replace("feu:allume", "un feu allumé à portée").replace("eau:gourde", "une gorgée dans la gourde"))
+			continue
+		if o.begins_with("contenant:"):                   # (1.88.0) un contenant (casserole) qui manque
+			morceaux.append("un contenant : " + str(SAC.OBJETS[o.trim_prefix("contenant:")]["nom"]).to_lower())
 			continue
 		if o.begins_with("outil:") or o.begins_with("atelier:"):   # (1.72.0) un outil ou un atelier qui manque
 			morceaux.append(o.replace("outil:", "un outil : ").replace("atelier:", "un atelier : "))
@@ -150,6 +154,9 @@ func manque_complet(contenu: Dictionary, recette: String) -> Dictionary:
 		var feux := _monde.get_node_or_null("Feux")
 		if feux == null or not bool(feux.call("pres_d_un_feu")):
 			r["feu:allume"] = 1
+	var contenant := str(def.get("contenant", ""))        # (1.88.0) la casserole reste dans le sac (elle n'est pas consommée)
+	if contenant != "" and int(_sac.contenu.get(contenant, 0)) <= 0:
+		r["contenant:" + contenant] = 1
 	if int(def.get("eau", 0)) > int(_sac.gourde):          # (1.84.0) gorgées de gourde pour l'infusion
 		r["eau:gourde"] = 1
 	var atelier := str(def.get("atelier", ""))
@@ -158,6 +165,30 @@ func manque_complet(contenu: Dictionary, recette: String) -> Dictionary:
 		if poses == null or not bool(poses.call("pres", atelier)):
 			r["atelier:" + atelier] = 1
 	return r
+
+
+## (1.88.0) Faire bouillir l'eau de la gourde (casserole dans le sac, feu allumé à portée) : une fois bouillie, l'eau de la
+## gourde ne donne plus mal au ventre (jusqu'à ce qu'on la remplisse à nouveau à la source). Rend le message.
+func faire_bouillir() -> String:
+	if int(_sac.gourde) <= 0:
+		return "Ta gourde est vide : rien à faire bouillir."
+	if bool(_sac.gourde_propre):
+		return "L'eau de ta gourde est déjà bouillie."
+	if int(_sac.contenu.get("casserole", 0)) <= 0:
+		return "Il te faut une casserole (contenant) pour faire bouillir de l'eau."
+	var feux := _monde.get_node_or_null("Feux")
+	if feux == null or not bool(feux.call("pres_d_un_feu")):
+		return "Il te faut un feu allumé à portée pour faire bouillir de l'eau."
+	return str(_monde.get_node("Travail").commencer("Cuisine : faire bouillir l'eau", 20.0, _bouillie))
+
+
+# Fin du travail : l'eau est bouillie (re-vérifie le feu et la gourde, le personnage a pu bouger).
+func _bouillie() -> String:
+	var feux := _monde.get_node_or_null("Feux")
+	if feux == null or not bool(feux.call("pres_d_un_feu")) or int(_sac.gourde) <= 0:
+		return "L'eau n'a pas bouilli : le feu est trop loin ou la gourde est vide."
+	_sac.gourde_propre = true
+	return "L'eau de la gourde a bouilli : tu peux la boire sans risque."
 
 
 ## (1.72.0) Durée (s) d'une recette pour ce personnage : niveau de la compétence, efficacité du premier outil.

@@ -23,7 +23,7 @@ const SEUILS_SANTE: Array[float] = [0.5, 0.25]
 const MESSAGES_SANTE: Array[String] = ["Ta santé baisse : occupe-toi de toi.", "Ta santé est au plus bas : tu vas mourir."]
 ## Causes de la mort, selon la jauge qui a pesé le plus.
 const CAUSES := {"froid": "de froid", "soif": "de soif", "faim": "de faim", "fatigue": "d'épuisement", "rodeur": "sous les coups d'une créature de la nuit",
-	"brulure": "brûlé dans un feu", "plaie": "d'une plaie infectée", "rhume": "d'une maladie"}   # (1.78.0)
+	"brulure": "brûlé dans un feu", "plaie": "d'une plaie infectée", "rhume": "d'une maladie", "ventre": "d'une eau souillée"}   # (1.78.0)
 ## Distance (m) au-delà de laquelle le retour au refuge passe par une téléportation (monde refait).
 const LOIN := 1500.0
 ## (1.70.0) Secondes après un coup reçu pendant lesquelles la santé ne remonte pas.

@@ -393,8 +393,10 @@ func _remplir_detail(contenu: Dictionary) -> void:
 	var boutons := HBoxContainer.new()
 	boutons.add_theme_constant_override("separation", 8)
 	if _choix == "gourde":
-		_detail.add_child(_texte("Gourde : %d / %d gorgées (soif −%d %% chacune). Se remplit au bord d'un lac ou d'une rivière (E)." % [int(sac.gourde), SAC.GOURDE_MAX, roundi(SAC.SOIF_GORGEE * 100.0)], 15, CHARTE.TEXTE))
+		_detail.add_child(_texte("Gourde : %d / %d gorgées (soif −%d %% chacune). Se remplit au bord d'un lac ou d'une rivière (E). %s" % [int(sac.gourde), SAC.GOURDE_MAX, roundi(SAC.SOIF_GORGEE * 100.0),
+			"Eau bouillie : sans risque." if bool(sac.gourde_propre) else "Eau non traitée : risque de mal de ventre ; casserole + feu pour la faire bouillir."], 15, CHARTE.TEXTE))
 		boutons.add_child(_bouton("Boire", _boire))
+		boutons.add_child(_bouton("Faire bouillir", _bouillir))   # (1.88.0) casserole + feu : eau sans risque
 		var soins_g := _monde.get_node_or_null("Soins")
 		if soins_g != null and float(soins_g.maux.get("brulure", 0.0)) > 0.0:   # (1.78.0) eau fraîche sur une brûlure
 			boutons.add_child(_bouton("Rafraîchir la brûlure", _soigner_eau))
@@ -585,6 +587,12 @@ func _cuire(objet: String) -> void:
 # (1.42.0) Boit une gorgée de la gourde et remet la liste à jour.
 func _boire() -> void:
 	_message.text = str(_monde.get_node("Sac").boire())
+	_remplir()
+
+
+# (1.88.0) Fait bouillir l'eau de la gourde (casserole dans le sac, feu à portée).
+func _bouillir() -> void:
+	_message.text = str(_monde.get_node("Fabrication").faire_bouillir())
 	_remplir()
 
 

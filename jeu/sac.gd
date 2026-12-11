@@ -86,6 +86,8 @@ const SOIF_GORGEE := 0.12
 var contenu := {}
 ## (1.42.0) Gorgées dans la gourde (0 : vide). Le personnage part avec une gourde vide.
 var gourde := 0
+## (1.88.0) Vrai si l'eau de la gourde a bouilli (jeu/fabrication.gd, `faire_bouillir`) : sans risque pour le ventre.
+var gourde_propre := false
 
 var _monde: Node                                          # le nœud Monde (avertir, survie)
 
@@ -192,6 +194,12 @@ func boire() -> String:
 	if survie != null and float(survie.valeurs["soif"]) < SOIF_GORGEE * 0.5:
 		return "Tu n'as plus soif."                        # (rien de perdu)
 	gourde -= 1
+	if gourde <= 0:
+		gourde_propre = false                              # (1.88.0) gourde vide : plus rien de bouilli
+	if not gourde_propre:
+		var soins := _monde.get_node_or_null("Soins")       # (1.88.0) eau non traitée : risque de mal de ventre
+		if soins != null:
+			soins.call("eau_suspecte")
 	var sons := _monde.get_node_or_null("Sons")             # (1.75.0) bruit : une gorgée
 	if sons != null:
 		sons.call("jouer", "boire")
@@ -216,6 +224,7 @@ func texte() -> String:
 func pour_sauvegarde() -> Dictionary:
 	var d := contenu.duplicate()
 	d["gourde"] = gourde                                  # (1.42.0) gorgées dans la gourde
+	d["gourde_propre"] = 1 if gourde_propre else 0        # (1.88.0) eau bouillie
 	return d
 
 
@@ -223,6 +232,7 @@ func pour_sauvegarde() -> Dictionary:
 func reprendre(c: Dictionary) -> void:
 	contenu = {}
 	gourde = clampi(int(c.get("gourde", 0)), 0, GOURDE_MAX)
+	gourde_propre = int(c.get("gourde_propre", 0)) == 1 and gourde > 0
 	for o: String in c:
 		if OBJETS.has(o) and int(c[o]) > 0:
 			contenu[o] = int(c[o])

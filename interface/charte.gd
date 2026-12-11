@@ -130,6 +130,7 @@ const ICONES := {
 	"onguent_millepertuis": ["pot", Color(0.80, 0.50, 0.15)],
 	"pommade": ["pot", Color(0.55, 0.75, 0.45)],
 	"sirop_thym": ["pot", Color(0.60, 0.40, 0.55)],
+	"casserole": ["conserve", Color(0.50, 0.52, 0.56)],   # (1.88.0)
 	"tisane_camomille": ["tasse", Color(0.95, 0.92, 0.75)],
 	"tisane_tilleul": ["tasse", Color(0.82, 0.80, 0.45)],
 	"tisane_sureau": ["tasse", Color(0.45, 0.25, 0.50)],

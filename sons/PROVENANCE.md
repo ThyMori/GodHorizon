@@ -21,6 +21,7 @@ Tous enregistrés (non synthétisés), licence CC0 (domaine public), vérifiée 
 | `tonnerre_3` | long thunder edited.wav | Littlebrojay | [freesound.org/s/195436](https://freesound.org/s/195436/) | CC0 |
 | `chouette` | Owl at night | saralana | [freesound.org/s/559100](https://freesound.org/s/559100/) | CC0 |
 | `loup` | Cooper Creek 20160313_014852 solitary wolf howl very clear.wav | betchkal | [freesound.org/s/500646](https://freesound.org/s/500646/) | CC0 |
+| `toux` | Coughing 001.wav | frenkfurth | [freesound.org/s/650914](https://freesound.org/s/650914/) | CC0 |
 | `porte_1` | Heavy Door Creaking_05.wav | rambler52 | [freesound.org/s/455324](https://freesound.org/s/455324/) | CC0 |
 | `porte_2` | Opening a creaking door | Ryding | [freesound.org/s/125957](https://freesound.org/s/125957/) | CC0 |
 | `hache` | Axe chopping wood | xkeril | [freesound.org/s/753925](https://freesound.org/s/753925/) | CC0 |

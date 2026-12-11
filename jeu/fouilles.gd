@@ -75,7 +75,7 @@ const MEUBLES_USAGES := {
 }
 ## Ce qu'on trouve, par usage de pièce : [objet, poids, nombre au plus]. Usage absent : « piece ».
 const TROUVAILLES := {
-	"cuisine": [["eclat_verre", 0.6, 1], ["ferraille", 1.0, 2], ["conserve", 3.0, 2], ["biscuits", 2.0, 1], ["pain_dur", 2.0, 1], ["miel", 1.0, 1], ["fruits_secs", 2.0, 2], ["bouteille_eau", 3.0, 2], ["chiffon", 1.0, 2]],
+	"cuisine": [["eclat_verre", 0.6, 1], ["casserole", 0.8, 1], ["ferraille", 1.0, 2], ["conserve", 3.0, 2], ["biscuits", 2.0, 1], ["pain_dur", 2.0, 1], ["miel", 1.0, 1], ["fruits_secs", 2.0, 2], ["bouteille_eau", 3.0, 2], ["chiffon", 1.0, 2]],
 	"sejour": [["eclat_verre", 0.6, 1], ["branche", 4.0, 4], ["chiffon", 2.0, 2], ["biscuits", 1.0, 1], ["bouteille_eau", 1.0, 1], ["pull_laine", 0.5, 1]],
 	"chambre": [["eclat_verre", 0.8, 1], ["miroir_poche", 0.3, 1], ["pull_laine", 2.0, 1], ["bonnet", 1.5, 1], ["gants", 1.5, 1], ["manteau_laine", 1.0, 1], ["cape_laine", 1.0, 1], ["veste_toile", 1.0, 1], ["pantalon_toile", 1.0, 1], ["chiffon", 2.0, 2]],
 	"sdb": [["chiffon", 4.0, 3], ["bouteille_eau", 1.0, 1], ["eclat_verre", 1.5, 1], ["miroir_poche", 0.5, 1]],

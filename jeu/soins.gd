@@ -19,6 +19,7 @@ const MAUX := {
 	"brulure": {"nom": "Brûlure", "guerison": 10.0, "perte": 0.07, "cause": "des suites d'une brûlure"},
 	"plaie": {"nom": "Plaie", "guerison": 24.0, "perte": 0.10, "cause": "d'une plaie infectée"},
 	"rhume": {"nom": "Rhume", "guerison": 30.0, "perte": 0.02, "cause": "d'une maladie"},
+	"ventre": {"nom": "Mal de ventre", "guerison": 14.0, "perte": 0.03, "cause": "d'une eau souillée"},   # (1.88.0) eau non traitée
 }
 ## Gravité en dessous de laquelle un mal ne bloque plus le soin naturel de la santé.
 const SEUIL_SOIN := 0.25
@@ -34,6 +35,14 @@ const FACTEUR_BRAISES := 0.3
 const HEURES_POUR_RHUME := 3.0
 const RHUME_DEPART := 0.3
 const RHUME_AGGRAVE := 0.05
+## (1.88.0) Eau non traitée (lac, rivière, gourde remplie à la source, pas bouillie) : chance d'avoir mal au ventre à chaque
+## fois qu'on en boit, et gravité de départ ; la gravité s'ajoute si l'on recommence.
+const RISQUE_EAU := 0.3
+const VENTRE_DEPART := 0.35
+## (1.88.0) Toux du rhume : secondes (temps réel) entre deux quintes à gravité 0,15 puis à gravité 1 (le reste est interpolé).
+const TOUX_LENTE := 80.0
+const TOUX_RAPIDE := 18.0
+const TOUX_SEUIL := 0.15
 ## Brûlure : gravité ôtée par seconde à la nage (eau fraîche), et par gorgée de gourde versée dessus.
 const NAGE_REFROIDIT := 0.04
 const GORGEE_REFROIDIT := 0.15
@@ -55,8 +64,8 @@ const REMEDES := {
 		"texte": "Joubarbe et miel : soigne une brûlure (−60 %) et la protège 8 h."},
 	"sirop_thym": {"soigne": {"rhume": 0.5}, "protege": {}, "sante": 0, "besoin": {"faim": 0.02}, "verbe": "Boire", "fait": "Tu avales",
 		"texte": "Thym et miel chauffés : soigne un rhume (−50 %)."},
-	"tisane_camomille": {"soigne": {"rhume": 0.1}, "protege": {}, "sante": 0, "besoin": {"soif": 0.1, "froid": 0.12, "fatigue": 0.06}, "verbe": "Boire", "fait": "Tu bois",
-		"texte": "Tisane chaude : apaise et repose : fatigue −6 %, rhume −10 % ; soif −10 %, froid −12 %."},
+	"tisane_camomille": {"soigne": {"rhume": 0.1, "ventre": 0.35}, "protege": {}, "sante": 0, "besoin": {"soif": 0.1, "froid": 0.12, "fatigue": 0.06}, "verbe": "Boire", "fait": "Tu bois",
+		"texte": "Tisane chaude : apaise et repose : fatigue −6 %, rhume −10 %, mal de ventre −35 % ; soif −10 %, froid −12 %."},
 	"tisane_tilleul": {"soigne": {"rhume": 0.3}, "protege": {}, "sante": 0, "besoin": {"soif": 0.1, "froid": 0.12, "fatigue": 0.03}, "verbe": "Boire", "fait": "Tu bois",
 		"texte": "Tisane chaude : contre le rhume (−30 %) ; soif −10 %, froid −12 %."},
 	"tisane_sureau": {"soigne": {"rhume": 0.4}, "protege": {}, "sante": 0, "besoin": {"soif": 0.1, "froid": 0.12}, "verbe": "Boire", "fait": "Tu bois",
@@ -65,19 +74,22 @@ const REMEDES := {
 		"texte": "Tisane chaude : contre fièvre et douleur : rhume −20 %, plaie −10 %, un peu de santé ; soif −10 %, froid −12 %."},
 	"tisane_eglantier": {"soigne": {"rhume": 0.25}, "protege": {}, "sante": 0.05, "besoin": {"soif": 0.1, "froid": 0.12}, "verbe": "Boire", "fait": "Tu bois",
 		"texte": "Tisane chaude : vitamine C : rhume −25 %, santé +5 % ; soif −10 %, froid −12 %."},
-	"tisane_menthe": {"soigne": {"rhume": 0.15}, "protege": {}, "sante": 0, "besoin": {"soif": 0.1, "froid": 0.12, "fatigue": 0.05}, "verbe": "Boire", "fait": "Tu bois",
-		"texte": "Tisane chaude : rafraîchit : fatigue −5 %, rhume −15 % ; soif −10 %, froid −12 %."},
+	"tisane_menthe": {"soigne": {"rhume": 0.15, "ventre": 0.5}, "protege": {}, "sante": 0, "besoin": {"soif": 0.1, "froid": 0.12, "fatigue": 0.05}, "verbe": "Boire", "fait": "Tu bois",
+		"texte": "Tisane chaude : rafraîchit : fatigue −5 %, rhume −15 %, mal de ventre −50 % ; soif −10 %, froid −12 %."},
 	"tisane_ortie": {"soigne": {}, "protege": {}, "sante": 0.03, "besoin": {"soif": 0.1, "froid": 0.12, "faim": 0.05, "fatigue": 0.05}, "verbe": "Boire", "fait": "Tu bois",
 		"texte": "Tisane chaude : fortifie : faim −5 %, fatigue −5 %, santé +3 % ; soif −10 %, froid −12 %."},
 	"tisane_aiguilles": {"soigne": {"rhume": 0.2}, "protege": {}, "sante": 0.03, "besoin": {"soif": 0.1, "froid": 0.12}, "verbe": "Boire", "fait": "Tu bois",
 		"texte": "Tisane chaude : vitamine C : rhume −20 %, santé +3 % ; soif −10 %, froid −12 %."},
-	"tisane_reine": {"soigne": {"rhume": 0.25, "plaie": 0.05}, "protege": {}, "sante": 0, "besoin": {"soif": 0.1, "froid": 0.12}, "verbe": "Boire", "fait": "Tu bois",
+	"tisane_reine": {"soigne": {"rhume": 0.25, "plaie": 0.05, "ventre": 0.15}, "protege": {}, "sante": 0, "besoin": {"soif": 0.1, "froid": 0.12}, "verbe": "Boire", "fait": "Tu bois",
 		"texte": "Tisane chaude : contre fièvre et douleur : rhume −25 % ; soif −10 %, froid −12 %."},
 }
 
 ## (1.84.0) Recettes des remèdes (fusionnées dans jeu/fabrication.gd, onglet Fabriquer) : « feu » : il faut un feu allumé à portée ;
-## « eau » : gorgées de gourde utilisées. Compétence « herboristerie » (donnees/artisanat/competences.json).
+## « eau » : gorgées de gourde utilisées ; (1.88.0) « contenant » : un objet du sac nécessaire mais gardé (la casserole,
+## cuisine à la Wurm : de l'eau bouillante dans un contenant sur le feu). Compétence « herboristerie » (donnees/artisanat/competences.json).
 const RECETTES := {
+	"casserole": {"duree": 25.0, "nom": "Casserole", "faut": {"metal_brut": 2}, "donne": "casserole", "verbe": "Fabriquer", "competence": "", "difficulte": 0,
+		"aide": "2 métal brut : un contenant pour faire bouillir l'eau et infuser"},
 	"bandage_herbes": {"duree": 12.0, "nom": "Bandage aux herbes", "faut": {"chiffon": 1, "plantain": 2}, "donne": "bandage_herbes", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 10,
 		"aide": "un chiffon et du plantain"},
 	"cataplasme": {"duree": 10.0, "nom": "Cataplasme", "faut": {"achillee": 2, "mousse": 1}, "donne": "cataplasme", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 10,
@@ -88,30 +100,31 @@ const RECETTES := {
 		"aide": "millepertuis et résine de pin"},
 	"pommade": {"duree": 15.0, "nom": "Pommade pour brûlures", "faut": {"joubarbe": 2, "miel": 1}, "donne": "pommade", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 10,
 		"aide": "joubarbe et miel"},
-	"sirop_thym": {"duree": 25.0, "nom": "Sirop de thym", "faut": {"thym": 3, "miel": 1}, "donne": "sirop_thym", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 10, "feu": true,
-		"aide": "thym et miel, près d'un feu"},
-	"tisane_camomille": {"duree": 15.0, "nom": "Tisane de camomille", "faut": {"camomille": 2}, "donne": "tisane_camomille", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 5, "feu": true, "eau": 1,
-		"aide": "camomille ×2 infusés dans une gorgée de gourde, près d'un feu"},
-	"tisane_tilleul": {"duree": 15.0, "nom": "Tisane de tilleul", "faut": {"tilleul": 2}, "donne": "tisane_tilleul", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 5, "feu": true, "eau": 1,
-		"aide": "tilleul ×2 infusés dans une gorgée de gourde, près d'un feu"},
-	"tisane_sureau": {"duree": 15.0, "nom": "Tisane de sureau", "faut": {"sureau": 2}, "donne": "tisane_sureau", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 5, "feu": true, "eau": 1,
-		"aide": "sureau ×2 infusés dans une gorgée de gourde, près d'un feu"},
-	"tisane_saule": {"duree": 15.0, "nom": "Tisane de saule", "faut": {"ecorce_saule": 1}, "donne": "tisane_saule", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 5, "feu": true, "eau": 1,
-		"aide": "ecorce saule ×1 infusés dans une gorgée de gourde, près d'un feu"},
-	"tisane_eglantier": {"duree": 15.0, "nom": "Tisane de églantier", "faut": {"eglantier": 3}, "donne": "tisane_eglantier", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 5, "feu": true, "eau": 1,
-		"aide": "eglantier ×3 infusés dans une gorgée de gourde, près d'un feu"},
-	"tisane_menthe": {"duree": 15.0, "nom": "Tisane de menthe", "faut": {"menthe": 2}, "donne": "tisane_menthe", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 5, "feu": true, "eau": 1,
-		"aide": "menthe ×2 infusés dans une gorgée de gourde, près d'un feu"},
-	"tisane_ortie": {"duree": 15.0, "nom": "Tisane de ortie", "faut": {"ortie": 3}, "donne": "tisane_ortie", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 5, "feu": true, "eau": 1,
-		"aide": "ortie ×3 infusés dans une gorgée de gourde, près d'un feu"},
-	"tisane_aiguilles": {"duree": 15.0, "nom": "Tisane de pin", "faut": {"aiguilles": 3}, "donne": "tisane_aiguilles", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 5, "feu": true, "eau": 1,
-		"aide": "aiguilles ×3 infusés dans une gorgée de gourde, près d'un feu"},
-	"tisane_reine": {"duree": 15.0, "nom": "Tisane de reine-des-prés", "faut": {"reine_des_pres": 2}, "donne": "tisane_reine", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 5, "feu": true, "eau": 1,
-		"aide": "reine des pres ×2 infusés dans une gorgée de gourde, près d'un feu"},
+	"sirop_thym": {"duree": 25.0, "nom": "Sirop de thym", "faut": {"thym": 3, "miel": 1}, "donne": "sirop_thym", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 10, "feu": true, "contenant": "casserole",
+		"aide": "thym et miel chauffés dans une casserole, près d'un feu"},
+	"tisane_camomille": {"duree": 15.0, "nom": "Tisane de camomille", "faut": {"camomille": 2}, "donne": "tisane_camomille", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 5, "feu": true, "eau": 1, "contenant": "casserole",
+		"aide": "camomille ×2 infusés dans une casserole d'eau bouillante (une gorgée de la gourde), sur un feu"},
+	"tisane_tilleul": {"duree": 15.0, "nom": "Tisane de tilleul", "faut": {"tilleul": 2}, "donne": "tisane_tilleul", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 5, "feu": true, "eau": 1, "contenant": "casserole",
+		"aide": "tilleul ×2 infusés dans une casserole d'eau bouillante (une gorgée de la gourde), sur un feu"},
+	"tisane_sureau": {"duree": 15.0, "nom": "Tisane de sureau", "faut": {"sureau": 2}, "donne": "tisane_sureau", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 5, "feu": true, "eau": 1, "contenant": "casserole",
+		"aide": "sureau ×2 infusés dans une casserole d'eau bouillante (une gorgée de la gourde), sur un feu"},
+	"tisane_saule": {"duree": 15.0, "nom": "Tisane de saule", "faut": {"ecorce_saule": 1}, "donne": "tisane_saule", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 5, "feu": true, "eau": 1, "contenant": "casserole",
+		"aide": "ecorce saule ×1 infusés dans une casserole d'eau bouillante (une gorgée de la gourde), sur un feu"},
+	"tisane_eglantier": {"duree": 15.0, "nom": "Tisane de églantier", "faut": {"eglantier": 3}, "donne": "tisane_eglantier", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 5, "feu": true, "eau": 1, "contenant": "casserole",
+		"aide": "eglantier ×3 infusés dans une casserole d'eau bouillante (une gorgée de la gourde), sur un feu"},
+	"tisane_menthe": {"duree": 15.0, "nom": "Tisane de menthe", "faut": {"menthe": 2}, "donne": "tisane_menthe", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 5, "feu": true, "eau": 1, "contenant": "casserole",
+		"aide": "menthe ×2 infusés dans une casserole d'eau bouillante (une gorgée de la gourde), sur un feu"},
+	"tisane_ortie": {"duree": 15.0, "nom": "Tisane de ortie", "faut": {"ortie": 3}, "donne": "tisane_ortie", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 5, "feu": true, "eau": 1, "contenant": "casserole",
+		"aide": "ortie ×3 infusés dans une casserole d'eau bouillante (une gorgée de la gourde), sur un feu"},
+	"tisane_aiguilles": {"duree": 15.0, "nom": "Tisane de pin", "faut": {"aiguilles": 3}, "donne": "tisane_aiguilles", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 5, "feu": true, "eau": 1, "contenant": "casserole",
+		"aide": "aiguilles ×3 infusés dans une casserole d'eau bouillante (une gorgée de la gourde), sur un feu"},
+	"tisane_reine": {"duree": 15.0, "nom": "Tisane de reine-des-prés", "faut": {"reine_des_pres": 2}, "donne": "tisane_reine", "verbe": "Préparer", "competence": "herboristerie", "difficulte": 5, "feu": true, "eau": 1, "contenant": "casserole",
+		"aide": "reine des pres ×2 infusés dans une casserole d'eau bouillante (une gorgée de la gourde), sur un feu"},
 }
 
 ## (1.84.0) Objets du sac de ces remèdes (fusionnés dans jeu/sac.gd).
 const OBJETS := {
+	"casserole": {"nom": "Casserole", "faim": 0.0, "soif": 0.0, "taille": 2},
 	"bandage_herbes": {"nom": "Bandage aux herbes", "faim": 0.0, "soif": 0.0},
 	"cataplasme": {"nom": "Cataplasme", "faim": 0.0, "soif": 0.0},
 	"onguent": {"nom": "Onguent cicatrisant", "faim": 0.0, "soif": 0.0},
@@ -142,6 +155,8 @@ var _survie: Node                                         # jauges
 var _temps: Node                                          # horloge du jeu
 var _prevenu := {}                                        # mal → dernier palier annoncé
 var _dernier_cri := -99.0                                 # instant (s) du dernier « tu te brûles »
+var _toux_dans := 40.0                                    # (1.88.0) secondes avant la prochaine quinte de toux
+var _rng := RandomNumberGenerator.new()                   # (1.88.0) hasard de la toux et de l'eau souillée
 
 
 func _ready() -> void:
@@ -150,7 +165,7 @@ func _ready() -> void:
 	_survie = _monde.get_node("Survie")
 	_temps = _monde.get_node("Temps")
 	_monde.get_node("Interface/Console").ajouter("soins",
-		"soins : maux en cours ; soins <brulure|plaie|rhume> <0-100> : régler (essai) ; soins guerir : tout guérir", _cmd_soins)
+		"soins : maux en cours ; soins <brulure|plaie|rhume|ventre> <0-100> : régler (essai) ; soins guerir : tout guérir", _cmd_soins)
 
 
 # ───────────── Logique pure ─────────────
@@ -172,6 +187,8 @@ static func evoluer(mal: String, gravite: float, heures: float, protege: bool, d
 				g += heures * INFECTION_PAR_HEURE         # ouverte et nue : l'infection gagne
 			else:
 				g -= heures * vitesse * 0.5               # presque refermée : guérit lentement
+		"ventre":
+			g -= heures * vitesse * (1.5 if dort else 1.0)   # passe seul (plus vite en dormant)
 		"rhume":
 			if froid >= 3:
 				g += heures * RHUME_AGGRAVE               # transi : il empire
@@ -227,7 +244,44 @@ static func gravite_texte(g: float) -> String:
 	return "grave"
 
 
+## (1.88.0) Logique pure : vrai si boire une eau non traitée rend malade, d'après un tirage entre 0 et 1.
+static func eau_rend_malade(tirage: float) -> bool:
+	return tirage < RISQUE_EAU
+
+
+## (1.88.0) Logique pure : secondes avant la prochaine quinte de toux (0 : pas de toux), selon la gravité du rhume.
+static func delai_toux(gravite: float) -> float:
+	if gravite < TOUX_SEUIL:
+		return 0.0
+	return lerpf(TOUX_LENTE, TOUX_RAPIDE, clampf((gravite - TOUX_SEUIL) / (1.0 - TOUX_SEUIL), 0.0, 1.0))
+
+
 # ───────────── Dans le jeu ─────────────
+
+## (1.88.0) On vient de boire de l'eau non traitée : peut-être un mal de ventre (message à retardement : le ventre
+## se tord un peu après). Appelé par jeu/boire.gd (à la source) et jeu/sac.gd (gourde non bouillie).
+func eau_suspecte() -> void:
+	if not eau_rend_malade(_rng.randf()):
+		return
+	var avait := maux.has("ventre")
+	maux["ventre"] = clampf(float(maux.get("ventre", 0.0)) + VENTRE_DEPART, 0.0, 1.0)
+	if not avait:
+		_monde.avertir("Ton ventre gargouille : cette eau n'était pas saine. Il vaut mieux la faire bouillir.", 5.0)
+
+
+# Toux du rhume : une quinte de temps en temps (plus souvent quand il empire), avec son bruit.
+func _tousser(delta: float) -> void:
+	var d := delai_toux(float(maux.get("rhume", 0.0)))
+	if d <= 0.0:
+		_toux_dans = _rng.randf_range(10.0, 30.0)         # rien à tousser : on garde une marge avant la première quinte
+		return
+	_toux_dans -= delta
+	if _toux_dans > 0.0:
+		return
+	_toux_dans = d * _rng.randf_range(0.6, 1.4)
+	var sons := _monde.get_node_or_null("Sons")
+	if sons != null:
+		sons.call("jouer", "toux", -10.0 if _joueur.allure == "sommeil" else -3.0)
 
 func _process(delta: float) -> void:
 	if _joueur.gele or not bool(_survie.get("actif")):
@@ -235,6 +289,7 @@ func _process(delta: float) -> void:
 	var temps_reel := delta                               # les brûlures du feu se prennent en temps réel
 	var heures := delta * float(_temps.vitesse) * float(_survie.get("vitesse")) / 3600.0
 	_flammes(temps_reel)
+	_tousser(temps_reel)                                  # (1.88.0) la toux se fait en temps réel
 	if _joueur.nage and float(maux.get("brulure", 0.0)) > 0.0:
 		maux["brulure"] = maxf(0.0, float(maux["brulure"]) - NAGE_REFROIDIT * delta)   # l'eau fraîche calme la brûlure
 	var froid := SURVIE.niveau(float(_survie.get("valeurs").get("froid", 0.0)))

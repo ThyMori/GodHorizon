@@ -153,6 +153,11 @@ func texte() -> String:
 	return "ressenti %d °C" % roundi(ressenti)
 
 
+## (1.88.0) Vrai quand il fait trop chaud pour le personnage (sensations en mots, noyau/sensations.gd).
+func trop_chaud() -> bool:
+	return _chaud
+
+
 # Commande « ressenti ».
 func _cmd_ressenti(_m: PackedStringArray) -> String:
 	_calculer()                                        # à jour (un habit vient peut-être d'être mis)

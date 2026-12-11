@@ -78,6 +78,7 @@ func reprendre_sac(k: int) -> void:
 	if contenu.has("gourde"):
 		sac.set("gourde", maxi(int(sac.get("gourde")), int(contenu["gourde"])))   # la gourde revient
 		contenu.erase("gourde")
+	contenu.erase("gourde_propre")                     # (1.88.0) l'eau bouillie ne se garde pas dans un sac laissé à terre
 	var reste := {}
 	for o: String in contenu:
 		var n := int(contenu[o])

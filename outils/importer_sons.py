@@ -30,6 +30,7 @@ SONS = [
     ("tonnerre_3", 195436, "une", {"debut": 0, "duree": 10}),
     ("chouette", 559100, "coups", {"n": 3, "fenetre": 3.5}),
     ("loup", 500646, "coups", {"n": 2, "fenetre": 9.0}),
+    ("toux", 650914, "coups", {"n": 4, "fenetre": 1.4}),
     ("porte_1", 455324, "une", {"debut": 0, "duree": 3}),
     ("porte_2", 125957, "une", {"debut": 0, "duree": 3.5}),
     ("hache", 753925, "coups", {"n": 4, "fenetre": 1.0}),

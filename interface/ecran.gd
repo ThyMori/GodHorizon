@@ -5,6 +5,8 @@ extends Control
 const CHARTE := preload("res://interface/charte.gd")   # couleurs et polices
 const GEO := preload("res://noyau/geo.gd")             # position en latitude / longitude
 const TOUCHES := preload("res://joueur/touches.gd")    # verrou de course (allure par défaut)
+const SENSATIONS := preload("res://noyau/sensations.gd")   # (1.88.0) comment se sent le personnage, en mots
+const SURVIE := preload("res://jeu/survie.gd")         # (1.88.0) niveaux des jauges
 
 var monde: Node                                          # le nœud Monde (lit joueur, temps, sol, tuiles)
 var _bas: Label                                          # ligne du bas
@@ -96,6 +98,7 @@ func _process(_delta: float) -> void:
 	lignes.append(heure)
 	var chaleur := monde.get_node_or_null("Chaleur")     # (1.53.0) température ressentie au lieu du personnage
 	lignes.append(monde.get_node("Meteo").texte() + ("" if chaleur == null else " · " + str(chaleur.texte())))   # temps qu'il fait
+	lignes.append(_sensations(monde, joueur))             # (1.88.0) « Tu te sens : j'ai froid, j'ai soif »
 	var adresses := monde.get_node_or_null("Adresses")
 	var adresse := "" if adresses == null else str(adresses.get("ici"))   # (1.48.0) « 12, rue Victor-Hugo »
 	lignes.append("%s%s   altitude %d m   %s" % [adresse + "   " if adresse != "" else "", GEO.texte(GEO.lat_lon(p.x, p.z)), roundi(p.y), _allure(joueur)])
@@ -150,6 +153,23 @@ func _process(_delta: float) -> void:
 		indice = str(sommeil.get("indice"))              # (1.45.0) se coucher à l'abri, ou « tu dors »
 	_nuit.visible = sommeil != null and bool(sommeil.get("couche"))   # écran assombri pendant le sommeil
 	_indice.text = "" if joueur.get("gele") else indice
+
+
+# (1.88.0) Ligne « Tu te sens : … » d'après les jauges, la mouille et les maux.
+func _sensations(monde_: Node, joueur: Node3D) -> String:
+	var survie := monde_.get_node_or_null("Survie")
+	if survie == null:
+		return ""
+	var niveaux := {}
+	var valeurs: Dictionary = survie.get("valeurs")
+	for b: String in ["faim", "soif", "fatigue", "froid"]:
+		niveaux[b] = SURVIE.niveau(float(valeurs.get(b, 0.0)))
+	var chaleur := monde_.get_node_or_null("Chaleur")
+	var humidite := monde_.get_node_or_null("Humidite")
+	var soins := monde_.get_node_or_null("Soins")
+	var maux: Dictionary = {} if soins == null else soins.get("maux")
+	return "Tu te sens : " + SENSATIONS.texte(niveaux, chaleur != null and bool(chaleur.call("trop_chaud")),
+		0.0 if humidite == null else float(humidite.get("mouille")), maux, str(joueur.get("allure")) == "sommeil")
 
 
 # Nombre à la française (virgule), sans décimale s'il est rond.
