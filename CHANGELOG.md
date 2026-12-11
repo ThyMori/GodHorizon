@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.90.0] - 2026-12-11
+
+- sensations en mots (j'ai froid, je meurs de soif, je tousse…), toux avec bruit, mal de ventre (eau non traitée), casserole, eau bouillie, tisanes en cuisine
+
 ## [1.89.0] - 2026-12-11
 
 - Vrai reflet sur les miroirs muraux (caméra miroir, réglage Affichage)
