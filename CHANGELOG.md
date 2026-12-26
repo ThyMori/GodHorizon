@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.94.1] - 2026-12-26
+
+- Correctif : la ligne du lieu (heure, météo, mer, côtes, lacs) était avalée par un commentaire depuis 1.67.0
+
 ## [1.94.0] - 2026-12-11
 
 - Feuille de personnage (K) et jets de dés d100 (BRP simplifié) : fouille des herbes
