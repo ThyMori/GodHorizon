@@ -262,7 +262,7 @@ On ne dort plus n'importe où sous un toit : il faut un **couchage** à moins de
 
 ## Fonctions
 
-### Nouveau corps du joueur (1.96.0)
+### Nouveau corps du joueur (1.96.0, cheveux 1.96.1)
 Demande de Thierry (« fais-moi rêver ») : le corps du joueur est maintenant un humain masculin réaliste **MakeHuman** (CC0), fabriqué dans Blender par script (`outils/personnage_mh/`), au lieu du mannequin Quaternius. Même squelette (65 os) et mêmes 42 animations : marche, course, sprint, accroupi, nage, pistolet, etc. jouent telles quelles. Habits peints (veste, pantalon, chaussures), cheveux, barbe, yeux, bonnet, gants, miroirs : inchangés pour le joueur. 26 756 triangles (≈ 14 000 avant). Ancien modèle gardé dans `modeles/personnage/` (retour arrière : voir `docs/notes-versions.md`, 1.96.0). Refaire le modèle : `MH_DIR=<dossier> python3 outils/personnage_mh/modeliser.py -- --out modeles/personnage_neuf`.
 
 ### Le voilier Joshua (1.97.0)
@@ -991,3 +991,7 @@ Le climat (`donnees/climat.bin`) ne sert pas encore dans la nouvelle base : il r
 - [ ] Ensuite : faune, PNJ, couche JdR.
 
 **Plus tard** : toutes les villes du monde de plus de 1 000 habitants sur la carte (GeoNames, script à lancer chez Thierry : bloqué depuis le conteneur) ; lacs et rivières dessinés sur l'horizon lointain ; profils de déplacement réglés pour chaque véhicule (cheval, voiture, paquebot), avec relief préparé dans un fil à part si la voiture va trop vite pour le budget par image ; relief IGN RGE ALTI 1 m autour du joueur (France), voilier et navigation, annexe, froid et vêtements mouillés, blessures et soins, pêche et chasse, multijoueur en petit cercle, plaques de rue aux carrefours et noms des rues sur la carte (après 1.48.0), passes de beauté (mer à vagues, maisons détaillées, herbe, textures photo, personnage animé : voir la branche d'archive).
+
+
+### Cheveux modelés (1.96.1)
+Six coiffures (courte, mi-longue, longue, queue, crête, frisée) = mèches à brins dans `modeles/cheveux/`, fabriquées par `outils/personnage_mh/cheveux.py`. La barbe est recalée sur le visage MakeHuman.

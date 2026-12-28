@@ -4,6 +4,10 @@
 
 - Joshua : plus grand (x1,25), bômes relevées, roue de barre de face ; couleur des bateaux du trafic stable
 
+## [1.96.1] - 2026-12-28
+
+- 1.96.1 : cheveux modelés dans Blender (6 coiffures à mèches), barbe recalée sur le nouveau visage, sourcils et yeux adoucis
+
 ## [1.97.0] - 2026-12-28
 
 - Voilier Joshua (Moitessier) habitable : modèle Blender, flotte sur la vraie mer, intérieur à pied, commande voilier

@@ -10,7 +10,7 @@ void fragment() {
 	float lum = dot(t, vec3(0.3, 0.59, 0.11));                      // clarté du point d'origine
 	float d = length(UV - vec2(0.5));                                // distance au centre de l'œil
 	float iris = smoothstep(0.105, 0.088, d);                        // 1 dans l'iris, 0 autour
-	vec3 neuf = couleur_iris * clamp(lum / 0.17, 0.12, 2.2);         // même relief de clarté, autre couleur
+	vec3 neuf = couleur_iris * clamp(lum / 0.30, 0.12, 1.5);         // même relief de clarté, autre couleur
 	neuf = mix(neuf, vec3(1.0), smoothstep(0.55, 0.85, lum));        // le reflet de lumière reste blanc
 	ALBEDO = mix(t, neuf, iris);
 	ROUGHNESS = 0.12;                                                // œil brillant

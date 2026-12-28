@@ -5,6 +5,11 @@
 extends RefCounted
 
 const VISAGE := preload("res://noyau/visage.gd")          # choix possibles, couleurs
+# (1.96.1) coiffures modelées dans Blender (outils/personnage_mh/cheveux.py) : rang de coiffure -> fichier
+const COIFFURES_MODELEES := {
+	2: "res://modeles/cheveux/courte.glb", 3: "res://modeles/cheveux/mi_longue.glb", 4: "res://modeles/cheveux/longue.glb",
+	5: "res://modeles/cheveux/queue.glb", 6: "res://modeles/cheveux/crete.glb", 7: "res://modeles/cheveux/frisee.glb",
+}
 const COIFFURE := preload("res://joueur/coiffure.gd")     # formes des cheveux et de la barbe
 const OEIL := preload("res://joueur/oeil.gdshader")       # iris recoloré
 
@@ -19,6 +24,7 @@ var _sourcils: StandardMaterial3D                         # matière des sourcil
 var _face: MeshInstance3D                                 # maillage des yeux et sourcils
 var _attache: BoneAttachment3D                            # suit l'os de la tête : cheveux et barbe
 var _tete := {}                                           # triangles de la tête du modèle : {sommets, normales}
+var _coiffure_modelee: Array[MeshInstance3D] = []        # (1.96.1) pièces de la coiffure modelée dans Blender (cachées sous un bonnet)
 var _calotte: MeshInstance3D                              # la calotte de cheveux (cachée sous un bonnet)
 var _couvert := false                                     # vrai : un bonnet couvre la tête
 var _courant := {}                                        # visage appliqué en dernier
@@ -62,6 +68,9 @@ func couvrir(oui: bool) -> void:
 	_couvert = oui
 	if _calotte != null and is_instance_valid(_calotte):
 		_calotte.visible = not oui
+	for m: MeshInstance3D in _coiffure_modelee:           # coiffure modelée : cachée sous un bonnet
+		if is_instance_valid(m):
+			m.visible = not oui
 
 
 ## Applique un visage. Rend vrai si les pièces de la tête ont changé (le corps doit alors refaire ses ombres).
@@ -73,7 +82,9 @@ func appliquer(v: Dictionary) -> bool:
 	if _yeux != null:
 		_yeux.set_shader_parameter("couleur_iris", VISAGE.couleur_yeux(visage))
 	if _sourcils != null:
-		_sourcils.albedo_color = cheveux.darkened(0.15)   # sourcils un peu plus sombres que les cheveux
+		var sc := cheveux.darkened(0.05)                  # (1.96.1) sourcils plus clairs et plus doux (moins durs)
+		_sourcils.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_sourcils.albedo_color = Color(sc.r, sc.g, sc.b, 0.6)
 	if _modele != null:
 		var f := VISAGE.facteur_carrure(visage)
 		_modele.scale = Vector3(f, 1.0, f)                # carrure : largeur et épaisseur, pas la taille
@@ -94,6 +105,7 @@ func _reconstruire(visage: Dictionary, cheveux: Color) -> void:
 			p.queue_free()
 	pieces.assign([_face] if _face != null else [])
 	_calotte = null
+	_coiffure_modelee.clear()
 	if _squelette == null:
 		return
 	var os := _squelette.find_bone("Head")
@@ -109,19 +121,46 @@ func _reconstruire(visage: Dictionary, cheveux: Color) -> void:
 	fixe.transform = _squelette.get_bone_global_rest(os).affine_inverse()
 	_attache.add_child(fixe)
 	var rang := int(visage["coiffure"])
-	var calotte := COIFFURE.calotte(rang)
-	if calotte != null:
-		_calotte = _ajouter(fixe, calotte, cheveux, bool((COIFFURE.CALOTTES[rang] as Dictionary).get("translucide", false)))
-		_calotte.visible = not _couvert
-	if rang == 4:
-		_ajouter(fixe, COIFFURE.rideau(rang), cheveux, false)
-	elif rang == 6:
-		_ajouter(fixe, COIFFURE.crete(), cheveux, false)
-	elif rang == 5:                                       # queue de cheval
-		_ajouter(fixe, COIFFURE.queue(), cheveux, false)
+	if COIFFURES_MODELEES.has(rang):                      # (1.96.1) vraies mèches modelées dans Blender
+		_poser_coiffure_modelee(fixe, rang, cheveux)
+	else:
+		var calotte := COIFFURE.calotte(rang)
+		if calotte != null:
+			_calotte = _ajouter(fixe, calotte, cheveux, bool((COIFFURE.CALOTTES[rang] as Dictionary).get("translucide", false)))
+			_calotte.visible = not _couvert
+		if rang == 6:
+			_ajouter(fixe, COIFFURE.crete(), cheveux, false)
 	var barbe: Dictionary = COIFFURE.barbe(int(visage["barbe"]), _tete.get("sommets", PackedVector3Array()), _tete.get("normales", PackedVector3Array()))
 	if not barbe.is_empty():
 		_ajouter(fixe, barbe["mesh"], cheveux, bool(barbe["translucide"]), true)
+
+
+# (1.96.1) Pose une coiffure modelée : le glb donne les mèches (rubans à brins) et une calotte sombre sous elles.
+func _poser_coiffure_modelee(parent: Node3D, rang: int, couleur: Color) -> void:
+	var scene := load(COIFFURES_MODELEES[rang]) as PackedScene
+	if scene == null:
+		return
+	var racine := scene.instantiate()
+	for n: Node in racine.find_children("*", "MeshInstance3D", true, false):
+		var source := n as MeshInstance3D
+		var mi := MeshInstance3D.new()
+		mi.mesh = source.mesh
+		var m := StandardMaterial3D.new()
+		m.vertex_color_use_as_albedo = true               # dégradé racine sombre, pointe claire, par mèche
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED        # les rubans se voient des deux côtés
+		m.roughness = 0.6
+		m.albedo_color = couleur
+		var d := source.mesh.surface_get_material(0) as StandardMaterial3D
+		if d != null and d.albedo_texture != null:        # les mèches ont une texture de brins avec transparence
+			m.albedo_texture = d.albedo_texture
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+			m.alpha_scissor_threshold = 0.45
+		mi.set_surface_override_material(0, m)
+		parent.add_child(mi)
+		pieces.append(mi)
+		_coiffure_modelee.append(mi)
+		mi.visible = not _couvert
+	racine.free()                                         # la scène importée ne sert plus : les maillages sont repris
 
 
 # Une pièce de cheveux ou de barbe dans le nœud d'accroche.
