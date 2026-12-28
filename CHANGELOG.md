@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.98.0] - 2026-12-28
+
+- Bateaux du trafic : couleur stable et vraies formes (cargo, pétrolier, ferry, voilier, chalutier) ; Joshua : bôme plus haute, roue de barre dans le bon sens
+
 ## [1.97.0] - 2026-12-28
 
 - Voilier Joshua (Moitessier) habitable : modèle Blender, flotte sur la vraie mer, intérieur à pied, commande voilier

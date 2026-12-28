@@ -304,14 +304,19 @@ bx("Capot_avant", -0.37, 0.37, 3.6, 4.35, hauteur_pont(3.9) - 0.02, hauteur_pont
 
 # ---------- ROUE DE BARRE ----------
 def roue(c):
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.32, minor_radius=0.018, location=c, rotation=(0, math.pi / 2, 0))
+    # (1.98.0) La roue est dans le plan travers (X, Z) : son axe est la longueur du bateau (Y), comme sur un vrai pedestal ;
+    # avant 1.98.0 son axe etait en travers (X) et le disque etait vu de profil depuis le cockpit.
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.38, minor_radius=0.02, location=c, rotation=(math.pi / 2, 0, 0))
     o = bpy.context.object; o.name = "Roue_jante"; o.data.materials.append(M["bois"])
     for k in range(8):
         a = k * math.pi / 4
-        bpy.ops.mesh.primitive_cylinder_add(radius=0.012, depth=0.34, location=(c[0], c[1] + math.cos(a) * 0.17, c[2] + math.sin(a) * 0.17), rotation=(a + math.pi / 2, 0, 0))
+        # rayon : axe du cylindre (Z) tourne autour de Y de pi/2 - a pour pointer vers (cos a, 0, sin a)
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.013, depth=0.40, location=(c[0] + math.cos(a) * 0.20, c[1], c[2] + math.sin(a) * 0.20), rotation=(0, math.pi / 2 - a, 0))
         bpy.context.object.data.materials.append(M["bois"]); bpy.context.object.name = f"Rayon_{k}"
-roue((0, -4.45, zc + 0.95))
-bpy.ops.mesh.primitive_cylinder_add(radius=0.04, depth=0.6, location=(0, -4.45, zc + 0.6)); bpy.context.object.data.materials.append(M["inox"]); bpy.context.object.name = "Colonne_barre"
+    bpy.ops.mesh.primitive_cylinder_add(radius=0.06, depth=0.08, location=c, rotation=(math.pi / 2, 0, 0))   # moyeu
+    bpy.context.object.data.materials.append(M["bois"]); bpy.context.object.name = "Roue_moyeu"
+roue((0, -4.45, zc + 1.0))
+bpy.ops.mesh.primitive_cylinder_add(radius=0.04, depth=0.6, location=(0, -4.45, zc + 0.64)); bpy.context.object.data.materials.append(M["inox"]); bpy.context.object.name = "Colonne_barre"
 
 # ---------- MÂTS, BÔMES, VOILES FERLÉES ----------
 def conique(nom, base, haut, r0, r1, mat, seg=12):
@@ -325,10 +330,10 @@ zbg = hauteur_pont(MY)
 conique("Grand_mat", (0, MY, SOLE), (0, MY, zbg + 13.3), 0.11, 0.05, "mat")
 zma = hauteur_pont(-3.0)
 conique("Artimon", (0, -3.0, zma - 0.1), (0, -3.0, zma + 8.2), 0.075, 0.035, "mat")
-zb1 = zbg + 1.55
+zb1 = zbg + 2.35        # (1.98.0) bome a 2,35 m du pont (avant : 1,55 m, a hauteur de visage)
 conique("Bome_grand", (0, MY + 0.15, zb1), (0, MY - 4.9, zb1 + 0.05), 0.05, 0.05, "mat")
 conique("Grand_voile_ferlee", (0, MY + 0.1, zb1 + 0.12), (0, MY - 4.6, zb1 + 0.16), 0.13, 0.11, "voile", seg=16)
-zb2 = zma + 1.45
+zb2 = zma + 2.3         # (1.98.0) idem pour l'artimon, au-dessus du cockpit
 conique("Bome_artimon", (0, -3.1, zb2), (0, -5.9, zb2 + 0.03), 0.04, 0.04, "mat")
 conique("Artimon_ferle", (0, -3.15, zb2 + 0.1), (0, -5.7, zb2 + 0.12), 0.1, 0.085, "voile", seg=16)
 

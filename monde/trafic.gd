@@ -13,6 +13,7 @@ const TRAFIC := preload("res://noyau/trafic.gd")            # données et dépla
 const GEO := preload("res://noyau/geo.gd")                  # mètres ↔ latitude / longitude
 const SOLEIL := preload("res://noyau/soleil.gd")            # hauteur du soleil (feux de nuit)
 const CHARTE := preload("res://interface/charte.gd")        # couleurs
+const FORMES := preload("res://monde/formes_bateaux.gd")    # cargo, pétrolier, ferry, voilier, chalutier
 const CHRONO := preload("res://monde/chrono.gd")            # mesure des étapes lentes (commande `saccades`)
 
 const MAX_AVIONS := 48                                      # avions dessinés au plus
@@ -47,7 +48,7 @@ var _mesure_i := 0                                          # prochain vol à me
 var _bateaux: Array[Vector2i] = []                          # (tronçon, numéro) à moins de PORTEE_BATEAUX
 var _attente_bateaux := 0.0
 var _mm_avions: MultiMesh
-var _mm_bateaux: MultiMesh
+var _mm_bateaux: Array[MultiMesh] = []                      # un MultiMesh par type de bateau (FORMES.NOMS)
 var _mm_feux: MultiMesh                                     # feux des avions et des bateaux
 var _noeud_feux: MultiMeshInstance3D
 var _matiere_feux: StandardMaterial3D
@@ -67,7 +68,10 @@ func _ready() -> void:
 	_sol = _monde.get_node("Sol")
 	_meteo = _monde.get_node("Meteo")
 	_mm_avions = _fabriquer(_maillage_avion(), true, "Avions", false)
-	_mm_bateaux = _fabriquer(_maillage_bateau(), true, "Bateaux", false)
+	var matiere_bateau := ShaderMaterial.new()                # une seule matière pour tous les bateaux (teinte par instance)
+	matiere_bateau.shader = load("res://monde/bateau.gdshader")
+	for type in FORMES.NOMS.size():
+		_mm_bateaux.append(_fabriquer_bateaux(type, matiere_bateau))
 	_mm_feux = _fabriquer(_maillage_feu(), true, "Feux", true)
 	_fil_lecture = Thread.new()
 	_fil_lecture.start(_donnees.charger)                    # lecture des fichiers hors du fil principal
@@ -92,7 +96,7 @@ func _process(delta: float) -> void:
 		return
 	var vide := not actif
 	_noeud_feux.visible = actif
-	for mm: MultiMesh in [_mm_avions, _mm_bateaux, _mm_feux]:
+	for mm: MultiMesh in [_mm_avions, _mm_feux] + _mm_bateaux:
 		mm.visible_instance_count = 0 if vide else mm.visible_instance_count
 	if vide:
 		avions_vus = 0
@@ -243,6 +247,8 @@ func _noter_temps_bateaux(debut: int) -> void:
 
 func _dessiner_bateaux(centre: Vector3, t: float, nuit: float, feux: int) -> int:
 	var n := 0
+	var par_type := PackedInt32Array()                      # bateaux déjà placés dans chaque MultiMesh
+	par_type.resize(_mm_bateaux.size())
 	var vus: Array[Dictionary] = []
 	for b in _bateaux:                                      # position de chaque candidat, les plus proches d'abord
 		var e := _donnees.etat_bateau(b.x, b.y, t)
@@ -262,20 +268,24 @@ func _dessiner_bateaux(centre: Vector3, t: float, nuit: float, feux: int) -> int
 		var y := float(_mer.surface(x, z))
 		if is_inf(y):
 			continue
+		var type: int = e["type"]
 		var d := Vector3(x, y, z).distance_to(centre)
-		var taille: float = float(e["taille"]) * (1.0 if int(e["classe"]) <= 1 else 0.45)   # les petites routes : petits bateaux
-		var echelle := taille * maxf(1.0, d / 15000.0)
+		var echelle := float(e["taille"]) * maxf(1.0, d / (float(FORMES.LONGUEUR[type]) * 250.0))   # les petits bateaux grossissent un peu au loin
 		var p := Vector3(x, y + 0.3 * sin(t * 0.5 + x * 0.01), z)
-		_mm_bateaux.set_instance_transform(n, Transform3D(Basis(Vector3.UP, -float(e["cap"])).scaled(Vector3.ONE * echelle), p))
-		var coque: Color = CHARTE.BATEAU_COQUES[int(TRAFIC.alea(int(x), int(z), 5) * 4.0) % 4]
-		_mm_bateaux.set_instance_color(n, coque)
+		var mm := _mm_bateaux[type]
+		var k := par_type[type]
+		par_type[type] = k + 1
+		mm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, -float(e["cap"])).scaled(Vector3.ONE * echelle), p))
+		var teinte: Color = CHARTE.BATEAU_TEINTES[int(e["teinte"])]
+		mm.set_instance_custom_data(k, teinte)              # teinte fixée par le bateau (jamais par sa position)
 		if nuit > 0.02 and feux < _mm_feux.instance_count:
-			_mm_feux.set_instance_transform(feux, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * maxf(1.0, d * 0.0012)), p + Vector3(0, 30.0 * echelle, 0)))
+			_mm_feux.set_instance_transform(feux, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * maxf(1.0, d * 0.0012)), p + Vector3(0, float(FORMES.HAUTEUR_FEU[type]) * echelle, 0)))
 			_mm_feux.set_instance_color(feux, CHARTE.BATEAU_FEU)
 			feux += 1
 		n += 1
+	for type in _mm_bateaux.size():
+		_mm_bateaux[type].visible_instance_count = par_type[type]
 	bateaux_vus = n
-	_mm_bateaux.visible_instance_count = n
 	return feux
 
 
@@ -309,6 +319,24 @@ func _fabriquer(maillage: Mesh, couleurs: bool, nom: String, feux: bool) -> Mult
 	return mm
 
 
+## MultiMesh d'un type de bateau (formes : monde/formes_bateaux.gd), teinte par instance dans les données personnalisées.
+func _fabriquer_bateaux(type: int, matiere: ShaderMaterial) -> MultiMesh:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = FORMES.maillage(type)
+	mm.instance_count = MAX_BATEAUX
+	mm.visible_instance_count = 0
+	mm.custom_aabb = AABB(Vector3(-300000, -30000, -300000), Vector3(600000, 60000, 600000))
+	var noeud := MultiMeshInstance3D.new()
+	noeud.name = "Bateaux_" + str(FORMES.NOMS[type])
+	noeud.multimesh = mm
+	noeud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	noeud.material_override = matiere
+	add_child(noeud)
+	return mm
+
+
 ## Avion : fuselage (blanc), ailes et dérive (gris), nez vers -Z, 40 m de long.
 func _maillage_avion() -> Mesh:
 	var st := SurfaceTool.new()
@@ -317,17 +345,6 @@ func _maillage_avion() -> Mesh:
 	_boite(st, Vector3(0, -0.6, 2.0), Vector3(36.0, 0.5, 6.0), CHARTE.AVION_AILES)
 	_boite(st, Vector3(0, 0.0, 17.0), Vector3(12.0, 0.4, 3.5), CHARTE.AVION_AILES)
 	_boite(st, Vector3(0, 3.5, 17.0), Vector3(0.4, 6.0, 5.0), CHARTE.AVION_AILES)
-	st.generate_normals()
-	return st.commit()
-
-
-## Bateau : coque (couleur par instance, blanche ici), château à l'arrière, 180 m de long ; la ligne de flottaison est y = 0.
-func _maillage_bateau() -> Mesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_boite(st, Vector3(0, 3.0, 0), Vector3(26.0, 14.0, 180.0), Color.WHITE)
-	_boite(st, Vector3(0, 13.0, 60.0), Vector3(20.0, 14.0, 24.0), CHARTE.BATEAU_SUPERSTRUCTURE)
-	_boite(st, Vector3(0, 22.0, 62.0), Vector3(16.0, 6.0, 10.0), CHARTE.BATEAU_SUPERSTRUCTURE)
 	st.generate_normals()
 	return st.commit()
 
@@ -366,5 +383,6 @@ func _cmd(m: PackedStringArray) -> String:
 	if not _donnees.pret:
 		return "Les routes se chargent… (donnees/trafic_*.txt)"
 	var p := "inconnu" if is_inf(plus_proche) else "%.1f km" % (plus_proche / 1000.0)
-	return "Trafic %s : %d aéroports, %d routes, %d tronçons maritimes. Vols suivis ici : %d ; avions dessinés : %d (le plus proche à %s) ; bateaux autour : %d, dessinés : %d." % [
-		"actif" if actif else "caché", _donnees.aeroports_v.size(), _donnees.routes_a.size(), _donnees.mer.size(), vols_gardes, avions_vus, p, _bateaux.size(), bateaux_vus]
+	return "Trafic %s : %d aéroports, %d routes, %d tronçons maritimes. Vols suivis ici : %d ; avions dessinés : %d (le plus proche à %s) ; bateaux autour : %d, dessinés : %d (cargos %d, pétroliers %d, ferries %d, voiliers %d, chalutiers %d)." % [
+		"actif" if actif else "caché", _donnees.aeroports_v.size(), _donnees.routes_a.size(), _donnees.mer.size(), vols_gardes, avions_vus, p, _bateaux.size(), bateaux_vus,
+		_mm_bateaux[0].visible_instance_count, _mm_bateaux[1].visible_instance_count, _mm_bateaux[2].visible_instance_count, _mm_bateaux[3].visible_instance_count, _mm_bateaux[4].visible_instance_count]

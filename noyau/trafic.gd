@@ -252,7 +252,24 @@ static func _local(p: Vector2, lat0: float, lon0: float, echelle: Vector2) -> Ve
 	return Vector2(dl * echelle.x, (p.x - lat0) * echelle.y)
 
 
-## Position du bateau j du tronçon i à l'instant t : {lat, lon, cap (rad), taille (0,5 à 1), classe}.
+## Type de bateau (0 cargo, 1 pétrolier, 2 ferry, 3 voilier, 4 chalutier ; mêmes numéros que monde/formes_bateaux.gd) du bateau j du
+## tronçon i de cette classe : routes du monde → cargos et pétroliers, rail de la Manche → plus de pétroliers, lignes de ferry →
+## ferries, pêche et plaisance (classe 5) → voiliers et chalutiers. Toujours le même pour le même bateau.
+static func type_bateau(classe: int, i: int, j: int) -> int:
+	var u := alea(i, j, 7)
+	match classe:
+		4:
+			return 2
+		5:
+			return 3 if u < 0.5 else 4
+		3:
+			return 1 if u < 0.4 else 0
+		_:
+			return 1 if u < 0.35 else 0
+
+
+## Position du bateau j du tronçon i à l'instant t : {lat, lon, cap (rad), taille (0,7 à 1,1), classe, type, teinte (indice dans
+## CHARTE.BATEAU_TEINTES)}. Tout ce qui n'est pas la position ne dépend que de (i, j) : la couleur d'un bateau ne change jamais.
 func etat_bateau(i: int, j: int, t: float) -> Dictionary:
 	var m := mer[i]
 	var longueur: float = m["longueur"]
@@ -273,7 +290,9 @@ func etat_bateau(i: int, j: int, t: float) -> Dictionary:
 	var pos := pts[lo].lerp(pts[hi], q)
 	var dir := (pts[hi] - pts[lo]) * sens                       # (Δlat, Δlon) dans le sens de la marche
 	var cap := atan2(dir.y * cos(deg_to_rad(pos.x)), dir.x)     # 0 = nord, sens horaire
-	return {"lat": pos.x, "lon": pos.y, "cap": cap, "taille": 0.5 + 0.5 * alea(i, j, 4), "classe": int(m["classe"])}
+	var classe := int(m["classe"])
+	return {"lat": pos.x, "lon": pos.y, "cap": cap, "taille": 0.7 + 0.4 * alea(i, j, 4), "classe": classe,
+		"type": type_bateau(classe, i, j), "teinte": int(alea(i, j, 6) * 6.0) % 6}
 
 
 ## Tronçons dont la boîte (agrandie de `marge` degrés) contient le point.

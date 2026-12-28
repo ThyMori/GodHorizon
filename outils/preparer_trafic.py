@@ -9,7 +9,7 @@ Sorties dans donnees/ :
 - trafic_aeroports.txt : « indice;latitude;longitude;nombre de routes » (l'indice = numéro de ligne, depuis 0) ;
 - trafic_routes.txt : « aéroport A;aéroport B;vols par jour dans chaque sens » (une ligne par paire) ;
 - trafic_mer.txt : « classe;espace en m entre deux bateaux;lat,lon lat,lon … » (classe 0 majeure, 1 moyenne, 2 mineure, 3 couloir ajouté
-  à la main, 4 ligne de ferry ou côtière faite à la main et parcourue en boucle), une ligne par tronçon.
+  à la main, 4 ligne de ferry et 5 pêche ou plaisance, faites à la main et parcourues en boucle), une ligne par tronçon.
 """
 import csv  # lecture des .dat (CSV avec guillemets)
 import json  # lecture du GeoJSON
@@ -25,14 +25,15 @@ ESPACE = {0: 90000, 1: 180000, 2: 350000}  # mètres entre deux bateaux selon la
 # Routes ajoutées à la main (les routes de la CIA ignorent les couloirs d'entrée de port, la Manche et les ferries).
 # Positions approximées de mémoire, à corriger sur le terrain : (nom, classe, espace en m, [(lat, lon), …]).
 # Classe 3 : couloir à parcourir dans les deux sens (le bateau qui sort par un bout réapparaît à l'autre) ;
-# classe 4 : ligne de ferry, le tracé est complété du retour pour que les bateaux tournent en boucle.
+# classe 4 : ligne de ferry, classe 5 : pêche et plaisance (voiliers, chalutiers) ; pour ces deux classes le tracé est complété du retour
+# pour que les bateaux tournent en boucle.
 AJOUTS = [
     ("Rail de la Manche (Ouessant - Douvres - mer du Nord)", 3, 12000, [(48.9, -6.3), (49.45, -4.5), (49.9, -2.9), (50.3, -1.0), (50.55, 0.3), (50.85, 1.2), (51.1, 1.75), (51.6, 2.6)]),
     ("Ferry Roscoff - Plymouth", 4, 90000, [(48.74, -3.98), (48.9, -3.97), (49.6, -4.2), (50.3, -4.1), (50.34, -4.14)]),
     ("Ferry Saint-Malo - Jersey", 4, 40000, [(48.66, -2.03), (48.8, -2.2), (49.05, -2.15), (49.17, -2.1)]),
     ("Ferry Douvres - Calais", 4, 25000, [(51.12, 1.33), (51.0, 1.55), (50.98, 1.83)]),
     ("Ferry Portsmouth - Le Havre", 4, 120000, [(50.77, -1.08), (50.4, -0.4), (49.6, 0.0), (49.49, 0.1)]),
-    ("Pêche et plaisance du Trégor (Ploumanac'h - Bréhat)", 4, 14000, [(48.84, -3.47), (48.95, -3.5), (48.98, -3.2), (48.94, -3.0)]),
+    ("Pêche et plaisance du Trégor (Ploumanac'h - Bréhat)", 5, 14000, [(48.84, -3.47), (48.95, -3.5), (48.98, -3.2), (48.94, -3.0)]),
 ]
 PAS_DEGRE = 0.05  # simplification des routes maritimes : on garde un point au moins tous les 0,05°
 
@@ -89,7 +90,7 @@ def ecrire_air(par_id, paires):
 
 def ligne_mer(classe, espace, pts):
     """Une ligne de trafic_mer.txt ; les lignes de ferry (classe 4) sont complétées du retour."""
-    if classe == 4:
+    if classe in (4, 5):
         pts = pts + pts[-2::-1]  # aller puis retour sans répéter le point d'arrivée
     return "%d;%d;%s\n" % (classe, espace, " ".join("%.3f,%.3f" % p for p in pts))
 

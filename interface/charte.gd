@@ -395,3 +395,17 @@ const AVION_FEU_ROUGE := Color(1.0, 0.18, 0.12)           # feu anticollision ro
 const BATEAU_COQUES := [Color(0.16, 0.20, 0.30), Color(0.40, 0.14, 0.12), Color(0.20, 0.30, 0.24), Color(0.12, 0.12, 0.13)]   # bleu nuit, rouge brique, vert sapin, noir
 const BATEAU_SUPERSTRUCTURE := Color(0.88, 0.88, 0.84)    # château et passerelle, blanc cassé
 const BATEAU_FEU := Color(1.0, 0.95, 0.80)                # feu de tête de mât, blanc chaud
+
+# (1.98.0) Formes des bateaux du trafic (monde/formes_bateaux.gd) : carène, ponts, conteneurs, cheminées, voiles.
+const BATEAU_CARENE := Color(0.42, 0.13, 0.11)            # carène sous la flottaison : antifouling rouge brique
+const BATEAU_PONT := Color(0.38, 0.40, 0.38)              # pont de cargo : gris
+const BATEAU_PONT_BOIS := Color(0.55, 0.42, 0.28)         # pont de voilier : teck
+const BATEAU_VITRES := Color(0.10, 0.13, 0.17)            # vitres sombres
+const BATEAU_CHEMINEE := Color(0.70, 0.18, 0.12)          # cheminée rouge
+const FERRY_CHEMINEE := Color(0.15, 0.25, 0.50)           # cheminée de ferry : bleu
+const BATEAU_MAT := Color(0.70, 0.70, 0.68)               # mât et bôme : alu
+const BATEAU_VOILE := Color(0.93, 0.92, 0.88)             # voiles blanc cassé
+const PETROLIER_PONT := Color(0.45, 0.22, 0.17)           # pont de pétrolier : rouge rouille
+const PETROLIER_TUYAU := Color(0.55, 0.52, 0.45)          # tuyauteries et écoutilles
+const CONTENEURS := [Color(0.72, 0.18, 0.14), Color(0.16, 0.34, 0.62), Color(0.88, 0.60, 0.16), Color(0.22, 0.46, 0.30), Color(0.60, 0.60, 0.58), Color(0.35, 0.22, 0.45), Color(0.80, 0.78, 0.72)]
+const BATEAU_TEINTES := [Color(0.16, 0.20, 0.30), Color(0.55, 0.16, 0.13), Color(0.20, 0.32, 0.25), Color(0.14, 0.14, 0.15), Color(0.62, 0.60, 0.55), Color(0.20, 0.30, 0.55)]   # teintes de coque, une par bateau
