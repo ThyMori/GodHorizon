@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.95.0] - 2026-12-28
+
+- Avions et bateaux du monde entier : trafic déduit des routes habituelles (OpenFlights, routes maritimes), feux de nuit, commande trafic
+
 ## [1.94.1] - 2026-12-26
 
 - Correctif : la ligne du lieu (heure, météo, mer, côtes, lacs) était avalée par un commentaire depuis 1.67.0

@@ -72,6 +72,7 @@
 [ext_resource type="Script" path="res://jeu/jets.gd" id="74_jets"]
 [ext_resource type="Script" path="res://interface/fenetre_personnage.gd" id="75_fenetre_personnage"]
 [ext_resource type="Script" path="res://interface/fenetre_contenant.gd" id="66_fenetre_contenant"]
+[ext_resource type="Script" path="res://monde/trafic.gd" id="76_trafic"]
 
 [sub_resource type="ShaderMaterial" id="Ciel_materiau"]
 shader = ExtResource("14_ciel")
@@ -321,6 +322,9 @@ script = ExtResource("72_pierres")
 
 [node name="AuSol" type="Node3D" parent="."]
 script = ExtResource("73_au_sol")
+
+[node name="Trafic" type="Node3D" parent="."]
+script = ExtResource("76_trafic")
 
 [node name="Interface" type="CanvasLayer" parent="."]
 process_mode = 3

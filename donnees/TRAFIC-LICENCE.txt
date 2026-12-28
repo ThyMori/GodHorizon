@@ -1,0 +1,5 @@
+trafic_aeroports.txt, trafic_routes.txt : aéroports et routes aériennes d'OpenFlights (https://openflights.org/data), base de données ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/) ; les fréquences par route sont inventées d'après le nombre de compagnies et la taille des aéroports.
+
+trafic_mer.txt : routes maritimes « Global Shipping Lanes » (https://github.com/newzealandpaul/Shipping-Lanes, DOI 10.5281/zenodo.6361905), géoréférencées d'après la carte « Map of the World's Oceans » de la CIA (2012), licence Creative Commons Attribution 4.0 (CC BY 4.0), qui exclut Statista. Simplifiées (un point au moins tous les 0,05 degré) et coupées à la ligne de changement de date. Les six dernières lignes (couloir de la Manche, ferries, pêche du Trégor) sont dessinées à la main par le projet (outils/preparer_trafic.py, AJOUTS), de mémoire.
+
+Fabrication : python outils/preparer_trafic.py <airports.dat> <routes.dat> <Shipping_Lanes_v1.geojson>

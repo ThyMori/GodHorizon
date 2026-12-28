@@ -386,3 +386,12 @@ const COULEURS_METIERS := {
 	"bois_clair": Color(0.62, 0.48, 0.30), "bois_sombre": Color(0.34, 0.24, 0.15), "bois_gris": Color(0.46, 0.42, 0.36),
 	"pierre": Color(0.55, 0.55, 0.52), "fer": Color(0.46, 0.50, 0.54), "terre": Color(0.40, 0.29, 0.19),
 }
+
+# (1.95.0) Couleurs du trafic aérien et maritime (monde/trafic.gd) : avions, coques de bateaux, feux de nuit.
+const AVION_CORPS := Color(0.86, 0.87, 0.88)              # fuselage blanc cassé
+const AVION_AILES := Color(0.70, 0.72, 0.75)              # ailes et dérive, gris clair
+const AVION_FEU_BLANC := Color(1.0, 0.97, 0.88)           # feu à éclats blanc
+const AVION_FEU_ROUGE := Color(1.0, 0.18, 0.12)           # feu anticollision rouge
+const BATEAU_COQUES := [Color(0.16, 0.20, 0.30), Color(0.40, 0.14, 0.12), Color(0.20, 0.30, 0.24), Color(0.12, 0.12, 0.13)]   # bleu nuit, rouge brique, vert sapin, noir
+const BATEAU_SUPERSTRUCTURE := Color(0.88, 0.88, 0.84)    # château et passerelle, blanc cassé
+const BATEAU_FEU := Color(1.0, 0.95, 0.80)                # feu de tête de mât, blanc chaud
