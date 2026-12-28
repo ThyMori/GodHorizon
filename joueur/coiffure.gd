@@ -190,17 +190,23 @@ const BARBES := {
 }
 
 
+const DECAL_VISAGE := Vector3(0.0, 0.013, 0.07)   # (1.96.1) écart entre l'ancien visage et celui du corps MakeHuman
+
+
 ## « Marge » de la barbe en un point du visage (m) : positive dedans, négative dehors, assez douce pour fondre
 ## sur les bords (zones mesurées sur le modèle). La bouche et les narines restent dégagées.
 static func marge_barbe(rang: int, p: Vector3) -> float:
 	var ax := absf(p.x)
-	var levres := maxf(ax - 0.031, absf(p.y - 1.616) - 0.0125)      # > 0 hors de la bouche
-	var marge_levres := levres if p.z > 0.05 else 1.0
-	var moustache := minf(minf(0.036 - ax, p.y - 1.627), minf(1.653 - p.y, p.z - 0.045))
-	var menton := minf(minf(0.034 - ax, 1.606 - p.y), minf(p.y - 1.556, p.z + 0.005))
-	var limite := 1.672 + (0.012 if rang >= 6 else 0.0) - 0.30 * clampf(p.z, 0.0, 0.1)
-	var joues := minf(minf(limite - p.y, p.y - 1.552), p.z + 0.018)
-	var narines := maxf(ax - 0.023, 1.633 - p.y) if p.z > 0.05 else 1.0
+	# (1.96.1) zones mesurées sur le corps de 1.95 : le nouveau visage est 1,3 cm plus haut et 7 cm plus en avant,
+	# on ramène donc le point dans l'ancien repère (y, z) avant de comparer
+	var pr := Vector3(p.x, p.y - DECAL_VISAGE.y, p.z - DECAL_VISAGE.z)
+	var levres := maxf(ax - 0.028, absf(pr.y - 1.616) - 0.0125)      # > 0 hors de la bouche
+	var marge_levres := levres if pr.z > 0.05 else 1.0
+	var moustache := minf(minf(0.034 - ax, pr.y - 1.622), minf(1.640 - pr.y, pr.z - 0.045))      # moustache : entre le nez et la lèvre
+	var menton := minf(minf(0.036 - ax, 1.606 - pr.y), minf(pr.y - 1.559, pr.z - 0.04))
+	var limite := 1.665 + (0.012 if rang >= 6 else 0.0) - 0.30 * clampf(pr.z, 0.0, 0.1)
+	var joues := minf(minf(minf(limite - pr.y, pr.y - 1.558), pr.z + 0.018), 0.060 - ax)   # pas jusqu'aux oreilles
+	var narines := maxf(ax - 0.033, 1.633 - pr.y) if pr.z > 0.05 else 1.0
 	match rang:
 		1, 5, 6, 7:
 			return maxf(minf(minf(joues, marge_levres), narines), minf(moustache, marge_levres))
@@ -235,9 +241,9 @@ static func barbe(rang: int, sommets: PackedVector3Array, normales: PackedVector
 		var marges := [m0, m1, m2]
 		for k in 3:
 			var p := sommets[t * 3 + k] + normales[t * 3 + k] * e
-			if allongee and p.y < 1.625 and p.z > 0.0:
-				var f := clampf((1.625 - p.y) / 0.05, 0.0, 1.0)
-				p.y -= 0.075 * f                          # la barbe descend sous le menton
+			if allongee and p.y < 1.638 and p.z > 0.07:
+				var f := clampf((1.638 - p.y) / 0.05, 0.0, 1.0)
+				p.y -= 0.04 * f                           # la barbe descend sous le menton
 				p.z += 0.012 * f
 			idx.append(verts.size())
 			verts.append(p)
