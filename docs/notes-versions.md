@@ -149,3 +149,5 @@ Détail de chaque version de la refonte greybox : noms de fonctions, constantes,
 
 ## 1.94.1
 Correctif : depuis 1.67.0, la ligne `_temps.lieu = GEO.lat_lon(...)` de `monde._process` était collée en commentaire (lieu, météo, mer, côtes, lacs, rivières jamais mis à jour). Les textures du sol (grille.gdshader, sol.gd) sont inchangées depuis 1.63.0 : cause des textures disparues pas reproduite (pas de GPU ici).
+
+- Personnage neuf (essai, PAS branché, sans version) : `outils/modeliser_personnage.py` (Blender/bpy) → `modeles/personnage_neuf/personnage.glb` (12 700 triangles, mêmes 65 os et 42 animations, zones d habits en COLOR_0, yeux/sourcils de l ancien `Face`). Pour l essayer : changer `MODELE` dans `joueur/corps.gd` et `interface/apercu_personnage.gd`. Testé dans Godot 4.7.2 (animations, habits peints, visage/cheveux de `apparence.gd`) ; pas testé : en jeu, mains en 1re personne, barbe, accessoires. Visage encore grossier.
