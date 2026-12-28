@@ -127,7 +127,7 @@ GodHorizon est un monde parallèle au nôtre : même planète, même relief, mê
 | `abattre` | arbre visé le plus proche (taille, durée) ; `abattre vite` : l'abat tout de suite, sans hache ni attente (1.82.0) |
 | `troncs`, `troncs oublier` | troncs au sol près de toi (rondins, branches restants, pourriture) ; les retire tous |
 | `outils`, `outils neufs`, `outils main <objet>` | outils du sac et usure du premier exemplaire ; donne hache, marteau et scie de fer (essai) ; prend un outil en main (1.93.0) |
-| `voilier`, `voilier ici`, `voilier ou` | monte à bord du Joshua (téléportation au mouillage devant Saint-Guirec) ; le mouille là où tu es, en mer ; dit où il est (1.96.0) |
+| `voilier`, `voilier ici`, `voilier ou` | monte à bord du Joshua (téléportation au mouillage devant Saint-Guirec) ; le mouille là où tu es, en mer ; dit où il est (1.97.0) |
 | `trafic`, `trafic non`, `trafic oui` | avions et bateaux : comptes, avion le plus proche ; cacher / montrer (1.95.0) |
 | `pierres`, `pierres oublier` | pierres de la tuile d'ici ; toutes reviennent (1.93.0) |
 | `sol`, `sol oublier` | objets lâchés par terre près de toi ; tout effacer (1.93.0) |
@@ -189,13 +189,14 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `monde/grille.gdshader` | sol gris quadrillé (10 m et 100 m), pentes raides plus sombres |
 | `joueur/joueur.gd` | déplacements, regard, mode vol, nage et plongée |
 | `joueur/corps.gd`, `bras_vue.gd`, `personnage.gdshader` | corps visible et animé, mains en 1re personne, vue à la 3e personne (F), habits par emplacement |
+| `modeles/personnage_neuf/personnage.glb`, `outils/personnage_mh/*.py` | (1.96.0) corps du joueur : humain MakeHuman (CC0) fabriqué dans Blender (`bpy`), même squelette et mêmes animations que l'ancien modèle `modeles/personnage/` (gardé pour retour arrière) |
 | `jeu/` | **les systèmes de jeu** |
 | `jeu/survie.gd` | besoins du corps : faim, soif, fatigue, froid (rythmes, seuils, effets sur l'allure, commande `survie`) |
 | `jeu/chaleur.gd` | température ressentie (météo réelle, vent, soleil, abri, feu), isolation des habits, rythme du froid, soif quand il fait chaud, commande `ressenti` |
 | `jeu/sante.gd` | santé rongée par les jauges à bout, mort, retour au dernier refuge (abri ou feu), commande `sante` |
 | `jeu/sacs_perdus.gd` | sac laissé là où l'on est mort, repère « Mon sac », E pour le reprendre |
 | `jeu/sac.gd` | le sac : objets (nourriture, bois, habits), 40 places, manger, commande `sac` |
-| `jeu/voilier.gd`, `modeles/voilier/joshua.glb`, `outils/fabriquer_voilier.py` | le voilier Joshua : modèle Blender, flottaison, collision, lampes (1.96.0) |
+| `jeu/voilier.gd`, `modeles/voilier/joshua.glb`, `outils/fabriquer_voilier.py` | le voilier Joshua : modèle Blender, flottaison, collision, lampes (1.97.0) |
 | `monde/trafic.gd` + `noyau/trafic.gd`, `outils/preparer_trafic.py`, `donnees/trafic_*.txt` | avions et bateaux déduits des routes habituelles (1.95.0) |
 | `jeu/pierres.gd` + `noyau/pierres.gd`, `jeu/au_sol.gd` | pierres par tuile (1.93.0) ; objets lâchés par terre (1.93.0) |
 | `jeu/herboristerie.gd` + `noyau/herbes_medicinales.gd` | fouiller les herbes : plantes par habitat, saison, climat (1.83.0) ; commande `herbes` |
@@ -261,13 +262,16 @@ On ne dort plus n'importe où sous un toit : il faut un **couchage** à moins de
 
 ## Fonctions
 
-### Le voilier Joshua (1.96.0)
-Demande de Thierry : un voilier « de type Joshua de Moitessier » (ketch en acier, coque ronde, quille longue), **habitable**, dans le jeu. Le voilier de l'ancien jeu (0.43 à 0.45, généré par script) n'a pas été repris : celui-ci est un **modèle Blender**.
-- **Modèle** : `modeles/voilier/joshua.glb` (≈ 25 000 triangles, 0,86 Mo), fabriqué par `outils/fabriquer_voilier.py` (`pip install bpy`, puis `python outils/fabriquer_voilier.py -- <dossier>` ; l'option `--sans-rendus` saute les images de contrôle). 12 m, largeur 3,35 m. Pont percé sous le rouf et la descente, rouf creux, cinq marches, carré (banquettes, table), cuisine à bâbord, table à cartes à tribord, toilettes, deux cabines (une couchette à l'arrière, deux en V à l'avant), trois cloisons à porte. Le `.import` n'est pas versionné : Godot l'importe au premier lancement.
-- **Dans le jeu** (`jeu/voilier.gd`, nœud `Voilier`, un corps animé) : mouillé devant Saint-Guirec (48,8405 N ; 3,4925 O), il flotte sur la vraie surface de la mer (marée, vagues : hauteur lue en 4 points, tangage et roulis lissés). Le joueur posé dessus est emmené. La mer n'est pas dessinée dans la coque (`mer.gdshader`, `mer.regler_voilier`). Au-delà de 3 km, il disparaît et sa collision aussi. La collision de marche est le maillage `Collision-colonly` du modèle (face avant et arrière). Cinq lampes (`Lampe_*`) donnent des lumières sans ombre, plus fortes la nuit.
-- **À bord** : la descente est raide (≈ 50°) : la pente marchable passe à 54° tant qu'on est à bord. Sous le rouf on marche debout ; **dans les toilettes et les cabines (plafond à ≈ 1,3 m) il faut s'accroupir (Ctrl)**. Les portes des cloisons font 1,25 m.
-- **Essai (conteneur, Godot sous lavapipe)** : on se pose sur le pont, on descend debout dans le carré, on passe accroupi par les toilettes jusqu'au fond de la cabine avant, sans blocage. Pas essayé : sur l'Iris Xe (images par seconde), vagues fortes (bateau et joueur), la mer près de l'étrave (le « trou » dans l'eau est un contour approché), la pluie dans le rouf (la carte des toits ne voit pas encore le bateau qui bouge).
-- **Plus tard** : monter à bord depuis l'eau (échelle de bain), dormir sur les couchettes (`couchages`), voiles, ancre et navigation, textures et détails (winchs, taquets), vitres ouvertes, cap face au vent, lumières avec ombre, bateau qui suit le joueur en mer.
+### Nouveau corps du joueur (1.96.0)
+Demande de Thierry (« fais-moi rêver ») : le corps du joueur est maintenant un humain masculin réaliste **MakeHuman** (CC0), fabriqué dans Blender par script (`outils/personnage_mh/`), au lieu du mannequin Quaternius. Même squelette (65 os) et mêmes 42 animations : marche, course, sprint, accroupi, nage, pistolet, etc. jouent telles quelles. Habits peints (veste, pantalon, chaussures), cheveux, barbe, yeux, bonnet, gants, miroirs : inchangés pour le joueur. 26 756 triangles (≈ 14 000 avant). Ancien modèle gardé dans `modeles/personnage/` (retour arrière : voir `docs/notes-versions.md`, 1.96.0). Refaire le modèle : `MH_DIR=<dossier> python3 outils/personnage_mh/modeliser.py -- --out modeles/personnage_neuf`.
+
+### Le voilier Joshua (1.97.0)
+Demande de Thierry : un voilier « de type Joshua de Moitessier » (ketch en acier, coque ronde, quille longue), **habitable**, dans le jeu. Le voilier de l'ancien jeu (0.43 à 0.45) n'a pas été repris : celui-ci est un **modèle Blender**.
+- **Modèle** : `modeles/voilier/joshua.glb` (≈ 25 000 triangles, 0,86 Mo), fabriqué par `outils/fabriquer_voilier.py` (`pip install bpy`, puis `python outils/fabriquer_voilier.py -- <dossier>` ; `--sans-rendus` saute les images de contrôle). 12 m, largeur 3,35 m. Pont percé sous le rouf et la descente, rouf creux, cinq marches, carré (banquettes, table), cuisine à bâbord, table à cartes à tribord, toilettes, deux cabines (une couchette à l'arrière, deux en V à l'avant), trois cloisons à porte. Le `.import` n'est pas versionné : Godot l'importe au premier lancement.
+- **Dans le jeu** (`jeu/voilier.gd`, nœud `Voilier`, un corps animé) : mouillé devant Saint-Guirec (48,8405 N ; 3,4925 O), il flotte sur la vraie surface de la mer (marée, vagues : hauteur lue en 4 points, tangage et roulis lissés). Le joueur posé dessus est emmené. La mer n'est pas dessinée dans la coque (`mer.gdshader`, `mer.regler_voilier`). Au-delà de 3 km, il disparaît, sa collision aussi. Collision de marche = maillage `Collision-colonly` du modèle. Cinq lampes (`Lampe_*`) : lumières sans ombre, plus fortes la nuit.
+- **À bord** : descente raide (≈ 50°) : pente marchable portée à 54° tant qu'on est à bord. Sous le rouf on marche debout ; **dans les toilettes et les cabines (plafond ≈ 1,3 m) il faut s'accroupir (Ctrl)**. Portes de cloison : 1,25 m.
+- **Essai (conteneur, Godot sous lavapipe)** : on se pose sur le pont, on descend debout dans le carré, on passe accroupi par les toilettes jusqu'au fond de la cabine avant, sans blocage. Pas essayé : Iris Xe (images par seconde), grosses vagues, la mer près de l'étrave (le trou dans l'eau est un contour approché), la pluie dans le rouf.
+- **Plus tard** : monter depuis l'eau, dormir sur les couchettes, voiles et navigation, textures et détails, vitres ouvertes, cap face au vent, lumières avec ombre.
 
 ### Avions et bateaux du monde entier (1.95.0)
 Demande de Thierry : voir des avions dans le ciel et croiser des bateaux, partout. **Pas de temps réel** (les sites de suivi sont bloqués ou payants) : les **routes habituelles** sont préparées une fois (`outils/preparer_trafic.py`) et le trafic en est **déduit de l'heure**, de façon déterministe : au même instant, tout le monde voit les mêmes avions et bateaux, rien n'est sauvegardé ni téléchargé.

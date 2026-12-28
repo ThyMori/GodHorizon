@@ -7,7 +7,7 @@
 # vêtements du jalon « survivre une nuit » (chaleur, froid, humidité viendront avec).
 extends Node3D
 
-const MODELE := "res://modeles/personnage/personnage.gltf"   # corps + 42 animations (outils/preparer_personnage.py)
+const MODELE := "res://modeles/personnage_neuf/personnage.glb"   # (1.96.0) corps MakeHuman + 42 animations (outils/personnage_mh/modeliser.py)
 const BRAS_VUE := preload("res://joueur/bras_vue.gd")        # mains devant soi en 1re personne
 const PEAU := preload("res://joueur/personnage.gdshader")    # peau du modèle + habits peints par-dessus
 const APPARENCE := preload("res://joueur/apparence.gd")      # (1.79.0) cheveux, barbe, yeux, teint, carrure
@@ -29,7 +29,7 @@ const VITESSE_SPRINT := 6.5
 const VITESSE_ACCROUPI := 1.0
 const VITESSE_NAGE := 1.0
 ## Distance (m) entre la caméra et la tête du corps, vers l'arrière, en 1re personne.
-const RECUL_TETE := 0.1
+const RECUL_TETE := 0.165   # (1.96.0) corps MakeHuman : les yeux sont 15 cm devant l'os de la tête (8,7 cm sur l'ancien corps)
 ## Place voulue de la caméra en 3e personne, dans le repère de la tête (x à droite, y en haut, +z derrière).
 const CAMERA_DERRIERE := Vector3(0.45, 0.25, 3.0)
 ## Rayon (m) de la boule lancée de la tête vers la caméra : elle s'arrête avant tout obstacle.
@@ -152,6 +152,7 @@ func _tete_visible() -> void:
 	for m: ShaderMaterial in _peau:
 		m.set_shader_parameter("cacher_tete", not troisieme and not _reflet)   # tête effacée pour la caméra seule (sauf devant un miroir)
 	for v: GeometryInstance3D in _visage:
+		v.visible = troisieme or _reflet                     # (1.96.0) 1re personne : yeux, sourcils et cheveux cachés (ils sont devant les yeux)
 		v.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if (troisieme or _reflet) \
 				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # 1re personne : (1.87.1) plus d'ombre, elle tombait en taches noires sur les mains
 

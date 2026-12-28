@@ -1,8 +1,12 @@
 # Journal des versions
 
-## [1.96.0] - 2026-12-28
+## [1.97.0] - 2026-12-28
 
 - Voilier Joshua (Moitessier) habitable : modèle Blender, flotte sur la vraie mer, intérieur à pied, commande voilier
+
+## [1.96.0] - 2026-12-28
+
+- Nouveau corps du joueur : humain MakeHuman réaliste fabriqué dans Blender, mêmes os et animations
 
 ## [1.95.0] - 2026-12-28
 

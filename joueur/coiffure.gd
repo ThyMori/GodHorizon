@@ -7,8 +7,8 @@
 extends RefCounted
 
 ## Crâne : centre et rayons (largeur, hauteur, profondeur) mesurés sur le modèle.
-const CENTRE := Vector3(0.0, 1.712, -0.004)
-const RAYONS := Vector3(0.076, 0.098, 0.105)
+const CENTRE := Vector3(0.0, 1.715, 0.052)
+const RAYONS := Vector3(0.080, 0.100, 0.100)
 const LONGITUDES := 48                                    # découpe autour de la tête
 const LATITUDES := 10                                     # découpe du bord au sommet
 
@@ -123,7 +123,7 @@ static func queue() -> ArrayMesh:
 	var centres: Array[Vector3] = []
 	for k in tranches + 1:
 		var t := float(k) / float(tranches)
-		centres.append(Vector3(0.0, 1.742 - 0.19 * pow(t, 1.4) + 0.025 * sin(PI * t), -0.100 - 0.07 * pow(t, 0.7)))
+		centres.append(Vector3(0.0, 1.742 - 0.19 * pow(t, 1.4) + 0.025 * sin(PI * t), -0.044 - 0.07 * pow(t, 0.7)))
 	for k in tranches + 1:
 		var t := float(k) / float(tranches)
 		var rayon := lerpf(0.026, 0.008, pow(t, 0.8))
