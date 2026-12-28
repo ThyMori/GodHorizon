@@ -262,16 +262,18 @@ On ne dort plus n'importe où sous un toit : il faut un **couchage** à moins de
 
 ## Fonctions
 
-### Nouveau corps du joueur (1.96.0)
+### Nouveau corps du joueur (1.96.0, cheveux 1.96.1)
 Demande de Thierry (« fais-moi rêver ») : le corps du joueur est maintenant un humain masculin réaliste **MakeHuman** (CC0), fabriqué dans Blender par script (`outils/personnage_mh/`), au lieu du mannequin Quaternius. Même squelette (65 os) et mêmes 42 animations : marche, course, sprint, accroupi, nage, pistolet, etc. jouent telles quelles. Habits peints (veste, pantalon, chaussures), cheveux, barbe, yeux, bonnet, gants, miroirs : inchangés pour le joueur. 26 756 triangles (≈ 14 000 avant). Ancien modèle gardé dans `modeles/personnage/` (retour arrière : voir `docs/notes-versions.md`, 1.96.0). Refaire le modèle : `MH_DIR=<dossier> python3 outils/personnage_mh/modeliser.py -- --out modeles/personnage_neuf`.
 
-### Le voilier Joshua (1.97.0, corrigé en 1.98.0 : bôme à 2,35 m du pont, roue de barre face à l'arrière)
+### Le voilier Joshua (1.97.0)
 Demande de Thierry : un voilier « de type Joshua de Moitessier » (ketch en acier, coque ronde, quille longue), **habitable**, dans le jeu. Le voilier de l'ancien jeu (0.43 à 0.45) n'a pas été repris : celui-ci est un **modèle Blender**.
-- **Modèle** : `modeles/voilier/joshua.glb` (≈ 25 000 triangles, 0,86 Mo), fabriqué par `outils/fabriquer_voilier.py` (`pip install bpy`, puis `python outils/fabriquer_voilier.py -- <dossier>` ; `--sans-rendus` saute les images de contrôle). 12 m, largeur 3,35 m. Pont percé sous le rouf et la descente, rouf creux, cinq marches, carré (banquettes, table), cuisine à bâbord, table à cartes à tribord, toilettes, deux cabines (une couchette à l'arrière, deux en V à l'avant), trois cloisons à porte. Le `.import` n'est pas versionné : Godot l'importe au premier lancement.
+- **Modèle** : `modeles/voilier/joshua.glb` (≈ 25 000 triangles, 0,86 Mo), fabriqué par `outils/fabriquer_voilier.py` (`pip install bpy`, puis `python outils/fabriquer_voilier.py -- <dossier>` ; `--sans-rendus` saute les images de contrôle). Le Joshua réel mesure 12 m (3,35 m de large) ; le modèle est **agrandi de 25 %** (`ECHELLE`, 15 m × 4,2 m, retour de Thierry : « très petit ») pour que le pont et le carré paraissent spacieux à pied. Pont percé sous le rouf et la descente, rouf creux, cinq marches, carré (banquettes, table), cuisine à bâbord, table à cartes à tribord, toilettes, deux cabines (une couchette à l'arrière, deux en V à l'avant), trois cloisons à porte. Le `.import` n'est pas versionné : Godot l'importe au premier lancement.
 - **Dans le jeu** (`jeu/voilier.gd`, nœud `Voilier`, un corps animé) : mouillé devant Saint-Guirec (48,8405 N ; 3,4925 O), il flotte sur la vraie surface de la mer (marée, vagues : hauteur lue en 4 points, tangage et roulis lissés). Le joueur posé dessus est emmené. La mer n'est pas dessinée dans la coque (`mer.gdshader`, `mer.regler_voilier`). Au-delà de 3 km, il disparaît, sa collision aussi. Collision de marche = maillage `Collision-colonly` du modèle. Cinq lampes (`Lampe_*`) : lumières sans ombre, plus fortes la nuit.
 - **À bord** : descente raide (≈ 50°) : pente marchable portée à 54° tant qu'on est à bord. Sous le rouf on marche debout ; **dans les toilettes et les cabines (plafond ≈ 1,3 m) il faut s'accroupir (Ctrl)**. Portes de cloison : 1,25 m.
 - **Essai (conteneur, Godot sous lavapipe)** : on se pose sur le pont, on descend debout dans le carré, on passe accroupi par les toilettes jusqu'au fond de la cabine avant, sans blocage. Pas essayé : Iris Xe (images par seconde), grosses vagues, la mer près de l'étrave (le trou dans l'eau est un contour approché), la pluie dans le rouf.
 - **Plus tard** : monter depuis l'eau, dormir sur les couchettes, voiles et navigation, textures et détails, vitres ouvertes, cap face au vent, lumières avec ombre.
+
+**1.97.1 (retour de Thierry)** : modèle agrandi de 25 % (`ECHELLE` dans `outils/fabriquer_voilier.py`, `jeu/voilier.gd` et `mer.gdshader`) ; bômes relevées (≈ 2,1 m au-dessus du pont : elle était à hauteur de visage) ; roue de barre remise de face (elle était vue de côté), reculée dans le cockpit, le barreur se tient derrière ; **couleur des bateaux du trafic** : elle était tirée de la position du bateau, donc changeait à chaque image ; elle est maintenant tirée du tronçon et du numéro du bateau.
 
 ### Avions et bateaux du monde entier (1.95.0)
 Demande de Thierry : voir des avions dans le ciel et croiser des bateaux, partout. **Pas de temps réel** (les sites de suivi sont bloqués ou payants) : les **routes habituelles** sont préparées une fois (`outils/preparer_trafic.py`) et le trafic en est **déduit de l'heure**, de façon déterministe : au même instant, tout le monde voit les mêmes avions et bateaux, rien n'est sauvegardé ni téléchargé.
@@ -989,3 +991,7 @@ Le climat (`donnees/climat.bin`) ne sert pas encore dans la nouvelle base : il r
 - [ ] Ensuite : faune, PNJ, couche JdR.
 
 **Plus tard** : toutes les villes du monde de plus de 1 000 habitants sur la carte (GeoNames, script à lancer chez Thierry : bloqué depuis le conteneur) ; lacs et rivières dessinés sur l'horizon lointain ; profils de déplacement réglés pour chaque véhicule (cheval, voiture, paquebot), avec relief préparé dans un fil à part si la voiture va trop vite pour le budget par image ; relief IGN RGE ALTI 1 m autour du joueur (France), voilier et navigation, annexe, froid et vêtements mouillés, blessures et soins, pêche et chasse, multijoueur en petit cercle, plaques de rue aux carrefours et noms des rues sur la carte (après 1.48.0), passes de beauté (mer à vagues, maisons détaillées, herbe, textures photo, personnage animé : voir la branche d'archive).
+
+
+### Cheveux modelés (1.96.1)
+Six coiffures (courte, mi-longue, longue, queue, crête, frisée) = mèches à brins dans `modeles/cheveux/`, fabriquées par `outils/personnage_mh/cheveux.py`. La barbe est recalée sur le visage MakeHuman.

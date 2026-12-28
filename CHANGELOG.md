@@ -2,7 +2,15 @@
 
 ## [1.98.0] - 2026-12-28
 
-- Bateaux du trafic : couleur stable et vraies formes (cargo, pétrolier, ferry, voilier, chalutier) ; Joshua : bôme plus haute, roue de barre dans le bon sens
+- Bateaux du trafic : cinq vraies formes (cargo, pétrolier, ferry, voilier, chalutier), teinte de coque fixée par bateau
+
+## [1.97.1] - 2026-12-28
+
+- Joshua : plus grand (x1,25), bômes relevées, roue de barre de face ; couleur des bateaux du trafic stable
+
+## [1.96.1] - 2026-12-28
+
+- 1.96.1 : cheveux modelés dans Blender (6 coiffures à mèches), barbe recalée sur le nouveau visage, sourcils et yeux adoucis
 
 ## [1.97.0] - 2026-12-28
 
