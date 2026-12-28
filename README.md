@@ -188,6 +188,7 @@ Le code est rangé en couches qui ne se mélangent pas.
 | `monde/grille.gdshader` | sol gris quadrillé (10 m et 100 m), pentes raides plus sombres |
 | `joueur/joueur.gd` | déplacements, regard, mode vol, nage et plongée |
 | `joueur/corps.gd`, `bras_vue.gd`, `personnage.gdshader` | corps visible et animé, mains en 1re personne, vue à la 3e personne (F), habits par emplacement |
+| `modeles/personnage_neuf/personnage.glb`, `outils/personnage_mh/*.py` | (1.96.0) corps du joueur : humain MakeHuman (CC0) fabriqué dans Blender (`bpy`), même squelette et mêmes animations que l'ancien modèle `modeles/personnage/` (gardé pour retour arrière) |
 | `jeu/` | **les systèmes de jeu** |
 | `jeu/survie.gd` | besoins du corps : faim, soif, fatigue, froid (rythmes, seuils, effets sur l'allure, commande `survie`) |
 | `jeu/chaleur.gd` | température ressentie (météo réelle, vent, soleil, abri, feu), isolation des habits, rythme du froid, soif quand il fait chaud, commande `ressenti` |
@@ -258,6 +259,9 @@ Le code est rangé en couches qui ne se mélangent pas.
 On ne dort plus n'importe où sous un toit : il faut un **couchage** à moins de 1,5 m, E dessus te couche (même dehors). Trois sources : la **paillasse de chambre** (certaines chambres de bâtiments en ont une le long du mur, posée par `fouilles.gd`) ; la **paillasse** que tu construis devant toi (4 branches + 2 chiffons, 14 jours, ne se reprend pas) ; le **sac de couchage** (5 chiffons + 1 corde, objet du sac : « Poser » dans I, 30 jours, **Maj + E** le replie). L'**abri de fortune** contient maintenant sa paillasse au fond (le camp naît toujours quand on dort : `camps.nuit`). Dehors, la pluie et le froid s'occupent du reste (humidité, chaleur). Sauvegardé dans `[monde] couchages`. Commande `couchage`.
 
 ## Fonctions
+
+### Nouveau corps du joueur (1.96.0)
+Demande de Thierry (« fais-moi rêver ») : le corps du joueur est maintenant un humain masculin réaliste **MakeHuman** (CC0), fabriqué dans Blender par script (`outils/personnage_mh/`), au lieu du mannequin Quaternius. Même squelette (65 os) et mêmes 42 animations : marche, course, sprint, accroupi, nage, pistolet, etc. jouent telles quelles. Habits peints (veste, pantalon, chaussures), cheveux, barbe, yeux, bonnet, gants, miroirs : inchangés pour le joueur. 26 756 triangles (≈ 14 000 avant). Ancien modèle gardé dans `modeles/personnage/` (retour arrière : voir `docs/notes-versions.md`, 1.96.0). Refaire le modèle : `MH_DIR=<dossier> python3 outils/personnage_mh/modeliser.py -- --out modeles/personnage_neuf`.
 
 ### Avions et bateaux du monde entier (1.95.0)
 Demande de Thierry : voir des avions dans le ciel et croiser des bateaux, partout. **Pas de temps réel** (les sites de suivi sont bloqués ou payants) : les **routes habituelles** sont préparées une fois (`outils/preparer_trafic.py`) et le trafic en est **déduit de l'heure**, de façon déterministe : au même instant, tout le monde voit les mêmes avions et bateaux, rien n'est sauvegardé ni téléchargé.

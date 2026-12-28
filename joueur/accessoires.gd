@@ -47,9 +47,9 @@ static func _tete(squelette: Skeleton3D, c: Color) -> void:
 	var a := _attache(squelette, "Head", "bonnet")
 	if a == null:
 		return
-	_forme(a, _sphere(0.12, 0.2), Vector3(0.0, 0.16, 0.0), c)
-	_forme(a, _cylindre(0.123, 0.123, 0.035), Vector3(0.0, 0.125, 0.0), c.darkened(0.25))   # bord roulé
-	_forme(a, _sphere(0.035, 0.07), Vector3(0.0, 0.265, 0.0), c.lightened(0.3))              # pompon
+	_forme(a, _sphere(0.12, 0.2), Vector3(0.0, 0.175, 0.055), c)
+	_forme(a, _cylindre(0.123, 0.123, 0.035), Vector3(0.0, 0.14, 0.055), c.darkened(0.25))   # bord roulé
+	_forme(a, _sphere(0.035, 0.07), Vector3(0.0, 0.28, 0.055), c.lightened(0.3))              # pompon
 
 
 # Gant : une moufle (boîte arrondie) autour de la main.

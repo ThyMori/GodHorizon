@@ -3,7 +3,7 @@
 # Il ne dessine que fenêtre ouverte (`afficher`), jamais en jeu.
 extends SubViewportContainer
 
-const MODELE := "res://modeles/personnage/personnage.gltf"   # le même modèle que le personnage du monde
+const MODELE := "res://modeles/personnage_neuf/personnage.glb"   # le même modèle que le personnage du monde
 const PEAU := preload("res://joueur/personnage.gdshader")    # peau du modèle + habits peints par-dessus
 const CORPS := preload("res://joueur/corps.gd")              # emplacements d'habits peints
 const APPARENCE := preload("res://joueur/apparence.gd")      # (1.79.0) cheveux, barbe, yeux, teint

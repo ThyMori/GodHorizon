@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.96.0] - 2026-12-28
+
+- Nouveau corps du joueur : humain MakeHuman réaliste fabriqué dans Blender, mêmes os et animations
+
 ## [1.95.0] - 2026-12-28
 
 - Avions et bateaux du monde entier : trafic déduit des routes habituelles (OpenFlights, routes maritimes), feux de nuit, commande trafic
