@@ -246,6 +246,7 @@ func _dessiner_bateaux(centre: Vector3, t: float, nuit: float, feux: int) -> int
 	var vus: Array[Dictionary] = []
 	for b in _bateaux:                                      # position de chaque candidat, les plus proches d'abord
 		var e := _donnees.etat_bateau(b.x, b.y, t)
+		e["tirage"] = TRAFIC.alea(b.x, b.y, 5)             # couleur fixe : tirée du tronçon et du numéro du bateau (pas de sa position, qui change)
 		if int(_cotes.est_mer(e["lat"], e["lon"])) != 1:
 			continue                                        # terre, ou carte pas encore là : on ne pose pas de bateau
 		var xz := GEO.xz(e["lat"], e["lon"])
@@ -267,7 +268,7 @@ func _dessiner_bateaux(centre: Vector3, t: float, nuit: float, feux: int) -> int
 		var echelle := taille * maxf(1.0, d / 15000.0)
 		var p := Vector3(x, y + 0.3 * sin(t * 0.5 + x * 0.01), z)
 		_mm_bateaux.set_instance_transform(n, Transform3D(Basis(Vector3.UP, -float(e["cap"])).scaled(Vector3.ONE * echelle), p))
-		var coque: Color = CHARTE.BATEAU_COQUES[int(TRAFIC.alea(int(x), int(z), 5) * 4.0) % 4]
+		var coque: Color = CHARTE.BATEAU_COQUES[int(float(e["tirage"]) * 4.0) % 4]
 		_mm_bateaux.set_instance_color(n, coque)
 		if nuit > 0.02 and feux < _mm_feux.instance_count:
 			_mm_feux.set_instance_transform(feux, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * maxf(1.0, d * 0.0012)), p + Vector3(0, 30.0 * echelle, 0)))

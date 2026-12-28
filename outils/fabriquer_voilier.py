@@ -297,21 +297,23 @@ ZRAMPE = hauteur_pont(-2.6) - 0.03
 rampe = prisme("Rampe_collision", [(yh0, ZRAMPE), (yh1, SOLE), (yh0, SOLE)], 2 * hw, "bois")   # marchable à ~50 deg
 # plaque du cockpit (plancher de marche)
 zc = hauteur_pont(-3.7)
-bx("Cockpit_plancher", -1.0, 1.0, -4.45, ys[IC] + 0.02, zc - 0.02, zc + 0.06, "pont", inte=False)
-bx("Banc_T", 0.62, 1.0, -4.45, ys[IC], zc + 0.06, zc + 0.30, "bois", inte=False)
-bx("Banc_B", -1.0, -0.62, -4.45, ys[IC], zc + 0.06, zc + 0.30, "bois", inte=False)
+bx("Cockpit_plancher", -0.9, 0.9, -5.0, ys[IC] + 0.02, zc - 0.02, zc + 0.06, "pont", inte=False)
+bx("Banc_T", 0.55, 0.9, -4.95, ys[IC], zc + 0.06, zc + 0.30, "bois", inte=False)
+bx("Banc_B", -0.9, -0.55, -4.95, ys[IC], zc + 0.06, zc + 0.30, "bois", inte=False)
 bx("Capot_avant", -0.37, 0.37, 3.6, 4.35, hauteur_pont(3.9) - 0.02, hauteur_pont(3.9) + 0.12, "bois", col=False, inte=False)
 
 # ---------- ROUE DE BARRE ----------
 def roue(c):
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.32, minor_radius=0.018, location=c, rotation=(0, math.pi / 2, 0))
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.32, minor_radius=0.018, location=c, rotation=(math.pi / 2, 0, 0))   # axe de la roue = axe du bateau
     o = bpy.context.object; o.name = "Roue_jante"; o.data.materials.append(M["bois"])
     for k in range(8):
         a = k * math.pi / 4
-        bpy.ops.mesh.primitive_cylinder_add(radius=0.012, depth=0.34, location=(c[0], c[1] + math.cos(a) * 0.17, c[2] + math.sin(a) * 0.17), rotation=(a + math.pi / 2, 0, 0))
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.012, depth=0.34, location=(c[0] + math.cos(a) * 0.17, c[1], c[2] + math.sin(a) * 0.17), rotation=(0, math.pi / 2 - a, 0))
         bpy.context.object.data.materials.append(M["bois"]); bpy.context.object.name = f"Rayon_{k}"
-roue((0, -4.45, zc + 0.95))
-bpy.ops.mesh.primitive_cylinder_add(radius=0.04, depth=0.6, location=(0, -4.45, zc + 0.6)); bpy.context.object.data.materials.append(M["inox"]); bpy.context.object.name = "Colonne_barre"
+    bpy.ops.mesh.primitive_cylinder_add(radius=0.05, depth=0.10, location=c, rotation=(math.pi / 2, 0, 0))
+    bpy.context.object.data.materials.append(M["bois"]); bpy.context.object.name = "Moyeu_roue"
+roue((0, -4.1, zc + 0.95))
+bpy.ops.mesh.primitive_cylinder_add(radius=0.04, depth=0.6, location=(0, -4.1, zc + 0.6)); bpy.context.object.data.materials.append(M["inox"]); bpy.context.object.name = "Colonne_barre"
 
 # ---------- MÂTS, BÔMES, VOILES FERLÉES ----------
 def conique(nom, base, haut, r0, r1, mat, seg=12):
@@ -325,10 +327,10 @@ zbg = hauteur_pont(MY)
 conique("Grand_mat", (0, MY, SOLE), (0, MY, zbg + 13.3), 0.11, 0.05, "mat")
 zma = hauteur_pont(-3.0)
 conique("Artimon", (0, -3.0, zma - 0.1), (0, -3.0, zma + 8.2), 0.075, 0.035, "mat")
-zb1 = zbg + 1.55
+zb1 = zbg + 1.65
 conique("Bome_grand", (0, MY + 0.15, zb1), (0, MY - 4.9, zb1 + 0.05), 0.05, 0.05, "mat")
 conique("Grand_voile_ferlee", (0, MY + 0.1, zb1 + 0.12), (0, MY - 4.6, zb1 + 0.16), 0.13, 0.11, "voile", seg=16)
-zb2 = zma + 1.45
+zb2 = zma + 1.55
 conique("Bome_artimon", (0, -3.1, zb2), (0, -5.9, zb2 + 0.03), 0.04, 0.04, "mat")
 conique("Artimon_ferle", (0, -3.15, zb2 + 0.1), (0, -5.7, zb2 + 0.12), 0.1, 0.085, "voile", seg=16)
 
@@ -463,11 +465,12 @@ lampes = {"Lampe_carre": (0, 0.25, ZTOP - 0.12), "Lampe_cuisine": (-0.7, -1.2, Z
 for nom, (lx, ly, lz) in lampes.items():
     bx(nom + "_globe", lx - 0.06, lx + 0.06, ly - 0.06, ly + 0.06, lz - 0.06, lz + 0.06, "lampe", col=False)
     e = bpy.data.objects.new(nom, None); e.location = (lx, ly, lz - 0.1); bpy.context.collection.objects.link(e)
-for nom, p in {"Point_apparition": (0, -3.7, zc + 0.1), "Point_roue": (0, -4.0, zc + 0.1),
+for nom, p in {"Point_apparition": (0, -3.7, zc + 0.1), "Point_roue": (0, -4.65, zc + 0.1),
                "Point_lit_arriere": (0.7, -4.0, 0.2), "Point_lit_avant": (0.7, 4.0, 0.2),
                "Point_descente_bas": (0, ys[IA], SOLE + 0.1)}.items():
     e = bpy.data.objects.new(nom, None); e.location = p; bpy.context.collection.objects.link(e)
 
+ECHELLE = 1.25      # le Joshua réel mesure 12 m : agrandi de 25 % pour que le pont et le carré paraissent spacieux à pied (même valeur dans jeu/voilier.gd et mer.gdshader)
 # ---------- COLLISION (maillage fusionné, Godot : suffixe -colonly) ----------
 cops = [rampe]
 for o in colliders:
@@ -477,6 +480,14 @@ with bpy.context.temp_override(object=cops[0], active_object=cops[0], selected_e
 col_o = cops[0]; col_o.name = "Collision-colonly"
 col_o.data.materials.clear()
 
+# ---------- ÉCHELLE (tout le modèle, collision et repères compris) ----------
+from mathutils import Matrix
+for o in list(bpy.context.scene.objects):
+    if o.type in ("MESH", "CURVE"):
+        o.data.transform(Matrix.Scale(ECHELLE, 4))
+        if o.type == "CURVE": o.data.bevel_depth *= ECHELLE
+    o.location = o.location * ECHELLE
+bpy.context.view_layer.update()
 # ---------- EXPORT ----------
 for o in bpy.context.scene.objects:
     if o.type == "MESH" and o is not col_o:
@@ -500,6 +511,7 @@ so_d = bpy.data.lights.new("s", "SUN"); so_d.energy = 4.0
 so = bpy.data.objects.new("s", so_d); sc.collection.objects.link(so); so.rotation_euler = (0.9, 0.2, 0.6)
 cam = bpy.data.cameras.new("c"); co = bpy.data.objects.new("c", cam); sc.collection.objects.link(co); sc.camera = co
 def prise(nom, pos, vise, lens=35, ortho=0, res=None):
+    pos = Vector(pos) * ECHELLE; vise = Vector(vise) * ECHELLE; ortho = ortho * ECHELLE
     cam.lens = lens; cam.type = "ORTHO" if ortho else "PERSP"
     if ortho: cam.ortho_scale = ortho
     if res: sc.render.resolution_x, sc.render.resolution_y = res
@@ -510,7 +522,7 @@ prise("joshua-profil", (22, 0.5, 4.2), (0, 0.5, 3.8), 40)
 # vue en coupe : seul l'aménagement + la coque tranchée à z = 0.55
 dup = coque.copy(); dup.data = coque.data.copy(); sc.collection.objects.link(dup)
 bmc = bmesh.new(); bmc.from_mesh(dup.data)
-bmesh.ops.bisect_plane(bmc, geom=bmc.verts[:] + bmc.edges[:] + bmc.faces[:], plane_co=(0, 0, 0.6), plane_no=(0, 0, 1), clear_outer=True)
+bmesh.ops.bisect_plane(bmc, geom=bmc.verts[:] + bmc.edges[:] + bmc.faces[:], plane_co=(0, 0, 0.6 * ECHELLE), plane_no=(0, 0, 1), clear_outer=True)
 bmc.to_mesh(dup.data); bmc.free()
 garde = set(o.name for o in interieur) | {dup.name, "eau"}
 for o in sc.objects:
@@ -527,7 +539,7 @@ for o in sc.objects:
 sc.render.resolution_x, sc.render.resolution_y = 960, 540
 lo.hide_render = True
 for pos, e in (((0, 0.4, ZTOP - 0.25), 40), ((0, -4.0, 0.6), 8), ((0, 4.0, 0.6), 8)):
-    pl = bpy.data.lights.new("p", "POINT"); pl.energy = e; po = bpy.data.objects.new("p", pl); sc.collection.objects.link(po); po.location = pos
+    pl = bpy.data.lights.new("p", "POINT"); pl.energy = e; po = bpy.data.objects.new("p", pl); sc.collection.objects.link(po); po.location = Vector(pos) * ECHELLE
 sc.cycles.samples = 32
 sc.view_settings.view_transform = 'Standard'
 prise("joshua-interieur-carre-avant", (0.35, -1.7, SOLE + 1.35), (-0.3, 1.5, SOLE + 0.8), 17, res=(960, 540))

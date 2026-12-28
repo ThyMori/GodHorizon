@@ -10,9 +10,10 @@ const GEO := preload("res://noyau/geo.gd")                  # mètres ↔ latitu
 const SOLEIL := preload("res://noyau/soleil.gd")            # hauteur du soleil (lumières plus fortes la nuit)
 const MODELE := "res://modeles/voilier/joshua.glb"          # le modèle (repère : -z = avant, flottaison y = 0)
 const MOUILLAGE := Vector2(48.8405, -3.4925)                # devant Saint-Guirec (Ploumanac'h) : latitude, longitude
+const ECHELLE := 1.25                                       # agrandissement du modèle (même valeur que outils/fabriquer_voilier.py et mer.gdshader)
 const PORTEE := 3000.0                                      # au-delà (m), le bateau n'est ni dessiné ni solide
-const LONGUEUR_VAGUES := 10.0                               # écart (m) entre l'avant et l'arrière pour mesurer le tangage
-const LARGEUR_VAGUES := 3.0                                 # écart (m) entre bâbord et tribord pour mesurer le roulis
+const LONGUEUR_VAGUES := 12.5                               # écart (m) entre l'avant et l'arrière pour mesurer le tangage
+const LARGEUR_VAGUES := 3.75                                 # écart (m) entre bâbord et tribord pour mesurer le roulis
 const RAIDEUR := 2.5                                        # vitesse (1/s) à laquelle le bateau rejoint la surface de l'eau
 const ANGLE_DESCENTE := 54.0                                # pente maximale marchable (°) à bord : la descente est raide (≈ 50°)
 const ANGLE_NORMAL := 45.0                                  # pente maximale marchable (°) ailleurs (valeur de Godot)
@@ -118,14 +119,14 @@ func _physics_process(delta: float) -> void:
 	_mer.regler_voilier(true, xz.x, xz.y, cap)
 	# Pente marchable : la descente vers le carré est raide (≈ 50°) ; ailleurs, la valeur de Godot.
 	var local := global_transform.affine_inverse() * _joueur.global_position
-	var a_bord := absf(local.x) < 2.0 and absf(local.z) < 6.5 and local.y > -1.5 and local.y < 3.0
+	var a_bord := absf(local.x) < 2.5 and absf(local.z) < 8.0 and local.y > -2.0 and local.y < 3.5
 	_joueur.floor_max_angle = deg_to_rad(ANGLE_DESCENTE if a_bord else ANGLE_NORMAL)
 	# Lumières de la cabine : plus fortes la nuit, éteintes loin du joueur.
 	var h := SOLEIL.hauteur(SOLEIL.direction(_temps.maintenant(), lat_lon.x, lat_lon.y))
 	var nuit := clampf(-h / 8.0, 0.0, 1.0)
 	for l in _lampes:
 		l.light_energy = lerpf(0.9, 1.6, nuit)
-		l.visible = local.length() < 25.0
+		l.visible = local.length() < 30.0
 
 
 # Hauteur de l'eau à un décalage du mouillage (le niveau de la mer si la carte des côtes dit « terre » ou n'est pas prête).

@@ -78,7 +78,7 @@ void fragment() {
 		vec2 d = monde_xz - voilier.xy;
 		float c = cos(voilier.z);
 		float s = sin(voilier.z);
-		vec2 l = vec2(c * d.x - s * d.y, s * d.x + c * d.y);      // dans le repère du bateau (-y = avant)
+		vec2 l = vec2(c * d.x - s * d.y, s * d.x + c * d.y) / 1.25;   // dans le repère du bateau (-y = avant), ramené à l'échelle 1 du modèle (ECHELLE 1,25)
 		float t = (-l.y + 6.05) / 12.1;                           // 0 arrière, 1 étrave
 		if (t > 0.07 && t < 0.88) {
 			float f = t < 0.5 ? 0.4 + 0.6 * pow(sin(t / 0.5 * 1.5707963), 0.8) : pow(cos((t - 0.5) / 0.5 * 1.5707963), 0.75);

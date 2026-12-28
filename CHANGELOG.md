@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.97.1] - 2026-12-28
+
+- Joshua : plus grand (x1,25), bômes relevées, roue de barre de face ; couleur des bateaux du trafic stable
+
 ## [1.97.0] - 2026-12-28
 
 - Voilier Joshua (Moitessier) habitable : modèle Blender, flotte sur la vraie mer, intérieur à pied, commande voilier
