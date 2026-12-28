@@ -162,6 +162,13 @@ func surface(x: float, z: float) -> float:
 	return n + VAGUES.hauteur(_liste, _phases, x, z)
 
 
+## Le voilier est (ou n'est plus) près du joueur : la mer n'est pas dessinée dans sa coque (x, z du milieu, cap en radians).
+func regler_voilier(present: bool, x: float, z: float, cap: float) -> void:
+	for m: ShaderMaterial in [_m_proche, _m_loin]:
+		m.set_shader_parameter("voilier_present", present)
+		m.set_shader_parameter("voilier", Vector3(x, z, cap))
+
+
 ## Vrai si ce point est sous la surface de la mer.
 func sous_l_eau(p: Vector3) -> bool:
 	return p.y < surface(p.x, p.z)

@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.96.0] - 2026-12-28
+
+- Voilier Joshua (Moitessier) habitable : modèle Blender, flotte sur la vraie mer, intérieur à pied, commande voilier
+
 ## [1.95.0] - 2026-12-28
 
 - Avions et bateaux du monde entier : trafic déduit des routes habituelles (OpenFlights, routes maritimes), feux de nuit, commande trafic

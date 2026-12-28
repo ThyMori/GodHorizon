@@ -22,6 +22,8 @@ uniform bool masque_actif = false;                                  // faux : pa
 uniform vec2 masque_coin = vec2(0.0);                               // coin sud-ouest de la carte, depuis l'origine (latitude, longitude)
 uniform float masque_etendue = 0.15;                                // côté de la carte (degrés)
 uniform float origine_lat = 45.0;                                   // latitude du point x = 0, z = 0
+uniform bool voilier_present = false;                               // vrai : un voilier est tout près (pas de mer dans sa coque)
+uniform vec3 voilier = vec3(0.0);                                   // voilier : x, z du milieu, cap (rad)
 
 varying float creux;                                                // hauteur de la vague (pour la couleur)
 varying vec2 monde_xz;                                              // position dans le monde (pour le trou)
@@ -69,6 +71,20 @@ void fragment() {
 		vec2 uv = vec2((lon - masque_coin.y) / masque_etendue, (masque_coin.x + masque_etendue - lat) / masque_etendue);
 		if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0 && texture(masque_cotes, uv).r < 0.5) {
 			discard;
+		}
+	}
+	// Pas de mer dans la coque du voilier (plan de sa flottaison : mêmes formules que le script d'outils/fabriquer_voilier.py).
+	if (voilier_present) {
+		vec2 d = monde_xz - voilier.xy;
+		float c = cos(voilier.z);
+		float s = sin(voilier.z);
+		vec2 l = vec2(c * d.x - s * d.y, s * d.x + c * d.y);      // dans le repère du bateau (-y = avant)
+		float t = (-l.y + 6.05) / 12.1;                           // 0 arrière, 1 étrave
+		if (t > 0.07 && t < 0.88) {
+			float f = t < 0.5 ? 0.4 + 0.6 * pow(sin(t / 0.5 * 1.5707963), 0.8) : pow(cos((t - 0.5) / 0.5 * 1.5707963), 0.75);
+			if (abs(l.x) < 1.675 * f * 0.93) {
+				discard;
+			}
 		}
 	}
 	ALBEDO = mix(couleur, couleur_crete, clamp(creux * 0.35 + 0.35, 0.0, 1.0));
