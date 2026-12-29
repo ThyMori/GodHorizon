@@ -51,7 +51,7 @@ func _ready() -> void:
 	_camera.projection = Camera3D.PROJECTION_FRUSTUM
 	_camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	_camera.far = LOIN
-	_camera.cull_mask = _camera_joueur.cull_mask & ~(1 << (COUCHE_GLACE - 1))
+	_camera.cull_mask = (_camera_joueur.cull_mask & ~(1 << (COUCHE_GLACE - 1))) | (1 << 18)   # (1.99.1) + couche 19 : la tête n'est vue que dans le reflet
 	_vue.add_child(_camera)
 	_camera.current = true
 	_matiere = StandardMaterial3D.new()
