@@ -25,7 +25,7 @@ uniform float origine_lat = 45.0;                                   // latitude 
 uniform bool voilier_present = false;                               // vrai : un voilier est tout près (pas de mer dans sa coque)
 uniform vec3 voilier = vec3(0.0);                                   // voilier : x, z du milieu, cap (rad)
 
-const float FLOTTAISON[41] = float[41](0.0, 0.0, 0.417, 0.669, 0.846, 0.983, 1.096, 1.192, 1.277, 1.351, 1.414, 1.471, 1.521, 1.564, 1.601, 1.631, 1.655, 1.673, 1.686, 1.694, 1.696, 1.692, 1.68, 1.659, 1.629, 1.588, 1.536, 1.472, 1.396, 1.307, 1.203, 1.076, 0.932, 0.761, 0.558, 0.321, 0.05, 0.0, 0.0, 0.0, 0.0);   // demi-largeur de la flottaison du voilier (m, tous les 0,3025 m)
+const float FLOTTAISON[41] = float[41](0.45, 0.45, 0.45, 0.669, 0.846, 0.983, 1.096, 1.192, 1.277, 1.351, 1.414, 1.471, 1.521, 1.564, 1.601, 1.631, 1.655, 1.673, 1.686, 1.694, 1.696, 1.692, 1.68, 1.659, 1.629, 1.588, 1.536, 1.472, 1.396, 1.307, 1.203, 1.076, 0.932, 0.761, 0.558, 0.321, 0.3, 0.45, 0.45, 0.45, 0.45);   // demi-largeur de la flottaison du voilier (m, tous les 0,3025 m)
 
 varying float creux;                                                // hauteur de la vague (pour la couleur)
 varying vec2 monde_xz;                                              // position dans le monde (pour le trou)
@@ -85,7 +85,7 @@ void fragment() {
 		if (k > 0.0 && k < 40.0) {
 			int i = int(floor(k));
 			float demi = mix(FLOTTAISON[i], FLOTTAISON[i + 1], k - float(i));
-			if (abs(l.x) < demi + 0.12) {                         // marge : roulis, tangage et vagues déplacent le bord de la flottaison
+			if (abs(l.x) < demi + 0.2) {                          // marge (même valeur que MARGE_COQUE de mer.gd) : roulis, tangage et vagues déplacent le bord de la flottaison
 				discard;
 			}
 		}

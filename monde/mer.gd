@@ -150,9 +150,41 @@ func niveau() -> float:
 	return 0.0 if is_nan(_niveau) else _niveau
 
 
+## (1.99.1) Demi-largeur de la flottaison du voilier tous les 0,3025 m (même table que dans mer.gdshader), de l'arrière à l'étrave.
+const FLOTTAISON: PackedFloat32Array = [0.45, 0.45, 0.45, 0.669, 0.846, 0.983, 1.096, 1.192, 1.277, 1.351, 1.414, 1.471, 1.521, 1.564, 1.601, 1.631, 1.655, 1.673, 1.686, 1.694, 1.696, 1.692, 1.68, 1.659, 1.629, 1.588, 1.536, 1.472, 1.396, 1.307, 1.203, 1.076, 0.932, 0.761, 0.558, 0.321, 0.3, 0.45, 0.45, 0.45, 0.45]
+const MARGE_COQUE := 0.2                                 # marge (m) autour de la flottaison, comme dans le shader
+var _voilier_present := false                            # un voilier est tout près
+var _voilier_xz := Vector2.ZERO                          # son milieu (x, z)
+var _voilier_cap := 0.0                                  # son cap (rad)
+
+
+## (1.99.1) Vrai si (x, z) est dans la coque du voilier : là, il n'y a pas d'eau (ni pour le jeu : on n'y nage pas, on n'y est pas mouillé).
+func dans_coque(x: float, z: float) -> bool:
+	if not _voilier_present:
+		return false
+	var d := Vector2(x, z) - _voilier_xz
+	var c := cos(_voilier_cap)
+	var sn := sin(_voilier_cap)
+	var lx := c * d.x - sn * d.y                         # repère du bateau (même calcul que le shader)
+	var ly := sn * d.x + c * d.y
+	var k := (-ly + 6.05) / 0.3025                       # numéro de station (0 arrière, 40 étrave)
+	if k <= 0.0 or k >= 40.0:
+		return false
+	var i := int(floor(k))
+	var demi: float = lerpf(FLOTTAISON[i], FLOTTAISON[i + 1], k - float(i))
+	return absf(lx) < demi + MARGE_COQUE
+
+
+## Hauteur de la surface de la mer en (x, z) pour le jeu : comme `surface_libre`, mais -INF dans la coque du voilier.
+func surface(x: float, z: float) -> float:
+	if dans_coque(x, z):
+		return -INF
+	return surface_libre(x, z)
+
+
 ## Hauteur de la surface de la mer en (x, z) : marée + vague (sans vague au-delà de la mer proche).
 ## -INF sur la terre (d'après le trait de côte) : on n'y nage pas.
-func surface(x: float, z: float) -> float:
+func surface_libre(x: float, z: float) -> float:
 	var ll := GEO.lat_lon(x, z)
 	if _cotes.est_mer(ll.x, ll.y) == 0:
 		return -INF
@@ -164,6 +196,9 @@ func surface(x: float, z: float) -> float:
 
 ## Le voilier est (ou n'est plus) près du joueur : la mer n'est pas dessinée dans sa coque (x, z du milieu, cap en radians).
 func regler_voilier(present: bool, x: float, z: float, cap: float) -> void:
+	_voilier_present = present
+	_voilier_xz = Vector2(x, z)
+	_voilier_cap = cap
 	for m: ShaderMaterial in [_m_proche, _m_loin]:
 		m.set_shader_parameter("voilier_present", present)
 		m.set_shader_parameter("voilier", Vector3(x, z, cap))

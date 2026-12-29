@@ -62,6 +62,8 @@ func chercher(p: Vector3) -> String:
 	var rivieres := _monde.get_node("Rivieres")
 	var mer := _monde.get_node("Mer")
 	var altitude = _monde.get_node("Sol").altitude
+	if mer.dans_coque(p.x, p.z):
+		return ""                                         # (1.99.1) à bord, dans la coque : la mer est de l'autre côté de la paroi
 	var trouve := ""
 	for r: float in RAYONS:
 		var pas := 1 if r == 0.0 else 8                   # au centre un point, autour huit directions

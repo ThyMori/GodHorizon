@@ -265,7 +265,7 @@ func _dessiner_bateaux(centre: Vector3, t: float, nuit: float, feux: int) -> int
 			break
 		var x: float = e["x"]
 		var z: float = e["z"]
-		var y := float(_mer.surface(x, z))
+		var y := float(_mer.surface_libre(x, z))
 		if is_inf(y):
 			continue
 		var type: int = e["type"]

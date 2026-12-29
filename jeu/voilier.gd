@@ -158,7 +158,7 @@ func _physics_process(delta: float) -> void:
 
 # Hauteur de l'eau à un décalage du mouillage (le niveau de la mer si la carte des côtes dit « terre » ou n'est pas prête).
 func _eau(xz: Vector2, decalage: Vector3) -> float:
-	var y: float = _mer.surface(xz.x + decalage.x, xz.y + decalage.z)
+	var y: float = _mer.surface_libre(xz.x + decalage.x, xz.y + decalage.z)
 	return _mer.niveau() if is_inf(y) else y
 
 
