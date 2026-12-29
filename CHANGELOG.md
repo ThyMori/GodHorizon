@@ -1,8 +1,16 @@
 # Journal des versions
 
+## [1.99.3] - 2026-12-29
+
+- Joshua : plus d'eau dans la coque (le jeu croyait qu'on nageait dans la cabine), mer retirée aux deux bouts
+
+## [1.99.2] - 2026-12-29
+
+- Intérieurs construits par priorité (porte la plus proche, vers laquelle on marche) ; plus d'indice « Eau de mer » à bord du voilier
+
 ## [1.99.1] - 2026-12-29
 
-- Joshua : plus d'eau dans la coque (nage, mouillé, voile bleu), bonnet caché en 1re personne
+- tête, yeux, cheveux et bonnet jamais vus par la caméra du joueur en 1re personne (accroupi) : couche réservée au reflet
 
 ## [1.99.0] - 2026-12-29
 

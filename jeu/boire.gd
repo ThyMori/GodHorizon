@@ -48,6 +48,9 @@ func _process(delta: float) -> void:
 	indice = ""
 	if _joueur.gele or _joueur.vol or not _joueur.commandes_actives:
 		return                                            # pas pendant le chargement, en vol, fenêtre ouverte
+	var voilier: Node = _monde.get_node_or_null("Voilier")
+	if voilier != null and voilier.a_bord:
+		return                                            # (1.99.1) à bord : le pont est à hauteur de l'eau (cabine sous la flottaison), pas d'indice
 	eau = chercher(_joueur.global_position)
 	if eau == "douce":
 		var sac := _monde.get_node("Sac")
