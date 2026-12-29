@@ -161,3 +161,7 @@ Retours de Thierry sur 1.97.0. Échelle ×1,25 appliquée en fin de script Blend
 
 ## 1.96.1 (cheveux, barbe, sourcils)
 Retour de Thierry sur 1.96.0 : barbe décalée, cheveux horribles. Cheveux = rubans de mèches à texture de brins modelés par `outils/personnage_mh/cheveux.py` (bpy, MH_DIR=… ; `--styles`, `--rendre`) → `modeles/cheveux/<style>.glb` (rangs 2 à 7, `apparence.COIFFURES_MODELEES`, posés sur l'os Head, cachés sous un bonnet). Rasée = voile translucide inchangé. Barbe : `coiffure.DECAL_VISAGE` (0,013 ; 0,07) ramène les points dans l'ancien repère des zones. Sourcils alpha 0,6, iris `oeil.gdshader` moins clair. Retour arrière : ancien code dans git (1.96.0).
+
+
+## 1.97.2 (tête vue en accroupi)
+Retour de Thierry : accroupi en 1re personne, on voyait l'intérieur de sa tête. Cause : `corps.accessoires` appelait `apparence.couvrir(false)` qui remettait les cheveux (calotte sombre) visibles sans repasser par `_tete_visible`. Maintenant `couvrir` ne décide plus seul : `corps.accessoires` rappelle `_tete_visible`, qui garde tout caché en 1re personne et respecte le bonnet (`apparence.cachee_par_bonnet`). Non reproduit accroupi dans le conteneur : vérifié que 0 pièce de tête n'est visible en 1re personne.

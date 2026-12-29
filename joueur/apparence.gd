@@ -65,12 +65,17 @@ func _init(modele: Node3D, peaux: Array[ShaderMaterial]) -> void:
 
 ## (1.79.0) Un bonnet couvre la tête : la calotte de cheveux est cachée (rideau, queue et barbe restent).
 func couvrir(oui: bool) -> void:
-	_couvert = oui
+	_couvert = oui                                          # (1.97.2) en jeu, corps._tete_visible a le dernier mot (1re personne : tout caché)
 	if _calotte != null and is_instance_valid(_calotte):
 		_calotte.visible = not oui
 	for m: MeshInstance3D in _coiffure_modelee:           # coiffure modelée : cachée sous un bonnet
 		if is_instance_valid(m):
 			m.visible = not oui
+
+
+## (1.97.2) Vrai si cette pièce est cachée par un bonnet (calotte ou coiffure modelée) : la vue ne doit pas la remontrer.
+func cachee_par_bonnet(piece: GeometryInstance3D) -> bool:
+	return _couvert and (piece == _calotte or _coiffure_modelee.has(piece))
 
 
 ## Applique un visage. Rend vrai si les pièces de la tête ont changé (le corps doit alors refaire ses ombres).

@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.98.1] - 2026-12-29
+
+- 1.97.2 : la tête et les cheveux restent invisibles en 1re personne (accroupi) : le bonnet ne les remontre plus
+
 ## [1.98.0] - 2026-12-28
 
 - Bateaux du trafic : cinq vraies formes (cargo, pétrolier, ferry, voilier, chalutier), teinte de coque fixée par bateau

@@ -122,6 +122,7 @@ func accessoires(portes: Dictionary) -> void:
 	ACCESSOIRES.mettre(_squelette, portes)
 	if _apparence != null:
 		_apparence.couvrir(portes.has("tete"))            # (1.79.0) bonnet sur la tête : pas de cheveux qui dépassent
+		_tete_visible()                                   # (1.97.2) la vue (1re personne) décide de ce qui se voit
 
 
 ## Retire l'habit d'un emplacement : la peau apparaît.
@@ -152,7 +153,8 @@ func _tete_visible() -> void:
 	for m: ShaderMaterial in _peau:
 		m.set_shader_parameter("cacher_tete", not troisieme and not _reflet)   # tête effacée pour la caméra seule (sauf devant un miroir)
 	for v: GeometryInstance3D in _visage:
-		v.visible = troisieme or _reflet                     # (1.96.0) 1re personne : yeux, sourcils et cheveux cachés (ils sont devant les yeux)
+		v.visible = (troisieme or _reflet) and (_apparence == null or not _apparence.cachee_par_bonnet(v))   # (1.97.2) un bonnet garde les cheveux cachés
+		# (1.96.0) 1re personne : yeux, sourcils et cheveux cachés (ils sont devant les yeux)
 		v.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if (troisieme or _reflet) \
 				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # 1re personne : (1.87.1) plus d'ombre, elle tombait en taches noires sur les mains
 
