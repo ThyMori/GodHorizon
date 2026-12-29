@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.99.1] - 2026-12-29
+
+- Intérieurs construits par priorité (porte la plus proche, vers laquelle on marche) ; bonnet caché en 1re personne (la « tête » accroupi) ; plus d'indice « Eau de mer » à bord du voilier
+
 ## [1.99.0] - 2026-12-29
 
 - Joshua à taille réelle (12 m), table à cartes (E : carte, météo, prévisions), joueur emporté par le bateau, mer masquée dans la coque

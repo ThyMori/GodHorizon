@@ -26,6 +26,8 @@ var cap := 0.0
 var pret := false
 ## Vrai quand le joueur est assis à la table à cartes (1.98.0).
 var assis := false
+## (1.99.1) Vrai quand le joueur est à bord (pont ou cabine) : pas d'indice « eau de mer » à la hauteur des pieds.
+var a_bord := false
 ## Indice affiché au centre de l'écran (« E : … »), "" s'il n'y a rien à faire ici.
 var indice := ""
 
@@ -115,6 +117,7 @@ func _physics_process(delta: float) -> void:
 			if cs is CollisionShape3D:
 				(cs as CollisionShape3D).disabled = loin    # pas de collision à 3 km
 	if loin:
+		a_bord = false
 		_suivi = false
 		_mer.regler_voilier(false, 0.0, 0.0, 0.0)
 		return
@@ -146,7 +149,7 @@ func _physics_process(delta: float) -> void:
 	indice = "E : s'asseoir à la table à cartes" if pres_du_siege and _joueur.commandes_actives else ""
 	# Pente marchable : la descente vers le carré est raide (≈ 50°) ; ailleurs, la valeur de Godot.
 	var local := global_transform.affine_inverse() * _joueur.global_position
-	var a_bord := absf(local.x) < 2.5 and absf(local.z) < 8.0 and local.y > -2.0 and local.y < 3.5
+	a_bord = absf(local.x) < 2.5 and absf(local.z) < 8.0 and local.y > -2.0 and local.y < 3.5
 	_joueur.floor_max_angle = deg_to_rad(ANGLE_DESCENTE if a_bord else ANGLE_NORMAL)
 	# Lumières de la cabine : plus fortes la nuit, éteintes loin du joueur.
 	var h := SOLEIL.hauteur(SOLEIL.direction(_temps.maintenant(), lat_lon.x, lat_lon.y))

@@ -150,6 +150,12 @@ func regler_reflet(actif: bool) -> void:
 
 # Tête effacée et visage sans ombre pour la caméra du joueur, sauf en 3e personne ou devant un miroir.
 func _tete_visible() -> void:
+	# (1.99.1) Le bonnet est une forme posée sur l'os de la tête : accroupi, la tête se penche et il passait devant l'œil
+	# (la grosse boule beige) ; en 1re personne il est caché comme la tête (visible en 3e personne et dans un miroir).
+	if _squelette != null:
+		for n: Node in _squelette.get_children():
+			if n.name.begins_with("Accessoire_bonnet"):
+				(n as Node3D).visible = troisieme or _reflet
 	for m: ShaderMaterial in _peau:
 		m.set_shader_parameter("cacher_tete", not troisieme and not _reflet)   # tête effacée pour la caméra seule (sauf devant un miroir)
 	for v: GeometryInstance3D in _visage:

@@ -18,6 +18,7 @@ const CHRONO := preload("res://monde/chrono.gd")          # (1.48.3) étapes len
 const RUINES := preload("res://monde/ruines.gd")          # (1.59.0) brèches et trous du toit des ruines
 
 const PAR_IMAGE := 1                                      # intérieurs construits au plus par image
+const PAR_IMAGE_ATTENTE := 3                              # (1.99.1) ... et pendant l'écran d'attente (arrivée, téléportation) : le plus proche d'abord, vite
 const CALCULS_MAX := 4                                    # plans calculés en même temps dans des fils (1.35.0)
 const MARGE := 10.0                                       # un intérieur part au-delà de la distance + MARGE (m) : pas de va-et-vient
 const REVUE := 0.25                                       # secondes entre deux recherches des bâtiments proches
@@ -85,7 +86,11 @@ func _process(delta: float) -> void:
 	# le maillage est fait ici quand il est prêt, un par image.
 	var construits := 0
 	var en_route := false
-	for e: Array in batiments.avec_porte_pres(p, d):
+	var par_image := PAR_IMAGE_ATTENTE if bool(cible.get("gele")) else PAR_IMAGE
+	var proches: Array = batiments.avec_porte_pres(p, d)
+	var vit: Vector3 = cible.get("velocity")
+	trier_par_priorite(proches, p, Vector2(vit.x, vit.z))   # (1.99.1) le plus proche et le plus en face d'abord
+	for e: Array in proches:
 		var cle: String = e[0]
 		var b: Dictionary = e[1]
 		if _poses.has(cle):
@@ -94,7 +99,7 @@ func _process(delta: float) -> void:
 			var c: Dictionary = _calculs[cle]
 			if not is_same(c["b"], b):
 				continue                                  # ancien calcul : jeté quand il aura fini
-			if construits >= PAR_IMAGE or not WorkerThreadPool.is_task_completed(int(c["tache"])):
+			if construits >= par_image or not WorkerThreadPool.is_task_completed(int(c["tache"])):
 				en_route = true
 				continue
 			WorkerThreadPool.wait_for_task_completion(int(c["tache"]))
@@ -109,6 +114,29 @@ func _process(delta: float) -> void:
 			en_route = true
 	if construits > 0 or en_route:
 		_attente = REVUE                                  # il en reste peut-être : on revient à l'image suivante
+
+
+## (1.99.1) Priorité d'un intérieur (plus petit = plus pressé) : distance du joueur à la porte du bâtiment (0 dedans),
+## réduite de 30 % quand on marche vers lui (l'intérieur arrive à l'approche de l'entrée, pas derrière soi).
+static func priorite(p: Vector2, vitesse: Vector2, b: Dictionary) -> float:
+	var pts: PackedVector2Array = b["points"]
+	if Geometry2D.is_point_in_polygon(p, pts):
+		return 0.0                                        # on est dedans : c'est le plus pressé
+	var bords: PackedVector2Array = b["bords"]
+	var porte := (bords[0] + bords[1]) * 0.5 if bords.size() == 2 else pts[0]
+	var ecart := porte - p
+	var dist := ecart.length()
+	if vitesse.length() > 0.5 and dist > 0.01:
+		dist *= 1.0 - 0.3 * maxf(0.0, vitesse.normalized().dot(ecart / dist))   # en face : jusqu'à 30 % plus pressé
+	return dist
+
+
+## (1.99.1) Trie la liste [clé, description] de batiments.avec_porte_pres par priorité croissante.
+static func trier_par_priorite(liste: Array, p: Vector2, vitesse: Vector2) -> void:
+	var notes := {}                                       # clé → priorité (calculée une fois)
+	for e: Array in liste:
+		notes[e[0]] = priorite(p, vitesse, e[1])
+	liste.sort_custom(func(a: Array, b: Array) -> bool: return float(notes[a[0]]) < float(notes[b[0]]))
 
 
 # Dans un fil : murs intérieurs et plan du bâtiment (logique pure, rien du jeu n'est touché). Résultat dans c.
