@@ -334,10 +334,10 @@ zbg = hauteur_pont(MY)
 conique("Grand_mat", (0, MY, SOLE), (0, MY, zbg + 13.3), 0.11, 0.05, "mat")
 zma = hauteur_pont(-3.0)
 conique("Artimon", (0, -3.0, zma - 0.1), (0, -3.0, zma + 8.2), 0.075, 0.035, "mat")
-zb1 = zbg + 1.65
+zb1 = zbg + 2.3      # (1.99.4) bôme à 2,3 m du pont : on marche debout dessous (elle était à hauteur de visage)
 conique("Bome_grand", (0, MY + 0.15, zb1), (0, MY - 4.9, zb1 + 0.05), 0.05, 0.05, "mat")
 conique("Grand_voile_ferlee", (0, MY + 0.1, zb1 + 0.12), (0, MY - 4.6, zb1 + 0.16), 0.13, 0.11, "voile", seg=16)
-zb2 = zma + 1.55
+zb2 = max(zma, hauteur_pont(-5.0)) + 2.3   # (1.99.4) idem pour l'artimon, au-dessus du poste de barre
 conique("Bome_artimon", (0, -3.1, zb2), (0, -5.9, zb2 + 0.03), 0.04, 0.04, "mat")
 conique("Artimon_ferle", (0, -3.15, zb2 + 0.1), (0, -5.7, zb2 + 0.12), 0.1, 0.085, "voile", seg=16)
 

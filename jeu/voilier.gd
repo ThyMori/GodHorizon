@@ -42,6 +42,7 @@ var _pas_apparition := Vector3(0.0, 1.0, 3.7)               # où poser le joueu
 var _hauteur := 0.0                                         # hauteur lissée du bateau
 var _tangage := 0.0                                         # inclinaison lissée avant/arrière (rad)
 var _roulis := 0.0                                          # inclinaison lissée bâbord/tribord (rad)
+var _inclinaison := 0.0                                     # (1.99.4) part de l'inclinaison du bateau reprise par le regard (0 dehors, 1 à bord)
 var _suivi := false                                         # faux à la 1re image : pas de position précédente à suivre
 var _present := true                                        # faux au-delà de PORTEE
 var _siege := Vector3.ZERO                                  # tabouret de la table à cartes (repère du bateau) ; ZERO si le modèle n'en a pas
@@ -223,3 +224,23 @@ func _table_change(ouvert: bool) -> void:
 	_joueur.call("_accroupir", false)
 	_joueur.global_position = global_transform * (_siege + Vector3(-0.7, -0.62, 0.0))
 	_joueur.get_node("Tete").rotation.x = 0.0
+
+
+# (1.99.4) À bord, le regard hérite de l'inclinaison complète du bateau (tangage et roulis), le regard libre se compose par-dessus.
+func _process(delta: float) -> void:
+	if not pret or _joueur == null:
+		return
+	var cible := 1.0 if (a_bord and _present) else 0.0
+	_inclinaison = move_toward(_inclinaison, cible, delta * 2.0)   # entrée et sortie en douceur (0,5 s)
+	var camera := _joueur.get_node_or_null("Tete/Camera3D") as Camera3D
+	if camera == null:
+		return
+	if _inclinaison <= 0.0:
+		if camera.basis != Basis.IDENTITY:
+			camera.basis = Basis.IDENTITY                     # dehors : caméra comme avant
+		return
+	var base := Basis(Vector3.UP, cap)
+	var monde_inclinaison := base * Basis(Vector3.RIGHT, _tangage) * Basis(Vector3.BACK, _roulis) * base.inverse()   # l'inclinaison du bateau, en axes du monde
+	var tete: Basis = (_joueur.get_node("Tete") as Node3D).global_basis.orthonormalized()   # orientation du regard libre
+	var voulu: Basis = tete.inverse() * monde_inclinaison * tete                            # la même inclinaison, vue depuis la tête
+	camera.basis = Basis(Quaternion(Basis.IDENTITY).slerp(Quaternion(voulu.orthonormalized()), _inclinaison))

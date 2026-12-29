@@ -335,8 +335,10 @@ func _mesurer() -> void:
 	# --- revêtement sous les pieds
 	var ll0 := GEO.lat_lon(p.x, p.z)
 	var classe0: int = sol_reel.call("classe", ll0.x, ll0.y)
-	var dans_eau := _dans_l_eau(p, ll0)
-	revetement = MIX.revetement(classe0, neige_cm, dans_eau, batiment)
+	var voilier := _monde.get_node_or_null("Voilier")
+	var a_bord: bool = voilier != null and bool(voilier.get("a_bord"))   # (1.99.4) sur le voilier : pas de « flac flac », le pont et la cabine sonnent comme du bois
+	var dans_eau := _dans_l_eau(p, ll0) and not a_bord
+	revetement = MIX.revetement(classe0, neige_cm, dans_eau, batiment or a_bord)
 	# --- danger : le rôdeur qui chasse (ou rôde tout près) le plus proche
 	_danger = _mesurer_danger(p)
 	# --- parts visées

@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.99.4] - 2026-12-29
+
+- Joshua : bômes relevées à 2,3 m, plus de « flac flac » à bord, regard qui suit tangage et roulis
+
 ## [1.99.3] - 2026-12-29
 
 - Joshua : plus d'eau dans la coque (le jeu croyait qu'on nageait dans la cabine), mer retirée aux deux bouts
