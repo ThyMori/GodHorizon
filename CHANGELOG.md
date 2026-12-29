@@ -1,5 +1,9 @@
 # Journal des versions
 
+## [1.99.0] - 2026-12-29
+
+- Joshua à taille réelle (12 m), table à cartes (E : carte, météo, prévisions), joueur emporté par le bateau, mer masquée dans la coque
+
 ## [1.98.1] - 2026-12-29
 
 - 1.97.2 : la tête et les cheveux restent invisibles en 1re personne (accroupi) : le bonnet ne les remontre plus

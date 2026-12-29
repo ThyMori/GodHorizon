@@ -273,29 +273,59 @@ func orage() -> bool:
 
 ## Nom du temps qu'il fait, d'après le code météo international.
 func nom_temps() -> String:
-	if code >= 95:
+	return nom_du_code(code, nuages)
+
+
+## (1.98.0) Même chose pour un code et une couverture nuageuse donnés (prévisions).
+static func nom_du_code(c: int, nuag: float) -> String:
+	if c >= 95:
 		return "orage"
-	if code >= 85:
+	if c >= 85:
 		return "averses de neige"
-	if code >= 80:
+	if c >= 80:
 		return "averses"
-	if code >= 71:
+	if c >= 71:
 		return "neige"
-	if code >= 66:
+	if c >= 66:
 		return "pluie verglaçante"
-	if code >= 61:
+	if c >= 61:
 		return "pluie"
-	if code >= 51:
+	if c >= 51:
 		return "bruine"
-	if code >= 45:
+	if c >= 45:
 		return "brouillard"
-	if nuages > 0.85:
+	if nuag > 0.85:
 		return "couvert"
-	if nuages > 0.5:
+	if nuag > 0.5:
 		return "nuageux"
-	if nuages > 0.15:
+	if nuag > 0.15:
 		return "éclaircies"
 	return "ciel clair"
+
+
+## (1.98.0) Prévisions de la série reçue (météo réelle ou gardée) : une ligne toutes les `pas_h` heures, `n` lignes,
+## à partir de maintenant. Chaque ligne : {t, temperature, pluie, vent, rafales, provenance, nuages, pression, code}.
+## Vide s'il n'y a pas de série pour ce lieu (météo simulée, test ou hors ligne sans cache).
+func previsions(n: int, pas_h: float) -> Array[Dictionary]:
+	var res: Array[Dictionary] = []
+	if test != "" or _serie.is_empty() or lieu.distance_to(_serie["lieu"]) >= RAYON:
+		return res
+	var t0 := _maintenant()
+	for k in n:
+		var t := t0 + float(k) * pas_h * 3600.0
+		var temp := _valeur("temperature_2m", t)
+		if is_nan(temp):
+			break                                          # au-delà de la série
+		res.append({"t": t, "temperature": temp, "pluie": maxf(_valeur("precipitation", t), 0.0),
+				"vent": _valeur("wind_speed_10m", t), "rafales": _valeur("wind_gusts_10m", t),
+				"provenance": _valeur_proche("wind_direction_10m", t), "nuages": clampf(_valeur("cloud_cover", t) / 100.0, 0.0, 1.0),
+				"pression": _valeur("pressure_msl", t), "code": int(_valeur_proche("weather_code", t))})
+	return res
+
+
+## (1.98.0) Direction abrégée d'où vient le vent (N, NE…), utilisable de l'extérieur.
+static func direction_abregee(deg: float) -> String:
+	return _d_ou(deg)
 
 
 ## Ligne courte pour l'écran : « 12 °C · pluie 0,4 mm/h · vent SO 25 km/h · météo réelle ».

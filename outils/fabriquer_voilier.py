@@ -185,6 +185,13 @@ def fond_en(y):
     return h[0].z if h[0] is not None else None
 def Wz(y0, y1, z0, z1, marge=0.01):
     return max(0.0, min(demi_larg(y0 + (y1 - y0) * a / 3, z0 + (z1 - z0) * b / 3) for a in range(4) for b in range(4)) - marge)
+# demi-largeur de la flottaison (z = 0) tous les 0,3025 m : tableau collé dans monde/mer.gdshader (mer masquée dans la coque)
+_wl = []
+for _i in range(41):
+    _y = -6.05 + _i * 0.3025
+    _h = bvh.ray_cast(Vector((0, _y, 0.0)), Vector((0, 0, -1)))
+    _wl.append(round(demi_larg(_y, 0.0) + 0.03, 3) if _h[0] is not None else 0.0)
+print("FLOTTAISON =", _wl)
 def Wm(y, z, marge=0.03): return max(0.0, demi_larg(y, z) - marge)
 
 # ---------- POSITIONS DU ROUF ET DE LA DESCENTE (sur les stations) ----------
@@ -458,6 +465,9 @@ bx("Cabinet_cloison", 0.38, 0.42, 2.20, 2.93, SOLE, hauteur_pont(2.5) - 0.06, "c
 bx("WC_cuvette", wtl - 0.46, wtl - 0.08, yt0 + 0.12, yt1 - 0.14, SOLE, SOLE + 0.38, "blanc")
 bx("WC_reservoir", wtl - 0.16, wtl, yt0 + 0.12, yt1 - 0.14, SOLE + 0.38, SOLE + 0.85, "blanc", col=False)
 bx("Lavabo", -0.9, -0.55, 2.15, 2.65, SOLE + 0.80, SOLE + 0.88, "blanc", col=False) if False else None
+bx("Siege_visible", wn - 1.20, wn - 0.90, yn0 + 0.30, yn0 + 0.60, SOLE + 0.45, SOLE + 0.47, "matelas", col=False)   # coussin du tabouret
+for nom, p in {"Point_siege": (wn - 1.05, yn0 + 0.45, SOLE + 0.47), "Point_table": (wn - 0.45, (yn0 + yn1) / 2, SOLE + 0.83)}.items():
+    e = bpy.data.objects.new(nom, None); e.location = p; bpy.context.collection.objects.link(e)
 # lampes : repères pour les lumières du jeu + petite lampe visible
 lampes = {"Lampe_carre": (0, 0.25, ZTOP - 0.12), "Lampe_cuisine": (-0.7, -1.2, ZTOP - 0.12),
           "Lampe_toilettes": (-0.5, 2.45, hauteur_pont(2.45) - 0.12), "Lampe_cabine_avant": (0, 4.0, hauteur_pont(4.0) - 0.12),
@@ -470,7 +480,7 @@ for nom, p in {"Point_apparition": (0, -3.7, zc + 0.1), "Point_roue": (0, -4.65,
                "Point_descente_bas": (0, ys[IA], SOLE + 0.1)}.items():
     e = bpy.data.objects.new(nom, None); e.location = p; bpy.context.collection.objects.link(e)
 
-ECHELLE = 1.25      # le Joshua réel mesure 12 m : agrandi de 25 % pour que le pont et le carré paraissent spacieux à pied (même valeur dans jeu/voilier.gd et mer.gdshader)
+ECHELLE = 1.0       # (1.98.0) taille réelle du Joshua (fiche : 12,07 m de coque, 3,68 m de large) ; le 1,25 de la 1.97.1 le portait à 15 m (même valeur dans jeu/voilier.gd et mer.gdshader)
 # ---------- COLLISION (maillage fusionné, Godot : suffixe -colonly) ----------
 cops = [rampe]
 for o in colliders:

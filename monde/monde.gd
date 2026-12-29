@@ -33,6 +33,7 @@ const CORPS := preload("res://joueur/corps.gd")          # emplacements des habi
 @onready var _carte: Control = $Interface/Carte
 @onready var _fenetre_sac: Control = $Interface/FenetreSac   # (1.41.0) fenêtre du sac (touche I)
 @onready var _fenetre_contenant: Control = $Interface/FenetreContenant   # (1.74.0) contenu d'un meuble (E)
+@onready var _table_a_cartes: Control = $Interface/TableACartes   # (1.98.0) table à cartes du voilier
 @onready var _fenetre_repere: Control = $Interface/FenetreRepere   # (1.44.0) poser un repère personnel (touche B)
 @onready var _fenetre_personnage: Control = $Interface/FenetrePersonnage   # (1.88.0) feuille de personnage (touche K)
 @onready var _fenetre_visage: Control = $Interface/FenetreVisage   # (1.79.0) écran du miroir (changer de visage)
@@ -114,6 +115,7 @@ func _ready() -> void:
 	_carte.ouvert_change.connect(_fenetre_change)
 	_fenetre_sac.ouvert_change.connect(_fenetre_change)  # (1.41.0) sac ouvert : le joueur ne bouge plus
 	_fenetre_contenant.ouvert_change.connect(_fenetre_change)   # (1.74.0) meuble ouvert : pareil
+	_table_a_cartes.ouvert_change.connect(_fenetre_change)   # (1.98.0) assis à la table à cartes : pareil
 	_fenetre_repere.ouvert_change.connect(_fenetre_change)   # (1.44.0) fenêtre des repères : pareil
 	_fenetre_visage.ouvert_change.connect(_fenetre_change)   # (1.79.0) écran du miroir : pareil
 	_fenetre_personnage.ouvert_change.connect(_fenetre_change)   # (1.88.0) feuille de personnage : pareil
@@ -138,7 +140,7 @@ func _ready() -> void:
 
 # Console ou menu ouvert : le joueur ignore le clavier.
 func _fenetre_change(_ouvert: bool) -> void:
-	_joueur.commandes_actives = not (_console.ouverte() or _menu.visible or _carte.visible or _fenetre_sac.visible or _fenetre_contenant.visible or _fenetre_repere.visible or _fenetre_visage.visible or _fenetre_personnage.visible)
+	_joueur.commandes_actives = not (_console.ouverte() or _menu.visible or _carte.visible or _fenetre_sac.visible or _fenetre_contenant.visible or _fenetre_repere.visible or _fenetre_visage.visible or _fenetre_personnage.visible or _table_a_cartes.visible)
 
 
 # (1.62.0) Distance (m) des textures de détail : celle de la commande, sinon celle du profil.

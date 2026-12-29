@@ -25,6 +25,8 @@ uniform float origine_lat = 45.0;                                   // latitude 
 uniform bool voilier_present = false;                               // vrai : un voilier est tout près (pas de mer dans sa coque)
 uniform vec3 voilier = vec3(0.0);                                   // voilier : x, z du milieu, cap (rad)
 
+const float FLOTTAISON[41] = float[41](0.0, 0.0, 0.417, 0.669, 0.846, 0.983, 1.096, 1.192, 1.277, 1.351, 1.414, 1.471, 1.521, 1.564, 1.601, 1.631, 1.655, 1.673, 1.686, 1.694, 1.696, 1.692, 1.68, 1.659, 1.629, 1.588, 1.536, 1.472, 1.396, 1.307, 1.203, 1.076, 0.932, 0.761, 0.558, 0.321, 0.05, 0.0, 0.0, 0.0, 0.0);   // demi-largeur de la flottaison du voilier (m, tous les 0,3025 m)
+
 varying float creux;                                                // hauteur de la vague (pour la couleur)
 varying vec2 monde_xz;                                              // position dans le monde (pour le trou)
 
@@ -73,16 +75,17 @@ void fragment() {
 			discard;
 		}
 	}
-	// Pas de mer dans la coque du voilier (plan de sa flottaison : mêmes formules que le script d'outils/fabriquer_voilier.py).
+	// Pas de mer dans la coque du voilier : demi-largeur de sa flottaison, mesurée sur le modèle (outils/fabriquer_voilier.py, « FLOTTAISON »).
 	if (voilier_present) {
 		vec2 d = monde_xz - voilier.xy;
 		float c = cos(voilier.z);
 		float s = sin(voilier.z);
-		vec2 l = vec2(c * d.x - s * d.y, s * d.x + c * d.y) / 1.25;   // dans le repère du bateau (-y = avant), ramené à l'échelle 1 du modèle (ECHELLE 1,25)
-		float t = (-l.y + 6.05) / 12.1;                           // 0 arrière, 1 étrave
-		if (t > 0.07 && t < 0.88) {
-			float f = t < 0.5 ? 0.4 + 0.6 * pow(sin(t / 0.5 * 1.5707963), 0.8) : pow(cos((t - 0.5) / 0.5 * 1.5707963), 0.75);
-			if (abs(l.x) < 1.675 * f * 0.93) {
+		vec2 l = vec2(c * d.x - s * d.y, s * d.x + c * d.y) / 1.0;   // repère du bateau (-y = avant), ramené à l'échelle 1 du modèle (ECHELLE 1,0)
+		float k = (-l.y + 6.05) / 0.3025;                         // numéro de station (0 arrière, 40 étrave)
+		if (k > 0.0 && k < 40.0) {
+			int i = int(floor(k));
+			float demi = mix(FLOTTAISON[i], FLOTTAISON[i + 1], k - float(i));
+			if (abs(l.x) < demi + 0.12) {                         // marge : roulis, tangage et vagues déplacent le bord de la flottaison
 				discard;
 			}
 		}
