@@ -1,8 +1,12 @@
 # Journal des versions
 
+## [1.99.2] - 2026-12-29
+
+- Intérieurs construits par priorité (porte la plus proche, vers laquelle on marche) ; plus d'indice « Eau de mer » à bord du voilier
+
 ## [1.99.1] - 2026-12-29
 
-- Intérieurs construits par priorité (porte la plus proche, vers laquelle on marche) ; bonnet caché en 1re personne (la « tête » accroupi) ; plus d'indice « Eau de mer » à bord du voilier
+- tête, yeux, cheveux et bonnet jamais vus par la caméra du joueur en 1re personne (accroupi) : couche réservée au reflet
 
 ## [1.99.0] - 2026-12-29
 

@@ -29,6 +29,7 @@ const VITESSE_SPRINT := 6.5
 const VITESSE_ACCROUPI := 1.0
 const VITESSE_NAGE := 1.0
 ## Distance (m) entre la caméra et la tête du corps, vers l'arrière, en 1re personne.
+const COUCHE_TETE := 19   # (1.99.1) couche que SEULE la caméra du miroir voit : tête, yeux, cheveux et bonnet vus dans le reflet
 const RECUL_TETE := 0.165   # (1.96.0) corps MakeHuman : les yeux sont 15 cm devant l'os de la tête (8,7 cm sur l'ancien corps)
 ## Place voulue de la caméra en 3e personne, dans le repère de la tête (x à droite, y en haut, +z derrière).
 const CAMERA_DERRIERE := Vector3(0.45, 0.25, 3.0)
@@ -148,17 +149,32 @@ func regler_reflet(actif: bool) -> void:
 	_tete_visible()
 
 
+# (1.99.1) Le bonnet est une sphère de 12 cm de rayon autour de la tête : accroupi, la caméra en sort et on le voit
+# devant soi comme « une tête ». Il n'existe donc qu'en 3e personne ou devant un miroir.
+func _regler_bonnet() -> void:
+	if _squelette == null:
+		return
+	for n: Node in _squelette.get_children():
+		if n.name.begins_with(ACCESSOIRES.PREFIXE + "bonnet"):
+			(n as Node3D).visible = troisieme or _reflet
+			for m: Node in n.find_children("*", "MeshInstance3D", true, false):
+				(m as MeshInstance3D).layers = _couche_tete()
+
+
+# (1.99.1) Couche des pièces de la tête : en 1re personne devant un miroir, seule la caméra du reflet les voit
+# (jamais celle du joueur, même si un drapeau de visibilité se trompe) ; sinon la couche normale.
+func _couche_tete() -> int:
+	return 1 << (COUCHE_TETE - 1) if (_reflet and not troisieme) else 1
+
+
 # Tête effacée et visage sans ombre pour la caméra du joueur, sauf en 3e personne ou devant un miroir.
 func _tete_visible() -> void:
-	# (1.99.1) Le bonnet est une forme posée sur l'os de la tête : accroupi, la tête se penche et il passait devant l'œil
-	# (la grosse boule beige) ; en 1re personne il est caché comme la tête (visible en 3e personne et dans un miroir).
-	if _squelette != null:
-		for n: Node in _squelette.get_children():
-			if n.name.begins_with("Accessoire_bonnet"):
-				(n as Node3D).visible = troisieme or _reflet
+	_camera.cull_mask &= ~(1 << (COUCHE_TETE - 1))         # (1.99.1) la caméra du joueur ne voit jamais la couche « reflet »
+	_regler_bonnet()                                       # (1.99.1) le bonnet suit la même règle que la tête
 	for m: ShaderMaterial in _peau:
-		m.set_shader_parameter("cacher_tete", not troisieme and not _reflet)   # tête effacée pour la caméra seule (sauf devant un miroir)
+		m.set_shader_parameter("cacher_tete", not troisieme)   # (1.99.1) tête effacée pour la caméra du joueur ; le reflet la voit par sa couche
 	for v: GeometryInstance3D in _visage:
+		v.layers = _couche_tete()
 		v.visible = (troisieme or _reflet) and (_apparence == null or not _apparence.cachee_par_bonnet(v))   # (1.97.2) un bonnet garde les cheveux cachés
 		# (1.96.0) 1re personne : yeux, sourcils et cheveux cachés (ils sont devant les yeux)
 		v.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if (troisieme or _reflet) \

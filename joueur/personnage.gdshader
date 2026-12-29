@@ -32,7 +32,7 @@ float bruit(vec2 p) {
 void fragment() {
 	// Tête effacée seulement tout près de la caméra (elle est dedans) : dans le calcul des ombres,
 	// la « caméra » est la lumière, loin d'ici, et l'ombre garde donc sa tête.
-	if (cacher_tete && COLOR.a < 0.7 && length(VERTEX) < 1.0) {
+	if (cacher_tete && COLOR.a < 0.7 && length(VERTEX) < 1.0 && (CAMERA_VISIBLE_LAYERS & 262144u) == 0u) {   // (1.99.1) le reflet (couche 19) garde la tête
 		discard;
 	}
 	vec3 peau_brute = texture(peau, UV).rgb;                        // couleur d'origine de la peau à cet endroit
